@@ -4249,5 +4249,49 @@
   "devBoardMirrorSampleEntrySunset": "Sunset Rooftop",
   "devBoardMirrorSampleEntryPortrait": "Studio Portrait",
   "devBoardMirrorSampleEntryRimLight": "Rim Light Study",
-  "devBoardMirrorEmptyMatches": "No matching demo entries"
+  "devBoardMirrorEmptyMatches": "No matching demo entries",
+  "aboutLogsStorageDirCodingWorkspace": "Coding Workspace",
+  "aboutLogsStorageDirAndroidProotRootfs": "Android PRoot Rootfs",
+  "diagnosticsStorageLoadFailed": "Failed to load storage snapshot",
+  "devBoardMirrorFilesCount": "{count} files",
+  "@devBoardMirrorFilesCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "devBoardGroupBusinessWorkspaceProot": "Business · Workspace & PRoot",
+  "devBoardGroupBusinessStudioChatMedia": "Business · Chat, Media & Style",
+  "devBoardGroupViewportHud": "Viewport & Render HUD",
+  "hudCycleCorner": "Move corner",
+  "hudCollapse": "Collapse HUD",
+  "hudExpand": "Expand HUD",
+  "aboutRuntimeThemeModeOverride": "Theme Mode Override",
+  "aboutRuntimeLocaleOverride": "Locale Override",
+  "aboutRuntimeTextScaleOverride": "Text Scale Override",
+  "tokenInspectorTabAll": "All",
+  "tokenInspectorTabColors": "Colors",
+  "tokenInspectorTabShadowsGlass": "Shadows & Glass",
+  "tokenInspectorTabTypographyScales": "Type & Scales",
+  "tokenInspectorTabMotion": "Motion",
+  "tokenInspectorSectionGlass": "AppGlass Blur, Border & Shadows",
+  "tokenInspectorSectionMotionDurations": "AppMotionDurations ({count})",
+  "@tokenInspectorSectionMotionDurations": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "tokenInspectorSectionMotionCurves": "AppMotionCurves ({count})",
+  "@tokenInspectorSectionMotionCurves": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "tokenInspectorSectionMotionGeometry": "AppMotion Distances, Scales, Tilts & Blurs",
+  "tokenInspectorCurveOvershootTag": "Overshoot · Geometry Only"
 }

@@ -6,6 +6,8 @@ import 'package:novelai_harness/data/models/app_diagnostics_models.dart';
 import 'package:novelai_harness/data/services/config_service.dart';
 import 'package:novelai_harness/data/services/image_storage_directory_service.dart';
 import 'package:novelai_harness/data/services/session_log_store.dart';
+import 'package:novelai_harness/data/services/workspace/android_proot_service.dart';
+import 'package:novelai_harness/data/services/workspace/workspace_path_guard.dart';
 import 'package:path_provider/path_provider.dart';
 
 /// Resolves redacted storage directories, secret-store health status, and
@@ -17,6 +19,10 @@ class AppDiagnosticsService {
     Future<Directory> Function()? supportDirectoryProvider,
     Future<String> Function(String configured)? imageOutputResolver,
     Future<String> Function()? sessionLogsResolver,
+    Future<String> Function(String configured)? codingWorkspaceResolver,
+    Future<String?> Function(AndroidLinuxDistro distro)?
+    androidProotRootfsResolver,
+    bool? isAndroidProotSupported,
     String? Function()? secretStoreWarningProvider,
   }) : _documentsDirectoryProvider =
            documentsDirectoryProvider ?? getApplicationDocumentsDirectory,
@@ -26,6 +32,23 @@ class AppDiagnosticsService {
            imageOutputResolver ?? ImageStorageDirectoryService().resolve,
        _sessionLogsResolver =
            sessionLogsResolver ?? SessionLogStore.resolveBaseDir,
+       _codingWorkspaceResolver =
+           codingWorkspaceResolver ??
+           ((configured) => WorkspacePathGuard.resolveWorkspaceRoot(
+             configuredDirectory: configured,
+             createIfMissing: false,
+           )),
+       _androidProotRootfsResolver =
+           androidProotRootfsResolver ??
+           ((distro) async {
+             final status = await AndroidProotService.instance.getStatus(
+               distro,
+             );
+             return status.rootfsDir;
+           }),
+       _isAndroidProotSupported =
+           isAndroidProotSupported ??
+           AndroidProotService.instance.isSupportedPlatform,
        _secretStoreWarningProvider =
            secretStoreWarningProvider ??
            (() => ConfigService.instance.secretStoreWarning?.toString());
@@ -36,6 +59,10 @@ class AppDiagnosticsService {
   final Future<Directory> Function() _supportDirectoryProvider;
   final Future<String> Function(String configured) _imageOutputResolver;
   final Future<String> Function() _sessionLogsResolver;
+  final Future<String> Function(String configured) _codingWorkspaceResolver;
+  final Future<String?> Function(AndroidLinuxDistro distro)
+  _androidProotRootfsResolver;
+  final bool _isAndroidProotSupported;
   final String? Function() _secretStoreWarningProvider;
 
   static String redactPath(String rawPath) =>
@@ -46,6 +73,8 @@ class AppDiagnosticsService {
   /// Captures a redacted storage & secret-store health snapshot.
   Future<AppDiagnosticsSnapshot> captureSnapshot({
     String configuredImageDir = '',
+    String configuredWorkspaceDir = '',
+    AndroidLinuxDistro androidLinuxDistro = AndroidLinuxDistro.ubuntu,
   }) async {
     final results = await Future.wait<DiagnosticDirectoryEntry>([
       _resolveDirectoryEntry('documents', () async {
@@ -61,6 +90,17 @@ class AppDiagnosticsService {
         () => _imageOutputResolver(configuredImageDir),
       ),
       _resolveDirectoryEntry('sessionLogs', _sessionLogsResolver),
+      _resolveDirectoryEntry(
+        'codingWorkspace',
+        () => _codingWorkspaceResolver(configuredWorkspaceDir),
+      ),
+      if (_isAndroidProotSupported)
+        _resolveDirectoryEntry('androidProotRootfs', () async {
+          final rootfsDir = await _androidProotRootfsResolver(
+            androidLinuxDistro,
+          );
+          return rootfsDir ?? '';
+        }),
     ]);
 
     final rawWarning = _secretStoreWarningProvider();

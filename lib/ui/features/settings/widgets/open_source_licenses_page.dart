@@ -25,6 +25,7 @@ import 'package:novelai_harness/ui/core/widgets/app_tooltip.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 import 'package:novelai_harness/ui/core/widgets/custom_title_bar.dart';
 import 'package:novelai_harness/ui/core/widgets/smooth_wheel_scroll_controller.dart';
+import 'package:novelai_harness/ui/core/widgets/zoom_safe_scrollable_selection.dart';
 
 class _PackageLicenseGroup {
   final String packageName;
@@ -349,7 +350,16 @@ class _OpenSourceLicensesPageState extends State<OpenSourceLicensesPage> {
         HardwareKeyboard.instance.isControlPressed ||
         HardwareKeyboard.instance.isMetaPressed;
     if (isControlOrMeta && event.logicalKey == LogicalKeyboardKey.keyF) {
-      _searchFocusNode.requestFocus();
+      final isNarrow = MediaQuery.sizeOf(context).width < 768;
+      if (isNarrow && _narrowShowingDetail) {
+        setState(() => _narrowShowingDetail = false);
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted) return;
+          _searchFocusNode.requestFocus();
+        });
+      } else {
+        _searchFocusNode.requestFocus();
+      }
       return KeyEventResult.handled;
     }
 
@@ -943,7 +953,8 @@ class _OpenSourceLicensesPageState extends State<OpenSourceLicensesPage> {
               else if (_hasLoadError || group == null || rows == null)
                 _buildEmptyOrErrorState(context)
               else
-                SelectionArea(
+                ZoomSafeScrollableSelection(
+                  controller: _detailScrollController,
                   child: ListView.builder(
                     controller: _detailScrollController,
                     padding: EdgeInsets.fromLTRB(
@@ -953,8 +964,9 @@ class _OpenSourceLicensesPageState extends State<OpenSourceLicensesPage> {
                       AppSpacing.xxl,
                     ),
                     itemCount: rows.length,
-                    itemBuilder: (context, index) =>
-                        _VirtualizedLicenseDetailItem(row: rows[index]),
+                    itemBuilder: (context, index) => ZoomSafeSelectableItem(
+                      child: _VirtualizedLicenseDetailItem(row: rows[index]),
+                    ),
                   ),
                 ),
               const Positioned(

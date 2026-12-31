@@ -27,8 +27,45 @@ import 'package:novelai_harness/ui/core/widgets/custom_title_bar.dart';
 import 'package:novelai_harness/ui/features/studio/views/studio_view.dart';
 import 'package:window_manager/window_manager.dart';
 
+bool _bundledThirdPartyLicensesRegistered = false;
+
+void _registerBundledThirdPartyLicenses() {
+  if (_bundledThirdPartyLicensesRegistered) return;
+  _bundledThirdPartyLicensesRegistered = true;
+  LicenseRegistry.addLicense(() async* {
+    yield const LicenseEntryWithLineBreaks(
+      <String>['PRoot'],
+      'PRoot Subprocess Binaries Notice\n'
+      '================================\n\n'
+      'Files:\n'
+      '- arm64-v8a/libproot_exec.so, arm64-v8a/libproot_loader.so\n'
+      '- x86_64/libproot_exec.so, x86_64/libproot_loader.so\n\n'
+      'These standalone executable binaries are packaged in jniLibs so Android 10+\n'
+      'extracts them into the application\'s executable nativeLibraryDir. They are\n'
+      'invoked exclusively as isolated child processes (via ProcessBuilder) to provide\n'
+      'a rootless user-space Linux workspace (Ubuntu Base / Alpine Linux).\n\n'
+      'PRoot is licensed under the GNU General Public License v2.0 (GPL-2.0).\n'
+      'Upstream source: https://github.com/proot-me/proot (with Android/Termux\n'
+      'patches as maintained by https://github.com/termux/proot and packaged for\n'
+      'Android by https://github.com/rikkahub/rikkahub).',
+    );
+    yield const LicenseEntryWithLineBreaks(
+      <String>['MiSans'],
+      'MiSans Font Notice\n'
+      '==================\n\n'
+      'Files: MiSans/ttf/MiSans-{Regular,Medium,Demibold,Bold}.ttf\n'
+      'Copyright: Xiaomi Inc.\n'
+      'License: MiSans Font Intellectual Property License Agreement '
+      '(free for commercial use, embedding, and distribution within software; '
+      'standalone resale of font files is prohibited).\n'
+      'Homepage: https://hyperos.mi.com/font/zh/',
+    );
+  });
+}
+
 Future<void> main() async {
   AppWidgetsFlutterBinding.ensureInitialized();
+  _registerBundledThirdPartyLicenses();
   DiagnosticLogger.setSink((
     message, {
     required scope,
@@ -236,96 +273,115 @@ class _BootFailureAppState extends State<_BootFailureApp> {
           final l10n = context.l10n;
           return Scaffold(
             backgroundColor: AppChromeColors.bootFailureBackground,
-            body: Center(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 24),
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 440),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(
-                        Icons.error_outline_rounded,
-                        size: 44,
-                        color: AppChromeColors.bootFailureWarningIcon,
-                      ),
-                      const SizedBox(height: 20),
-                      Text(
-                        l10n.bootLoadFailedTitle,
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w700,
-                          color: AppChromeColors.bootFailureTitleText,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        l10n.bootLoadFailedHint,
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(
-                          fontSize: 13,
-                          color: AppChromeColors.bootFailureHintText,
-                        ),
-                      ),
-                      if (_error != null) ...[
-                        const SizedBox(height: 14),
-                        Container(
-                          width: double.infinity,
-                          padding: const EdgeInsets.all(10),
-                          decoration: BoxDecoration(
-                            color: AppChromeColors.bootFailureCardBackground,
-                            borderRadius: BorderRadius.circular(AppRadius.md),
-                            border: Border.all(
-                              color: AppChromeColors.bootFailureCardBorder,
-                            ),
-                          ),
-                          child: SelectableText(
-                            DiagnosticLogger.sanitizeError(_error!),
-                            maxLines: 4,
-                            style: const TextStyle(
-                              fontSize: 11,
-                              color: AppChromeColors.bootFailureErrorText,
-                            ),
-                          ),
-                        ),
-                      ],
-                      const SizedBox(height: 24),
-                      Wrap(
-                        spacing: 12,
-                        runSpacing: 10,
-                        alignment: WrapAlignment.center,
-                        children: [
-                          FilledButton(
-                            onPressed: _retrying ? null : _retry,
-                            child: _retrying
-                                ? const SizedBox(
-                                    width: 16,
-                                    height: 16,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                    ),
-                                  )
-                                : Text(l10n.bootRetry),
-                          ),
-                          if (_isAndroid)
-                            OutlinedButton(
-                              onPressed: (_retrying || _requestingPermission)
-                                  ? null
-                                  : _grantPermission,
-                              child: Text(
-                                _permissionDenied
-                                    ? l10n.bootOpenSettings
-                                    : l10n.bootGrantPermission,
+            body: SafeArea(
+              child: LayoutBuilder(
+                builder: (context, constraints) => SingleChildScrollView(
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(
+                      minHeight: constraints.maxHeight,
+                    ),
+                    child: Center(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 24),
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 440),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(
+                                Icons.error_outline_rounded,
+                                size: 44,
+                                color: AppChromeColors.bootFailureWarningIcon,
                               ),
-                            ),
-                          TextButton(
-                            onPressed: _retrying ? null : _continueAnyway,
-                            child: Text(l10n.bootContinueAnyway),
+                              const SizedBox(height: 20),
+                              Text(
+                                l10n.bootLoadFailedTitle,
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppChromeColors.bootFailureTitleText,
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                              Text(
+                                l10n.bootLoadFailedHint,
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(
+                                  fontSize: 13,
+                                  color: AppChromeColors.bootFailureHintText,
+                                ),
+                              ),
+                              if (_error != null) ...[
+                                const SizedBox(height: 14),
+                                Container(
+                                  width: double.infinity,
+                                  padding: const EdgeInsets.all(10),
+                                  decoration: BoxDecoration(
+                                    color: AppChromeColors
+                                        .bootFailureCardBackground,
+                                    borderRadius: BorderRadius.circular(
+                                      AppRadius.md,
+                                    ),
+                                    border: Border.all(
+                                      color:
+                                          AppChromeColors.bootFailureCardBorder,
+                                    ),
+                                  ),
+                                  child: SelectableText(
+                                    DiagnosticLogger.sanitizeError(_error!),
+                                    maxLines: 4,
+                                    style: const TextStyle(
+                                      fontSize: 11,
+                                      color:
+                                          AppChromeColors.bootFailureErrorText,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                              const SizedBox(height: 24),
+                              Wrap(
+                                spacing: 12,
+                                runSpacing: 10,
+                                alignment: WrapAlignment.center,
+                                children: [
+                                  FilledButton(
+                                    onPressed: _retrying ? null : _retry,
+                                    child: _retrying
+                                        ? const SizedBox(
+                                            width: 16,
+                                            height: 16,
+                                            child: CircularProgressIndicator(
+                                              strokeWidth: 2,
+                                            ),
+                                          )
+                                        : Text(l10n.bootRetry),
+                                  ),
+                                  if (_isAndroid)
+                                    OutlinedButton(
+                                      onPressed:
+                                          (_retrying || _requestingPermission)
+                                          ? null
+                                          : _grantPermission,
+                                      child: Text(
+                                        _permissionDenied
+                                            ? l10n.bootOpenSettings
+                                            : l10n.bootGrantPermission,
+                                      ),
+                                    ),
+                                  TextButton(
+                                    onPressed: _retrying
+                                        ? null
+                                        : _continueAnyway,
+                                    child: Text(l10n.bootContinueAnyway),
+                                  ),
+                                ],
+                              ),
+                            ],
                           ),
-                        ],
+                        ),
                       ),
-                    ],
+                    ),
                   ),
                 ),
               ),
@@ -395,9 +451,16 @@ class NovelAiHarnessApp extends StatelessWidget {
                           AppTheme.darkThemeFor(accent),
                           shadowScaleOverride,
                         );
+                        final effectiveThemeMode =
+                            debugController.themeModeOverride.value ??
+                            themeMode;
+                        final effectiveLocale =
+                            debugController.localeOverride.value ?? locale;
+                        final textScaleOverride =
+                            debugController.textScaleOverride.value;
                         return MaterialApp(
                           title: 'NovelAI Harness',
-                          locale: locale,
+                          locale: effectiveLocale,
                           scrollBehavior: const _AppScrollBehavior(),
                           theme: lightTheme,
                           darkTheme: darkTheme,
@@ -408,7 +471,7 @@ class NovelAiHarnessApp extends StatelessWidget {
                               : kThemeAnimationDuration,
                           // 阶段 3 主题模式实装：跟随设置页「主题模式」选择器与持久化配置；
                           // MaterialApp 内建 200ms 主题动画平滑过渡，切换只重建主题层不触发全局重绘。
-                          themeMode: themeMode,
+                          themeMode: effectiveThemeMode,
                           localizationsDelegates: const [
                             AppLocalizations.delegate,
                             GlobalMaterialLocalizations.delegate,
@@ -426,7 +489,7 @@ class NovelAiHarnessApp extends StatelessWidget {
                             syncWebDocumentLang(
                               Localizations.maybeLocaleOf(context),
                               fallbackLocale:
-                                  locale ??
+                                  effectiveLocale ??
                                   WidgetsBinding
                                       .instance
                                       .platformDispatcher
@@ -492,6 +555,9 @@ class NovelAiHarnessApp extends StatelessWidget {
                                 disableAnimations:
                                     forcedReduceMotion ??
                                     (mq.disableAnimations || reduceMotion),
+                                textScaler: textScaleOverride != null
+                                    ? TextScaler.linear(textScaleOverride)
+                                    : null,
                               ),
                               child: content,
                             );

@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
 import 'package:novelai_harness/data/models/app_diagnostics_models.dart';
+import 'package:novelai_harness/data/models/workspace_models.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_haptics.dart';
 import 'package:novelai_harness/ui/core/theme/app_theme.dart';
@@ -30,6 +31,8 @@ enum _LogLevelFilter { all, error, info }
 class DiagnosticLogViewerPage extends StatefulWidget {
   final SettingsController? controller;
   final String configuredImageDir;
+  final String configuredWorkspaceDir;
+  final AndroidLinuxDistro androidLinuxDistro;
   final Map<String, String> runtimeMetadata;
   final Map<String, String> Function(BuildContext context)?
   runtimeMetadataBuilder;
@@ -39,6 +42,8 @@ class DiagnosticLogViewerPage extends StatefulWidget {
     super.key,
     required this.controller,
     required this.configuredImageDir,
+    this.configuredWorkspaceDir = '',
+    this.androidLinuxDistro = AndroidLinuxDistro.ubuntu,
     required this.runtimeMetadata,
     this.runtimeMetadataBuilder,
     this.onCloseWindow,
@@ -48,6 +53,8 @@ class DiagnosticLogViewerPage extends StatefulWidget {
     BuildContext context, {
     required SettingsController? controller,
     required String configuredImageDir,
+    String configuredWorkspaceDir = '',
+    AndroidLinuxDistro androidLinuxDistro = AndroidLinuxDistro.ubuntu,
     required Map<String, String> runtimeMetadata,
     Map<String, String> Function(BuildContext context)? runtimeMetadataBuilder,
     Future<void> Function()? onCloseWindow,
@@ -57,6 +64,8 @@ class DiagnosticLogViewerPage extends StatefulWidget {
       builder: (_) => DiagnosticLogViewerPage(
         controller: controller,
         configuredImageDir: configuredImageDir,
+        configuredWorkspaceDir: configuredWorkspaceDir,
+        androidLinuxDistro: androidLinuxDistro,
         runtimeMetadata: runtimeMetadata,
         runtimeMetadataBuilder: runtimeMetadataBuilder,
         onCloseWindow: onCloseWindow,
@@ -82,6 +91,7 @@ class _DiagnosticLogViewerPageState extends State<DiagnosticLogViewerPage> {
   List<DiagnosticLogEntry> _entries = DiagnosticLogger.entries;
   AppDiagnosticsSnapshot? _snapshot;
   bool _loadingSnapshot = false;
+  bool _snapshotLoadFailed = false;
 
   @override
   void initState() {
@@ -107,15 +117,21 @@ class _DiagnosticLogViewerPageState extends State<DiagnosticLogViewerPage> {
   Future<void> _loadSnapshot() async {
     final controller = widget.controller;
     if (controller == null || _loadingSnapshot) return;
-    setState(() => _loadingSnapshot = true);
+    setState(() {
+      _loadingSnapshot = true;
+      _snapshotLoadFailed = false;
+    });
     try {
       final snapshot = await controller.loadDiagnosticsSnapshot(
         configuredImageDir: widget.configuredImageDir,
+        configuredWorkspaceDir: widget.configuredWorkspaceDir,
+        androidLinuxDistro: widget.androidLinuxDistro,
       );
       if (!mounted) return;
       setState(() {
         _snapshot = snapshot;
         _loadingSnapshot = false;
+        _snapshotLoadFailed = false;
       });
     } catch (error, stackTrace) {
       DiagnosticLogger.logError(
@@ -125,7 +141,10 @@ class _DiagnosticLogViewerPageState extends State<DiagnosticLogViewerPage> {
         stackTrace: stackTrace,
       );
       if (mounted) {
-        setState(() => _loadingSnapshot = false);
+        setState(() {
+          _loadingSnapshot = false;
+          _snapshotLoadFailed = true;
+        });
       }
     }
   }
@@ -184,6 +203,8 @@ class _DiagnosticLogViewerPageState extends State<DiagnosticLogViewerPage> {
       'support' => l10n.aboutLogsStorageDirSupport,
       'imageOutput' => l10n.aboutLogsStorageDirImageOutput,
       'sessionLogs' => l10n.aboutLogsStorageDirSessionLogs,
+      'codingWorkspace' => l10n.aboutLogsStorageDirCodingWorkspace,
+      'androidProotRootfs' => l10n.aboutLogsStorageDirAndroidProotRootfs,
       _ => key,
     };
   }
@@ -362,15 +383,19 @@ class _DiagnosticLogViewerPageState extends State<DiagnosticLogViewerPage> {
                                 label: l10n.diagnosticsClearLogs,
                                 icon: Icons.delete_sweep_outlined,
                                 variant: AppActionButtonVariant.ghost,
-                                onPressed: () {
-                                  AppHaptics.light();
-                                  DiagnosticLogger.clearEntries();
-                                },
+                                onPressed: _entries.isEmpty
+                                    ? null
+                                    : () {
+                                        AppHaptics.light();
+                                        DiagnosticLogger.clearEntries();
+                                      },
                               ),
                             ],
                           ),
                         ),
-                        if (_snapshot != null || _loadingSnapshot)
+                        if (_snapshot != null ||
+                            _loadingSnapshot ||
+                            _snapshotLoadFailed)
                           Padding(
                             padding: const EdgeInsets.symmetric(
                               horizontal: AppSpacing.lg,
@@ -382,44 +407,61 @@ class _DiagnosticLogViewerPageState extends State<DiagnosticLogViewerPage> {
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.stretch,
                                 children: [
-                                  Row(
+                                  Wrap(
+                                    spacing: AppSpacing.xs,
+                                    runSpacing: AppSpacing.xs,
+                                    crossAxisAlignment:
+                                        WrapCrossAlignment.center,
+                                    alignment: WrapAlignment.spaceBetween,
                                     children: [
-                                      Expanded(
-                                        child: Text(
-                                          l10n.diagnosticsStorageSection,
-                                          style: TextStyle(
-                                            fontSize: 12.5,
-                                            fontWeight: FontWeight.w700,
-                                            color: colors.textPrimary,
-                                          ),
+                                      Text(
+                                        l10n.diagnosticsStorageSection,
+                                        style: TextStyle(
+                                          fontSize: 12.5,
+                                          fontWeight: FontWeight.w700,
+                                          color: colors.textPrimary,
                                         ),
                                       ),
-                                      if (_snapshot case final snap?) ...[
-                                        AppBadge(
-                                          label:
-                                              '${l10n.diagnosticsSecretStoreHealth}: ${snap.isSecretStoreHealthy ? l10n.diagnosticsSecretStoreHealthy : l10n.diagnosticsSecretStoreWarning}',
-                                          variant: snap.isSecretStoreHealthy
-                                              ? AppBadgeVariant.success
-                                              : AppBadgeVariant.warning,
-                                          shape: AppBadgeShape.pill,
-                                          animate: false,
-                                        ),
-                                        const SizedBox(width: AppSpacing.xs),
-                                      ],
-                                      if (widget.controller != null)
-                                        AppIconButton(
-                                          icon: Icons.refresh_rounded,
-                                          size: 28,
-                                          iconSize: 16,
-                                          variant: AppIconButtonVariant.ghost,
-                                          tooltip: l10n.aboutLogsRefreshStorage,
-                                          onPressed: _loadingSnapshot
-                                              ? null
-                                              : () {
-                                                  AppHaptics.light();
-                                                  unawaited(_loadSnapshot());
-                                                },
-                                        ),
+                                      Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          if (_snapshot case final snap?) ...[
+                                            Flexible(
+                                              child: AppBadge(
+                                                label:
+                                                    '${l10n.diagnosticsSecretStoreHealth}: ${snap.isSecretStoreHealthy ? l10n.diagnosticsSecretStoreHealthy : l10n.diagnosticsSecretStoreWarning}',
+                                                variant:
+                                                    snap.isSecretStoreHealthy
+                                                    ? AppBadgeVariant.success
+                                                    : AppBadgeVariant.warning,
+                                                shape: AppBadgeShape.pill,
+                                                animate: false,
+                                              ),
+                                            ),
+                                            const SizedBox(
+                                              width: AppSpacing.xs,
+                                            ),
+                                          ],
+                                          if (widget.controller != null)
+                                            AppIconButton(
+                                              icon: Icons.refresh_rounded,
+                                              size: 28,
+                                              iconSize: 16,
+                                              variant:
+                                                  AppIconButtonVariant.ghost,
+                                              tooltip:
+                                                  l10n.aboutLogsRefreshStorage,
+                                              onPressed: _loadingSnapshot
+                                                  ? null
+                                                  : () {
+                                                      AppHaptics.light();
+                                                      unawaited(
+                                                        _loadSnapshot(),
+                                                      );
+                                                    },
+                                            ),
+                                        ],
+                                      ),
                                     ],
                                   ),
                                   if (_loadingSnapshot &&
@@ -435,43 +477,79 @@ class _DiagnosticLogViewerPageState extends State<DiagnosticLogViewerPage> {
                                           radius: AppRadius.sm,
                                         ),
                                       ),
+                                  ] else if (_snapshotLoadFailed &&
+                                      _snapshot == null) ...[
+                                    const SizedBox(height: AppSpacing.sm),
+                                    Text(
+                                      l10n.diagnosticsStorageLoadFailed,
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        color: colors.error,
+                                      ),
+                                    ),
                                   ] else if (_snapshot case final snap?) ...[
+                                    if (_snapshotLoadFailed) ...[
+                                      const SizedBox(height: AppSpacing.xs),
+                                      Text(
+                                        l10n.diagnosticsStorageLoadFailed,
+                                        style: TextStyle(
+                                          fontSize: 11.5,
+                                          color: colors.error,
+                                        ),
+                                      ),
+                                    ],
                                     const SizedBox(height: AppSpacing.sm),
                                     for (final dir in snap.directories)
                                       Padding(
                                         padding: const EdgeInsets.only(
                                           bottom: AppSpacing.xs,
                                         ),
-                                        child: Row(
-                                          children: [
-                                            SizedBox(
-                                              width: 96,
-                                              child: Text(
-                                                _storageDirLabel(
-                                                  context,
-                                                  dir.key,
-                                                ),
-                                                maxLines: 1,
-                                                overflow: TextOverflow.ellipsis,
-                                                style: TextStyle(
-                                                  fontSize: 11.5,
-                                                  fontWeight: FontWeight.w600,
-                                                  color: colors.textSecondary,
-                                                ),
+                                        child: LayoutBuilder(
+                                          builder: (context, constraints) {
+                                            final compactRow =
+                                                constraints.maxWidth < 360;
+                                            final labelText = Text(
+                                              _storageDirLabel(
+                                                context,
+                                                dir.key,
                                               ),
-                                            ),
-                                            Expanded(
-                                              child: Text(
-                                                dir.available ? dir.path : '--',
-                                                maxLines: 1,
-                                                overflow: TextOverflow.ellipsis,
-                                                style: AppTheme.monoStyle(
-                                                  fontSize: 11,
-                                                  color: colors.textPrimary,
-                                                ),
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: TextStyle(
+                                                fontSize: 11.5,
+                                                fontWeight: FontWeight.w600,
+                                                color: colors.textSecondary,
                                               ),
-                                            ),
-                                          ],
+                                            );
+                                            final pathText = Text(
+                                              dir.available ? dir.path : '--',
+                                              maxLines: compactRow ? 2 : 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: AppTheme.monoStyle(
+                                                fontSize: 11,
+                                                color: colors.textPrimary,
+                                              ),
+                                            );
+                                            if (compactRow) {
+                                              return Column(
+                                                crossAxisAlignment:
+                                                    CrossAxisAlignment.start,
+                                                children: [labelText, pathText],
+                                              );
+                                            }
+                                            return Row(
+                                              children: [
+                                                SizedBox(
+                                                  width: 132,
+                                                  child: labelText,
+                                                ),
+                                                const SizedBox(
+                                                  width: AppSpacing.xs,
+                                                ),
+                                                Expanded(child: pathText),
+                                              ],
+                                            );
+                                          },
                                         ),
                                       ),
                                     if (snap.secretStoreWarning
@@ -525,8 +603,10 @@ class _DiagnosticLogViewerPageState extends State<DiagnosticLogViewerPage> {
                                 onValueChanged: (next) =>
                                     setState(() => _filter = next),
                               ),
-                              SizedBox(
-                                width: 280,
+                              ConstrainedBox(
+                                constraints: const BoxConstraints(
+                                  maxWidth: 280,
+                                ),
                                 child: AppSearchField(
                                   controller: _searchController,
                                   focusNode: _searchFocusNode,
@@ -588,7 +668,11 @@ class _DiagnosticLogViewerPageState extends State<DiagnosticLogViewerPage> {
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Row(
+                                  Wrap(
+                                    spacing: AppSpacing.xsSm,
+                                    runSpacing: AppSpacing.xs,
+                                    crossAxisAlignment:
+                                        WrapCrossAlignment.center,
                                     children: [
                                       AppBadge(
                                         label: isError ? 'ERROR' : 'INFO',
@@ -599,30 +683,23 @@ class _DiagnosticLogViewerPageState extends State<DiagnosticLogViewerPage> {
                                         fontSize: 10,
                                         animate: false,
                                       ),
-                                      const SizedBox(width: AppSpacing.sm),
-                                      Expanded(
-                                        child: Text(
-                                          '[${entry.scope}] ${entry.operation}',
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: TextStyle(
-                                            fontSize: 12,
-                                            fontWeight: FontWeight.w600,
-                                            color: colors.textPrimary,
-                                          ),
+                                      Text(
+                                        '[${entry.scope}] ${entry.operation}',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w600,
+                                          color: colors.textPrimary,
                                         ),
                                       ),
                                       Text(
-                                        entry.timestamp
-                                            .toIso8601String()
-                                            .split('.')
-                                            .first,
+                                        '${entry.timestamp.toUtc().toIso8601String().split('.').first}Z',
                                         style: AppTheme.monoStyle(
                                           fontSize: 10.5,
                                           color: colors.textMuted,
                                         ),
                                       ),
-                                      const SizedBox(width: AppSpacing.xs),
                                       AppIconButton(
                                         icon: Icons.content_copy_rounded,
                                         size: 24,

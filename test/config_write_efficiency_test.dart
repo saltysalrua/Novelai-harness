@@ -357,6 +357,21 @@ void main() {
       expect(thrice, once);
       expect(thrice, isNot(contains('[REDACTED]]')));
 
+      // JSON 转义双反斜杠 Windows 路径脱敏并保持合法 JSON 引号与幂等性
+      const jsonPathSample =
+          r'{"path":"C:\\Users\\Alice\\cfg.json","alt":"C:\\Users\\O'
+          "'"
+          r'Connor\\workspace","leaf":"C:\\Users\\Bob"}';
+      final sanitizedJsonPath = DiagnosticLogger.sanitize(jsonPathSample);
+      expect(sanitizedJsonPath, isNot(contains('Alice')));
+      expect(sanitizedJsonPath, isNot(contains("O'Connor")));
+      expect(sanitizedJsonPath, isNot(contains('Bob')));
+      expect(sanitizedJsonPath, contains(r'"path":"~\\cfg.json"'));
+      expect(sanitizedJsonPath, contains(r'"alt":"~\\workspace"'));
+      expect(sanitizedJsonPath, contains('"leaf":"~"'));
+      expect(() => jsonDecode(sanitizedJsonPath), returnsNormally);
+      expect(DiagnosticLogger.sanitize(sanitizedJsonPath), sanitizedJsonPath);
+
       // 覆盖日志入队 -> 文本复制 (formatPlainText) -> JSON 导出 (formatJson) 全链路
       DiagnosticLogger.clearEntries();
       addTearDown(DiagnosticLogger.clearEntries);

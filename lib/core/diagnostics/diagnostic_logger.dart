@@ -83,7 +83,7 @@ abstract final class DiagnosticLogger {
   // 必须在日志入队前处理，包括异常中的嵌入路径和 file: URI。
   // 用户目录可能含空格或单引号（如 O'Connor），按下一层目录分隔符或外围界定符取完整用户名。
   static final RegExp _homeDirectoryPattern = RegExp(
-    r'''(?:[A-Za-z]:)?[/\\](?:Users|home)[/\\](?:[^/\\\r\n"'\)\]\},;]|'(?![,\s;)\]}\r\n]|$))+''',
+    r'''(?:[A-Za-z]:)?(?:/|\\{1,2})(?:Users|home)(?:/|\\{1,2})(?:[^/\\\r\n"'\)\]\},;]|'(?![,\s;)\]}\r\n]|$))+''',
     caseSensitive: false,
   );
 

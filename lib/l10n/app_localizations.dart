@@ -12259,6 +12259,144 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'没有匹配的演示条目'**
   String get devBoardMirrorEmptyMatches;
+
+  /// No description provided for @aboutLogsStorageDirCodingWorkspace.
+  ///
+  /// In zh, this message translates to:
+  /// **'编程工作区'**
+  String get aboutLogsStorageDirCodingWorkspace;
+
+  /// No description provided for @aboutLogsStorageDirAndroidProotRootfs.
+  ///
+  /// In zh, this message translates to:
+  /// **'Android PRoot 根目录'**
+  String get aboutLogsStorageDirAndroidProotRootfs;
+
+  /// No description provided for @diagnosticsStorageLoadFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'存储快照加载失败'**
+  String get diagnosticsStorageLoadFailed;
+
+  /// No description provided for @devBoardMirrorFilesCount.
+  ///
+  /// In zh, this message translates to:
+  /// **'{count} 个文件'**
+  String devBoardMirrorFilesCount(int count);
+
+  /// No description provided for @devBoardGroupBusinessWorkspaceProot.
+  ///
+  /// In zh, this message translates to:
+  /// **'业务镜像 · 工作区与 PRoot'**
+  String get devBoardGroupBusinessWorkspaceProot;
+
+  /// No description provided for @devBoardGroupBusinessStudioChatMedia.
+  ///
+  /// In zh, this message translates to:
+  /// **'业务镜像 · 对话、媒体与画风'**
+  String get devBoardGroupBusinessStudioChatMedia;
+
+  /// No description provided for @devBoardGroupViewportHud.
+  ///
+  /// In zh, this message translates to:
+  /// **'视口与渲染 HUD'**
+  String get devBoardGroupViewportHud;
+
+  /// No description provided for @hudCycleCorner.
+  ///
+  /// In zh, this message translates to:
+  /// **'切换角落'**
+  String get hudCycleCorner;
+
+  /// No description provided for @hudCollapse.
+  ///
+  /// In zh, this message translates to:
+  /// **'折叠 HUD'**
+  String get hudCollapse;
+
+  /// No description provided for @hudExpand.
+  ///
+  /// In zh, this message translates to:
+  /// **'展开 HUD'**
+  String get hudExpand;
+
+  /// No description provided for @aboutRuntimeThemeModeOverride.
+  ///
+  /// In zh, this message translates to:
+  /// **'主题模式覆写'**
+  String get aboutRuntimeThemeModeOverride;
+
+  /// No description provided for @aboutRuntimeLocaleOverride.
+  ///
+  /// In zh, this message translates to:
+  /// **'语言覆写'**
+  String get aboutRuntimeLocaleOverride;
+
+  /// No description provided for @aboutRuntimeTextScaleOverride.
+  ///
+  /// In zh, this message translates to:
+  /// **'字体缩放覆写'**
+  String get aboutRuntimeTextScaleOverride;
+
+  /// No description provided for @tokenInspectorTabAll.
+  ///
+  /// In zh, this message translates to:
+  /// **'全部'**
+  String get tokenInspectorTabAll;
+
+  /// No description provided for @tokenInspectorTabColors.
+  ///
+  /// In zh, this message translates to:
+  /// **'色彩'**
+  String get tokenInspectorTabColors;
+
+  /// No description provided for @tokenInspectorTabShadowsGlass.
+  ///
+  /// In zh, this message translates to:
+  /// **'阴影与毛玻璃'**
+  String get tokenInspectorTabShadowsGlass;
+
+  /// No description provided for @tokenInspectorTabTypographyScales.
+  ///
+  /// In zh, this message translates to:
+  /// **'排版与标尺'**
+  String get tokenInspectorTabTypographyScales;
+
+  /// No description provided for @tokenInspectorTabMotion.
+  ///
+  /// In zh, this message translates to:
+  /// **'动效'**
+  String get tokenInspectorTabMotion;
+
+  /// No description provided for @tokenInspectorSectionGlass.
+  ///
+  /// In zh, this message translates to:
+  /// **'AppGlass 毛玻璃、描边与阴影'**
+  String get tokenInspectorSectionGlass;
+
+  /// No description provided for @tokenInspectorSectionMotionDurations.
+  ///
+  /// In zh, this message translates to:
+  /// **'AppMotionDurations ({count})'**
+  String tokenInspectorSectionMotionDurations(int count);
+
+  /// No description provided for @tokenInspectorSectionMotionCurves.
+  ///
+  /// In zh, this message translates to:
+  /// **'AppMotionCurves ({count})'**
+  String tokenInspectorSectionMotionCurves(int count);
+
+  /// No description provided for @tokenInspectorSectionMotionGeometry.
+  ///
+  /// In zh, this message translates to:
+  /// **'AppMotion 位移、缩放、倾角与模糊'**
+  String get tokenInspectorSectionMotionGeometry;
+
+  /// No description provided for @tokenInspectorCurveOvershootTag.
+  ///
+  /// In zh, this message translates to:
+  /// **'过冲 · 仅限几何'**
+  String get tokenInspectorCurveOvershootTag;
 }
 
 class _AppLocalizationsDelegate

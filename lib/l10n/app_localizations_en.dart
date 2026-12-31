@@ -7088,4 +7088,82 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get devBoardMirrorEmptyMatches => 'No matching demo entries';
+
+  @override
+  String get aboutLogsStorageDirCodingWorkspace => 'Coding Workspace';
+
+  @override
+  String get aboutLogsStorageDirAndroidProotRootfs => 'Android PRoot Rootfs';
+
+  @override
+  String get diagnosticsStorageLoadFailed => 'Failed to load storage snapshot';
+
+  @override
+  String devBoardMirrorFilesCount(int count) {
+    return '$count files';
+  }
+
+  @override
+  String get devBoardGroupBusinessWorkspaceProot =>
+      'Business · Workspace & PRoot';
+
+  @override
+  String get devBoardGroupBusinessStudioChatMedia =>
+      'Business · Chat, Media & Style';
+
+  @override
+  String get devBoardGroupViewportHud => 'Viewport & Render HUD';
+
+  @override
+  String get hudCycleCorner => 'Move corner';
+
+  @override
+  String get hudCollapse => 'Collapse HUD';
+
+  @override
+  String get hudExpand => 'Expand HUD';
+
+  @override
+  String get aboutRuntimeThemeModeOverride => 'Theme Mode Override';
+
+  @override
+  String get aboutRuntimeLocaleOverride => 'Locale Override';
+
+  @override
+  String get aboutRuntimeTextScaleOverride => 'Text Scale Override';
+
+  @override
+  String get tokenInspectorTabAll => 'All';
+
+  @override
+  String get tokenInspectorTabColors => 'Colors';
+
+  @override
+  String get tokenInspectorTabShadowsGlass => 'Shadows & Glass';
+
+  @override
+  String get tokenInspectorTabTypographyScales => 'Type & Scales';
+
+  @override
+  String get tokenInspectorTabMotion => 'Motion';
+
+  @override
+  String get tokenInspectorSectionGlass => 'AppGlass Blur, Border & Shadows';
+
+  @override
+  String tokenInspectorSectionMotionDurations(int count) {
+    return 'AppMotionDurations ($count)';
+  }
+
+  @override
+  String tokenInspectorSectionMotionCurves(int count) {
+    return 'AppMotionCurves ($count)';
+  }
+
+  @override
+  String get tokenInspectorSectionMotionGeometry =>
+      'AppMotion Distances, Scales, Tilts & Blurs';
+
+  @override
+  String get tokenInspectorCurveOvershootTag => 'Overshoot · Geometry Only';
 }
