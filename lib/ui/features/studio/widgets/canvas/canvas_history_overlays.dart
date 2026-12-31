@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
+import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/canvas_overlays.dart';
 
 /// 可选顶部悬浮控制栏 (如移动端 Stage A 顶部毛玻璃胶囊，位于历史浮岛层之下)
@@ -165,17 +166,24 @@ class CanvasHistoryTrayOverlay extends StatelessWidget {
         );
         final startScale = isClosing ? 0.95 : 0.92;
         final scale = startScale + (1.0 - startScale) * geoT;
+        final scaledChild = Transform.scale(
+          scale: scale,
+          alignment: Alignment.topRight,
+          child: innerChild!,
+        );
 
+        // 开启玻璃效果时禁止在 BackdropFilter 外层套 FadeTransition/Opacity：
+        // 动画期 OpacityLayer 会建立离屏 saveLayer 隔断画布背景采样，
+        // 到达 1.0 撤销 saveLayer 时背景色会突然切回画布而闪烁；
+        // 玻璃模式改为由 CanvasHistorySidebar 内部连续渐显玻璃强度与前景内容。
         return IgnorePointer(
           ignoring: !targetShowSidebar,
-          child: FadeTransition(
-            opacity: historyOpacityCurve,
-            child: Transform.scale(
-              scale: scale,
-              alignment: Alignment.topRight,
-              child: innerChild!,
-            ),
-          ),
+          child: context.isGlassEffectEnabled
+              ? scaledChild
+              : FadeTransition(
+                  opacity: historyOpacityCurve,
+                  child: scaledChild,
+                ),
         );
       },
       child: RepaintBoundary(child: sidebarChild),

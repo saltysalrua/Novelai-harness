@@ -171,6 +171,11 @@ class AppFloatingDock extends StatelessWidget {
   /// 可选 BackdropFilter 分组键；未指定时在启用实时模糊时自动通过 [BackdropFilter.grouped] 共享最近的 [BackdropGroup]
   final BackdropKey? backdropKey;
 
+  /// 玻璃/浮层表面连续显现强度（`0.0` 完全通透消融 → `1.0` 全强度材质），
+  /// 用于在展开/收起过渡时直接驱动模糊半径、底色、光学高光与阴影渐显，
+  /// 避免在 [BackdropFilter] 外层包裹 `Opacity`/`FadeTransition` 触发 `saveLayer` 隔断背景采样。
+  final double glassStrength;
+
   const AppFloatingDock({
     super.key,
     required this.child,
@@ -184,6 +189,7 @@ class AppFloatingDock extends StatelessWidget {
     this.enableBlur,
     this.blurSigma,
     this.backdropKey,
+    this.glassStrength = 1.0,
   });
 
   @override
@@ -263,7 +269,8 @@ class AppFloatingDock extends StatelessWidget {
                   )
                 : colors.cardBackground,
         };
-    final effectiveShadows =
+    final clampedStrength = glassStrength.clamp(0.0, 1.0);
+    final rawShadows =
         shadows ??
         switch (surface) {
           AppFloatingDockSurface.tonalPill => context.shadowSurface,
@@ -278,11 +285,30 @@ class AppFloatingDock extends StatelessWidget {
                 : context.shadowPanel,
           AppFloatingDockSurface.card => context.shadowElevated,
         };
+    final List<BoxShadow> effectiveShadows = clampedStrength >= 0.999
+        ? rawShadows
+        : (clampedStrength <= 0.005 || rawShadows.isEmpty
+              ? const <BoxShadow>[]
+              : <BoxShadow>[
+                  for (final s in rawShadows)
+                    s.copyWith(
+                      color: s.color.withValues(
+                        alpha: (s.color.a * clampedStrength).clamp(0.0, 1.0),
+                      ),
+                    ),
+                ]);
     // 无实时背景采样时若外部传入半透明底色与阴影叠加，预混合到画布底避免圆角边缘出现暗边。
-    final effectiveBg = !useGlass && effectiveShadows.isNotEmpty
+    final flattenedBg = !useGlass && effectiveShadows.isNotEmpty
         ? context.flattenOn(rawBg, colors.canvasBackground)
         : rawBg;
-    final Color? effectiveBorder = useTonalChrome
+    final effectiveBg = clampedStrength >= 0.999
+        ? flattenedBg
+        : (clampedStrength <= 0.005
+              ? Colors.transparent
+              : flattenedBg.withValues(
+                  alpha: (flattenedBg.a * clampedStrength).clamp(0.0, 1.0),
+                ));
+    final Color? rawBorder = useTonalChrome
         ? (borderColor ?? context.surfaceBorderColor)
         : (borderColor ??
               switch (surface) {
@@ -295,6 +321,15 @@ class AppFloatingDock extends StatelessWidget {
                 AppFloatingDockSurface.tonalPill ||
                 AppFloatingDockSurface.tonalDock => context.surfaceBorderColor,
               });
+    final Color? effectiveBorder = rawBorder == null
+        ? null
+        : (clampedStrength >= 0.999
+              ? rawBorder
+              : (clampedStrength <= 0.005
+                    ? null
+                    : rawBorder.withValues(
+                        alpha: (rawBorder.a * clampedStrength).clamp(0.0, 1.0),
+                      )));
     final borderRadius = BorderRadius.circular(radius);
 
     Widget content = Container(
@@ -317,25 +352,34 @@ class AppFloatingDock extends StatelessWidget {
     );
 
     if (useGlass) {
+      final animatedSigma = (effectiveSigma * clampedStrength).clamp(0.0, 48.0);
       final filter = ui.ImageFilter.blur(
-        sigmaX: effectiveSigma,
-        sigmaY: effectiveSigma,
+        sigmaX: animatedSigma,
+        sigmaY: animatedSigma,
         tileMode: ui.TileMode.clamp,
       );
       final rimmedContent = CustomPaint(
-        foregroundPainter: _GlassRimPainter(
-          radius: radius,
-          brightness: brightness,
-        ),
+        foregroundPainter: clampedStrength > 0.01
+            ? _GlassRimPainter(
+                radius: radius,
+                brightness: brightness,
+                strength: clampedStrength,
+              )
+            : null,
         child: content,
       );
       final Widget blurred = backdropKey != null
           ? BackdropFilter(
               filter: filter,
               backdropGroupKey: backdropKey,
+              enabled: animatedSigma > 0.05,
               child: rimmedContent,
             )
-          : BackdropFilter.grouped(filter: filter, child: rimmedContent);
+          : BackdropFilter.grouped(
+              filter: filter,
+              enabled: animatedSigma > 0.05,
+              child: rimmedContent,
+            );
       // 玻璃表面必须使用挖空内部的外阴影绘制器：
       // Flutter 默认 BoxShadow 会填满整个圆角矩形内部，导致 BackdropFilter 把自己的黑阴影
       // 采进玻璃里变脏灰发黑；挖空后阴影只落在胶囊外部，玻璃内部保持纯净通透。
@@ -417,14 +461,20 @@ class _HollowGlassShadowPainter extends CustomPainter {
 class _GlassRimPainter extends CustomPainter {
   final double radius;
   final Brightness brightness;
+  final double strength;
 
-  const _GlassRimPainter({required this.radius, required this.brightness});
+  const _GlassRimPainter({
+    required this.radius,
+    required this.brightness,
+    this.strength = 1.0,
+  });
 
   @override
   void paint(Canvas canvas, Size size) {
-    if (size.isEmpty) return;
+    if (size.isEmpty || strength <= 0.01) return;
     final isDark = brightness == Brightness.dark;
-    final rimStrength = isDark ? 0.36 : 0.58;
+    final rimStrength = (isDark ? 0.36 : 0.58) * strength.clamp(0.0, 1.0);
+    if (rimStrength <= 0.01) return;
     const rimFloor = 0.16;
     const specularColor = AppChromeColors.white;
     const shadowColor = AppChromeColors.black;
@@ -544,5 +594,7 @@ class _GlassRimPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _GlassRimPainter oldDelegate) =>
-      oldDelegate.radius != radius || oldDelegate.brightness != brightness;
+      oldDelegate.radius != radius ||
+      oldDelegate.brightness != brightness ||
+      oldDelegate.strength != strength;
 }

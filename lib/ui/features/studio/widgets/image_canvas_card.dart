@@ -492,6 +492,7 @@ class _ImageCanvasCardState extends State<ImageCanvasCard>
               selectedImage: selectedImage,
               stream: _stream,
               maxHeight: trayMaxHeight,
+              revealOpacity: _historyOpacityCurve,
               onClose: () => _setHistoryOpen(false),
             ),
           );
