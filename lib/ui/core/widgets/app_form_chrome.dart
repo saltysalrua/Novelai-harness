@@ -204,7 +204,6 @@ class AppSelectableItemCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    final isDark = context.isDarkMode;
     final isOnElevated = AppSurfaceToneScope.isOnElevatedSurface(context);
     final surfaceBase = isOnElevated
         ? colors.cardBackground
@@ -228,10 +227,11 @@ class AppSelectableItemCard extends StatelessWidget {
       surface: surfaceBase,
     );
     final selectedBorder = colors.primary.withValues(
-      alpha: isMuted
-          ? (isDark ? 0.34 : 0.28)
-          : (isDark ? AppOpacity.mutedFill : AppOpacity.mutedSoft),
+      alpha: isMuted ? AppOpacity.borderSubtle : AppOpacity.borderActive,
     );
+    final selectedBorderWidth = (outlined || context.isFlatShadowMode)
+        ? 1.0
+        : 0.0;
     final checkboxBorderColor = isSelected
         ? (isMuted
               ? colors.primary.withValues(alpha: AppOpacity.mutedSoft)
@@ -259,7 +259,7 @@ class AppSelectableItemCard extends StatelessWidget {
       radius: AppRadius.lg,
       backgroundColor: baseBg,
       borderWidth: outlined ? 1.0 : 0.0,
-      selectedBorderWidth: isMuted ? 1.0 : 1.5,
+      selectedBorderWidth: selectedBorderWidth,
       selectedBackgroundColor: selectedBg,
       selectedBorderColor: selectedBorder,
       child: Column(

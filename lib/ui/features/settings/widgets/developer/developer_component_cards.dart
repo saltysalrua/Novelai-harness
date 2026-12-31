@@ -1048,13 +1048,20 @@ class _DeveloperContainersShowcaseState
                       style: TextStyle(
                         fontSize: 12.5,
                         fontWeight: FontWeight.w700,
-                        color: colors.textPrimary,
+                        color: _selectedCard
+                            ? colors.primary
+                            : colors.textPrimary,
                       ),
                     ),
                     const SizedBox(height: AppSpacing.xxs),
                     Text(
                       _selectedCard ? 'Selected' : 'Default',
-                      style: TextStyle(fontSize: 11, color: colors.textMuted),
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: _selectedCard
+                            ? colors.primary
+                            : colors.textMuted,
+                      ),
                     ),
                   ],
                 ),
@@ -1169,13 +1176,10 @@ class _DeveloperContainersShowcaseState
         ),
         const SizedBox(height: AppSpacing.md),
         const DeveloperSectionLabel(title: 'AppEmptyState'),
-        Container(
-          decoration: BoxDecoration(
-            color: colors.elevatedBackground,
-            borderRadius: BorderRadius.circular(AppRadius.lg),
-          ),
-          padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
-          child: const AppEmptyState(
+        const AppSoftContainer(
+          elevation: AppSurfaceElevation.surface,
+          padding: EdgeInsets.symmetric(vertical: AppSpacing.sm),
+          child: AppEmptyState(
             icon: Icons.inbox_outlined,
             title: '暂无记录',
             isCompact: true,

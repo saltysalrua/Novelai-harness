@@ -47,10 +47,10 @@ class AppCollapsibleSection extends StatefulWidget {
   /// 是否以卡片容器形态呈现 (带背景与可选细边框)，默认为 true
   final bool isCard;
 
-  /// 卡片形态是否显示外边框，默认 true；设为 false 可实现同色系无框浅底折叠区
+  /// 卡片形态是否显示外边框，默认 false (无框色阶 + L2 阴影，关闭阴影时自动回落 1px 描边)
   final bool outlined;
 
-  /// 卡片形态自定义背景色；未指定时默认使用 [AppColorsExtension.cardBackground]
+  /// 卡片形态自定义背景色；未指定时无框态自适应承载面，描边态使用 [AppColorsExtension.cardBackground]
   final Color? backgroundColor;
 
   /// 头部内边距，默认 [horizontal: 12, vertical: 8]
@@ -62,7 +62,7 @@ class AppCollapsibleSection extends StatefulWidget {
   /// 外边距，默认为空
   final EdgeInsetsGeometry? margin;
 
-  /// 圆角大小，默认 [AppRadius.md] (8px)
+  /// 圆角大小，默认 [AppRadius.lg] (12px，与卡片/分组容器对齐)
   final double radius;
 
   const AppCollapsibleSection({
@@ -76,7 +76,7 @@ class AppCollapsibleSection extends StatefulWidget {
     this.initiallyExpanded = false,
     this.onExpansionChanged,
     this.isCard = true,
-    this.outlined = true,
+    this.outlined = false,
     this.backgroundColor,
     this.headerPadding = const EdgeInsets.symmetric(
       horizontal: AppSpacing.md,
@@ -89,7 +89,7 @@ class AppCollapsibleSection extends StatefulWidget {
       AppSpacing.smMd,
     ),
     this.margin,
-    this.radius = AppRadius.md,
+    this.radius = AppRadius.lg,
   }) : assert(
          title != null || headerWidget != null,
          '必须提供 title 或 headerWidget 其一',
@@ -312,7 +312,11 @@ class _AppCollapsibleSectionState extends State<AppCollapsibleSection>
 
     if (widget.isCard) {
       final cardRadius = BorderRadius.circular(widget.radius);
-      final resolvedBg = widget.backgroundColor ?? colors.cardBackground;
+      final resolvedBg =
+          widget.backgroundColor ??
+          (widget.outlined
+              ? colors.cardBackground
+              : AppSurfaceToneScope.controlFillOf(context));
       final surfaceTone = resolvedBg == colors.cardBackground
           ? AppSurfaceTone.card
           : AppSurfaceTone.elevated;

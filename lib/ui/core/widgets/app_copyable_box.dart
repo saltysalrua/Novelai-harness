@@ -5,6 +5,7 @@ import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_copy_feedback_mixin.dart';
+import 'package:novelai_harness/ui/core/widgets/app_surface_tone_scope.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
@@ -116,9 +117,13 @@ class _AppCopyableBoxState extends State<AppCopyableBox>
     final hasHeader = widget.title != null || widget.showCopyButton;
 
     final effectiveBg =
-        widget.backgroundColor ??
-        colors.mutedBackground.withValues(alpha: AppOpacity.mutedHover);
-    final effectiveBorder = widget.borderColor ?? colors.borderDefault;
+        widget.backgroundColor ?? AppSurfaceToneScope.controlFillOf(context);
+    final Color? effectiveBorder = widget.borderColor != null
+        ? (widget.borderColor!.a > 0 ? widget.borderColor : null)
+        : context.flatFallbackBorderColor;
+    final effectiveShadows =
+        widget.boxShadow ??
+        (widget.borderColor == null ? context.shadowControl : null);
     final badgeColor = widget.prefixBadgeColor ?? colors.error;
 
     Widget textWidget;
@@ -158,15 +163,21 @@ class _AppCopyableBoxState extends State<AppCopyableBox>
       );
     }
 
+    final boxRadius = BorderRadius.circular(widget.radius);
     Widget contentBox = Container(
       width: double.infinity,
       padding: widget.padding,
       decoration: BoxDecoration(
         color: effectiveBg,
-        borderRadius: BorderRadius.circular(widget.radius),
-        border: Border.all(color: effectiveBorder),
-        boxShadow: widget.boxShadow,
+        borderRadius: boxRadius,
+        boxShadow: effectiveShadows,
       ),
+      foregroundDecoration: effectiveBorder != null
+          ? BoxDecoration(
+              borderRadius: boxRadius,
+              border: Border.all(color: effectiveBorder),
+            )
+          : null,
       child: textWidget,
     );
 

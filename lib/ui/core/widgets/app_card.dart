@@ -55,11 +55,12 @@ class AppCard extends StatefulWidget {
   /// 选中时的边框颜色；未指定时默认使用 [AppColorsExtension.primary]
   final Color? selectedBorderColor;
 
-  /// 默认未选状态的边框粗细，默认 1.0
+  /// 默认未选状态的边框粗细，默认 0.0 (无框色阶 + 阴影，关闭阴影时自动回落 1px 描边)
   final double borderWidth;
 
-  /// 选中状态的边框粗细，默认 1.5
-  final double selectedBorderWidth;
+  /// 选中状态的边框粗细；为 null 时无框卡片开启阴影零硬框 (靠淡彩色块表达选中)、
+  /// 关闭阴影回落 1.0px 柔和主题边，显式描边卡片默认 1.5px
+  final double? selectedBorderWidth;
 
   /// 是否启用微投影质感 (如悬浮浮起态)，默认 false
   final bool elevated;
@@ -80,8 +81,8 @@ class AppCard extends StatefulWidget {
     this.selectedBackgroundColor,
     this.borderColor,
     this.selectedBorderColor,
-    this.borderWidth = 1.0,
-    this.selectedBorderWidth = 1.5,
+    this.borderWidth = 0.0,
+    this.selectedBorderWidth,
     this.elevated = false,
     this.clipBehavior = Clip.antiAlias,
   });
@@ -184,15 +185,24 @@ class _AppCardState extends State<AppCard> with WidgetsBindingObserver {
     final isInteractive = _isInteractive;
 
     final isDark = context.isDarkMode;
-    final rawBgColor = widget.isSelected
-        ? (widget.selectedBackgroundColor ?? colors.cardBackground)
-        : (widget.backgroundColor ?? colors.cardBackground);
-    // 半透明背景色先与 cardBackground 合成为实色，避免 BoxShadow 透过卡片本体显露成灰黑残影
-    final baseBgColor = context.flattenOnCard(rawBgColor);
-
     final isBorderlessBase = widget.borderWidth <= 0;
-    final resolvedBorderWidth = widget.isSelected
-        ? widget.selectedBorderWidth
+    final surfaceBase = AppSurfaceToneScope.surfaceColorOf(context);
+    final defaultBg = isBorderlessBase
+        ? AppSurfaceToneScope.controlFillOf(context)
+        : colors.cardBackground;
+    final defaultSelectedBg = isBorderlessBase
+        ? context.flattenOn(colors.primaryTint, surfaceBase)
+        : colors.cardBackground;
+    final rawBgColor = widget.isSelected
+        ? (widget.selectedBackgroundColor ?? defaultSelectedBg)
+        : (widget.backgroundColor ?? defaultBg);
+    // 半透明背景色先与承载面合成为实色，避免 BoxShadow 透过卡片本体显露成灰黑残影
+    final baseBgColor = context.flattenOn(rawBgColor, surfaceBase);
+
+    final fallbackBorder = context.flatFallbackBorderColor;
+    final double resolvedBorderWidth = widget.isSelected
+        ? (widget.selectedBorderWidth ??
+              (isBorderlessBase ? (fallbackBorder != null ? 1.0 : 0.0) : 1.5))
         : widget.borderWidth;
 
     final isBorderlessHovered = isBorderlessBase && _isHovered && isInteractive;
@@ -200,24 +210,33 @@ class _AppCardState extends State<AppCard> with WidgetsBindingObserver {
         ? context.neutralHoverOver(baseBgColor)
         : baseBgColor;
 
-    final fallbackBorder = context.flatFallbackBorderColor;
     final flatBorderColor = resolvedBorderWidth <= 0 && fallbackBorder != null
         ? (_isHovered && isInteractive ? colors.borderHover : fallbackBorder)
         : null;
 
     final resolvedBorderColor = widget.isSelected
-        ? (widget.selectedBorderColor ?? colors.primary)
+        ? (widget.selectedBorderColor ??
+              (isBorderlessBase
+                  ? colors.primary.withValues(alpha: AppOpacity.borderActive)
+                  : colors.primary))
         : (_isHovered && isInteractive
               ? colors.borderHover
               : (widget.borderColor ?? colors.borderDefault));
 
     List<BoxShadow>? shadows;
     if (isBorderlessBase) {
-      shadows = widget.elevated
-          ? context.shadowElevated
-          : (isBorderlessHovered
-                ? context.shadowSurfaceHover
-                : context.shadowSurface);
+      if (widget.isSelected &&
+          resolvedBorderWidth <= 0 &&
+          !widget.elevated &&
+          widget.selectedBackgroundColor == null) {
+        shadows = const <BoxShadow>[];
+      } else {
+        shadows = widget.elevated
+            ? context.shadowElevated
+            : (isBorderlessHovered
+                  ? context.shadowSurfaceHover
+                  : context.shadowSurface);
+      }
     } else if (widget.elevated) {
       shadows = context.shadowSubtle;
     } else if (!isDark && _isHovered && isInteractive) {
