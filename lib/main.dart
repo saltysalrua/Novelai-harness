@@ -137,7 +137,7 @@ Future<void> main() async {
       skipTaskbar: false,
       titleBarStyle: TitleBarStyle.hidden,
       windowButtonVisibility: defaultTargetPlatform == TargetPlatform.macOS,
-      title: 'NovelAI Harness',
+      title: 'SaltToast',
     );
 
     await windowManager.waitUntilReadyToShow(windowOptions, () async {
@@ -479,7 +479,7 @@ class NovelAiHarnessApp extends StatelessWidget {
                         final textScaleOverride =
                             debugController.textScaleOverride.value;
                         return MaterialApp(
-                          title: 'NovelAI Harness',
+                          title: 'SaltToast',
                           locale: effectiveLocale,
                           scrollBehavior: const _AppScrollBehavior(),
                           theme: lightTheme,

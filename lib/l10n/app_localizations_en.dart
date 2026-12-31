@@ -710,7 +710,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get presetNewSystemPrompt =>
-      'You are an illustration assistant powered by NovelAI Harness.';
+      'You are an illustration assistant powered by SaltToast.';
 
   @override
   String presetDuplicateName(String name) {

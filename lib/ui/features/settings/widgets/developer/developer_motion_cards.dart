@@ -722,7 +722,7 @@ class _DeveloperOverlaysTokensShowcaseState
       context: context,
       builder: (_) => const AppPromptDialog(
         title: '单行输入弹窗',
-        initialValue: 'NovelAI Harness',
+        initialValue: 'SaltToast',
         hintText: '留空提交可触发错误晃动',
         icon: Icons.edit_outlined,
       ),

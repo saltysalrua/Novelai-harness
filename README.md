@@ -1,10 +1,18 @@
-# NovelAI Harness
+<p align="center">
+  <img src="assets/images/app_icon.png" alt="SaltToast" width="128" />
+</p>
 
-基于 Flutter 的 NovelAI 第三方跨平台客户端与 AI 对话工作台，支持 Windows、macOS、Linux 和 Android。
+<h1 align="center">SaltToast</h1>
 
-[![Platforms](https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux%20%7C%20Android-blue?style=flat-square)](#安装与运行)
-[![Dart](https://img.shields.io/badge/Dart-%3E%3D3.12-0175C2?style=flat-square&logo=dart)](https://dart.dev)
-[![License](https://img.shields.io/badge/License-MIT-green?style=flat-square)](LICENSE)
+<p align="center">
+  基于 Flutter 的跨平台 NovelAI 客户端与 AI 对话绘画工作台，支持 Windows、macOS、Linux 和 Android。
+</p>
+
+<p align="center">
+  <a href="#安装与运行"><img src="https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux%20%7C%20Android-blue?style=flat-square" alt="Platforms" /></a>
+  <a href="https://dart.dev"><img src="https://img.shields.io/badge/Dart-%3E%3D3.12-0175C2?style=flat-square&logo=dart" alt="Dart" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-green?style=flat-square" alt="License" /></a>
+</p>
 
 ## 界面预览
 

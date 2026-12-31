@@ -511,7 +511,7 @@ class _DeveloperBadgesShowcaseState extends State<DeveloperBadgesShowcase> {
                         const AppLogo(size: 24),
                         const SizedBox(width: AppSpacing.xsSm),
                         Text(
-                          'NovelAI Harness',
+                          'SaltToast',
                           style: TextStyle(
                             fontSize: 13,
                             fontWeight: FontWeight.w600,

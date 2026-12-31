@@ -367,7 +367,7 @@
     }
   },
   "presetNewDescription": "自定义 Agent 预设描述",
-  "presetNewSystemPrompt": "你是由 NovelAI Harness 驱动的绘画创作助手。",
+  "presetNewSystemPrompt": "你是由 SaltToast 驱动的绘画创作助手。",
   "presetDuplicateName": "{name} (副本)",
   "@presetDuplicateName": {
     "placeholders": {

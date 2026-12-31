@@ -31,7 +31,7 @@ import 'package:novelai_harness/ui/features/settings/widgets/settings_shared.dar
 /// 展示应用版本、运行环境、诊断复制、诊断日志与存储巡检以及开源许可；
 /// 连续点击版本行或顶部徽标 7 次可在当前会话内解锁开发者画板、设计令牌巡检器与运行时调试工具。
 class AboutSettingsTab extends StatefulWidget {
-  static const String appName = 'NovelAI Harness';
+  static const String appName = 'SaltToast';
   static const String appVersion = String.fromEnvironment(
     'APP_VERSION',
     defaultValue: '0.9.3',

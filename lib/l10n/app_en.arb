@@ -367,7 +367,7 @@
     }
   },
   "presetNewDescription": "Custom Agent preset description",
-  "presetNewSystemPrompt": "You are an illustration assistant powered by NovelAI Harness.",
+  "presetNewSystemPrompt": "You are an illustration assistant powered by SaltToast.",
   "presetDuplicateName": "{name} (Copy)",
   "@presetDuplicateName": {
     "placeholders": {

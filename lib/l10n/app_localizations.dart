@@ -1319,7 +1319,7 @@ abstract class AppLocalizations {
   /// No description provided for @presetNewSystemPrompt.
   ///
   /// In zh, this message translates to:
-  /// **'你是由 NovelAI Harness 驱动的绘画创作助手。'**
+  /// **'你是由 SaltToast 驱动的绘画创作助手。'**
   String get presetNewSystemPrompt;
 
   /// No description provided for @presetDuplicateName.

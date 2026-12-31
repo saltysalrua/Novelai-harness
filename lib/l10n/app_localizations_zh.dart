@@ -664,7 +664,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get presetNewDescription => '自定义 Agent 预设描述';
 
   @override
-  String get presetNewSystemPrompt => '你是由 NovelAI Harness 驱动的绘画创作助手。';
+  String get presetNewSystemPrompt => '你是由 SaltToast 驱动的绘画创作助手。';
 
   @override
   String presetDuplicateName(String name) {

@@ -77,7 +77,7 @@ class _CustomTitleBarState extends WindowControlsState<CustomTitleBar> {
                     AppLogo(size: usesNativeWindowControls ? 22 : 24),
                     const SizedBox(width: AppSpacing.xsSm),
                     Text(
-                      'NovelAI Harness',
+                      'SaltToast',
                       style: TextStyle(
                         fontFamily: AppTheme.fontFamily,
                         fontSize: 13,

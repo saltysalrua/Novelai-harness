@@ -134,7 +134,7 @@ class PresetsSettingsDraft {
       id: 'preset_${DateTime.now().millisecondsSinceEpoch}',
       name: defaultName ?? '新预设 ${presets.length + 1}',
       description: defaultDescription ?? '自定义 Agent 预设描述',
-      systemPrompt: defaultPrompt ?? '你是由 NovelAI Harness 驱动的绘画创作助手。',
+      systemPrompt: defaultPrompt ?? '你是由 SaltToast 驱动的绘画创作助手。',
       enabledSkillIds: const ['v5-architect'],
       enabledToolNames: allToolNames,
       allowedModifiableParams: PresetParamKeys.all,

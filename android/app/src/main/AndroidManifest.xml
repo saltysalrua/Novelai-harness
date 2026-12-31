@@ -16,7 +16,7 @@
          http://<局域网 IP>，无法用固定域名白名单的 network_security_config 覆盖，
          故全局放开明文流量 (仅本机局域网使用场景)。 -->
     <application
-        android:label="NovelAI Harness"
+        android:label="SaltToast"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher"
         android:allowBackup="false"

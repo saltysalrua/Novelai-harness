@@ -1,6 +1,6 @@
 {
-    "name": "novelai_harness",
-    "short_name": "novelai_harness",
+    "name": "SaltToast",
+    "short_name": "SaltToast",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",

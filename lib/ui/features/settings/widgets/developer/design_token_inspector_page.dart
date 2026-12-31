@@ -1174,7 +1174,7 @@ class _TypographySample extends StatelessWidget {
             style: AppTheme.monoStyle(fontSize: 10.5, color: colors.textMuted),
           ),
           const SizedBox(height: AppSpacing.xxs),
-          Text('NovelAI Harness — 0123456789 AaBbCc', style: style),
+          Text('SaltToast — 0123456789 AaBbCc', style: style),
         ],
       ),
     );
