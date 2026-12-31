@@ -347,6 +347,7 @@ class StudioToolAssembler {
         onExportedToCanvas: handleAgentGenerated,
         shellExecutor: host.workspaceShellExecutor,
         getConfig: () => host.config,
+        getChatMessages: () => host.harness.messages,
       ),
     );
     registry.register(

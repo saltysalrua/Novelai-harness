@@ -36,6 +36,7 @@ import 'package:novelai_harness/ui/features/studio/widgets/agent_chat_messages.d
 import 'package:novelai_harness/ui/features/studio/widgets/agent_rewind_view.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/agent_session_list_view.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/chat/chat_continuation_branch_banner.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/chat/chat_media_action_scope.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/inline_agent_question_card.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/studio_shared.dart';
 
@@ -797,7 +798,22 @@ class AgentChatCardState extends State<AgentChatCard> {
         return _AgentCardOverlayStack(
           overlayView: hasOverlay ? _currentView : null,
           compact: widget.compact,
-          baseChild: chatStage,
+          baseChild: ChatMediaActionScope(
+            onSaveMedia: (media) => widget.viewModel.saveChatMediaPayload(
+              mimeType: media.mimeType,
+              fileName: media.fileName,
+              mediaKind: media.mediaKind,
+              sourceFilePath: media.sourceFilePath,
+              loadBytes: media.loadBytes,
+            ),
+            onPlayVideo: (media) => widget.viewModel.openChatMediaVideoPath(
+              media.sourceFilePath,
+              title: media.fileName,
+            ),
+            onOpenExternal: (media) => widget.viewModel
+                .openChatMediaExternalPath(media.sourceFilePath),
+            child: chatStage,
+          ),
           overlayBuilder: (view) => switch (view) {
             _AgentCardView.sessions => AgentSessionListView(
               controller: widget.viewModel.chat,

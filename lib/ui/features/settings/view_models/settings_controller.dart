@@ -21,8 +21,10 @@ import 'package:novelai_harness/data/services/rerank_service.dart';
 import 'package:novelai_harness/data/services/tag_dictionary_service.dart';
 import 'package:novelai_harness/data/services/tag_dictionary_update_service.dart';
 import 'package:novelai_harness/data/services/workspace/android_proot_service.dart';
+import 'package:novelai_harness/data/services/workspace/workspace_media_service.dart';
 import 'package:novelai_harness/data/services/workspace/workspace_path_guard.dart';
 import 'package:novelai_harness/data/services/workspace/workspace_project_service.dart';
+import 'package:path/path.dart' as p;
 
 /// 设置域独立领域控制器：收敛设置页及其子弹窗涉及的全部数据层服务调用，
 /// 使 `lib/ui/features/settings/` 下的视图与组件保持纯声明式与回调驱动。
@@ -376,6 +378,62 @@ class SettingsController {
     projectName: projectName,
     relativePath: relativePath,
   );
+
+  /// 打开工作区项目内的文件：视频调内置原生播放器（Android）或系统播放器（桌面），其他文件由系统应用打开。
+  Future<bool> openWorkspaceProjectFile({
+    required String workspaceDirectory,
+    required String projectName,
+    required String relativePath,
+  }) async {
+    final filePath = await WorkspaceProjectService.instance
+        .resolveProjectFilePath(
+          workspaceDirectory: workspaceDirectory,
+          projectName: projectName,
+          relativePath: relativePath,
+        );
+    if (filePath == null || filePath.isEmpty) return false;
+    if (_mediaStoreService.isSupported) {
+      if (WorkspaceMediaService.isVideoPath(filePath)) {
+        return _mediaStoreService.openVideoPlayer(
+          filePath,
+          title: p.basename(filePath),
+        );
+      }
+      return _mediaStoreService.openFileExternal(filePath);
+    }
+    return _filePickerService.openLocalFileInSystemApp(filePath);
+  }
+
+  /// 导出工作区项目内的单个文件（保留真实扩展名与 MIME：Android 写入媒体库/Downloads，桌面端另存为）。
+  Future<String?> exportWorkspaceProjectFile({
+    required String workspaceDirectory,
+    required String projectName,
+    required String relativePath,
+  }) async {
+    final filePath = await WorkspaceProjectService.instance
+        .resolveProjectFilePath(
+          workspaceDirectory: workspaceDirectory,
+          projectName: projectName,
+          relativePath: relativePath,
+        );
+    if (filePath == null || filePath.isEmpty) return null;
+    final fileName = p.basename(filePath);
+    if (_mediaStoreService.isSupported) {
+      return _mediaStoreService.saveMediaFile(
+        sourcePath: filePath,
+        fileName: fileName,
+        subDir: 'NovelAI',
+      );
+    }
+    final bytes = await _filePickerService.readFileBytes(filePath);
+    if (bytes == null || bytes.isEmpty) return null;
+    final ext = p.extension(fileName).replaceFirst('.', '');
+    return _filePickerService.saveFileBytes(
+      fileName: fileName,
+      bytes: bytes,
+      allowedExtensions: ext.isNotEmpty ? [ext] : null,
+    );
+  }
 
   Future<bool> openDirectoryInExplorer(String directoryPath) =>
       WorkspaceProjectService.instance.openDirectoryInSystemExplorer(

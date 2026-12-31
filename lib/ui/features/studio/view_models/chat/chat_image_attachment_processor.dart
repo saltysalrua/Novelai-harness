@@ -55,6 +55,7 @@ const int kChatImageMaxSide = 1024;
 Future<AgentMessageImage?> processImageAttachment(
   Uint8List rawBytes, {
   String? fileName,
+  String? sourceFilePath,
 }) async {
   if (rawBytes.isEmpty) return null;
   final detectedMime = detectSupportedImageMimeType(rawBytes);
@@ -75,6 +76,7 @@ Future<AgentMessageImage?> processImageAttachment(
         mimeType: animated.storyboard!.mimeType,
         fileName: fileName,
         mediaKind: 'gif',
+        sourceFilePath: sourceFilePath,
         caption:
             '${fileName ?? 'GIF'} (${animated.width}x${animated.height}, '
             '${animated.totalFrames} 帧$dur)',
@@ -92,6 +94,7 @@ Future<AgentMessageImage?> processImageAttachment(
         mimeType: compressed.mimeType,
         fileName: fileName,
         mediaKind: 'image',
+        sourceFilePath: sourceFilePath,
       );
     }
   }
@@ -158,6 +161,7 @@ Future<AgentMessageImage?> processImageAttachment(
       mimeType: compressed.mimeType,
       fileName: fileName,
       mediaKind: 'image',
+      sourceFilePath: sourceFilePath,
     );
   } catch (_) {
     return null;

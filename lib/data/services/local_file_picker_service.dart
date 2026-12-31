@@ -141,6 +141,136 @@ class LocalFilePickerService {
     return file.readAsString();
   }
 
+  /// Checks whether a local file exists at [path].
+  Future<bool> fileExists(String path) async {
+    if (path.trim().isEmpty) return false;
+    return File(path).exists();
+  }
+
+  /// Opens a local file with the desktop OS default viewer (Windows / macOS / Linux).
+  Future<bool> openLocalFileInSystemApp(String filePath) async {
+    if (filePath.trim().isEmpty || Platform.isAndroid || Platform.isIOS) {
+      return false;
+    }
+    final file = File(filePath);
+    if (!await file.exists()) return false;
+    try {
+      if (Platform.isWindows) {
+        await Process.start('explorer.exe', [file.path], runInShell: false);
+        return true;
+      }
+      if (Platform.isMacOS) {
+        await Process.start('open', [file.path], runInShell: false);
+        return true;
+      }
+      if (Platform.isLinux) {
+        await Process.start('xdg-open', [file.path], runInShell: false);
+        return true;
+      }
+      return false;
+    } catch (error, stackTrace) {
+      DiagnosticLogger.logError(
+        scope: 'LocalFilePickerService',
+        operation: 'openLocalFileInSystemApp',
+        error: error,
+        stackTrace: stackTrace,
+      );
+      return false;
+    }
+  }
+
+  /// Stages an uncompressed user chat media attachment (image / GIF / video) into
+  /// `<appSupportDir>/chat_input_sources/` so workspace tools (`import_from_chat`)
+  /// and media download/playback can access the lossless original file even after
+  /// temporary picker caches expire. Keeps the most recent 24 staged files.
+  Future<String?> stageChatAttachmentSource({
+    String? sourcePath,
+    Uint8List? bytes,
+    required String fileName,
+  }) async {
+    try {
+      final hasSource = sourcePath != null && sourcePath.trim().isNotEmpty;
+      final srcFile = hasSource ? File(sourcePath) : null;
+      final srcExists = srcFile != null && await srcFile.exists();
+      final hasBytes = bytes != null && bytes.isNotEmpty;
+      if (!srcExists && !hasBytes) return null;
+
+      final supportDir = await getApplicationSupportDirectory();
+      final dir = Directory(p.join(supportDir.path, 'chat_input_sources'));
+      if (!await dir.exists()) {
+        await dir.create(recursive: true);
+      }
+
+      final cleanBase = p
+          .basename(fileName.trim().isEmpty ? 'attachment.bin' : fileName)
+          .replaceAll(RegExp(r'[<>:"/\\|?*\x00-\x1f]'), '_');
+      final safeName = cleanBase.isEmpty ? 'attachment.bin' : cleanBase;
+      final ts = DateTime.now().microsecondsSinceEpoch;
+      final target = File(p.join(dir.path, '${ts}_$safeName'));
+
+      if (srcExists) {
+        await srcFile.copy(target.path);
+      } else {
+        await target.writeAsBytes(bytes!, flush: true);
+      }
+
+      await _pruneStagedChatSources(dir, maxKeep: 24);
+      return target.path;
+    } catch (error, stackTrace) {
+      DiagnosticLogger.logError(
+        scope: 'LocalFilePickerService',
+        operation: 'stageChatAttachmentSource',
+        error: error,
+        stackTrace: stackTrace,
+      );
+      return null;
+    }
+  }
+
+  Future<void> _pruneStagedChatSources(
+    Directory dir, {
+    required int maxKeep,
+  }) async {
+    try {
+      final files = <({File file, DateTime modified})>[];
+      await for (final entity in dir.list(followLinks: false)) {
+        if (entity is! File) continue;
+        try {
+          final stat = await entity.stat();
+          files.add((file: entity, modified: stat.modified));
+        } catch (error, stackTrace) {
+          DiagnosticLogger.logError(
+            scope: 'LocalFilePickerService',
+            operation: 'statChatSourceFile',
+            error: error,
+            stackTrace: stackTrace,
+          );
+        }
+      }
+      if (files.length <= maxKeep) return;
+      files.sort((a, b) => b.modified.compareTo(a.modified));
+      for (final stale in files.skip(maxKeep)) {
+        try {
+          await stale.file.delete();
+        } catch (error, stackTrace) {
+          DiagnosticLogger.logError(
+            scope: 'LocalFilePickerService',
+            operation: 'deleteStaleChatSourceFile',
+            error: error,
+            stackTrace: stackTrace,
+          );
+        }
+      }
+    } catch (error, stackTrace) {
+      DiagnosticLogger.logError(
+        scope: 'LocalFilePickerService',
+        operation: 'pruneStagedChatSources',
+        error: error,
+        stackTrace: stackTrace,
+      );
+    }
+  }
+
   /// Stages a temporary PNG file for clipboard copy (raw PNG metadata preservation
   /// or Linux fallback) and prunes older staged clipboard PNGs.
   Future<String> stageClipboardTempPng(

@@ -788,7 +788,7 @@ class _AgentChatInputBarState extends State<AgentChatInputBar> {
 
     setState(() => _processingImage = true);
     _syncComposerNotifiers();
-    final image = await processImageAttachment(rawBytes);
+    final image = await widget.viewModel.processPastedChatImage(rawBytes);
     if (!mounted) return;
     setState(() => _processingImage = false);
 

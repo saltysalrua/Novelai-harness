@@ -54,7 +54,7 @@
         <meta-data
             android:name="io.flutter.embedding.android.EnableImpeller"
             android:value="true" />
-        <!-- 复制图像到剪贴板：缓存文件经 FileProvider 暴露为 content:// URI 后放入 ClipData -->
+        <!-- 复制图像与打开工作区/对话媒体：经 FileProvider 暴露为 content:// URI -->
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"
@@ -64,6 +64,23 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/file_paths" />
         </provider>
+        <!-- SAF 工作区文档提供器：使 MT 管理器与系统文件管理器可直接浏览并读写 agent_workspace -->
+        <provider
+            android:name=".WorkspaceDocumentsProvider"
+            android:authorities="${applicationId}.documents"
+            android:exported="true"
+            android:grantUriPermissions="true"
+            android:permission="android.permission.MANAGE_DOCUMENTS">
+            <intent-filter>
+                <action android:name="android.content.action.DOCUMENTS_PROVIDER" />
+            </intent-filter>
+        </provider>
+        <!-- 内置原生全屏视频播放器（聊天区/工作区 MP4 等视频零依赖硬件解码播放） -->
+        <activity
+            android:name=".VideoPlayerActivity"
+            android:exported="false"
+            android:configChanges="orientation|keyboardHidden|screenSize|smallestScreenSize"
+            android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen" />
     </application>
     <!-- Required to query activities that can process text, see:
          https://developer.android.com/training/package-visibility and

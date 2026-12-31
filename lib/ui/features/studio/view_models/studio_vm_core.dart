@@ -87,6 +87,12 @@ mixin _StudioCore on SafeChangeNotifierMixin {
 
     if (WorkspaceMediaService.isVideoPath(name)) {
       try {
+        final stagedSourcePath = await _filePickerService
+            .stageChatAttachmentSource(
+              sourcePath: path,
+              bytes: picked.bytes,
+              fileName: name,
+            );
         const mediaService = WorkspaceMediaService();
         final workspaceRoot = await WorkspaceProjectService.instance
             .resolveActiveProjectRoot(
@@ -94,9 +100,13 @@ mixin _StudioCore on SafeChangeNotifierMixin {
               activeProject: _config.workspaceActiveProject,
             );
         final WorkspaceMediaInspectionResult inspected;
-        if (path != null && path.isNotEmpty) {
+        final inspectPath =
+            (stagedSourcePath != null && stagedSourcePath.isNotEmpty)
+            ? stagedSourcePath
+            : path;
+        if (inspectPath != null && inspectPath.isNotEmpty) {
           inspected = await mediaService.inspectMediaFile(
-            filePath: path,
+            filePath: inspectPath,
             workspaceRoot: workspaceRoot,
             maxFrames: 6,
             shellExecutor: _workspaceShellExecutor,
@@ -143,6 +153,7 @@ mixin _StudioCore on SafeChangeNotifierMixin {
           mimeType: board.mimeType,
           fileName: name,
           mediaKind: 'video_storyboard',
+          sourceFilePath: stagedSourcePath ?? path,
           caption: '$name (${metaParts.join(', ')})',
         );
         return (image: image, file: null, error: null);
@@ -171,7 +182,17 @@ mixin _StudioCore on SafeChangeNotifierMixin {
         WorkspaceMediaService.isImagePath(name) ||
         detectSupportedImageMimeType(rawBytes, allowBmp: true) != null;
     if (looksLikeImage) {
-      final image = await processImageAttachment(rawBytes, fileName: name);
+      final stagedSourcePath = await _filePickerService
+          .stageChatAttachmentSource(
+            sourcePath: path,
+            bytes: rawBytes,
+            fileName: name,
+          );
+      final image = await processImageAttachment(
+        rawBytes,
+        fileName: name,
+        sourceFilePath: stagedSourcePath ?? path,
+      );
       if (image == null) {
         return (
           image: null,
@@ -194,6 +215,202 @@ mixin _StudioCore on SafeChangeNotifierMixin {
       );
     }
     return (image: null, file: textFile, error: null);
+  }
+
+  /// 处理剪贴板粘贴的图片：既压缩视觉预览图，又暂存无损原图以供工作区 `import_from_chat` 读取。
+  Future<AgentMessageImage?> processPastedChatImage(Uint8List rawBytes) async {
+    if (rawBytes.isEmpty) return null;
+    final detected = detectSupportedImageMimeType(rawBytes, allowBmp: true);
+    final ext = detected != null ? imageExtensionFromMimeType(detected) : 'png';
+    final fileName = 'pasted_${DateTime.now().millisecondsSinceEpoch}.$ext';
+    final stagedSourcePath = await _filePickerService.stageChatAttachmentSource(
+      bytes: rawBytes,
+      fileName: fileName,
+    );
+    return processImageAttachment(
+      rawBytes,
+      fileName: fileName,
+      sourceFilePath: stagedSourcePath,
+    );
+  }
+
+  /// 下载/保存聊天区媒体附件（静态图、GIF 或 MP4 等真实视频），严格保留真实文件后缀。
+  Future<String?> saveChatMediaAttachment(AgentMessageImage image) =>
+      saveChatMediaPayload(
+        mimeType: image.mimeType,
+        fileName: image.fileName,
+        mediaKind: image.mediaKind,
+        sourceFilePath: image.sourceFilePath,
+        loadBytes: image.loadBytes,
+      );
+
+  /// 通用聊天媒体保存入口（解耦 UI 载荷与 `core/harness` 模型）。
+  Future<String?> saveChatMediaPayload({
+    required String mimeType,
+    String? fileName,
+    String? mediaKind,
+    String? sourceFilePath,
+    required Future<Uint8List> Function() loadBytes,
+  }) async {
+    final sourcePath = sourceFilePath?.trim();
+    final hasSourceFile =
+        sourcePath != null &&
+        sourcePath.isNotEmpty &&
+        await _filePickerService.fileExists(sourcePath);
+
+    Uint8List? bytes;
+    String? diskSourcePath;
+    if (hasSourceFile) {
+      diskSourcePath = sourcePath;
+    } else {
+      final loaded = await loadBytes();
+      if (loaded.isEmpty) return null;
+      bytes = loaded;
+    }
+
+    final resolvedName = _resolveChatMediaDownloadName(
+      mimeType: mimeType,
+      fileName: fileName,
+      mediaKind: mediaKind,
+      diskSourcePath: diskSourcePath,
+      bytes: bytes,
+    );
+
+    if (_mediaStoreService.isSupported) {
+      final treeUri = _config.androidExportTreeUri;
+      if (treeUri.isNotEmpty) {
+        try {
+          return await _mediaStoreService.saveFileToDirectory(
+            bytes: diskSourcePath == null ? bytes : null,
+            sourcePath: diskSourcePath,
+            treeUri: treeUri,
+            relativePath: resolvedName,
+          );
+        } on MediaStoreException catch (error, stackTrace) {
+          DiagnosticLogger.logError(
+            scope: 'StudioViewModel',
+            operation: 'saveChatMediaToTree',
+            error: error,
+            stackTrace: stackTrace,
+          );
+        }
+      }
+      try {
+        return await _mediaStoreService.saveMediaFile(
+          bytes: diskSourcePath == null ? bytes : null,
+          sourcePath: diskSourcePath,
+          fileName: resolvedName,
+          subDir: 'NovelAI',
+        );
+      } on MediaStoreException catch (error, stackTrace) {
+        DiagnosticLogger.logError(
+          scope: 'StudioViewModel',
+          operation: 'saveChatMediaToMediaStore',
+          error: error,
+          stackTrace: stackTrace,
+        );
+      }
+    }
+
+    final fileBytes =
+        bytes ??
+        (diskSourcePath != null
+            ? await _filePickerService.readFileBytes(diskSourcePath)
+            : null);
+    if (fileBytes == null || fileBytes.isEmpty) return null;
+    final ext = p.extension(resolvedName).replaceFirst('.', '');
+    return _filePickerService.saveFileBytes(
+      fileName: resolvedName,
+      bytes: fileBytes,
+      allowedExtensions: ext.isNotEmpty ? [ext] : null,
+    );
+  }
+
+  /// 打开聊天区视频附件：Android 调起内置原生全屏播放器，桌面端调起系统默认视频播放器。
+  Future<bool> openChatMediaVideoPath(
+    String? rawSourcePath, {
+    String? title,
+  }) async {
+    final sourcePath = rawSourcePath?.trim();
+    if (sourcePath == null ||
+        sourcePath.isEmpty ||
+        !await _filePickerService.fileExists(sourcePath)) {
+      return false;
+    }
+    if (_mediaStoreService.isSupported) {
+      return _mediaStoreService.openVideoPlayer(
+        sourcePath,
+        title: (title != null && title.trim().isNotEmpty)
+            ? title.trim()
+            : p.basename(sourcePath),
+      );
+    }
+    return _filePickerService.openLocalFileInSystemApp(sourcePath);
+  }
+
+  /// 使用外部系统应用打开聊天区视频/媒体原文件（Android 经 FileProvider 唤起系统选择器）。
+  Future<bool> openChatMediaExternalPath(String? rawSourcePath) async {
+    final sourcePath = rawSourcePath?.trim();
+    if (sourcePath == null ||
+        sourcePath.isEmpty ||
+        !await _filePickerService.fileExists(sourcePath)) {
+      return false;
+    }
+    if (_mediaStoreService.isSupported) {
+      return _mediaStoreService.openFileExternal(sourcePath);
+    }
+    return _filePickerService.openLocalFileInSystemApp(sourcePath);
+  }
+
+  static String _resolveChatMediaDownloadName({
+    required String mimeType,
+    String? fileName,
+    String? mediaKind,
+    String? diskSourcePath,
+    Uint8List? bytes,
+  }) {
+    final rawName = fileName?.trim() ?? '';
+    final sourceBase = (diskSourcePath != null && diskSourcePath.isNotEmpty)
+        ? p.basename(diskSourcePath)
+        : '';
+    final candidate = rawName.isNotEmpty ? rawName : sourceBase;
+    final sanitized = candidate
+        .replaceAll(RegExp(r'[<>:"/\\|?*\x00-\x1f]'), '_')
+        .trim();
+
+    String ext = '';
+    if (diskSourcePath != null && diskSourcePath.isNotEmpty) {
+      ext = p.extension(diskSourcePath).toLowerCase();
+    }
+    if (ext.isEmpty && sanitized.isNotEmpty) {
+      ext = p.extension(sanitized).toLowerCase();
+    }
+    if (ext.isEmpty && bytes != null && bytes.isNotEmpty) {
+      final detected = detectSupportedImageMimeType(bytes, allowBmp: true);
+      if (detected != null) {
+        ext = '.${imageExtensionFromMimeType(detected)}';
+      }
+    }
+    if (ext.isEmpty) {
+      ext = mediaKind == 'video'
+          ? '.mp4'
+          : '.${imageExtensionFromMimeType(mimeType)}';
+    }
+
+    if (sanitized.isEmpty) {
+      return 'chat_media_${DateTime.now().millisecondsSinceEpoch}$ext';
+    }
+    final existingExt = p.extension(sanitized).toLowerCase();
+    if (existingExt.isEmpty) {
+      return '$sanitized$ext';
+    }
+    // 防止出现原文件实际为视频/GIF 却被旧字段套上 .png 的情况
+    if (diskSourcePath != null &&
+        existingExt != ext &&
+        WorkspaceMediaService.isVideoPath(diskSourcePath)) {
+      return '${p.basenameWithoutExtension(sanitized)}$ext';
+    }
+    return sanitized;
   }
 
   Future<String> stageClipboardTempPng(Uint8List bytes, {required bool raw}) =>

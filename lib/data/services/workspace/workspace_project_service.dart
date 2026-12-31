@@ -321,6 +321,28 @@ class WorkspaceProjectService {
     return result;
   }
 
+  /// 安全解析项目内某个已存在普通文件的绝对路径（越界或不存在返回 null）
+  Future<String?> resolveProjectFilePath({
+    required String workspaceDirectory,
+    required String projectName,
+    required String relativePath,
+  }) async {
+    final projectRoot = await _resolveExistingProjectRoot(
+      workspaceDirectory: workspaceDirectory,
+      name: projectName,
+    );
+    if (projectRoot == null || !await Directory(projectRoot).exists()) {
+      return null;
+    }
+    final targetPath = WorkspacePathGuard.resolveContainedPath(
+      workspaceRoot: projectRoot,
+      relativePath: relativePath,
+    );
+    final file = File(targetPath);
+    if (!await file.exists()) return null;
+    return file.path;
+  }
+
   /// 删除项目内的单个文件或子目录
   Future<void> deleteProjectEntry({
     required String workspaceDirectory,

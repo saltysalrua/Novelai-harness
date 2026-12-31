@@ -10,10 +10,12 @@ import 'package:novelai_harness/ui/core/theme/app_theme.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_action_button.dart';
+import 'package:novelai_harness/ui/core/widgets/app_context_menu_region.dart';
 import 'package:novelai_harness/ui/core/widgets/app_dialog_scaffold.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_label.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/chat/chat_image_attachment_processor.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/chat/chat_media_action_scope.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/chat/chat_message_action_bar.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/chat/message_branch_switcher.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/chat_image_thumbnail.dart';
@@ -195,32 +197,15 @@ class UserMessageRow extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   if (images.isNotEmpty)
-                    Wrap(
-                      spacing: AppSpacing.sm,
-                      runSpacing: AppSpacing.sm,
-                      children: [
-                        for (final img in images)
-                          ChatImageThumbnail(
-                            filePath: img.filePath,
-                            bytes: img.filePath == null ? img.bytes : null,
-                            size: 72,
-                            badgeLabel: img.isGif
-                                ? 'GIF'
-                                : (img.isVideoStoryboard ? 'VIDEO' : null),
-                            onTap: () {
-                              if (img.filePath != null &&
-                                  img.filePath!.isNotEmpty) {
-                                showImageLightboxLoader(
-                                  context,
-                                  bytes: img.cachedBytes,
-                                  loader: img.loadBytes,
-                                );
-                              } else {
-                                showImageLightboxBytes(context, img.bytes);
-                              }
-                            },
-                          ),
-                      ],
+                    SelectionContainer.disabled(
+                      child: Wrap(
+                        spacing: AppSpacing.sm,
+                        runSpacing: AppSpacing.sm,
+                        children: [
+                          for (final img in images)
+                            _buildUserImageThumb(context, img),
+                        ],
+                      ),
                     ),
                   if (images.isNotEmpty && files.isNotEmpty)
                     const SizedBox(height: AppSpacing.xsSm),
@@ -298,6 +283,54 @@ class UserMessageRow extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+
+  Widget _buildUserImageThumb(BuildContext context, AgentMessageImage img) {
+    final hasActionScope = ChatMediaActionScope.maybeOf(context) != null;
+    final descriptor = ChatMediaDescriptor(
+      mimeType: img.mimeType,
+      filePath: img.filePath,
+      fileName: img.fileName,
+      mediaKind: img.mediaKind,
+      sourceFilePath: img.sourceFilePath,
+      loadBytes: img.loadBytes,
+    );
+    void openLightbox() {
+      final Future<void> Function()? saveCallback = hasActionScope
+          ? () => triggerChatMediaSave(context, descriptor)
+          : null;
+      if (img.filePath != null && img.filePath!.isNotEmpty) {
+        showImageLightboxLoader(
+          context,
+          bytes: img.cachedBytes,
+          loader: img.loadBytes,
+          onSave: saveCallback,
+        );
+      } else {
+        showImageLightboxBytes(context, img.bytes, onSave: saveCallback);
+      }
+    }
+
+    final thumb = ChatImageThumbnail(
+      filePath: img.filePath,
+      bytes: img.filePath == null ? img.bytes : null,
+      size: 72,
+      badgeLabel: img.isGif
+          ? 'GIF'
+          : ((img.isVideo || img.isVideoStoryboard) ? 'VIDEO' : null),
+      onTap: openLightbox,
+    );
+
+    if (!hasActionScope) return thumb;
+    return AppContextMenuRegion(
+      onShow: (pos) => showChatMediaContextMenu(
+        context,
+        position: pos,
+        media: descriptor,
+        onPreviewLightbox: openLightbox,
+      ),
+      child: thumb,
     );
   }
 

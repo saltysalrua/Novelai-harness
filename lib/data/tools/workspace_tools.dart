@@ -5,6 +5,7 @@ import 'package:novelai_harness/core/harness/tools/agent_tool.dart';
 import 'package:novelai_harness/core/harness/tools/tool_arg_helpers.dart';
 import 'package:novelai_harness/core/harness/tools/vision_image_codec.dart';
 import 'package:novelai_harness/core/harness/types.dart';
+import 'package:novelai_harness/core/utils/image_binary_helpers.dart';
 import 'package:novelai_harness/core/utils/isolated_compute.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/data/repositories/novelai_repository.dart';
@@ -317,6 +318,7 @@ class WorkspaceMediaBridgeTool extends AgentTool {
     this._onExportedToCanvas,
     this._shellExecutor,
     this._getConfig,
+    this._getChatMessages,
     WorkspaceMediaService? mediaService,
   }) : _mediaService = mediaService ?? const WorkspaceMediaService(),
        super(
@@ -324,9 +326,10 @@ class WorkspaceMediaBridgeTool extends AgentTool {
          label: '工作区画布桥接',
          executionMode: ToolExecutionMode.sequential,
          description:
-             '在 Studio 画板历史与编程工作区之间搬运媒体，并直接检视工作区内的图片、GIF 动图或 MP4 等视频分帧。'
+             '在 Studio 画板历史、用户聊天附件与编程工作区之间搬运媒体，并直接检视工作区内的图片、GIF 动图或 MP4 等视频分帧。'
              'import_from_canvas：将画板历史图复制到工作区指定路径供代码读取；'
-             'export_to_canvas：将工作区中代码生成的 PNG/GIF/WebP/JPEG 导入画板历史并可选回传视觉预览；'
+             'import_from_chat：将用户在聊天输入框发送的图片/GIF/视频原文件复制到工作区指定路径供代码读取（chat_image_index=0 为最新一张）；'
+             'export_to_canvas：将工作区中代码生成的 PNG/GIF/WebP/JPEG 导入画板历史并可选回传视觉预览（不支持 MP4 视频，视频请用 send_chat_image 直发聊天区）；'
              'inspect_workspace：直接查看工作区中的图片、GIF 动图或 MP4/WebM/MOV/MKV/AVI 视频（自动分帧拼图或返回单帧，可选落盘帧文件至 save_frames_dir），仅用于 Agent 自检不刷屏聊天区。',
          parameters: const {
            'type': 'object',
@@ -335,6 +338,7 @@ class WorkspaceMediaBridgeTool extends AgentTool {
                'type': 'string',
                'enum': [
                  'import_from_canvas',
+                 'import_from_chat',
                  'export_to_canvas',
                  'inspect_workspace',
                ],
@@ -343,13 +347,18 @@ class WorkspaceMediaBridgeTool extends AgentTool {
              'path': {
                'type': 'string',
                'description':
-                   '工作区相对路径（import 默认 inputs/source.png；export/inspect 填目标文件路径）',
+                   '工作区相对路径（import_from_canvas 默认 inputs/source.png；import_from_chat 默认 inputs/chat_input_0.<ext>；export/inspect 填目标文件路径）',
              },
              'paths': {
                'type': 'array',
                'items': {'type': 'string'},
                'maxItems': 4,
                'description': 'inspect_workspace 批量查看工作区图片相对路径（最多 4 张）',
+             },
+             'chat_image_index': {
+               'type': 'integer',
+               'description':
+                   'import_from_chat 时选中的用户聊天媒体附件索引（0=最新发送的一张，1=倒数第二张，默认 0）',
              },
              'image_index': {
                'type': 'integer',
@@ -413,6 +422,7 @@ class WorkspaceMediaBridgeTool extends AgentTool {
   final OnImageGeneratedCallback? _onExportedToCanvas;
   final WorkspaceShellExecutor? _shellExecutor;
   final AppConfig Function()? _getConfig;
+  final List<AgentMessage> Function()? _getChatMessages;
   final WorkspaceMediaService _mediaService;
 
   static const int maxExportImageBytes = 48 * 1024 * 1024;
@@ -432,14 +442,142 @@ class WorkspaceMediaBridgeTool extends AgentTool {
     final action = parseOptionalStringArg(args['action'])?.trim() ?? '';
     return switch (action) {
       'import_from_canvas' => _importFromCanvas(toolCallId, args),
+      'import_from_chat' => _importFromChat(toolCallId, args),
       'export_to_canvas' => _exportToCanvas(toolCallId, args),
       'inspect_workspace' => _inspectWorkspace(toolCallId, args),
       _ => ToolResult.error(
         toolCallId: toolCallId,
         content:
-            '错误：不支持的 action "$action"，请使用 import_from_canvas、export_to_canvas 或 inspect_workspace。',
+            '错误：不支持的 action "$action"，请使用 import_from_canvas、import_from_chat、export_to_canvas 或 inspect_workspace。',
       ),
     };
+  }
+
+  Future<ToolResult> _importFromChat(
+    String toolCallId,
+    Map<String, dynamic> args,
+  ) async {
+    try {
+      final messages = _getChatMessages?.call() ?? const <AgentMessage>[];
+      // 按倒序收集用户发送的全部媒体附件（index 0 = 最新一条用户消息里的最后一张图）
+      final userMedia = <AgentMessageImage>[];
+      for (var i = messages.length - 1; i >= 0; i--) {
+        final msg = messages[i];
+        if (msg.role != AgentRole.user || msg.images.isEmpty) continue;
+        for (var j = msg.images.length - 1; j >= 0; j--) {
+          userMedia.add(msg.images[j]);
+        }
+      }
+      if (userMedia.isEmpty) {
+        return ToolResult.error(
+          toolCallId: toolCallId,
+          content: '错误：当前对话中没有用户发送的图片或媒体附件可导入。',
+        );
+      }
+
+      final requestedIndex = parseIntArg(args['chat_image_index'], 0);
+      if (requestedIndex < 0 || requestedIndex >= userMedia.length) {
+        return ToolResult.error(
+          toolCallId: toolCallId,
+          content:
+              '错误：chat_image_index=$requestedIndex 越界，当前对话共有 ${userMedia.length} 个用户媒体附件（有效范围 0..${userMedia.length - 1}）。',
+        );
+      }
+
+      final target = userMedia[requestedIndex];
+      final root = await _getRoot();
+
+      final sourcePath = target.sourceFilePath?.trim();
+      final sourceFile = (sourcePath != null && sourcePath.isNotEmpty)
+          ? File(sourcePath)
+          : null;
+      final hasOriginalSource = sourceFile != null && await sourceFile.exists();
+
+      String inferredExt;
+      if (hasOriginalSource) {
+        final srcExt = p.extension(sourceFile.path).toLowerCase();
+        inferredExt = srcExt.isNotEmpty
+            ? srcExt
+            : _inferChatAttachmentExt(target, null);
+      } else {
+        final fallbackBytes = await target.loadBytes();
+        if (fallbackBytes.isEmpty) {
+          return ToolResult.error(
+            toolCallId: toolCallId,
+            content: '错误：无法读取对话媒体附件 #$requestedIndex 的数据。',
+          );
+        }
+        inferredExt = _inferChatAttachmentExt(target, fallbackBytes);
+      }
+
+      final rawRel = parseOptionalStringArg(args['path'])?.trim();
+      final relPath = (rawRel != null && rawRel.isNotEmpty)
+          ? rawRel
+          : 'inputs/chat_input_$requestedIndex$inferredExt';
+      final destPath = WorkspacePathGuard.resolveContainedPath(
+        workspaceRoot: root,
+        relativePath: relPath,
+      );
+      final destFile = File(destPath);
+      await destFile.parent.create(recursive: true);
+
+      int sizeBytes;
+      String dimNote = '';
+      if (hasOriginalSource) {
+        await sourceFile.copy(destPath);
+        sizeBytes = await destFile.length();
+        if (!WorkspaceMediaService.isVideoPath(destPath)) {
+          final bytes = await destFile.readAsBytes();
+          final dims = await AnlasCalculator.decodeImageDimensions(bytes);
+          if (dims != null) {
+            dimNote = '${dims.width}x${dims.height}, ';
+          }
+        }
+      } else {
+        final bytes = await target.loadBytes();
+        await destFile.writeAsBytes(bytes, flush: true);
+        sizeBytes = bytes.lengthInBytes;
+        final dims = await AnlasCalculator.decodeImageDimensions(bytes);
+        if (dims != null) {
+          dimNote = '${dims.width}x${dims.height}, ';
+        }
+      }
+
+      final displayRel = WorkspacePathGuard.toRelativeDisplayPath(
+        root,
+        destPath,
+      );
+      final sourceTag = hasOriginalSource ? '原始文件' : '对话附件';
+      return ToolResult(
+        toolCallId: toolCallId,
+        content:
+            '已将对话$sourceTag (#$requestedIndex${target.fileName != null ? ' ${target.fileName}' : ''}) '
+            '导入至工作区：$displayRel ($dimNote${(sizeBytes / 1024).toStringAsFixed(1)} KB)\n'
+            '提示：Android Linux 容器内对应路径为 /workspace/$displayRel。',
+      );
+    } catch (e) {
+      return ToolResult.error(toolCallId: toolCallId, content: '导入对话媒体失败: $e');
+    }
+  }
+
+  static String _inferChatAttachmentExt(
+    AgentMessageImage target,
+    Uint8List? bytes,
+  ) {
+    final name = target.fileName?.trim() ?? '';
+    if (name.isNotEmpty) {
+      final ext = p.extension(name).toLowerCase();
+      if (ext.isNotEmpty && ext.length <= 6) {
+        return ext;
+      }
+    }
+    if (bytes != null && bytes.isNotEmpty) {
+      final detected = detectSupportedImageMimeType(bytes, allowBmp: true);
+      if (detected != null) {
+        return '.${imageExtensionFromMimeType(detected)}';
+      }
+    }
+    return '.${imageExtensionFromMimeType(target.mimeType)}';
   }
 
   Future<ToolResult> _importFromCanvas(
@@ -536,8 +674,17 @@ class WorkspaceMediaBridgeTool extends AgentTool {
         );
       }
 
+      if (WorkspaceMediaService.isVideoPath(srcPath)) {
+        return ToolResult.error(
+          toolCallId: toolCallId,
+          content:
+              '错误：画板仅支持静态图片与 GIF 动图，不支持直接挂载视频文件（$rawRel）。'
+              '如需将视频发送给用户播放与下载，请直接调用 send_chat_image(path: "$rawRel")。',
+        );
+      }
+
       final bytes = await file.readAsBytes();
-      final mime = sniffImageMimeType(bytes);
+      final mime = detectSupportedImageMimeType(bytes, strict: true);
       final isSupportedImage =
           mime == 'image/png' ||
           mime == 'image/gif' ||
@@ -547,7 +694,8 @@ class WorkspaceMediaBridgeTool extends AgentTool {
         return ToolResult.error(
           toolCallId: toolCallId,
           content:
-              '错误：文件 "$rawRel" 不是受支持的图片/动图格式（仅支持 PNG / GIF / JPEG / WebP）。',
+              '错误：文件 "$rawRel" 不是受支持的图片/动图格式（仅支持 PNG / GIF / JPEG / WebP）。'
+              '若为 MP4 等视频文件，请调用 send_chat_image(path: "$rawRel") 直接发送至聊天区。',
         );
       }
 

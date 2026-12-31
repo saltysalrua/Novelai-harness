@@ -11,6 +11,7 @@ import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_theme.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
+import 'package:novelai_harness/ui/core/widgets/app_context_menu_region.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_label.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
@@ -19,6 +20,7 @@ import 'package:novelai_harness/ui/core/widgets/local_file_image.dart';
 import 'package:novelai_harness/ui/core/widgets/stable_edge_selection.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/chat/chat_image_attachment_processor.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/agent_chat_blocks.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/chat/chat_media_action_scope.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/chat/chat_message_action_bar.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/chat/tool_argument_summary.dart'
     show summarizeToolArguments;
@@ -1430,7 +1432,7 @@ class ToolResultBlock extends StatelessWidget {
   }
 }
 
-/// 聊天区直出媒体画廊（单图自适应限高展示，多图紧凑双列网格；支持 GIF 原生播放与点击灯箱放大）
+/// 聊天区直出媒体画廊（单图自适应限高展示，多图紧凑双列网格；支持 GIF 原生播放、视频直发播放与长按/右键下载）
 class ChatDeliveredMediaGallery extends StatelessWidget {
   final List<AgentMessageImage> images;
   final double maxSingleHeight;
@@ -1447,6 +1449,7 @@ class ChatDeliveredMediaGallery extends StatelessWidget {
     if (images.length == 1) {
       final img = images.first;
       return ToolOutputImagePreview(
+        media: img,
         filePath: img.filePath,
         bytes: img.filePath == null ? img.bytes : null,
         loadBytes: img.loadBytes,
@@ -1470,6 +1473,7 @@ class ChatDeliveredMediaGallery extends StatelessWidget {
               SizedBox(
                 width: colWidth,
                 child: ToolOutputImagePreview(
+                  media: img,
                   filePath: img.filePath,
                   bytes: img.filePath == null ? img.bytes : null,
                   loadBytes: img.loadBytes,
@@ -1488,9 +1492,11 @@ class ChatDeliveredMediaGallery extends StatelessWidget {
 
 typedef _FileHeaderCacheKey = ({String path, int modifiedMicros, int length});
 
-/// 工具结果附带的图片/动图预览：优先走外置文件 Image.file 零 RAM 驻留，按面板宽度量化解码尺寸；
-/// GIF 动图跳过 `cacheWidth` 重采样以保持原生流畅动画播放，并支持角标与说明文案。
+/// 工具结果附带的图片/动图/视频预览：优先走外置文件 Image.file 零 RAM 驻留，按面板宽度量化解码尺寸；
+/// GIF 动图跳过 `cacheWidth` 重采样以保持原生流畅动画播放，视频卡片支持一键播放与下载，
+/// 全部媒体均支持移动端长按 / 桌面端右键下载保存。
 class ToolOutputImagePreview extends StatefulWidget {
+  final AgentMessageImage? media;
   final Uint8List? bytes;
   final String? filePath;
   final Future<Uint8List?> Function()? loadBytes;
@@ -1501,6 +1507,7 @@ class ToolOutputImagePreview extends StatefulWidget {
 
   const ToolOutputImagePreview({
     super.key,
+    this.media,
     this.bytes,
     this.filePath,
     this.loadBytes,
@@ -1654,15 +1661,62 @@ class _ToolOutputImagePreviewState extends State<ToolOutputImagePreview> {
     return p.endsWith('.gif');
   }
 
+  bool get _isPlayableVideo =>
+      widget.mediaKind == 'video' && (widget.media?.hasSourceFile ?? false);
+
   String? get _badgeLabel {
+    if (_isPlayableVideo) {
+      final rawName =
+          widget.media?.fileName ?? widget.media?.sourceFilePath ?? '';
+      final dot = rawName.lastIndexOf('.');
+      if (dot >= 0 && dot + 1 < rawName.length) {
+        final ext = rawName.substring(dot + 1).trim().toUpperCase();
+        if (ext.isNotEmpty && ext.length <= 5) return ext;
+      }
+      return 'VIDEO';
+    }
     if (_isGif || widget.mediaKind == 'gif') return 'GIF';
     if (widget.mediaKind == 'video_storyboard') return 'VIDEO';
+    return null;
+  }
+
+  ChatMediaDescriptor? _resolveEffectiveMedia() {
+    final source = widget.media;
+    if (source != null) {
+      return ChatMediaDescriptor(
+        mimeType: source.mimeType,
+        filePath: source.filePath,
+        fileName: source.fileName,
+        mediaKind: source.mediaKind,
+        sourceFilePath: source.sourceFilePath,
+        loadBytes: source.loadBytes,
+      );
+    }
+    final path = widget.filePath;
+    if (path != null && path.isNotEmpty) {
+      final loadBytes = widget.loadBytes;
+      return ChatMediaDescriptor(
+        mimeType: widget.mimeType ?? 'image/png',
+        filePath: path,
+        mediaKind: widget.mediaKind,
+        loadBytes: () async => (await loadBytes?.call()) ?? Uint8List(0),
+      );
+    }
+    final mem = widget.bytes;
+    if (mem != null && mem.isNotEmpty) {
+      return ChatMediaDescriptor(
+        mimeType: widget.mimeType ?? 'image/png',
+        mediaKind: widget.mediaKind,
+        loadBytes: () async => mem,
+      );
+    }
     return null;
   }
 
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
+    final l10n = context.maybeL10n;
     final path = widget.filePath;
     final hasFile = path != null && path.isNotEmpty;
     final memBytes = widget.bytes;
@@ -1670,144 +1724,240 @@ class _ToolOutputImagePreviewState extends State<ToolOutputImagePreview> {
       return const SizedBox.shrink();
     }
     final isGif = _isGif;
+    final isPlayableVideo = _isPlayableVideo;
     final badge = _badgeLabel;
     final trimmedCaption = widget.caption?.trim() ?? '';
+    final effectiveMedia = _resolveEffectiveMedia();
+    final hasActionScope = ChatMediaActionScope.maybeOf(context) != null;
 
-    return Padding(
-      padding: const EdgeInsets.only(top: AppSpacing.xs, bottom: AppSpacing.xs),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          LayoutBuilder(
-            builder: (context, constraints) {
-              final panelWidth = constraints.maxWidth;
-              final dpr = MediaQuery.devicePixelRatioOf(context);
-              // 按 128px 档位量化解码缓存宽度，拖拽分栏/缩放窗口时不逐像素触发重解码；
-              // GIF 跳过 cacheWidth 避免 ResizeImage 丢失帧或增加动图解码抖动。
-              final rawCacheWidth = (panelWidth * dpr).round();
-              final int? cacheWidth = isGif
-                  ? null
-                  : (((rawCacheWidth + 127) ~/ 128) * 128).clamp(320, 1600);
-              final errorFallback = ChatBrokenImageFallback(
-                iconSize: 28,
-                width: double.infinity,
-                height: 112,
-                borderRadius: BorderRadius.circular(AppRadius.lg),
-              );
-              final imageWidget = hasFile
-                  ? LocalFileImage(
-                      path: path,
-                      fit: BoxFit.contain,
-                      cacheWidth: cacheWidth,
-                      filterQuality: FilterQuality.medium,
-                      gaplessPlayback: true,
-                      errorBuilder: (_, _, _) => errorFallback,
-                    )
-                  : Image.memory(
-                      memBytes!,
-                      fit: BoxFit.contain,
-                      cacheWidth: cacheWidth,
-                      filterQuality: FilterQuality.medium,
-                      gaplessPlayback: true,
-                      errorBuilder: (_, _, _) => errorFallback,
-                    );
-              final clipped = ClipRRect(
-                borderRadius: BorderRadius.circular(AppRadius.lg),
-                child: badge == null
-                    ? imageWidget
-                    : Stack(
-                        fit: StackFit.passthrough,
-                        children: [
-                          imageWidget,
-                          Positioned(
-                            top: AppSpacing.xsSm,
-                            left: AppSpacing.xsSm,
-                            child: IgnorePointer(
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: AppSpacing.xsSm,
-                                  vertical: AppSpacing.xxs,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: AppChromeColors.black.withValues(
-                                    alpha: AppOpacity.mutedHoverStrong,
-                                  ),
-                                  borderRadius: BorderRadius.circular(
-                                    AppRadius.sm,
-                                  ),
-                                ),
-                                child: Text(
-                                  badge,
-                                  style: const TextStyle(
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.w700,
-                                    letterSpacing: 0.4,
-                                    color: AppChromeColors.white,
-                                    height: 1.2,
+    void openLightbox() {
+      final Future<void> Function()? saveCallback =
+          hasActionScope && effectiveMedia != null
+          ? () => triggerChatMediaSave(context, effectiveMedia)
+          : null;
+      if (memBytes != null && memBytes.isNotEmpty) {
+        showImageLightboxBytes(context, memBytes, onSave: saveCallback);
+      } else if (widget.loadBytes != null) {
+        showImageLightboxLoader(
+          context,
+          loader: widget.loadBytes,
+          onSave: saveCallback,
+        );
+      }
+    }
+
+    return SelectionContainer.disabled(
+      child: Padding(
+        padding: const EdgeInsets.only(
+          top: AppSpacing.xs,
+          bottom: AppSpacing.xs,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final panelWidth = constraints.maxWidth;
+                final dpr = MediaQuery.devicePixelRatioOf(context);
+                // 按 128px 档位量化解码缓存宽度，拖拽分栏/缩放窗口时不逐像素触发重解码；
+                // GIF 跳过 cacheWidth 避免 ResizeImage 丢失帧或增加动图解码抖动。
+                final rawCacheWidth = (panelWidth * dpr).round();
+                final int? cacheWidth = isGif
+                    ? null
+                    : (((rawCacheWidth + 127) ~/ 128) * 128).clamp(320, 1600);
+                final errorFallback = ChatBrokenImageFallback(
+                  iconSize: 28,
+                  width: double.infinity,
+                  height: 112,
+                  borderRadius: BorderRadius.circular(AppRadius.lg),
+                );
+                final imageWidget = hasFile
+                    ? LocalFileImage(
+                        path: path,
+                        fit: BoxFit.contain,
+                        cacheWidth: cacheWidth,
+                        filterQuality: FilterQuality.medium,
+                        gaplessPlayback: true,
+                        errorBuilder: (_, _, _) => errorFallback,
+                      )
+                    : Image.memory(
+                        memBytes!,
+                        fit: BoxFit.contain,
+                        cacheWidth: cacheWidth,
+                        filterQuality: FilterQuality.medium,
+                        gaplessPlayback: true,
+                        errorBuilder: (_, _, _) => errorFallback,
+                      );
+                final hasOverlays = badge != null || isPlayableVideo;
+                final clipped = ClipRRect(
+                  borderRadius: BorderRadius.circular(AppRadius.lg),
+                  child: !hasOverlays
+                      ? imageWidget
+                      : Stack(
+                          fit: StackFit.passthrough,
+                          children: [
+                            imageWidget,
+                            if (isPlayableVideo)
+                              Positioned.fill(
+                                child: IgnorePointer(
+                                  child: Center(
+                                    child: Container(
+                                      width: 48,
+                                      height: 48,
+                                      decoration: BoxDecoration(
+                                        color: AppChromeColors.black.withValues(
+                                          alpha: AppOpacity.mutedHoverStrong,
+                                        ),
+                                        shape: BoxShape.circle,
+                                        border: Border.all(
+                                          color: AppChromeColors
+                                              .overlaySubtleBorder,
+                                        ),
+                                      ),
+                                      child: const Icon(
+                                        Icons.play_arrow_rounded,
+                                        size: 30,
+                                        color: AppChromeColors.white,
+                                      ),
+                                    ),
                                   ),
                                 ),
                               ),
-                            ),
-                          ),
-                        ],
-                      ),
-              );
-              final image = AppTactilePressable(
-                tier: AppTactileTier.card,
-                cursor: SystemMouseCursors.zoomIn,
-                onTap: () {
-                  if (memBytes != null && memBytes.isNotEmpty) {
-                    showImageLightboxBytes(context, memBytes);
-                  } else if (widget.loadBytes != null) {
-                    showImageLightboxLoader(context, loader: widget.loadBytes);
-                  }
-                },
-                child: clipped,
-              );
-              final probed = memBytes != null
-                  ? probeImageHeaderSize(memBytes)
-                  : _probedFileSize;
-              Widget framed;
-              if (probed == null) {
-                framed = SizedBox(width: double.infinity, child: image);
-              } else {
-                framed = ColoredBox(
-                  color: colors.canvasBackground,
-                  child: AspectRatio(
-                    aspectRatio: probed.width / probed.height,
-                    child: image,
-                  ),
+                            if (badge != null)
+                              Positioned(
+                                top: AppSpacing.xsSm,
+                                left: AppSpacing.xsSm,
+                                child: IgnorePointer(
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: AppSpacing.xsSm,
+                                      vertical: AppSpacing.xxs,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: AppChromeColors.black.withValues(
+                                        alpha: AppOpacity.mutedHoverStrong,
+                                      ),
+                                      borderRadius: BorderRadius.circular(
+                                        AppRadius.sm,
+                                      ),
+                                    ),
+                                    child: Text(
+                                      badge,
+                                      style: const TextStyle(
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.w700,
+                                        letterSpacing: 0.4,
+                                        color: AppChromeColors.white,
+                                        height: 1.2,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            if (isPlayableVideo &&
+                                hasActionScope &&
+                                effectiveMedia != null)
+                              Positioned(
+                                top: AppSpacing.xsSm,
+                                right: AppSpacing.xsSm,
+                                child: AppIconButton(
+                                  icon: Icons.download_rounded,
+                                  size: 30,
+                                  iconSize: 16,
+                                  radius: AppRadius.pill,
+                                  tooltip: l10n?.chatMediaDownload ?? '下载保存',
+                                  backgroundColor: AppChromeColors.black
+                                      .withValues(
+                                        alpha: AppOpacity.mutedHoverStrong,
+                                      ),
+                                  iconColor: AppChromeColors.white,
+                                  onPressed: () => unawaited(
+                                    triggerChatMediaSave(
+                                      context,
+                                      effectiveMedia,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
                 );
-              }
-              if (widget.maxHeight != null) {
-                framed = ConstrainedBox(
-                  constraints: BoxConstraints(maxHeight: widget.maxHeight!),
-                  child: Align(
-                    alignment: Alignment.centerLeft,
-                    widthFactor: 1.0,
-                    child: framed,
-                  ),
+                final pressable = AppTactilePressable(
+                  tier: AppTactileTier.card,
+                  cursor: isPlayableVideo
+                      ? SystemMouseCursors.click
+                      : SystemMouseCursors.zoomIn,
+                  onTap: () {
+                    if (isPlayableVideo &&
+                        hasActionScope &&
+                        effectiveMedia != null) {
+                      unawaited(
+                        triggerChatMediaPlayVideo(context, effectiveMedia),
+                      );
+                    } else {
+                      openLightbox();
+                    }
+                  },
+                  child: clipped,
                 );
-              }
-              return framed;
-            },
-          ),
-          if (trimmedCaption.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.only(top: AppSpacing.xs),
-              child: Text(
-                trimmedCaption,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 11.5,
-                  color: colors.textMuted,
-                  height: 1.35,
+                final image = (hasActionScope && effectiveMedia != null)
+                    ? AppContextMenuRegion(
+                        onShow: (pos) => showChatMediaContextMenu(
+                          context,
+                          position: pos,
+                          media: effectiveMedia,
+                          onPreviewLightbox: isPlayableVideo
+                              ? null
+                              : openLightbox,
+                        ),
+                        child: pressable,
+                      )
+                    : pressable;
+                final probed = memBytes != null && memBytes.isNotEmpty
+                    ? probeImageHeaderSize(memBytes)
+                    : _probedFileSize;
+                Widget framed;
+                if (probed == null) {
+                  framed = SizedBox(width: double.infinity, child: image);
+                } else {
+                  framed = ColoredBox(
+                    color: colors.canvasBackground,
+                    child: AspectRatio(
+                      aspectRatio: probed.width / probed.height,
+                      child: image,
+                    ),
+                  );
+                }
+                if (widget.maxHeight != null) {
+                  framed = ConstrainedBox(
+                    constraints: BoxConstraints(maxHeight: widget.maxHeight!),
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      widthFactor: 1.0,
+                      child: framed,
+                    ),
+                  );
+                }
+                return framed;
+              },
+            ),
+            if (trimmedCaption.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: AppSpacing.xs),
+                child: Text(
+                  trimmedCaption,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    color: colors.textMuted,
+                    height: 1.35,
+                  ),
                 ),
               ),
-            ),
-        ],
+          ],
+        ),
       ),
     );
   }

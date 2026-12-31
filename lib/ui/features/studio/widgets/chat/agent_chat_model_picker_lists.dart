@@ -156,6 +156,8 @@ class _ModelPickerModelList extends StatelessWidget {
   final String activeProviderId;
   final String activeModelId;
   final bool showGroupHeaders;
+  final int otherProvidersMatchCount;
+  final VoidCallback? onSearchAllProviders;
   final void Function(String providerId, String modelId) onSelectModel;
 
   const _ModelPickerModelList({
@@ -163,6 +165,8 @@ class _ModelPickerModelList extends StatelessWidget {
     required this.activeProviderId,
     required this.activeModelId,
     required this.showGroupHeaders,
+    this.otherProvidersMatchCount = 0,
+    this.onSearchAllProviders,
     required this.onSelectModel,
   });
 
@@ -176,6 +180,33 @@ class _ModelPickerModelList extends StatelessWidget {
           icon: Icons.search_off_rounded,
           title: context.l10n.chatModelPickerNoResults,
           isCompact: true,
+          action: otherProvidersMatchCount > 0 && onSearchAllProviders != null
+              ? AppTactileSurface(
+                  key: const ValueKey('chat_model_search_all_providers_button'),
+                  tier: AppTactileTier.button,
+                  onTap: onSearchAllProviders,
+                  borderRadius: BorderRadius.circular(AppRadius.pill),
+                  backgroundColor: colors.primaryTint,
+                  hoverColor: colors.primary.withValues(
+                    alpha: AppOpacity.selectedHoverTint,
+                  ),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.md,
+                    vertical: AppSpacing.xsSm,
+                  ),
+                  semanticButton: true,
+                  child: Text(
+                    context.l10n.chatModelSearchAllProviders(
+                      otherProvidersMatchCount,
+                    ),
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: colors.primary,
+                    ),
+                  ),
+                )
+              : null,
         ),
       );
     }

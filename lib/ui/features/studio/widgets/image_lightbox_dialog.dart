@@ -46,13 +46,17 @@ void showImageLightbox(
 }
 
 /// 裸字节版全屏大图查看器 (对话卡图片附件/工具结果图等无参数模型场景共用)
-void showImageLightboxBytes(BuildContext context, Uint8List bytes) {
+void showImageLightboxBytes(
+  BuildContext context,
+  Uint8List bytes, {
+  Future<void> Function()? onSave,
+}) {
   unawaited(
     showAppModalDialog<void>(
       context: context,
       barrierColor: AppChromeColors.lightboxBarrier,
       barrierDismissible: true,
-      builder: (ctx) => ImageLightboxDialog(bytes: bytes),
+      builder: (ctx) => ImageLightboxDialog(bytes: bytes, onSave: onSave),
     ),
   );
 }
@@ -62,13 +66,15 @@ void showImageLightboxLoader(
   BuildContext context, {
   Uint8List? bytes,
   Future<Uint8List?> Function()? loader,
+  Future<void> Function()? onSave,
 }) {
   unawaited(
     showAppModalDialog<void>(
       context: context,
       barrierColor: AppChromeColors.lightboxBarrier,
       barrierDismissible: true,
-      builder: (ctx) => ImageLightboxDialog(bytes: bytes, loader: loader),
+      builder: (ctx) =>
+          ImageLightboxDialog(bytes: bytes, loader: loader, onSave: onSave),
     ),
   );
 }
@@ -77,12 +83,14 @@ class ImageLightboxDialog extends StatefulWidget {
   final Uint8List? bytes;
   final Uint8List? placeholderBytes;
   final Future<Uint8List?> Function()? loader;
+  final Future<void> Function()? onSave;
 
   const ImageLightboxDialog({
     super.key,
     this.bytes,
     this.placeholderBytes,
     this.loader,
+    this.onSave,
   });
 
   @override
@@ -504,21 +512,42 @@ class _ImageLightboxDialogState extends State<ImageLightboxDialog>
                     ),
                   ),
 
-                // 2. 右上角关闭按钮 (无多余信息提示条，纯净直接)
+                // 2. 右上角操作区 (可选下载按钮 + 关闭按钮)
                 Positioned(
                   top: 16 + safePadding.top,
                   right: 16 + safePadding.right,
-                  child: AppIconButton(
-                    icon: Icons.close_rounded,
-                    tooltip:
-                        context.maybeL10n?.lightboxCloseTooltip ?? '关闭大图展示',
-                    size: 42,
-                    iconSize: 26,
-                    variant: AppIconButtonVariant.elevated,
-                    backgroundColor: AppChromeColors.modalBarrier,
-                    borderColor: AppChromeColors.overlaySubtleBorder,
-                    iconColor: AppChromeColors.white,
-                    onPressed: () => Navigator.of(context).pop(),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (widget.onSave != null) ...[
+                        AppIconButton(
+                          icon: Icons.download_rounded,
+                          tooltip:
+                              context.maybeL10n?.lightboxDownloadTooltip ??
+                              '保存图片',
+                          size: 42,
+                          iconSize: 22,
+                          variant: AppIconButtonVariant.elevated,
+                          backgroundColor: AppChromeColors.modalBarrier,
+                          borderColor: AppChromeColors.overlaySubtleBorder,
+                          iconColor: AppChromeColors.white,
+                          onPressed: () => unawaited(widget.onSave!()),
+                        ),
+                        const SizedBox(width: AppSpacing.sm),
+                      ],
+                      AppIconButton(
+                        icon: Icons.close_rounded,
+                        tooltip:
+                            context.maybeL10n?.lightboxCloseTooltip ?? '关闭大图展示',
+                        size: 42,
+                        iconSize: 26,
+                        variant: AppIconButtonVariant.elevated,
+                        backgroundColor: AppChromeColors.modalBarrier,
+                        borderColor: AppChromeColors.overlaySubtleBorder,
+                        iconColor: AppChromeColors.white,
+                        onPressed: () => Navigator.of(context).pop(),
+                      ),
+                    ],
                   ),
                 ),
               ],

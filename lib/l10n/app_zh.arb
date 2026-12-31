@@ -4300,5 +4300,37 @@
     }
   },
   "tokenInspectorSectionMotionGeometry": "AppMotion 位移、缩放、倾角与模糊",
-  "tokenInspectorCurveOvershootTag": "过冲 · 仅限几何"
+  "tokenInspectorCurveOvershootTag": "过冲 · 仅限几何",
+  "chatMediaPlayVideo": "播放视频",
+  "chatMediaOpenExternal": "外部应用打开",
+  "chatMediaDownload": "下载保存",
+  "chatMediaSavedToast": "已保存至 {path}",
+  "@chatMediaSavedToast": {
+    "placeholders": {
+      "path": {
+        "type": "String"
+      }
+    }
+  },
+  "chatMediaSaveFailedToast": "保存失败",
+  "chatMediaOpenFailedToast": "无法打开该文件",
+  "lightboxDownloadTooltip": "保存图片",
+  "settingsWorkspaceBrowserExport": "导出文件",
+  "settingsWorkspaceBrowserOpen": "打开查看",
+  "settingsWorkspaceBrowserExportedToast": "已导出至 {path}",
+  "@settingsWorkspaceBrowserExportedToast": {
+    "placeholders": {
+      "path": {
+        "type": "String"
+      }
+    }
+  },
+  "chatModelSearchAllProviders": "在全部供应商中搜索 ({count})",
+  "@chatModelSearchAllProviders": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }

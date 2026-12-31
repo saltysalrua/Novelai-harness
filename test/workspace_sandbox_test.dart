@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:novelai_harness/core/harness/tools/media_storyboard_codec.dart';
+import 'package:novelai_harness/core/harness/types.dart';
 import 'package:novelai_harness/core/utils/image_binary_helpers.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/data/repositories/novelai_repository.dart';
@@ -1294,6 +1295,199 @@ void main() {
         expect(
           fakeShell.recordedCommands.any((c) => c.contains('input.mp4')),
           isFalse,
+        );
+      },
+    );
+
+    test(
+      'export_to_canvas rejects MP4 and non-image binary instead of saving as fake PNG',
+      () async {
+        // 标准 ISO-BMFF MP4 ftyp header 字节，绝不能被误判为 image/png 导入画板
+        final fakeMp4Bytes = Uint8List.fromList([
+          0x00, 0x00, 0x00, 0x18, 0x66, 0x74, 0x79, 0x70, // ....ftyp
+          0x69, 0x73, 0x6F, 0x6D, 0x00, 0x00, 0x02, 0x00, // isom....
+          0x69, 0x73, 0x6F, 0x6D, 0x69, 0x73, 0x6F, 0x32, // isomiso2
+        ]);
+        final mp4File = File(p.join(tempRoot.path, 'output', 'clip.mp4'));
+        await mp4File.parent.create(recursive: true);
+        await mp4File.writeAsBytes(fakeMp4Bytes, flush: true);
+
+        final disguisedFile = File(p.join(tempRoot.path, 'output', 'fake.bin'));
+        await disguisedFile.writeAsBytes(fakeMp4Bytes, flush: true);
+
+        final repo = NovelAiRepository();
+        addTearDown(repo.dispose);
+        final bridge = WorkspaceMediaBridgeTool(
+          repository: repo,
+          configService: ConfigService.forTesting(),
+          getCurrentParams: () => const NaiGenerationParams(prompt: ''),
+          isModelMultimodal: () => true,
+          resolveWorkspaceRoot: () async => tempRoot.path,
+        );
+
+        final mp4Res = await bridge.execute('tc_mp4_canvas', {
+          'action': 'export_to_canvas',
+          'path': 'output/clip.mp4',
+        });
+        expect(mp4Res.isError, isTrue);
+        expect(mp4Res.content, contains('send_chat_image'));
+        expect(repo.history, isEmpty);
+
+        final binRes = await bridge.execute('tc_bin_canvas', {
+          'action': 'export_to_canvas',
+          'path': 'output/fake.bin',
+        });
+        expect(binRes.isError, isTrue);
+        expect(repo.history, isEmpty);
+      },
+    );
+
+    test(
+      'import_from_chat copies lossless original chat image and video into workspace',
+      () async {
+        final stagedDir = Directory.systemTemp.createTempSync(
+          'nai_chat_stage_',
+        );
+        addTearDown(() {
+          if (stagedDir.existsSync()) stagedDir.deleteSync(recursive: true);
+        });
+        final originalPng = _makeTestPngBytes();
+        final stagedPng = File(p.join(stagedDir.path, 'user_photo.png'));
+        await stagedPng.writeAsBytes(originalPng, flush: true);
+
+        final fakeMp4Bytes = Uint8List.fromList([
+          0x00,
+          0x00,
+          0x00,
+          0x18,
+          0x66,
+          0x74,
+          0x79,
+          0x70,
+          0x69,
+          0x73,
+          0x6F,
+          0x6D,
+          0x00,
+          0x00,
+          0x02,
+          0x00,
+        ]);
+        final stagedMp4 = File(p.join(stagedDir.path, 'user_clip.mp4'));
+        await stagedMp4.writeAsBytes(fakeMp4Bytes, flush: true);
+
+        final messages = <AgentMessage>[
+          AgentMessage(
+            id: 'u1',
+            role: AgentRole.user,
+            content: '帮我处理这两份素材',
+            images: [
+              AgentMessageImage.fromBytes(
+                bytes: originalPng,
+                mimeType: 'image/png',
+                fileName: 'user_photo.png',
+                sourceFilePath: stagedPng.path,
+              ),
+              AgentMessageImage.fromBytes(
+                bytes: originalPng,
+                mimeType: 'image/jpeg',
+                fileName: 'user_clip.mp4',
+                mediaKind: 'video_storyboard',
+                sourceFilePath: stagedMp4.path,
+              ),
+            ],
+          ),
+        ];
+
+        final repo = NovelAiRepository();
+        addTearDown(repo.dispose);
+        final bridge = WorkspaceMediaBridgeTool(
+          repository: repo,
+          configService: ConfigService.forTesting(),
+          getCurrentParams: () => const NaiGenerationParams(prompt: ''),
+          isModelMultimodal: () => true,
+          resolveWorkspaceRoot: () async => tempRoot.path,
+          getChatMessages: () => messages,
+        );
+
+        // index 0 = 最新一张（即消息里的 user_clip.mp4 原视频）
+        final res0 = await bridge.execute('tc_chat_0', {
+          'action': 'import_from_chat',
+          'chat_image_index': 0,
+        });
+        expect(res0.isError, isFalse);
+        final importedMp4 = File(
+          p.join(tempRoot.path, 'inputs', 'chat_input_0.mp4'),
+        );
+        expect(await importedMp4.exists(), isTrue);
+        expect(await importedMp4.readAsBytes(), equals(fakeMp4Bytes));
+
+        // index 1 = 前一张（user_photo.png 原图）并支持自定义路径
+        final res1 = await bridge.execute('tc_chat_1', {
+          'action': 'import_from_chat',
+          'chat_image_index': 1,
+          'path': 'inputs/photo.png',
+        });
+        expect(res1.isError, isFalse);
+        final importedPng = File(p.join(tempRoot.path, 'inputs', 'photo.png'));
+        expect(await importedPng.exists(), isTrue);
+        expect(await importedPng.readAsBytes(), equals(originalPng));
+      },
+    );
+
+    test(
+      'send_chat_image delivers workspace MP4 as playable video attachment by default',
+      () async {
+        final mp4File = File(p.join(tempRoot.path, 'output', 'demo.mp4'));
+        await mp4File.parent.create(recursive: true);
+        await mp4File.writeAsBytes(
+          Uint8List.fromList([
+            0x00,
+            0x00,
+            0x00,
+            0x18,
+            0x66,
+            0x74,
+            0x79,
+            0x70,
+            0x69,
+            0x73,
+            0x6F,
+            0x6D,
+            0x00,
+            0x00,
+            0x02,
+            0x00,
+          ]),
+          flush: true,
+        );
+
+        final repo = NovelAiRepository();
+        addTearDown(repo.dispose);
+        final tool = SendChatImageTool(
+          repository: repo,
+          configService: ConfigService.forTesting(),
+          resolveWorkspaceRoot: () async => tempRoot.path,
+        );
+
+        final res = await tool.execute('tc_send_mp4', {
+          'path': 'output/demo.mp4',
+        });
+
+        expect(res.isError, isFalse);
+        expect(res.displayInChat, isTrue);
+        expect(res.sendImageToLlm, isFalse);
+        expect(res.images.length, equals(1));
+        final delivered = res.images.first;
+        expect(delivered.isVideo, isTrue);
+        expect(delivered.mediaKind, equals('video'));
+        expect(delivered.fileName, equals('demo.mp4'));
+        expect(
+          p.equals(
+            delivered.sourceFilePath ?? '',
+            mp4File.resolveSymbolicLinksSync(),
+          ),
+          isTrue,
         );
       },
     );

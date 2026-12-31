@@ -146,6 +146,63 @@ class _WorkspaceFileBrowserDialogState
     unawaited(_loadEntries(targetRelDir: parentDir));
   }
 
+  Future<void> _openEntry(WorkspaceEntryInfo entry) async {
+    if (entry.isDirectory) {
+      await _loadEntries(targetRelDir: entry.relativePath);
+      return;
+    }
+    try {
+      final ok = await widget.controller.openWorkspaceProjectFile(
+        workspaceDirectory: widget.workspaceDirectory,
+        projectName: widget.projectName,
+        relativePath: entry.relativePath,
+      );
+      if (!ok && mounted) {
+        showAppToast(
+          context,
+          message: context.l10n.chatMediaOpenFailedToast,
+          tone: AppToastTone.error,
+        );
+      }
+    } catch (error, stackTrace) {
+      DiagnosticLogger.logError(
+        scope: 'WorkspaceFileBrowserDialog',
+        operation: 'openEntry',
+        error: error,
+        stackTrace: stackTrace,
+      );
+      if (!mounted) return;
+      showAppToast(context, message: '$error', tone: AppToastTone.error);
+    }
+  }
+
+  Future<void> _exportEntry(WorkspaceEntryInfo entry) async {
+    if (entry.isDirectory) return;
+    final l10n = context.l10n;
+    try {
+      final saved = await widget.controller.exportWorkspaceProjectFile(
+        workspaceDirectory: widget.workspaceDirectory,
+        projectName: widget.projectName,
+        relativePath: entry.relativePath,
+      );
+      if (!mounted || saved == null || saved.isEmpty) return;
+      showAppToast(
+        context,
+        message: l10n.settingsWorkspaceBrowserExportedToast(saved),
+        tone: AppToastTone.success,
+      );
+    } catch (error, stackTrace) {
+      DiagnosticLogger.logError(
+        scope: 'WorkspaceFileBrowserDialog',
+        operation: 'exportEntry',
+        error: error,
+        stackTrace: stackTrace,
+      );
+      if (!mounted) return;
+      showAppToast(context, message: '$error', tone: AppToastTone.error);
+    }
+  }
+
   Future<void> _deleteEntry(WorkspaceEntryInfo entry) async {
     if (_deletingPaths.contains(entry.relativePath)) return;
     final l10n = context.l10n;
@@ -332,16 +389,11 @@ class _WorkspaceFileBrowserDialogState
           final isDeleting = _deletingPaths.contains(entry.relativePath);
           return AppTactileSurface(
             tier: AppTactileTier.row,
-            enabled: entry.isDirectory && !isDeleting,
-            onTap: entry.isDirectory && !isDeleting
-                ? () =>
-                      unawaited(_loadEntries(targetRelDir: entry.relativePath))
-                : null,
+            enabled: !isDeleting,
+            onTap: isDeleting ? null : () => unawaited(_openEntry(entry)),
             borderRadius: BorderRadius.circular(AppRadius.md),
             backgroundColor: colors.mutedBackground,
-            hoverColor: entry.isDirectory
-                ? context.controlHoverOver(colors.mutedBackground)
-                : colors.mutedBackground,
+            hoverColor: context.controlHoverOver(colors.mutedBackground),
             borderColor: context.flatFallbackBorderColor,
             padding: const EdgeInsets.symmetric(
               horizontal: AppSpacing.smMd,
@@ -378,6 +430,26 @@ class _WorkspaceFileBrowserDialogState
                     Icons.chevron_right_rounded,
                     size: 16,
                     color: colors.textMuted,
+                  ),
+                ] else ...[
+                  const SizedBox(width: AppSpacing.xs),
+                  AppIconButton(
+                    icon: Icons.open_in_new_rounded,
+                    size: 28,
+                    iconSize: 15,
+                    tooltip: l10n.settingsWorkspaceBrowserOpen,
+                    onPressed: isDeleting
+                        ? null
+                        : () => unawaited(_openEntry(entry)),
+                  ),
+                  AppIconButton(
+                    icon: Icons.download_rounded,
+                    size: 28,
+                    iconSize: 16,
+                    tooltip: l10n.settingsWorkspaceBrowserExport,
+                    onPressed: isDeleting
+                        ? null
+                        : () => unawaited(_exportEntry(entry)),
                   ),
                 ],
                 const SizedBox(width: AppSpacing.xs),

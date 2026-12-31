@@ -7188,4 +7188,43 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get tokenInspectorCurveOvershootTag => 'Overshoot · Geometry Only';
+
+  @override
+  String get chatMediaPlayVideo => 'Play video';
+
+  @override
+  String get chatMediaOpenExternal => 'Open externally';
+
+  @override
+  String get chatMediaDownload => 'Download';
+
+  @override
+  String chatMediaSavedToast(String path) {
+    return 'Saved to $path';
+  }
+
+  @override
+  String get chatMediaSaveFailedToast => 'Failed to save';
+
+  @override
+  String get chatMediaOpenFailedToast => 'Unable to open file';
+
+  @override
+  String get lightboxDownloadTooltip => 'Save image';
+
+  @override
+  String get settingsWorkspaceBrowserExport => 'Export file';
+
+  @override
+  String get settingsWorkspaceBrowserOpen => 'Open';
+
+  @override
+  String settingsWorkspaceBrowserExportedToast(String path) {
+    return 'Exported to $path';
+  }
+
+  @override
+  String chatModelSearchAllProviders(int count) {
+    return 'Search all providers ($count)';
+  }
 }

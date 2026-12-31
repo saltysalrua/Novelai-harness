@@ -7,4 +7,10 @@
     <cache-path
         name="clipboard"
         path="clipboard/" />
+    <cache-path
+        name="shared_cache"
+        path="." />
+    <files-path
+        name="app_files"
+        path="." />
 </paths>

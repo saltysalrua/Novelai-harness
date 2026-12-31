@@ -4300,5 +4300,37 @@
     }
   },
   "tokenInspectorSectionMotionGeometry": "AppMotion Distances, Scales, Tilts & Blurs",
-  "tokenInspectorCurveOvershootTag": "Overshoot · Geometry Only"
+  "tokenInspectorCurveOvershootTag": "Overshoot · Geometry Only",
+  "chatMediaPlayVideo": "Play video",
+  "chatMediaOpenExternal": "Open externally",
+  "chatMediaDownload": "Download",
+  "chatMediaSavedToast": "Saved to {path}",
+  "@chatMediaSavedToast": {
+    "placeholders": {
+      "path": {
+        "type": "String"
+      }
+    }
+  },
+  "chatMediaSaveFailedToast": "Failed to save",
+  "chatMediaOpenFailedToast": "Unable to open file",
+  "lightboxDownloadTooltip": "Save image",
+  "settingsWorkspaceBrowserExport": "Export file",
+  "settingsWorkspaceBrowserOpen": "Open",
+  "settingsWorkspaceBrowserExportedToast": "Exported to {path}",
+  "@settingsWorkspaceBrowserExportedToast": {
+    "placeholders": {
+      "path": {
+        "type": "String"
+      }
+    }
+  },
+  "chatModelSearchAllProviders": "Search all providers ({count})",
+  "@chatModelSearchAllProviders": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }

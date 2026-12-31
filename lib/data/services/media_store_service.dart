@@ -206,6 +206,99 @@ class MediaStoreService {
     }
   }
 
+  /// 保存图片、视频或任意文件至安卓公共目录（图片进 `Pictures/`、视频进 `Movies/`、
+  /// 其他文件进 `Downloads/`），支持直接传文件路径流式写入以避免大视频占满内存。
+  Future<String> saveMediaFile({
+    Uint8List? bytes,
+    String? sourcePath,
+    required String fileName,
+    String subDir = '',
+  }) async {
+    _ensureSupported('saveMediaFile');
+    final hasBytes = bytes != null && bytes.isNotEmpty;
+    final hasSource = sourcePath != null && sourcePath.trim().isNotEmpty;
+    if (!hasBytes && !hasSource) {
+      throw const MediaStoreException('文件数据为空');
+    }
+    try {
+      final location = await _channel.invokeMethod<String>('saveMediaFile', {
+        if (hasBytes) 'bytes': bytes,
+        if (hasSource) 'sourcePath': sourcePath,
+        'fileName': fileName,
+        'subDir': subDir,
+      });
+      if (location == null || location.isEmpty) {
+        throw const MediaStoreException('未返回保存路径');
+      }
+      return location;
+    } on PlatformException catch (error) {
+      throw MediaStoreException.fromPlatform(error);
+    }
+  }
+
+  /// 将图片、视频或任意文件写入自选 SAF 目录树（支持传文件路径流式拷贝）。
+  Future<String> saveFileToDirectory({
+    Uint8List? bytes,
+    String? sourcePath,
+    required String treeUri,
+    required String relativePath,
+  }) async {
+    _ensureSupported('saveFileToDirectory');
+    final hasBytes = bytes != null && bytes.isNotEmpty;
+    final hasSource = sourcePath != null && sourcePath.trim().isNotEmpty;
+    if (!hasBytes && !hasSource) {
+      throw const MediaStoreException('文件数据为空');
+    }
+    if (treeUri.isEmpty) {
+      throw const MediaStoreException('未选择导出目录', code: 'NO_DIRECTORY');
+    }
+    try {
+      final location = await _channel.invokeMethod<String>('saveFileToTree', {
+        if (hasBytes) 'bytes': bytes,
+        if (hasSource) 'sourcePath': sourcePath,
+        'treeUri': treeUri,
+        'relativePath': relativePath,
+      });
+      if (location == null || location.isEmpty) {
+        throw const MediaStoreException('未返回保存路径');
+      }
+      return location;
+    } on PlatformException catch (error) {
+      throw MediaStoreException.fromPlatform(error);
+    }
+  }
+
+  /// 使用应用内置原生全屏播放器播放本地视频文件（支持 MP4 / MOV / WebM）。
+  Future<bool> openVideoPlayer(String filePath, {String? title}) async {
+    if (!_isAndroid) return false;
+    try {
+      final ok = await _channel.invokeMethod<bool>('openVideoPlayer', {
+        'filePath': filePath,
+        if (title != null && title.isNotEmpty) 'title': title,
+      });
+      return ok ?? false;
+    } on PlatformException {
+      return false;
+    } on MissingPluginException {
+      return false;
+    }
+  }
+
+  /// 经 FileProvider 调用系统外部应用打开本地文件（视频/图片/文档）。
+  Future<bool> openFileExternal(String filePath) async {
+    if (!_isAndroid) return false;
+    try {
+      final ok = await _channel.invokeMethod<bool>('openFileExternal', {
+        'filePath': filePath,
+      });
+      return ok ?? false;
+    } on PlatformException {
+      return false;
+    } on MissingPluginException {
+      return false;
+    }
+  }
+
   void _ensureSupported(String operation) {
     if (!_isAndroid) {
       throw UnsupportedError('MediaStoreService.$operation 仅支持 Android');

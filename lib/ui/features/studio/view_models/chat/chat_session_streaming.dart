@@ -12,6 +12,36 @@ mixin _ChatSessionStreamingMixin on _ChatSessionCore {
     );
   }
 
+  String? _buildUserLlmContext(
+    String text,
+    Set<String> suppressedKeys,
+    List<AgentMessageImage>? images,
+  ) {
+    final libraryCtx = _libraryContext(text, suppressedKeys);
+    final mediaCtx = _chatMediaWorkspaceHint(images);
+    if (libraryCtx == null || libraryCtx.isEmpty) return mediaCtx;
+    if (mediaCtx == null || mediaCtx.isEmpty) return libraryCtx;
+    return '$libraryCtx\n$mediaCtx';
+  }
+
+  String? _chatMediaWorkspaceHint(List<AgentMessageImage>? images) {
+    if (images == null || images.isEmpty) return null;
+    final items = <String>[];
+    for (var i = 0; i < images.length; i++) {
+      // 倒序编号与 workspace_media_bridge(import_from_chat) 约定一致（0=本条消息最后一张）
+      final reverseIdx = images.length - 1 - i;
+      final img = images[i];
+      final label = img.fileName?.trim().isNotEmpty == true
+          ? img.fileName!.trim()
+          : (img.isVideo || img.isVideoStoryboard
+                ? 'video_$reverseIdx'
+                : 'image_$reverseIdx');
+      items.add('#$reverseIdx: $label');
+    }
+    return '[对话媒体附件: ${items.join(', ')}。'
+        '如需在工作区代码中读取原始文件，请调用 workspace_media_bridge(action="import_from_chat", chat_image_index=N) 导入至工作区。]';
+  }
+
   /// 在对话流运行中排入纠偏（steering）或顺延（follow-up）输入。
   /// 未在运行时返回 false，调用方可退回常规 [sendChatMessage]。
   bool enqueueChatMessage(
@@ -33,7 +63,11 @@ mixin _ChatSessionStreamingMixin on _ChatSessionCore {
       );
       return false;
     }
-    final llmContext = _libraryContext(trimmed, suppressedImplicitLibraryKeys);
+    final llmContext = _buildUserLlmContext(
+      trimmed,
+      suppressedImplicitLibraryKeys,
+      images,
+    );
     if (steering) {
       _harness.enqueueSteering(
         trimmed,
@@ -151,7 +185,11 @@ mixin _ChatSessionStreamingMixin on _ChatSessionCore {
     List<AgentMessageFile>? files,
     required Set<String> suppressedImplicitLibraryKeys,
   }) async {
-    final llmContext = _libraryContext(trimmed, suppressedImplicitLibraryKeys);
+    final llmContext = _buildUserLlmContext(
+      trimmed,
+      suppressedImplicitLibraryKeys,
+      images,
+    );
     await _runHarnessStream(
       () => _harness.send(
         trimmed,

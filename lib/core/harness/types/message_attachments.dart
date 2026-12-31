@@ -117,8 +117,11 @@ class AgentMessageImage {
   /// 可选展示说明（如视频分帧信息或发送给用户的附注）
   final String? caption;
 
-  /// 可选媒体类型标签（`image` / `gif` / `video_storyboard`，用于 UI 角标与动图播放判断）
+  /// 可选媒体类型标签（`image` / `gif` / `video` / `video_storyboard`，用于 UI 角标与播放判断）
   final String? mediaKind;
+
+  /// 可选原始媒体绝对路径（如工作区原视频 `.mp4` 或输入框暂存的无损原图/原视频，供播放、下载与导入工作区使用）
+  final String? sourceFilePath;
 
   /// 可选单图路由覆盖：是否在聊天区正文直接展示；为 null 时回退到所属 AgentMessage.displayInChat
   final bool? displayInChat;
@@ -142,6 +145,7 @@ class AgentMessageImage {
     this.fileName,
     this.caption,
     this.mediaKind,
+    this.sourceFilePath,
     this.displayInChat,
     this.sendImageToLlm,
   });
@@ -151,7 +155,12 @@ class AgentMessageImage {
       mimeType.trim().toLowerCase() == 'image/gif' ||
       (filePath?.toLowerCase().endsWith('.gif') ?? false);
 
+  bool get isVideo => mediaKind == 'video';
+
   bool get isVideoStoryboard => mediaKind == 'video_storyboard';
+
+  bool get hasSourceFile =>
+      sourceFilePath != null && sourceFilePath!.trim().isNotEmpty;
 
   Object get _cacheKey {
     final path = filePath;
@@ -327,6 +336,7 @@ class AgentMessageImage {
     String? fileName,
     String? caption,
     String? mediaKind,
+    String? sourceFilePath,
   }) {
     final image = AgentMessageImage(
       base64: base64Encode(bytes),
@@ -335,6 +345,7 @@ class AgentMessageImage {
       fileName: fileName,
       caption: caption,
       mediaKind: mediaKind,
+      sourceFilePath: sourceFilePath,
     );
     image.attachBytes(bytes);
     return image;
@@ -348,6 +359,7 @@ class AgentMessageImage {
     String? fileName,
     String? caption,
     String? mediaKind,
+    String? sourceFilePath,
   }) async {
     final encoded = await base64EncodeIsolated(bytes);
     final image = AgentMessageImage(
@@ -357,6 +369,7 @@ class AgentMessageImage {
       fileName: fileName,
       caption: caption,
       mediaKind: mediaKind,
+      sourceFilePath: sourceFilePath,
     );
     image.attachBytes(bytes);
     return image;
@@ -372,6 +385,8 @@ class AgentMessageImage {
     if (fileName != null && fileName!.isNotEmpty) 'fileName': fileName,
     if (caption != null && caption!.isNotEmpty) 'caption': caption,
     if (mediaKind != null && mediaKind!.isNotEmpty) 'mediaKind': mediaKind,
+    if (sourceFilePath != null && sourceFilePath!.isNotEmpty)
+      'sourceFilePath': sourceFilePath,
   };
 
   factory AgentMessageImage.fromJson(Object? json) {
@@ -384,6 +399,7 @@ class AgentMessageImage {
     final fileName = json['fileName'] as String?;
     final caption = json['caption'] as String?;
     final mediaKind = json['mediaKind'] as String?;
+    final sourceFilePath = json['sourceFilePath'] as String?;
     if (data.isEmpty ||
         data.startsWith('cloud_omitted_image://') ||
         data.startsWith('cloud_blob://') ||
@@ -396,6 +412,7 @@ class AgentMessageImage {
           fileName: fileName,
           caption: caption,
           mediaKind: mediaKind,
+          sourceFilePath: sourceFilePath,
         );
       }
       return const AgentMessageImage(base64: '');
@@ -407,6 +424,7 @@ class AgentMessageImage {
       fileName: fileName,
       caption: caption,
       mediaKind: mediaKind,
+      sourceFilePath: sourceFilePath,
     );
   }
 }

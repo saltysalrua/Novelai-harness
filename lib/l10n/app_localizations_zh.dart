@@ -6809,4 +6809,43 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get tokenInspectorCurveOvershootTag => '过冲 · 仅限几何';
+
+  @override
+  String get chatMediaPlayVideo => '播放视频';
+
+  @override
+  String get chatMediaOpenExternal => '外部应用打开';
+
+  @override
+  String get chatMediaDownload => '下载保存';
+
+  @override
+  String chatMediaSavedToast(String path) {
+    return '已保存至 $path';
+  }
+
+  @override
+  String get chatMediaSaveFailedToast => '保存失败';
+
+  @override
+  String get chatMediaOpenFailedToast => '无法打开该文件';
+
+  @override
+  String get lightboxDownloadTooltip => '保存图片';
+
+  @override
+  String get settingsWorkspaceBrowserExport => '导出文件';
+
+  @override
+  String get settingsWorkspaceBrowserOpen => '打开查看';
+
+  @override
+  String settingsWorkspaceBrowserExportedToast(String path) {
+    return '已导出至 $path';
+  }
+
+  @override
+  String chatModelSearchAllProviders(int count) {
+    return '在全部供应商中搜索 ($count)';
+  }
 }

@@ -123,7 +123,6 @@ class _ModelThinkingPickerSheetState extends State<_ModelThinkingPickerSheet> {
   String _query = '';
   _ChatPickerSection _section = _ChatPickerSection.models;
   String? _selectedProviderId;
-  String? _providerBeforeSearch;
   late ValueNotifier<_ModelPickerSnapshot> _snapshotNotifier;
 
   _ModelPickerSnapshot _readSnapshot() {
@@ -183,7 +182,6 @@ class _ModelThinkingPickerSheetState extends State<_ModelThinkingPickerSheet> {
         (_) => oldNotifier.dispose(),
       );
       _selectedProviderId = next.activeProvider.id;
-      _providerBeforeSearch = null;
     }
   }
 
@@ -196,27 +194,15 @@ class _ModelThinkingPickerSheetState extends State<_ModelThinkingPickerSheet> {
 
   void _handleQueryChanged(String raw) {
     final nextQuery = raw.trim().toLowerCase();
+    if (_query == nextQuery) return;
     setState(() {
-      final wasEmpty = _query.isEmpty;
-      final isNowEmpty = nextQuery.isEmpty;
       _query = nextQuery;
-      if (_section == _ChatPickerSection.models &&
-          widget.viewModel.config.llmProviders.length > 1) {
-        if (wasEmpty && !isNowEmpty) {
-          _providerBeforeSearch = _selectedProviderId;
-          _selectedProviderId = null;
-        } else if (!wasEmpty && isNowEmpty && _selectedProviderId == null) {
-          _selectedProviderId = _providerBeforeSearch;
-          _providerBeforeSearch = null;
-        }
-      }
     });
   }
 
   void _handleProviderFilterChanged(String? providerId) {
     setState(() {
       _selectedProviderId = providerId;
-      _providerBeforeSearch = null;
     });
   }
 
@@ -273,8 +259,31 @@ class _ModelThinkingPickerSheetState extends State<_ModelThinkingPickerSheet> {
         }
 
         final showGroupHeaders =
-            hasMultipleProviders &&
-            (effectiveProviderId == null || _query.isNotEmpty);
+            hasMultipleProviders && effectiveProviderId == null;
+
+        // 当用户限定了某个供应商却无匹配结果时，统计其余供应商是否存在匹配模型，供空态一键放宽到「全部」
+        var allProvidersMatchCount = 0;
+        if (providerGroups.isEmpty &&
+            _query.isNotEmpty &&
+            effectiveProviderId != null &&
+            hasMultipleProviders) {
+          for (final provider in providers) {
+            if (provider.id == effectiveProviderId) continue;
+            final providerMatched = provider.name.toLowerCase().contains(
+              _query,
+            );
+            if (providerMatched) {
+              allProvidersMatchCount += provider.models.length;
+            } else {
+              for (final m in provider.models) {
+                if (m.name.toLowerCase().contains(_query) ||
+                    m.id.toLowerCase().contains(_query)) {
+                  allProvidersMatchCount++;
+                }
+              }
+            }
+          }
+        }
 
         final showQuickSwitchProviderBar =
             !isPresetsSection &&
@@ -459,6 +468,10 @@ class _ModelThinkingPickerSheetState extends State<_ModelThinkingPickerSheet> {
                           activeProviderId: activeProvider.id,
                           activeModelId: activeModel.id,
                           showGroupHeaders: showGroupHeaders,
+                          otherProvidersMatchCount: allProvidersMatchCount,
+                          onSearchAllProviders: allProvidersMatchCount > 0
+                              ? () => _handleProviderFilterChanged(null)
+                              : null,
                           onSelectModel: (providerId, modelId) =>
                               widget.viewModel.switchActiveProviderAndModel(
                                 providerId,

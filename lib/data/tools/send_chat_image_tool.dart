@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:image/image.dart' as img;
+import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
 import 'package:novelai_harness/core/harness/tools/agent_tool.dart';
 import 'package:novelai_harness/core/harness/tools/tool_arg_helpers.dart';
 import 'package:novelai_harness/core/harness/tools/vision_image_codec.dart';
@@ -35,9 +36,9 @@ class SendChatImageTool extends AgentTool {
          name: 'send_chat_image',
          label: '发送图片到聊天区',
          description:
-             '直接将工作区图片/GIF 动图/视频分帧或画板图片发送到聊天区展示给用户（无需先导入画板）。'
+             '直接将工作区图片/GIF 动图/视频文件或画板图片发送到聊天区展示给用户（无需先导入画板）。'
              '支持 path/paths（工作区相对路径，最多 4 个）或 image_index/image_path（画板历史图）。'
-             'GIF 默认原样动图发送；MP4/MOV/WebM 等视频默认提取关键帧拼图发送，也可用 mode="frames" 返回多帧。',
+             'GIF 默认原样动图发送；MP4/MOV/WebM 等视频默认以真实视频卡片直发聊天区（含高清封面，支持用户点击播放与长按下载原视频），也可用 mode="storyboard" 发分帧拼图或 mode="frames" 返回多帧。',
          parameters: const {
            'type': 'object',
            'properties': {
@@ -59,12 +60,12 @@ class SendChatImageTool extends AgentTool {
                'type': 'string',
                'description': '发送画板已保存图片路径（未传 path/paths 时生效）',
              },
-             'caption': {'type': 'string', 'description': '可选，展示在图片下方的简短说明'},
+             'caption': {'type': 'string', 'description': '可选，展示在图片或视频下方的简短说明'},
              'mode': {
                'type': 'string',
-               'enum': ['auto', 'storyboard', 'frames'],
+               'enum': ['auto', 'video', 'storyboard', 'frames'],
                'description':
-                   'GIF/视频发送形态：auto（默认：GIF 原样播放、视频发分帧拼图）、storyboard（强制分帧拼图）、frames（最多 4 张单帧）',
+                   'GIF/视频发送形态：auto（默认：GIF 原样播放、视频直发可播放/可下载的原视频卡片）、video（强制直发原视频卡片）、storyboard（分帧拼图）、frames（最多 4 张单帧）',
              },
              'max_frames': {
                'type': 'integer',
@@ -205,6 +206,77 @@ class SendChatImageTool extends AgentTool {
         final isVideo = WorkspaceMediaService.isVideoPath(fullPath);
 
         if (isVideo) {
+          if (mode == 'auto' || mode == 'video') {
+            final stat = await file.stat();
+            if (stat.size <= 0) {
+              return ToolResult.error(
+                toolCallId: toolCallId,
+                toolName: name,
+                content: '错误：视频文件为空：$displayRel',
+              );
+            }
+            Uint8List coverBytes;
+            String coverMime = 'image/jpeg';
+            var dimText = '';
+            var durText = '';
+            try {
+              final inspected = await _mediaService.inspectMediaFile(
+                filePath: fullPath,
+                workspaceRoot: root,
+                maxFrames: 1,
+                startSec: startSec,
+                endSec: endSec,
+                timestamps: timestamps,
+                shellExecutor: _shellExecutor,
+                androidDistro: androidDistro,
+              );
+              if (inspected.width > 0 && inspected.height > 0) {
+                dimText = '${inspected.width}x${inspected.height}';
+              }
+              if (inspected.durationSec > 0) {
+                durText = '${inspected.durationSec.toStringAsFixed(1)}s';
+              }
+              if (inspected.frames.isNotEmpty) {
+                coverBytes = inspected.frames.first.bytes;
+                coverMime = inspected.frames.first.mimeType;
+              } else {
+                coverBytes = _buildVideoPlaceholderCoverPng();
+                coverMime = 'image/png';
+              }
+            } catch (error, stackTrace) {
+              DiagnosticLogger.logError(
+                scope: 'SendChatImageTool',
+                operation: 'extractVideoCover',
+                error: error,
+                stackTrace: stackTrace,
+              );
+              coverBytes = _buildVideoPlaceholderCoverPng();
+              coverMime = 'image/png';
+            }
+
+            final sizeLabel = _formatFileSize(stat.size);
+            final metaParts = <String>[
+              if (dimText.isNotEmpty) dimText,
+              if (durText.isNotEmpty) durText,
+              sizeLabel,
+            ];
+            final defaultCaption = '$fileName (${metaParts.join(', ')})';
+            images.add(
+              await AgentMessageImage.fromBytesAsync(
+                bytes: coverBytes,
+                mimeType: coverMime,
+                fileName: fileName,
+                caption: caption ?? defaultCaption,
+                mediaKind: 'video',
+                sourceFilePath: fullPath,
+              ),
+            );
+            summaryLines.add(
+              '• 视频 $displayRel (${metaParts.join(', ')}) → 已作为可播放/可下载视频发送到聊天区',
+            );
+            continue;
+          }
+
           final inspected = await _mediaService.inspectMediaFile(
             filePath: fullPath,
             workspaceRoot: root,
@@ -233,6 +305,7 @@ class SendChatImageTool extends AgentTool {
                   fileName: fileName,
                   caption: caption ?? '$fileName · ${frame.label}',
                   mediaKind: 'video_storyboard',
+                  sourceFilePath: fullPath,
                 ),
               );
             }
@@ -252,6 +325,7 @@ class SendChatImageTool extends AgentTool {
                 fileName: fileName,
                 caption: caption ?? defaultCaption,
                 mediaKind: 'video_storyboard',
+                sourceFilePath: fullPath,
               ),
             );
           }
@@ -366,6 +440,7 @@ class SendChatImageTool extends AgentTool {
             fileName: fileName,
             caption: caption,
             mediaKind: mediaKind,
+            sourceFilePath: fullPath,
           ),
         );
         final dimLabel = dims != null ? '${dims.width}x${dims.height}, ' : '';
@@ -457,6 +532,22 @@ class SendChatImageTool extends AgentTool {
       );
     }
   }
+}
+
+Uint8List _buildVideoPlaceholderCoverPng() {
+  final canvas = img.Image(width: 640, height: 360, numChannels: 3);
+  img.fill(canvas, color: img.ColorRgb8(24, 26, 32));
+  return Uint8List.fromList(img.encodePng(canvas));
+}
+
+String _formatFileSize(int bytes) {
+  if (bytes >= 1024 * 1024) {
+    return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
+  }
+  if (bytes >= 1024) {
+    return '${(bytes / 1024).toStringAsFixed(1)} KB';
+  }
+  return '$bytes B';
 }
 
 Uint8List? _encodeBmpToPngIsolate(Uint8List bytes) {

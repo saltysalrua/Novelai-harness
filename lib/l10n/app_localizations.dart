@@ -12439,6 +12439,72 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'过冲 · 仅限几何'**
   String get tokenInspectorCurveOvershootTag;
+
+  /// No description provided for @chatMediaPlayVideo.
+  ///
+  /// In zh, this message translates to:
+  /// **'播放视频'**
+  String get chatMediaPlayVideo;
+
+  /// No description provided for @chatMediaOpenExternal.
+  ///
+  /// In zh, this message translates to:
+  /// **'外部应用打开'**
+  String get chatMediaOpenExternal;
+
+  /// No description provided for @chatMediaDownload.
+  ///
+  /// In zh, this message translates to:
+  /// **'下载保存'**
+  String get chatMediaDownload;
+
+  /// No description provided for @chatMediaSavedToast.
+  ///
+  /// In zh, this message translates to:
+  /// **'已保存至 {path}'**
+  String chatMediaSavedToast(String path);
+
+  /// No description provided for @chatMediaSaveFailedToast.
+  ///
+  /// In zh, this message translates to:
+  /// **'保存失败'**
+  String get chatMediaSaveFailedToast;
+
+  /// No description provided for @chatMediaOpenFailedToast.
+  ///
+  /// In zh, this message translates to:
+  /// **'无法打开该文件'**
+  String get chatMediaOpenFailedToast;
+
+  /// No description provided for @lightboxDownloadTooltip.
+  ///
+  /// In zh, this message translates to:
+  /// **'保存图片'**
+  String get lightboxDownloadTooltip;
+
+  /// No description provided for @settingsWorkspaceBrowserExport.
+  ///
+  /// In zh, this message translates to:
+  /// **'导出文件'**
+  String get settingsWorkspaceBrowserExport;
+
+  /// No description provided for @settingsWorkspaceBrowserOpen.
+  ///
+  /// In zh, this message translates to:
+  /// **'打开查看'**
+  String get settingsWorkspaceBrowserOpen;
+
+  /// No description provided for @settingsWorkspaceBrowserExportedToast.
+  ///
+  /// In zh, this message translates to:
+  /// **'已导出至 {path}'**
+  String settingsWorkspaceBrowserExportedToast(String path);
+
+  /// No description provided for @chatModelSearchAllProviders.
+  ///
+  /// In zh, this message translates to:
+  /// **'在全部供应商中搜索 ({count})'**
+  String chatModelSearchAllProviders(int count);
 }
 
 class _AppLocalizationsDelegate

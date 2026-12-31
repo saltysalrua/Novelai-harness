@@ -602,6 +602,7 @@ abstract final class _SessionLogCodec {
                       fileName: part['fileName'] as String?,
                       caption: part['caption'] as String?,
                       mediaKind: part['mediaKind'] as String?,
+                      sourceFilePath: part['sourceFilePath'] as String?,
                     ),
                   );
                 } else {
@@ -712,12 +713,14 @@ abstract final class _SessionLogCodec {
               final fileName = part['fileName'] as String?;
               final caption = part['caption'] as String?;
               final mediaKind = part['mediaKind'] as String?;
+              final sourceFilePath = part['sourceFilePath'] as String?;
               final imgDisplayInChat = part['displayInChat'] as bool?;
               final imgSendImageToLlm = part['sendImageToLlm'] as bool?;
               final hasMeta =
                   (fileName != null && fileName.isNotEmpty) ||
                   (caption != null && caption.isNotEmpty) ||
                   (mediaKind != null && mediaKind.isNotEmpty) ||
+                  (sourceFilePath != null && sourceFilePath.isNotEmpty) ||
                   imgDisplayInChat != null ||
                   imgSendImageToLlm != null;
               final hasPrimaryAlready =
@@ -738,6 +741,7 @@ abstract final class _SessionLogCodec {
                       fileName: fileName,
                       caption: caption,
                       mediaKind: mediaKind,
+                      sourceFilePath: sourceFilePath,
                       displayInChat: imgDisplayInChat,
                       sendImageToLlm: imgSendImageToLlm,
                     ),
@@ -761,6 +765,7 @@ abstract final class _SessionLogCodec {
                         fileName: fileName,
                         caption: caption,
                         mediaKind: mediaKind,
+                        sourceFilePath: sourceFilePath,
                         displayInChat: imgDisplayInChat,
                         sendImageToLlm: imgSendImageToLlm,
                       ),

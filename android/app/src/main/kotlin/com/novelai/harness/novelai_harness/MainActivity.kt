@@ -64,10 +64,14 @@ class MainActivity : FlutterActivity() {
             .setMethodCallHandler { call, result ->
                 when (call.method) {
                     "saveImage" -> handleSaveImage(call, result)
+                    "saveMediaFile" -> handleSaveMediaFile(call, result)
                     "copyImage" -> handleCopyImage(call, result)
                     "pickDirectory" -> handlePickDirectory(result)
                     "getTreeInfo" -> handleTreeInfo(call, result)
                     "saveImageToTree" -> handleSaveImageToTree(call, result)
+                    "saveFileToTree" -> handleSaveFileToTree(call, result)
+                    "openVideoPlayer" -> handleOpenVideoPlayer(call, result)
+                    "openFileExternal" -> handleOpenFileExternal(call, result)
                     "hasStoragePermission" -> result.success(hasStoragePermissions())
                     "requestStoragePermission" -> handleRequestStoragePermission(result)
                     "openAppSettings" -> handleOpenAppSettings(result)
@@ -318,7 +322,7 @@ class MainActivity : FlutterActivity() {
                 result.error("PERMISSION_DENIED", "目录授权已失效，请重新选择导出目录", null)
                 return
             }
-            val location = saveToDocumentTree(bytes, uri, relativePath)
+            val location = saveToDocumentTree(bytes, null, uri, relativePath)
             result.success(location)
         } catch (e: SecurityException) {
             result.error("PERMISSION_DENIED", e.message, null)
@@ -327,14 +331,268 @@ class MainActivity : FlutterActivity() {
         }
     }
 
+    private fun handleSaveMediaFile(
+        call: MethodCall,
+        result: MethodChannel.Result,
+    ) {
+        val bytes = call.argument<ByteArray>("bytes")
+        val sourcePath = call.argument<String>("sourcePath")?.trim().orEmpty()
+        val fileName = call.argument<String>("fileName") ?: ""
+        val subDir = call.argument<String>("subDir") ?: ""
+        val sourceFile = if (sourcePath.isNotEmpty()) File(sourcePath) else null
+        if ((bytes == null || bytes.isEmpty()) && (sourceFile == null || !sourceFile.isFile)) {
+            result.error("EMPTY_BYTES", "文件数据为空", null)
+            return
+        }
+        try {
+            val location = saveMediaFile(bytes, sourceFile, fileName, subDir)
+            result.success(location)
+        } catch (e: SecurityException) {
+            result.error("PERMISSION_DENIED", e.message, null)
+        } catch (e: Exception) {
+            result.error("SAVE_FAILED", e.message, null)
+        }
+    }
+
+    private fun handleSaveFileToTree(
+        call: MethodCall,
+        result: MethodChannel.Result,
+    ) {
+        val bytes = call.argument<ByteArray>("bytes")
+        val sourcePath = call.argument<String>("sourcePath")?.trim().orEmpty()
+        val treeUri = call.argument<String>("treeUri") ?: ""
+        val relativePath = call.argument<String>("relativePath") ?: ""
+        val sourceFile = if (sourcePath.isNotEmpty()) File(sourcePath) else null
+        if ((bytes == null || bytes.isEmpty()) && (sourceFile == null || !sourceFile.isFile)) {
+            result.error("EMPTY_BYTES", "文件数据为空", null)
+            return
+        }
+        if (treeUri.isBlank()) {
+            result.error("NO_DIRECTORY", "未选择导出目录", null)
+            return
+        }
+        try {
+            val uri = Uri.parse(treeUri)
+            if (!hasPersistedPermission(uri)) {
+                result.error("PERMISSION_DENIED", "目录授权已失效，请重新选择导出目录", null)
+                return
+            }
+            val location = saveToDocumentTree(bytes, sourceFile, uri, relativePath)
+            result.success(location)
+        } catch (e: SecurityException) {
+            result.error("PERMISSION_DENIED", e.message, null)
+        } catch (e: Exception) {
+            result.error("SAVE_FAILED", e.message, null)
+        }
+    }
+
+    private fun handleOpenVideoPlayer(
+        call: MethodCall,
+        result: MethodChannel.Result,
+    ) {
+        val filePath = call.argument<String>("filePath")?.trim().orEmpty()
+        val title = call.argument<String>("title")?.trim().orEmpty()
+        val file = File(filePath)
+        if (filePath.isEmpty() || !file.isFile) {
+            result.error("NOT_FOUND", "视频文件不存在", null)
+            return
+        }
+        try {
+            val staged = ensureShareableFile(file)
+            val intent =
+                Intent(this, VideoPlayerActivity::class.java).apply {
+                    putExtra(VideoPlayerActivity.EXTRA_FILE_PATH, staged.absolutePath)
+                    putExtra(VideoPlayerActivity.EXTRA_TITLE, title.ifEmpty { file.name })
+                }
+            startActivity(intent)
+            result.success(true)
+        } catch (e: Exception) {
+            result.error("OPEN_FAILED", e.message, null)
+        }
+    }
+
+    private fun handleOpenFileExternal(
+        call: MethodCall,
+        result: MethodChannel.Result,
+    ) {
+        val filePath = call.argument<String>("filePath")?.trim().orEmpty()
+        val file = File(filePath)
+        if (filePath.isEmpty() || !file.isFile) {
+            result.error("NOT_FOUND", "文件不存在", null)
+            return
+        }
+        try {
+            val shareable = ensureShareableFile(file)
+            val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", shareable)
+            val mime = mimeTypeForFileName(file.name)
+            val intent =
+                Intent(Intent.ACTION_VIEW).apply {
+                    setDataAndType(uri, mime)
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+            startActivity(Intent.createChooser(intent, file.name))
+            result.success(true)
+        } catch (e: Exception) {
+            result.error("OPEN_FAILED", e.message, null)
+        }
+    }
+
+    private fun ensureShareableFile(file: File): File {
+        return try {
+            FileProvider.getUriForFile(this, "$packageName.fileprovider", file)
+            file
+        } catch (_: Exception) {
+            val dir = File(cacheDir, "shared_media")
+            dir.mkdirs()
+            val stale = dir.listFiles().orEmpty()
+            stale.sortedByDescending { it.lastModified() }.drop(7).forEach { it.delete() }
+            val safeName = sanitizeFileName(file.name)
+            val target = File(dir, "${System.currentTimeMillis()}_$safeName")
+            file.inputStream().use { input ->
+                target.outputStream().use { output ->
+                    input.copyTo(output)
+                }
+            }
+            target
+        }
+    }
+
     private fun mimeTypeForFileName(fileName: String): String {
         val lower = fileName.lowercase()
         return when {
+            lower.endsWith(".png") -> "image/png"
             lower.endsWith(".gif") -> "image/gif"
             lower.endsWith(".webp") -> "image/webp"
             lower.endsWith(".jpg") || lower.endsWith(".jpeg") -> "image/jpeg"
-            else -> "image/png"
+            lower.endsWith(".bmp") -> "image/bmp"
+            lower.endsWith(".svg") -> "image/svg+xml"
+            lower.endsWith(".mp4") || lower.endsWith(".m4v") -> "video/mp4"
+            lower.endsWith(".webm") -> "video/webm"
+            lower.endsWith(".mov") -> "video/quicktime"
+            lower.endsWith(".mkv") -> "video/x-matroska"
+            lower.endsWith(".avi") -> "video/x-msvideo"
+            lower.endsWith(".mp3") -> "audio/mpeg"
+            lower.endsWith(".wav") -> "audio/wav"
+            lower.endsWith(".ogg") -> "audio/ogg"
+            lower.endsWith(".flac") -> "audio/flac"
+            lower.endsWith(".m4a") -> "audio/mp4"
+            lower.endsWith(".pdf") -> "application/pdf"
+            lower.endsWith(".zip") -> "application/zip"
+            lower.endsWith(".json") || lower.endsWith(".jsonl") -> "application/json"
+            lower.endsWith(".txt") || lower.endsWith(".md") || lower.endsWith(".log") ||
+                lower.endsWith(".py") || lower.endsWith(".dart") || lower.endsWith(".yaml") ||
+                lower.endsWith(".yml") || lower.endsWith(".csv") || lower.endsWith(".sh") -> "text/plain"
+            else -> {
+                val ext = fileName.substringAfterLast('.', "").lowercase()
+                if (ext.isNotEmpty()) {
+                    android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext)
+                        ?: "application/octet-stream"
+                } else {
+                    "application/octet-stream"
+                }
+            }
         }
+    }
+
+    private fun writePayloadToStream(
+        bytes: ByteArray?,
+        sourceFile: File?,
+        out: java.io.OutputStream,
+    ) {
+        if (sourceFile != null && sourceFile.isFile) {
+            sourceFile.inputStream().use { input -> input.copyTo(out) }
+        } else if (bytes != null) {
+            out.write(bytes)
+        } else {
+            throw IllegalStateException("文件数据为空")
+        }
+    }
+
+    // / 通用媒体/文件保存：图片写 Pictures、视频写 Movies、其他文件写 Downloads，保持真实后缀与 MIME。
+    private fun saveMediaFile(
+        bytes: ByteArray?,
+        sourceFile: File?,
+        fileName: String,
+        subDir: String,
+    ): String {
+        val fallbackName = sourceFile?.name ?: "file_${System.currentTimeMillis()}.bin"
+        val cleanName = sanitizeFileName(if (fileName.isBlank()) fallbackName else fileName)
+        val mimeType = mimeTypeForFileName(cleanName)
+        val isImage = mimeType.startsWith("image/")
+        val isVideo = mimeType.startsWith("video/")
+        val cleanSubDir = subDir.trim('/').replace('\\', '/')
+
+        val basePublicDirName =
+            when {
+                isImage -> Environment.DIRECTORY_PICTURES
+                isVideo -> Environment.DIRECTORY_MOVIES
+                else -> Environment.DIRECTORY_DOWNLOADS
+            }
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val relativePath =
+                if (cleanSubDir.isBlank()) basePublicDirName else "$basePublicDirName/$cleanSubDir"
+            val collectionUri =
+                when {
+                    isImage -> MediaStore.Images.Media.EXTERNAL_CONTENT_URI
+                    isVideo -> MediaStore.Video.Media.EXTERNAL_CONTENT_URI
+                    else -> MediaStore.Downloads.EXTERNAL_CONTENT_URI
+                }
+            val values =
+                ContentValues().apply {
+                    put(MediaStore.MediaColumns.DISPLAY_NAME, cleanName)
+                    put(MediaStore.MediaColumns.MIME_TYPE, mimeType)
+                    put(MediaStore.MediaColumns.RELATIVE_PATH, relativePath)
+                    put(MediaStore.MediaColumns.IS_PENDING, 1)
+                }
+            val resolver = contentResolver
+            val uri =
+                resolver.insert(collectionUri, values)
+                    ?: throw IllegalStateException("MediaStore insert 失败")
+            try {
+                resolver.openOutputStream(uri)?.use { writePayloadToStream(bytes, sourceFile, it) }
+                    ?: throw IllegalStateException("无法打开媒体库输出流")
+            } catch (e: Exception) {
+                resolver.delete(uri, null, null)
+                throw e
+            }
+            val update =
+                ContentValues().apply {
+                    put(MediaStore.MediaColumns.IS_PENDING, 0)
+                }
+            resolver.update(uri, update, null, null)
+            return "$relativePath/$cleanName"
+        }
+
+        if (checkSelfPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE)
+            != PackageManager.PERMISSION_GRANTED
+        ) {
+            throw SecurityException("缺少存储权限 (WRITE_EXTERNAL_STORAGE)")
+        }
+        val publicRoot = Environment.getExternalStoragePublicDirectory(basePublicDirName)
+        val dir = if (cleanSubDir.isBlank()) publicRoot else File(publicRoot, cleanSubDir)
+        dir.mkdirs()
+        if (!dir.isDirectory) {
+            throw IllegalStateException("无法创建公共导出目录")
+        }
+        val dotIdx = cleanName.lastIndexOf('.')
+        val ext = if (dotIdx > 0) cleanName.substring(dotIdx) else ""
+        val baseName = if (dotIdx > 0) cleanName.substring(0, dotIdx) else cleanName
+        val existingNames = dir.listFiles()?.map { it.name }?.toSet().orEmpty()
+        val candidate =
+            generateSequence(0) { it + 1 }
+                .map { index -> if (index == 0) cleanName else "${baseName}_$index$ext" }
+                .first { it !in existingNames }
+        val target = File(dir, candidate)
+        target.parentFile?.mkdirs()
+        FileOutputStream(target).use { writePayloadToStream(bytes, sourceFile, it) }
+        android.media.MediaScannerConnection.scanFile(
+            this,
+            arrayOf(target.absolutePath),
+            arrayOf(mimeType),
+            null,
+        )
+        return target.absolutePath
     }
 
     // / 把图片/动图字节写入公共图片媒体库，返回人类可读的展示路径。
@@ -435,7 +693,8 @@ class MainActivity : FlutterActivity() {
     // / SAF 目录树写入：relativePath 形如 "2026-09/model/name.png" (目录段按需创建)。
     // / 同名冲突由 DocumentsProvider 自动改名 ("name (1).png")，绝不覆盖。
     private fun saveToDocumentTree(
-        bytes: ByteArray,
+        bytes: ByteArray?,
+        sourceFile: File?,
         treeUri: Uri,
         relativePath: String,
     ): String {
@@ -457,7 +716,7 @@ class MainActivity : FlutterActivity() {
                         segment,
                     )
                         ?: throw IllegalStateException("无法创建文件 $segment")
-                resolver.openOutputStream(fileUri)?.use { it.write(bytes) }
+                resolver.openOutputStream(fileUri)?.use { writePayloadToStream(bytes, sourceFile, it) }
                     ?: throw IllegalStateException("无法打开文件输出流")
                 val finalName = queryDisplayName(fileUri) ?: segment
                 return buildString {
