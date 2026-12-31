@@ -372,6 +372,20 @@ List<String> _findMissingWorkflowLintTools() {
   return missingTools;
 }
 
+List<String> _discoverToolPythonFiles(String baseDir) {
+  final toolDir = Directory('$baseDir/tool');
+  if (!toolDir.existsSync()) return const [];
+  final files = <String>[];
+  for (final entity in toolDir.listSync(recursive: false, followLinks: false)) {
+    if (entity is! File) continue;
+    final name = entity.uri.pathSegments.last;
+    if (!name.endsWith('.py')) continue;
+    files.add('tool/$name');
+  }
+  files.sort();
+  return files;
+}
+
 Future<bool> runWorkflowLintGate({
   int? stepIndex,
   int? totalGates,
@@ -442,6 +456,29 @@ Future<bool> runWorkflowLintGate({
   }
 
   if (pythonExe != null) {
+    final toolPyFiles = _discoverToolPythonFiles(baseDir);
+    if (toolPyFiles.isNotEmpty) {
+      final okPyCompile = await runGate(
+        '$title · python py_compile',
+        pythonExe,
+        ['-m', 'py_compile', ...toolPyFiles],
+        workingDirectory: workingDirectory,
+        runInShell: false,
+      );
+      if (!okPyCompile) return false;
+    }
+
+    if (toolPyFiles.any((path) => path.startsWith('tool/test_'))) {
+      final okPyTests = await runGate(
+        '$title · python unittest',
+        pythonExe,
+        const ['-m', 'unittest', 'discover', '-s', 'tool', '-p', 'test_*.py'],
+        workingDirectory: workingDirectory,
+        runInShell: false,
+      );
+      if (!okPyTests) return false;
+    }
+
     if (File('$baseDir/$kWorkflowLintScriptPath').existsSync()) {
       if (hasShellcheck) {
         return runGate(
@@ -485,7 +522,7 @@ Future<bool> runWorkflowLintGateForCommit(
     '--',
     '.github',
     '.githooks',
-    kWorkflowLintScriptPath,
+    'tool',
   ]);
   if (lsResult.exitCode != 0) {
     final reporter = GateReporter(title, scriptStart);
@@ -498,12 +535,17 @@ Future<bool> runWorkflowLintGateForCommit(
   final files = const LineSplitter()
       .convert(lsResult.stdout.toString())
       .map((line) => line.trim())
-      .where((line) => line.isNotEmpty)
+      .where(
+        (line) =>
+            line.startsWith('.github/') ||
+            line.startsWith('.githooks/') ||
+            (line.startsWith('tool/') && line.endsWith('.py')),
+      )
       .toList();
   if (files.isEmpty) {
     final reporter = GateReporter(title, scriptStart);
     reporter.info(
-      '[gates] 提交 $shortSha 中不包含 .github/.githooks/workflow_lint.py 文件，已跳过。',
+      '[gates] 提交 $shortSha 中不包含 .github/.githooks/tool/*.py 文件，已跳过。',
     );
     return reporter.pass();
   }
@@ -714,17 +756,6 @@ String _resolveRemoteExclusionArg(String? remoteName) {
   return '--remotes';
 }
 
-bool _filesHaveIdenticalBytes(File a, File b) {
-  if (!a.existsSync() || !b.existsSync()) return false;
-  final bytesA = a.readAsBytesSync();
-  final bytesB = b.readAsBytesSync();
-  if (bytesA.length != bytesB.length) return false;
-  for (var i = 0; i < bytesA.length; i++) {
-    if (bytesA[i] != bytesB[i]) return false;
-  }
-  return true;
-}
-
 bool _linkDirectorySync(Directory source, String targetPath) {
   final absoluteSource = source.absolute.path;
   if (Platform.isWindows) {
@@ -827,6 +858,12 @@ Future<bool> runPreCommitGate() async {
       '${tmpDir.path}/$kCloudflareDir/$kCloudflarePackageJsonRelPath',
     );
     if (snapshotCfPkg.existsSync()) {
+      final localLock = File(
+        '$repoRoot/$kCloudflareDir/$kCloudflarePackageLockRelPath',
+      );
+      final snapshotLock = File(
+        '${tmpDir.path}/$kCloudflareDir/$kCloudflarePackageLockRelPath',
+      );
       final localNodeModules = Directory(
         '$repoRoot/$kCloudflareDir/node_modules',
       );
@@ -834,6 +871,15 @@ Future<bool> runPreCommitGate() async {
           '${tmpDir.path}${Platform.pathSeparator}$kCloudflareDir${Platform.pathSeparator}node_modules'
               .replaceAll('/', Platform.pathSeparator);
       if (localNodeModules.existsSync()) {
+        if (!filesHaveIdenticalBytes(localLock, snapshotLock)) {
+          final reporter = GateReporter('门禁 · pre-commit 桥接本地依赖', scriptStart);
+          reporter.error(
+            '[gates] 暂存区与工作区的 $kCloudflareDir/$kCloudflarePackageLockRelPath 不一致，拒绝复用本地 node_modules。',
+          );
+          reporter.error('[gates] 请先在 $kCloudflareDir 目录同步依赖后再提交：');
+          reporter.error('        cd $kCloudflareDir && npm ci');
+          return reporter.fail('Cloudflare package-lock.json 与本地依赖不一致');
+        }
         try {
           _linkDirectorySync(localNodeModules, snapshotNodeModulesPath);
         } on FileSystemException catch (e) {
@@ -872,11 +918,19 @@ Future<bool> runPreCommitGate() async {
       runInShell: false,
     );
     if (!okAnalyze) return false;
+
+    final stagedGitleaksConfigPath = resolveStagedGitleaksConfigPath(
+      snapshotRoot: tmpDir.path,
+    );
+    return await runSecretScanGate(
+      stagedOnly: true,
+      configPath: stagedGitleaksConfigPath,
+      stepIndex: 3,
+      totalGates: 3,
+    );
   } finally {
     cleanupActiveSnapshot();
   }
-
-  return runSecretScanGate(stagedOnly: true, stepIndex: 3, totalGates: 3);
 }
 
 Future<bool> runCloudflareGateForCommit(String title, String commitSha) async {
@@ -940,7 +994,7 @@ Future<bool> runCloudflareGateForCommit(String title, String commitSha) async {
     final snapshotLock = File('$workerDir/$kCloudflarePackageLockRelPath');
     final localNodeModules = Directory('$kCloudflareDir/node_modules');
     if (localNodeModules.existsSync() &&
-        _filesHaveIdenticalBytes(localLock, snapshotLock)) {
+        filesHaveIdenticalBytes(localLock, snapshotLock)) {
       try {
         _linkDirectorySync(
           localNodeModules,
@@ -986,6 +1040,7 @@ Future<bool> runCloudflareGateForCommit(String title, String commitSha) async {
 Future<bool> runSecretScanGate({
   required bool stagedOnly,
   List<String>? logOptsList,
+  String configPath = '.gitleaks.toml',
   int? stepIndex,
   int? totalGates,
 }) async {
@@ -1020,21 +1075,21 @@ Future<bool> runSecretScanGate({
   }
 
   if (stagedOnly) {
-    return runGate(title, 'gitleaks', const [
+    return runGate(title, 'gitleaks', [
       'git',
       '--staged',
       '--config',
-      '.gitleaks.toml',
+      configPath,
       '--no-banner',
       '--redact',
     ], runInShell: false);
   }
 
   if (logOptsList == null || logOptsList.isEmpty) {
-    return runGate(title, 'gitleaks', const [
+    return runGate(title, 'gitleaks', [
       'git',
       '--config',
-      '.gitleaks.toml',
+      configPath,
       '--no-banner',
       '--redact',
     ], runInShell: false);
@@ -1048,7 +1103,7 @@ Future<bool> runSecretScanGate({
     final ok = await runGate(rangeTitle, 'gitleaks', [
       'git',
       '--config',
-      '.gitleaks.toml',
+      configPath,
       '--no-banner',
       '--redact',
       '--log-opts=$logOpts',
@@ -1223,7 +1278,7 @@ Future<bool> runPrePushGate({String? remoteName}) async {
           trimmed.startsWith('.github/') ||
           trimmed == '.githooks' ||
           trimmed.startsWith('.githooks/') ||
-          trimmed == kWorkflowLintScriptPath;
+          (trimmed.startsWith('tool/') && trimmed.endsWith('.py'));
     });
     if (touchesWorkflowOrHooks) {
       workflowLintTargets

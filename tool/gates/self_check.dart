@@ -401,6 +401,69 @@ Map<String, int> map(Object value) =>
     }
   }
 
+  // 8b. Pre-commit staged snapshot isolation: lockfile byte parity & staged .gitleaks.toml resolution.
+  {
+    final tempDir = Directory.systemTemp.createTempSync(
+      'gates_precommit_isolation_self_check_',
+    );
+    try {
+      final localLock = File('${tempDir.path}/local-lock.json')
+        ..writeAsStringSync('{"lockfileVersion": 3}\n');
+      final matchingSnapshotLock = File('${tempDir.path}/snapshot-match.json')
+        ..writeAsStringSync('{"lockfileVersion": 3}\n');
+      final mismatchedSnapshotLock = File(
+        '${tempDir.path}/snapshot-mismatch.json',
+      )..writeAsStringSync('{"lockfileVersion": 2}\n');
+      final missingLock = File('${tempDir.path}/missing-lock.json');
+
+      expect(
+        filesHaveIdenticalBytes(localLock, matchingSnapshotLock),
+        'precommit-lockfile-parity-match',
+        'expected identical lockfiles to report byte parity',
+      );
+      expect(
+        !filesHaveIdenticalBytes(localLock, mismatchedSnapshotLock),
+        'precommit-lockfile-parity-mismatch',
+        'expected differing lockfiles to fail byte parity',
+      );
+      expect(
+        !filesHaveIdenticalBytes(localLock, missingLock),
+        'precommit-lockfile-parity-missing',
+        'expected missing lockfile to fail byte parity',
+      );
+
+      final snapshotWithConfig = Directory('${tempDir.path}/snap_with_config')
+        ..createSync(recursive: true);
+      final stagedConfigFile = File(
+        '${snapshotWithConfig.path}${Platform.pathSeparator}.gitleaks.toml',
+      )..writeAsStringSync('title = "staged"\n');
+      expect(
+        resolveStagedGitleaksConfigPath(
+              snapshotRoot: snapshotWithConfig.path,
+            ) ==
+            stagedConfigFile.path,
+        'precommit-staged-gitleaks-config-used',
+        'expected staged .gitleaks.toml path to be returned when present in snapshot',
+      );
+
+      final snapshotWithoutConfig = Directory(
+        '${tempDir.path}/snap_without_config',
+      )..createSync(recursive: true);
+      expect(
+        resolveStagedGitleaksConfigPath(
+              snapshotRoot: snapshotWithoutConfig.path,
+            ) ==
+            '.gitleaks.toml',
+        'precommit-staged-gitleaks-config-fallback',
+        'expected fallback .gitleaks.toml when absent from snapshot',
+      );
+    } finally {
+      if (tempDir.existsSync()) {
+        tempDir.deleteSync(recursive: true);
+      }
+    }
+  }
+
   // 9. Raw Material Tooltip widget pattern and gate exemption checks.
   {
     const shouldMatch = [

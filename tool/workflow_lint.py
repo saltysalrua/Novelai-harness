@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Lint shell steps in composite GitHub Actions (.github/actions/*/action.yml).
+"""Lint shell steps in composite GitHub Actions (.github/actions/**/action.y{,a}ml).
 
-Supports `run: |`, `run: >`, and single-line `run:` steps while honoring each
-step's declared `shell:` dialect (`bash`, `sh`, `dash`, `ksh`) and skipping
-non-POSIX shells (such as `pwsh`, `powershell`, `cmd`, or `python`).
+Supports `run: |`, `run: >`, and single-line `run:` steps while requiring each
+composite `run:` step to declare an explicit `shell:` value, honoring POSIX
+dialects (`bash`, `sh`, `dash`, `ksh`), and skipping non-POSIX shells (such as
+`pwsh`, `powershell`, `cmd`, or `python`).
 """
 
 from __future__ import annotations
@@ -22,16 +23,16 @@ POSIX_SHELLS = frozenset({'bash', 'sh', 'dash', 'ksh'})
 def _resolve_shell_dialect(raw_shell: Any) -> str | None:
     """Return a shellcheck-supported POSIX dialect, or None to skip."""
     if raw_shell is None:
-        return 'bash'
+        return None
     shell_str = str(raw_shell).strip()
     if not shell_str:
-        return 'bash'
+        return None
     try:
         tokens = shlex.split(shell_str)
     except ValueError:
         tokens = shell_str.split()
     if not tokens:
-        return 'bash'
+        return None
     dialect = os.path.basename(tokens[0]).lower()
     if dialect in POSIX_SHELLS:
         return dialect
@@ -111,6 +112,7 @@ def _parse_steps_fallback(text: str) -> list[dict[str, Any]]:
     steps_indent = -1
     current_step: dict[str, Any] | None = None
     step_item_indent = -1
+    step_key_indent = -1
 
     i = 0
     while i < len(lines):
@@ -138,21 +140,34 @@ def _parse_steps_fallback(text: str) -> list[dict[str, Any]]:
             i += 1
             continue
 
-        if indent <= steps_indent and not stripped.startswith('- '):
+        if indent <= steps_indent and not (
+            stripped == '-' or stripped.startswith('- ')
+        ):
             break
 
-        if stripped.startswith('- ') and (
+        if (stripped == '-' or stripped.startswith('- ')) and (
             step_item_indent == -1 or indent == step_item_indent
         ):
             if current_step is not None:
                 steps.append(current_step)
             current_step = {}
             step_item_indent = indent
-            rest = stripped[2:].lstrip(' ')
-            key_indent = indent + 2
+            after_dash = stripped[1:]
+            rest = after_dash.lstrip(' ')
+            if not rest:
+                step_key_indent = -1
+                i += 1
+                continue
+            step_key_indent = indent + 1 + (len(after_dash) - len(rest))
+            key_indent = step_key_indent
         elif current_step is not None and indent > step_item_indent:
+            if step_key_indent == -1:
+                step_key_indent = indent
+            if indent != step_key_indent:
+                i += 1
+                continue
             rest = stripped
-            key_indent = indent
+            key_indent = step_key_indent
         else:
             i += 1
             continue
@@ -219,10 +234,19 @@ def lint_action_file(action_file: pathlib.Path) -> bool:
         if raw_run is None:
             continue
         step_idx += 1
+        step_name = step.get('name') or f'#{step_idx}'
+        raw_shell = step.get('shell')
+        if raw_shell is None or not str(raw_shell).strip():
+            print(
+                f'::error file={action_file}::composite action step {step_name} (#{step_idx}) with run: must declare an explicit non-empty shell:',
+                file=sys.stderr,
+            )
+            ok = False
+            continue
         script = str(raw_run)
         if not script.strip():
             continue
-        dialect = _resolve_shell_dialect(step.get('shell'))
+        dialect = _resolve_shell_dialect(raw_shell)
         if dialect is None:
             continue
         if not script.endswith('\n'):
@@ -234,13 +258,25 @@ def lint_action_file(action_file: pathlib.Path) -> bool:
             check=False,
         )
         if res.returncode != 0:
-            step_name = step.get('name') or f'#{step_idx}'
             print(
                 f'::error file={action_file}::shellcheck ({dialect}) failed for composite action step {step_name} (#{step_idx})',
                 file=sys.stderr,
             )
             ok = False
     return ok
+
+
+def discover_action_files(
+    actions_dir: pathlib.Path = pathlib.Path('.github/actions'),
+) -> list[pathlib.Path]:
+    """Recursively discover composite action.yml and action.yaml files."""
+    if not actions_dir.is_dir():
+        return []
+    discovered = {
+        *actions_dir.rglob('action.yml'),
+        *actions_dir.rglob('action.yaml'),
+    }
+    return sorted(discovered)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -255,7 +291,7 @@ def main(argv: list[str] | None = None) -> int:
     if args:
         action_files = [pathlib.Path(arg) for arg in args]
     else:
-        action_files = sorted(pathlib.Path('.github/actions').glob('*/action.yml'))
+        action_files = discover_action_files()
 
     failed = False
     for action_file in action_files:

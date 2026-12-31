@@ -180,7 +180,7 @@ class ProotSandboxManager(private val context: Context) {
     fun cancelExec(execId: String): Boolean {
         if (execId.isEmpty()) return false
         val process = activeProcesses.remove(execId) ?: return false
-        process.destroyForcibly()
+        destroyProcessCompat(process)
         return true
     }
 
@@ -189,10 +189,43 @@ class ProotSandboxManager(private val context: Context) {
         val keys = activeProcesses.keys.toList()
         for (key in keys) {
             val process = activeProcesses.remove(key) ?: continue
-            process.destroyForcibly()
+            destroyProcessCompat(process)
             count++
         }
         return count
+    }
+
+    private fun destroyProcessCompat(process: Process) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            process.destroyForcibly()
+        } else {
+            process.destroy()
+        }
+    }
+
+    private fun isProcessAliveCompat(process: Process): Boolean {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            return process.isAlive
+        }
+        return try {
+            process.exitValue()
+            false
+        } catch (_: IllegalThreadStateException) {
+            true
+        }
+    }
+
+    private fun waitForProcessCompat(process: Process, timeout: Long, unit: TimeUnit): Boolean {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            return process.waitFor(timeout, unit)
+        }
+        val deadlineNanos = System.nanoTime() + unit.toNanos(timeout.coerceAtLeast(0L))
+        while (true) {
+            if (!isProcessAliveCompat(process)) return true
+            val remainingMs = TimeUnit.NANOSECONDS.toMillis(deadlineNanos - System.nanoTime())
+            if (remainingMs <= 0L) return !isProcessAliveCompat(process)
+            Thread.sleep(minOf(remainingMs, 50L))
+        }
     }
 
     fun shutdown() {
@@ -471,10 +504,10 @@ class ProotSandboxManager(private val context: Context) {
         stderrThread.start()
 
         try {
-            val finished = process.waitFor(timeoutMs, TimeUnit.MILLISECONDS)
+            val finished = waitForProcessCompat(process, timeoutMs, TimeUnit.MILLISECONDS)
             if (!finished) {
-                process.destroyForcibly()
-                process.waitFor(2, TimeUnit.SECONDS)
+                destroyProcessCompat(process)
+                waitForProcessCompat(process, 2, TimeUnit.SECONDS)
             }
             stdoutThread.join(2_000)
             stderrThread.join(2_000)
@@ -490,8 +523,8 @@ class ProotSandboxManager(private val context: Context) {
             )
         } finally {
             activeProcesses.remove(execId, process)
-            if (process.isAlive) {
-                process.destroyForcibly()
+            if (isProcessAliveCompat(process)) {
+                destroyProcessCompat(process)
             }
             if (runTmpDir.exists()) {
                 deleteRecursivelySafe(runTmpDir)

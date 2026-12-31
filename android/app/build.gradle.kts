@@ -65,6 +65,7 @@ if (hasKeystorePropertiesFile && !hasCompleteReleaseSigning) {
 kotlin {
     compilerOptions {
         jvmTarget.set(JvmTarget.JVM_17)
+        allWarningsAsErrors.set(true)
     }
 }
 
@@ -76,6 +77,14 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    lint {
+        abortOnError = true
+        checkReleaseBuilds = true
+        warningsAsErrors = false
+        checkDependencies = false
+        textReport = true
     }
 
     defaultConfig {
