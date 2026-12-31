@@ -1486,6 +1486,8 @@ class ChatDeliveredMediaGallery extends StatelessWidget {
   }
 }
 
+typedef _FileHeaderCacheKey = ({String path, int modifiedMicros, int length});
+
 /// 工具结果附带的图片/动图预览：优先走外置文件 Image.file 零 RAM 驻留，按面板宽度量化解码尺寸；
 /// GIF 动图跳过 `cacheWidth` 重采样以保持原生流畅动画播放，并支持角标与说明文案。
 class ToolOutputImagePreview extends StatefulWidget {
@@ -1514,10 +1516,11 @@ class ToolOutputImagePreview extends StatefulWidget {
 
 class _ToolOutputImagePreviewState extends State<ToolOutputImagePreview> {
   static const int _maxHeaderCacheEntries = 64;
-  static final Map<String, ({int width, int height})?> _fileHeaderSizeCache =
-      <String, ({int width, int height})?>{};
+  static final Map<_FileHeaderCacheKey, ({int width, int height})>
+  _fileHeaderSizeCache = <_FileHeaderCacheKey, ({int width, int height})>{};
 
   ({int width, int height})? _probedFileSize;
+  int _probeGeneration = 0;
 
   @override
   void initState() {
@@ -1528,28 +1531,91 @@ class _ToolOutputImagePreviewState extends State<ToolOutputImagePreview> {
   @override
   void didUpdateWidget(covariant ToolOutputImagePreview oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.filePath != widget.filePath) {
+    final pathChanged = oldWidget.filePath != widget.filePath;
+    final bytesChanged = oldWidget.bytes != widget.bytes;
+    if (pathChanged) {
+      _probeGeneration++;
       _probedFileSize = null;
+    }
+    if (pathChanged || bytesChanged || _shouldProbeFileHeader) {
       _resolveFileHeaderSize();
     }
   }
 
-  void _resolveFileHeaderSize() {
-    final path = widget.filePath;
-    if (path == null || path.isEmpty) return;
-    if (_fileHeaderSizeCache.containsKey(path)) {
-      _probedFileSize = _fileHeaderSizeCache[path];
-      return;
-    }
-    unawaited(_probeFileHeaderAsync(path));
+  @override
+  void dispose() {
+    _probeGeneration++;
+    super.dispose();
   }
 
-  Future<void> _probeFileHeaderAsync(String path) async {
+  bool get _shouldProbeFileHeader {
+    final path = widget.filePath;
+    final memBytes = widget.bytes;
+    return path != null &&
+        path.isNotEmpty &&
+        (memBytes == null || memBytes.isEmpty);
+  }
+
+  void _resolveFileHeaderSize() {
+    if (!_shouldProbeFileHeader) {
+      _probeGeneration++;
+      return;
+    }
+    final path = widget.filePath!;
+    final generation = ++_probeGeneration;
+    unawaited(_probeFileHeaderAsync(path, generation));
+  }
+
+  Future<void> _probeFileHeaderAsync(String path, int generation) async {
     ({int width, int height})? size;
     try {
-      final headerBytes = await readLocalFileHeaderBytes(path);
-      if (headerBytes != null && headerBytes.isNotEmpty) {
-        size = probeImageHeaderSize(headerBytes);
+      for (var attempt = 0; attempt < 2; attempt++) {
+        final versionBefore = await readLocalFileVersion(path);
+        if (!mounted ||
+            generation != _probeGeneration ||
+            widget.filePath != path) {
+          return;
+        }
+        if (versionBefore == null) {
+          size = null;
+          break;
+        }
+        final cacheKey = (
+          path: path,
+          modifiedMicros: versionBefore.modifiedMicros,
+          length: versionBefore.length,
+        );
+        final cached = _fileHeaderSizeCache.remove(cacheKey);
+        if (cached != null) {
+          _fileHeaderSizeCache[cacheKey] = cached;
+          size = cached;
+          break;
+        }
+        final headerBytes = await readLocalFileHeaderBytes(path);
+        if (!mounted ||
+            generation != _probeGeneration ||
+            widget.filePath != path) {
+          return;
+        }
+        if (headerBytes == null || headerBytes.isEmpty) {
+          size = null;
+          break;
+        }
+        final parsed = probeImageHeaderSize(headerBytes);
+        final versionAfter = await readLocalFileVersion(path);
+        if (!mounted ||
+            generation != _probeGeneration ||
+            widget.filePath != path) {
+          return;
+        }
+        if (versionAfter != versionBefore) {
+          continue;
+        }
+        size = parsed;
+        if (parsed != null) {
+          _cacheFileHeaderSize(cacheKey, parsed);
+        }
+        break;
       }
     } catch (e, stackTrace) {
       DiagnosticLogger.logError(
@@ -1558,13 +1624,28 @@ class _ToolOutputImagePreviewState extends State<ToolOutputImagePreview> {
         error: e,
         stackTrace: stackTrace,
       );
+      size = null;
     }
-    if (_fileHeaderSizeCache.length >= _maxHeaderCacheEntries) {
+    if (!mounted || generation != _probeGeneration || widget.filePath != path) {
+      return;
+    }
+    if (_probedFileSize != size) {
+      setState(() => _probedFileSize = size);
+    }
+  }
+
+  static void _cacheFileHeaderSize(
+    _FileHeaderCacheKey key,
+    ({int width, int height}) size,
+  ) {
+    _fileHeaderSizeCache.removeWhere(
+      (existingKey, _) => existingKey.path == key.path && existingKey != key,
+    );
+    _fileHeaderSizeCache.remove(key);
+    while (_fileHeaderSizeCache.length >= _maxHeaderCacheEntries) {
       _fileHeaderSizeCache.remove(_fileHeaderSizeCache.keys.first);
     }
-    _fileHeaderSizeCache[path] = size;
-    if (!mounted || widget.filePath != path || size == null) return;
-    setState(() => _probedFileSize = size);
+    _fileHeaderSizeCache[key] = size;
   }
 
   bool get _isGif {

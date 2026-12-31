@@ -4,6 +4,21 @@ import 'package:flutter/foundation.dart' show Uint8List;
 import 'package:flutter/widgets.dart';
 import 'package:novelai_harness/ui/core/widgets/evicting_image_state_mixin.dart';
 
+/// Lightweight file version stamp (modification time + byte length) for
+/// cache invalidation without requiring feature widgets to import `dart:io`.
+typedef LocalFileVersion = ({int modifiedMicros, int length});
+
+/// Returns the current [LocalFileVersion] for [path], or `null` if [path]
+/// does not exist, is not a regular file, or is empty.
+Future<LocalFileVersion?> readLocalFileVersion(String path) async {
+  final stat = await File(path).stat();
+  if (stat.type != FileSystemEntityType.file || stat.size <= 0) return null;
+  return (
+    modifiedMicros: stat.modified.microsecondsSinceEpoch,
+    length: stat.size,
+  );
+}
+
 /// Reads up to [maxBytes] from the beginning of a local file without requiring
 /// feature widgets to import `dart:io`. Returns `null` if the file does not
 /// exist or cannot be read.
