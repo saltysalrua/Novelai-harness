@@ -51,7 +51,7 @@ class _ImageCanvasCardState extends State<ImageCanvasCard>
     with TickerProviderStateMixin {
   static const double _historyTrayWidth = 276.0;
   static const double _historyTrayMaxHeight = 540.0;
-  static const double _buttonRevealThreshold = 0.45;
+  static const double _buttonRevealThreshold = 0.55;
 
   bool _isHistoryOpen = false;
   bool _lastVmHistoryOpen = false;
@@ -145,6 +145,19 @@ class _ImageCanvasCardState extends State<ImageCanvasCard>
     super.didChangeDependencies();
     _reduceMotion = AppMotion.shouldReduceMotion(context);
     _tickerEnabled = TickerMode.valuesOf(context).enabled;
+    final isGlass = context.isGlassEffectEnabled;
+    final openDur = isGlass
+        ? AppMotionDurations.liquidPopoverOpen
+        : AppMotionDurations.dropdownOpen;
+    final closeDur = isGlass
+        ? AppMotionDurations.liquidPopoverClose
+        : AppMotionDurations.dropdownClose;
+    if (_historyController.duration != openDur) {
+      _historyController.duration = openDur;
+    }
+    if (_historyController.reverseDuration != closeDur) {
+      _historyController.reverseDuration = closeDur;
+    }
     if (_reduceMotion || !_tickerEnabled) {
       _syncAnimations(immediate: true);
     }

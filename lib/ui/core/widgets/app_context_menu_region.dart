@@ -1,3 +1,5 @@
+import 'dart:ui' show lerpDouble;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:novelai_harness/ui/core/theme/app_haptics.dart';
@@ -7,6 +9,7 @@ import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_floating_dock.dart';
 import 'package:novelai_harness/ui/core/widgets/app_menu_navigation.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
+import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 import 'package:novelai_harness/ui/core/widgets/overlay_anchor.dart';
 
 /// 统一上下文手势入口：鼠标右键与触屏长按共用全局坐标回调。
@@ -117,13 +120,24 @@ class _AppContextMenuRoute extends PopupRoute<void> {
         : AppMotion.reduceMotionOverride;
   }
 
-  @override
-  Duration get transitionDuration =>
-      _reduceMotion ? Duration.zero : AppMotionDurations.dropdownOpen;
+  bool get _useLiquidGlassMotion {
+    final navContext = navigator?.context;
+    return navContext != null && navContext.isGlassEffectEnabled;
+  }
 
   @override
-  Duration get reverseTransitionDuration =>
-      _reduceMotion ? Duration.zero : AppMotionDurations.dropdownClose;
+  Duration get transitionDuration => _reduceMotion
+      ? Duration.zero
+      : (_useLiquidGlassMotion
+            ? AppMotionDurations.liquidPopoverOpen
+            : AppMotionDurations.dropdownOpen);
+
+  @override
+  Duration get reverseTransitionDuration => _reduceMotion
+      ? Duration.zero
+      : (_useLiquidGlassMotion
+            ? AppMotionDurations.liquidPopoverClose
+            : AppMotionDurations.dropdownClose);
 
   @override
   Widget buildPage(
@@ -273,8 +287,25 @@ class _ContextMenuOverlayState extends State<_ContextMenuOverlay> {
         : -1.0;
     final originAlignment = Alignment(originX, originY);
     final reduceMotion = AppMotion.shouldReduceMotion(context);
+    final isGlass = context.isGlassEffectEnabled;
+    final borderColor = isGlass ? null : context.colors.borderDefault;
+    final shadows = context.shadowElevated;
 
-    final menuCard = SizedBox(
+    final menuItemsScrollView = ScrollConfiguration(
+      behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (var i = 0; i < widget.actions.length; i++)
+              _buildAction(context, widget.actions[i], i),
+          ],
+        ),
+      ),
+    );
+
+    final staticMenuCard = SizedBox(
       width: menuWidth,
       child: ConstrainedBox(
         constraints: BoxConstraints(maxHeight: menuHeight),
@@ -282,25 +313,9 @@ class _ContextMenuOverlayState extends State<_ContextMenuOverlay> {
           surface: AppFloatingDockSurface.glassDock,
           radius: AppRadius.mdLg,
           padding: const EdgeInsets.all(_menuPadding),
-          borderColor: context.isGlassEffectEnabled
-              ? null
-              : context.colors.borderDefault,
-          shadows: context.shadowElevated,
-          child: ScrollConfiguration(
-            behavior: ScrollConfiguration.of(
-              context,
-            ).copyWith(scrollbars: false),
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  for (var i = 0; i < widget.actions.length; i++)
-                    _buildAction(context, widget.actions[i], i),
-                ],
-              ),
-            ),
-          ),
+          borderColor: borderColor,
+          shadows: shadows,
+          child: menuItemsScrollView,
         ),
       ),
     );
@@ -324,12 +339,90 @@ class _ContextMenuOverlayState extends State<_ContextMenuOverlay> {
               ),
             ),
 
-            // 菜单本体 (05-menu-dropdown: 触发点自适应缩放 + 淡入淡出)
+            // 菜单本体：玻璃模式下从点击锚点液态生长 + 内容离焦聚焦，非玻璃模式沿用轻快缩放淡入
             Positioned(
               left: left,
               top: top,
               child: reduceMotion
-                  ? menuCard
+                  ? staticMenuCard
+                  : isGlass
+                  ? AnimatedBuilder(
+                      animation: widget.animation,
+                      builder: (context, cachedList) {
+                        final isClosing =
+                            widget.animation.status == AnimationStatus.reverse;
+                        final raw = widget.animation.value.clamp(0.0, 1.0);
+                        final geoT = AppMotion.evaluateDirectionalCurve(
+                          raw,
+                          isClosing: isClosing,
+                          forwardCurve: AppMotionCurves.segmentSnap,
+                          exitCurve: AppMotionCurves.closeEaseReverse,
+                        );
+                        final smoothGeoT = AppMotion.evaluateDirectionalCurve(
+                          raw,
+                          isClosing: isClosing,
+                          forwardCurve: AppMotionCurves.decelerate,
+                          exitCurve: AppMotionCurves.closeEaseReverse,
+                        ).clamp(0.0, 1.0);
+                        final startScaleX = isClosing ? 0.56 : 0.62;
+                        final startScaleY = isClosing ? 0.40 : 0.46;
+                        final scaleX =
+                            (startScaleX + (1.0 - startScaleX) * geoT).clamp(
+                              0.32,
+                              1.12,
+                            );
+                        final scaleY =
+                            (startScaleY + (1.0 - startScaleY) * geoT).clamp(
+                              0.28,
+                              1.12,
+                            );
+                        final dynamicRadius =
+                            lerpDouble(
+                              AppRadius.bubble,
+                              AppRadius.mdLg,
+                              smoothGeoT,
+                            ) ??
+                            AppRadius.mdLg;
+                        final shellStrength = isClosing
+                            ? AppMotionCurves.out.transform(
+                                (raw / 0.56).clamp(0.0, 1.0),
+                              )
+                            : AppMotionCurves.out.transform(
+                                (raw / 0.32).clamp(0.0, 1.0),
+                              );
+                        final matrix = Matrix4.diagonal3Values(
+                          scaleX,
+                          scaleY,
+                          1.0,
+                        );
+                        return Transform(
+                          transform: matrix,
+                          alignment: originAlignment,
+                          child: SizedBox(
+                            width: menuWidth,
+                            child: ConstrainedBox(
+                              constraints: BoxConstraints(
+                                maxHeight: menuHeight,
+                              ),
+                              child: AppFloatingDock(
+                                surface: AppFloatingDockSurface.glassDock,
+                                radius: dynamicRadius,
+                                padding: const EdgeInsets.all(_menuPadding),
+                                borderColor: borderColor,
+                                shadows: shadows,
+                                glassStrength: shellStrength,
+                                child: AppLiquidContentReveal(
+                                  progress: raw,
+                                  isClosing: isClosing,
+                                  child: cachedList!,
+                                ),
+                              ),
+                            ),
+                          ),
+                        );
+                      },
+                      child: menuItemsScrollView,
+                    )
                   : AnimatedBuilder(
                       animation: widget.animation,
                       builder: (context, child) {
@@ -348,25 +441,22 @@ class _ContextMenuOverlayState extends State<_ContextMenuOverlay> {
                           forwardCurve: AppMotionCurves.segmentSnap,
                           exitCurve: AppMotionCurves.closeEaseReverse,
                         );
-                        final isGlass = context.isGlassEffectEnabled;
-                        final startScale = isGlass
-                            ? (isClosing ? 0.90 : 0.86)
-                            : (isClosing ? 0.96 : 0.94);
+                        final startScale = isClosing ? 0.96 : 0.94;
                         final scale = startScale + (1.0 - startScale) * geoT;
                         final dy = isClosing ? 0.0 : -6.0 * (1.0 - geoT);
-                        final transformed = Transform.translate(
-                          offset: Offset(0, dy),
-                          child: Transform.scale(
-                            scale: scale,
-                            alignment: originAlignment,
-                            child: child,
+                        return Opacity(
+                          opacity: opacity,
+                          child: Transform.translate(
+                            offset: Offset(0, dy),
+                            child: Transform.scale(
+                              scale: scale,
+                              alignment: originAlignment,
+                              child: child,
+                            ),
                           ),
                         );
-                        return isGlass
-                            ? transformed
-                            : Opacity(opacity: opacity, child: transformed);
                       },
-                      child: menuCard,
+                      child: staticMenuCard,
                     ),
             ),
           ],

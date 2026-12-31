@@ -1,7 +1,10 @@
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';
+import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
+import 'package:novelai_harness/ui/core/widgets/app_floating_dock.dart';
 
 /// 边缘柔和渐隐遮罩方向。
 enum AppEdgeScrimSide { top, bottom }
@@ -527,21 +530,200 @@ class AppFloatingHeaderScrimShell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Stack(
-      fit: fit,
-      children: [
-        if (fit == StackFit.expand) Positioned.fill(child: child) else child,
-        Positioned.fill(
-          child: AppFloatingHeaderScrim(
-            scrimHeight: scrimHeight,
-            stops: stops,
-            midStopAlpha: midStopAlpha,
-            scrimColor: scrimColor,
-            useSafeArea: useSafeArea,
-            header: header,
+    return AppScrollGlassTracker(
+      child: Stack(
+        fit: fit,
+        children: [
+          if (fit == StackFit.expand) Positioned.fill(child: child) else child,
+          Positioned.fill(
+            child: AppFloatingHeaderScrim(
+              scrimHeight: scrimHeight,
+              stops: stops,
+              midStopAlpha: midStopAlpha,
+              scrimColor: scrimColor,
+              useSafeArea: useSafeArea,
+              header: header,
+            ),
           ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 滚动驱动液态玻璃强度作用域：向后代 [AppAdaptiveGlassChrome] 广播 `0.0..1.0` 的
+/// 滚动覆盖进度，由局部 [ValueListenableBuilder] 消费，零整树重建。
+class AppScrollGlassScope extends InheritedWidget {
+  final ValueListenable<double> progress;
+
+  const AppScrollGlassScope({
+    super.key,
+    required this.progress,
+    required super.child,
+  });
+
+  static ValueListenable<double>? maybeProgressOf(BuildContext context) {
+    return context
+        .dependOnInheritedWidgetOfExactType<AppScrollGlassScope>()
+        ?.progress;
+  }
+
+  @override
+  bool updateShouldNotify(covariant AppScrollGlassScope oldWidget) =>
+      oldWidget.progress != progress;
+}
+
+/// 滚动偏移感知液态玻璃进度追踪器：
+/// 监听首层纵向滚动偏移，将 `0 -> fadeDistance` 映射为 `0.0 -> 1.0` 的平滑玻璃强度，
+/// 顶部静止时为 `0.0`（无底托纯通透图标），内容滚入按钮下方后实时浮现液态玻璃托底。
+class AppScrollGlassTracker extends StatefulWidget {
+  final Widget child;
+
+  /// 从完全通透 (`0.0`) 过渡到全强度玻璃 (`1.0`) 所需的滚动距离（逻辑像素）
+  final double fadeDistance;
+
+  /// 监听的滚动方向，默认纵向
+  final Axis axis;
+
+  const AppScrollGlassTracker({
+    super.key,
+    required this.child,
+    this.fadeDistance = 40.0,
+    this.axis = Axis.vertical,
+  });
+
+  @override
+  State<AppScrollGlassTracker> createState() => _AppScrollGlassTrackerState();
+}
+
+class _AppScrollGlassTrackerState extends State<AppScrollGlassTracker> {
+  final ValueNotifier<double> _progressNotifier = ValueNotifier<double>(0.0);
+  bool _postFrameScheduled = false;
+  double? _pendingProgress;
+
+  @override
+  void dispose() {
+    _progressNotifier.dispose();
+    super.dispose();
+  }
+
+  void _updateFromMetrics(ScrollMetrics metrics) {
+    if (metrics.axis != widget.axis) return;
+    final distance = widget.fadeDistance > 1.0 ? widget.fadeDistance : 1.0;
+    final raw = (metrics.extentBefore / distance).clamp(0.0, 1.0);
+    final next = AppMotionCurves.out.transform(raw);
+    if ((next - _progressNotifier.value).abs() < 0.005 &&
+        _pendingProgress == null) {
+      return;
+    }
+    if (_pendingProgress != null && (next - _pendingProgress!).abs() < 0.005) {
+      return;
+    }
+
+    final phase = SchedulerBinding.instance.schedulerPhase;
+    if (phase == SchedulerPhase.idle ||
+        phase == SchedulerPhase.postFrameCallbacks) {
+      _pendingProgress = null;
+      _progressNotifier.value = next;
+      return;
+    }
+
+    _pendingProgress = next;
+    if (_postFrameScheduled) return;
+    _postFrameScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _postFrameScheduled = false;
+      final pending = _pendingProgress;
+      _pendingProgress = null;
+      if (!mounted || pending == null) return;
+      if ((_progressNotifier.value - pending).abs() >= 0.005) {
+        _progressNotifier.value = pending;
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return NotificationListener<ScrollMetricsNotification>(
+      onNotification: (notification) {
+        if (notification.depth == 0) {
+          _updateFromMetrics(notification.metrics);
+        }
+        return false;
+      },
+      child: NotificationListener<ScrollNotification>(
+        onNotification: (notification) {
+          if (notification.depth == 0) {
+            _updateFromMetrics(notification.metrics);
+          }
+          return false;
+        },
+        child: AppScrollGlassScope(
+          progress: _progressNotifier,
+          child: widget.child,
         ),
-      ],
+      ),
+    );
+  }
+}
+
+/// 滚动感知自适应液态玻璃容器（如顶部悬浮圆形图标按钮组或悬浮胶囊顶栏）：
+/// - 自动消费最近的 [AppScrollGlassScope] 或外部传入的 [progressListenable]；
+/// - 静止在页面顶部 (`0.0`) 时完全透明消融为无底托极简图标，不抢视野；
+/// - 内容滚动经过下方 (`0.0 -> 1.0`) 时平滑浮现实时折射模糊、半透明底色与 45° 菲涅尔高光边；
+/// - 滚回顶部时无缝消融回纯图标，零全局重建。
+class AppAdaptiveGlassChrome extends StatelessWidget {
+  final Widget child;
+  final ValueListenable<double>? progressListenable;
+  final EdgeInsetsGeometry padding;
+  final double radius;
+  final AppFloatingDockSurface surface;
+  final double? opticalHeight;
+
+  /// 无滚动覆盖时的最低玻璃强度（默认 `0.0` 完全无底托；需始终微弱可见时可设如 `0.15`）
+  final double minStrength;
+
+  const AppAdaptiveGlassChrome({
+    super.key,
+    required this.child,
+    this.progressListenable,
+    this.padding = EdgeInsets.zero,
+    this.radius = AppRadius.pill,
+    this.surface = AppFloatingDockSurface.glassPill,
+    this.opticalHeight,
+    this.minStrength = 0.0,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final listenable =
+        progressListenable ?? AppScrollGlassScope.maybeProgressOf(context);
+    if (listenable == null) {
+      return AppFloatingDock(
+        surface: surface,
+        radius: radius,
+        padding: padding,
+        opticalHeight: opticalHeight,
+        glassStrength: 1.0,
+        child: child,
+      );
+    }
+
+    return ValueListenableBuilder<double>(
+      valueListenable: listenable,
+      builder: (context, progress, cachedChild) {
+        final t = (minStrength + (1.0 - minStrength) * progress.clamp(0.0, 1.0))
+            .clamp(0.0, 1.0);
+        return AppFloatingDock(
+          surface: surface,
+          radius: radius,
+          padding: padding,
+          opticalHeight: opticalHeight,
+          glassStrength: t,
+          child: cachedChild!,
+        );
+      },
+      child: child,
     );
   }
 }

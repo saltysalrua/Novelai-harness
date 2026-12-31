@@ -86,6 +86,12 @@ abstract final class AppMotionDurations {
   /// 150ms - 下拉菜单关闭 (`--dropdown-close-dur`)
   static const Duration dropdownClose = quick;
 
+  /// 300ms - 液态玻璃锚定浮层/菜单生长展开（容器形变 + 内部内容离焦聚焦）
+  static const Duration liquidPopoverOpen = Duration(milliseconds: 300);
+
+  /// 190ms - 液态玻璃锚定浮层/菜单收拢回缩（内容先离焦淡出，玻璃壳随后融回锚点）
+  static const Duration liquidPopoverClose = Duration(milliseconds: 190);
+
   /// 400ms - 面板展开 (`--panel-open-dur`)
   static const Duration panelOpen = slow;
 
@@ -306,6 +312,15 @@ abstract final class AppMotionScales {
   /// 0.99 - 下拉菜单退场缩放 (`--scale-tiny` / `--dropdown-closing-scale`)
   static const double dropdownClose = 0.99;
 
+  /// 0.72 - 液态玻璃浮层从锚点液态生长的起始缩放基准
+  static const double liquidPopoverStart = 0.72;
+
+  /// 0.985 - 玻璃态页签/路由切换时的轻景深微缩放起点
+  static const double liquidPageFocus = 0.985;
+
+  /// 0.94 - 液态分段滑块按住拖拽时的向内压缩系数（贴合按压手感且绝不溢出轨道）
+  static const double liquidPillDragCompress = 0.94;
+
   /// 0.25 - 图标切换起始缩微比例 (`--icon-swap-start-scale`)
   static const double iconSwapStart = 0.25;
 
@@ -381,6 +396,14 @@ abstract final class AppExpressiveSprings {
         stiffness: 300.0,
         ratio: 0.80,
       );
+
+  /// 连续拖拽滑块松手后带初速度的物理吸附回弹弹簧
+  static final SpringDescription pillDragSnap =
+      SpringDescription.withDampingRatio(
+        mass: 1.0,
+        stiffness: 460.0,
+        ratio: 0.74,
+      );
 }
 
 /// 按压圆角形变阶梯计算器（移植自 MaterialGlass `PressShape`）
@@ -425,6 +448,12 @@ abstract final class AppMotionBlurs {
 
   /// 8.0 - 强模糊 (强调入场 `--blur-large`)
   static const double large = 8.0;
+
+  /// 10.0 - 液态玻璃菜单/浮层展开与收拢时的内容离焦模糊峰值
+  static const double liquidPopoverDefocus = 10.0;
+
+  /// 6.0 - 液态玻璃模态弹窗/整页转场的克制内容离焦模糊峰值
+  static const double liquidModalDefocus = 6.0;
 }
 
 /// 全局减少动画偏好控制器（与应用设置「减少动画」开关双向对齐）。

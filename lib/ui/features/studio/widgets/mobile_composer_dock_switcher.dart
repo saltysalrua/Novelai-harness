@@ -74,7 +74,6 @@ class _MobileComposerDockSwitcherState extends State<MobileComposerDockSwitcher>
   late List<GlobalKey> _itemKeys;
 
   late final AnimationController _animController;
-  late final CurvedAnimation _openCurve;
 
   bool _isMenuVisible = false;
   bool _isClosing = false;
@@ -102,13 +101,8 @@ class _MobileComposerDockSwitcherState extends State<MobileComposerDockSwitcher>
     );
     _animController = AnimationController(
       vsync: this,
-      duration: AppMotionDurations.fast,
-      reverseDuration: AppMotionDurations.quick,
-    );
-    _openCurve = CurvedAnimation(
-      parent: _animController,
-      curve: AppMotionCurves.smoothOut,
-      reverseCurve: AppMotionCurves.smoothOut.flipped,
+      duration: AppMotionDurations.liquidPopoverOpen,
+      reverseDuration: AppMotionDurations.liquidPopoverClose,
     );
   }
 
@@ -133,7 +127,6 @@ class _MobileComposerDockSwitcherState extends State<MobileComposerDockSwitcher>
     }
     _overlayFocusScopeNode.dispose();
     _triggerFocusNode.dispose();
-    _openCurve.dispose();
     _animController.dispose();
     super.dispose();
   }
@@ -416,51 +409,86 @@ class _MobileComposerDockSwitcherState extends State<MobileComposerDockSwitcher>
                   screenMargin: _screenMargin,
                   mediaPadding: mediaPadding,
                 ),
-                child: FadeTransition(
-                  opacity: _animController,
-                  child: AnimatedBuilder(
-                    animation: _openCurve,
-                    builder: (context, child) {
-                      final curved = _openCurve.value.clamp(0.0, 1.0);
-                      final scale = 0.92 + 0.08 * curved;
-                      final translateY =
-                          AppMotionDistances.base * (1.0 - curved);
-                      return Transform.translate(
-                        offset: Offset(0, translateY),
-                        child: Transform.scale(
-                          scale: scale,
-                          alignment: Alignment.bottomLeft,
-                          child: child,
-                        ),
-                      );
-                    },
-                    child: AppFloatingDock(
+                child: AnimatedBuilder(
+                  animation: _animController,
+                  builder: (context, cachedBar) {
+                    final raw = _animController.value.clamp(0.0, 1.0);
+                    final isClosing =
+                        _isClosing ||
+                        _animController.status == AnimationStatus.reverse;
+                    final isGlass = context.isGlassEffectEnabled;
+                    final geoT = AppMotion.evaluateDirectionalCurve(
+                      raw,
+                      isClosing: isClosing,
+                      forwardCurve: isGlass
+                          ? AppMotionCurves.segmentSnap
+                          : AppMotionCurves.smoothOut,
+                      exitCurve: AppMotionCurves.closeEaseReverse,
+                    );
+                    final startScaleX = isGlass ? 0.64 : 0.92;
+                    final startScaleY = isGlass ? 0.56 : 0.92;
+                    final scaleX = (startScaleX + (1.0 - startScaleX) * geoT)
+                        .clamp(0.40, 1.12);
+                    final scaleY = (startScaleY + (1.0 - startScaleY) * geoT)
+                        .clamp(0.40, 1.12);
+                    final translateY =
+                        AppMotionDistances.base * (1.0 - geoT.clamp(0.0, 1.0));
+                    final shellStrength = isGlass
+                        ? (isClosing
+                              ? AppMotionCurves.out.transform(
+                                  (raw / 0.56).clamp(0.0, 1.0),
+                                )
+                              : AppMotionCurves.out.transform(
+                                  (raw / 0.34).clamp(0.0, 1.0),
+                                ))
+                        : 1.0;
+
+                    final dock = AppFloatingDock(
                       key: _popupKey,
                       surface: AppFloatingDockSurface.glassDock,
                       radius: AppRadius.pill,
                       opticalHeight: _popupHeight,
                       padding: const EdgeInsets.all(AppSpacing.xs),
-                      child: AppSlidingSelectionBar(
-                        selectedIndex: activeSliderIndex,
-                        spacing: 2,
-                        indicatorDecorationBuilder: (context, _) {
-                          final colors = context.colors;
-                          return BoxDecoration(
-                            color: colors.primaryTint,
-                            borderRadius: BorderRadius.circular(AppRadius.pill),
-                          );
-                        },
-                        children: [
-                          for (var i = 0; i < widget.options.length; i++)
-                            _buildPopupOption(
-                              context,
-                              i,
-                              widget.options[i],
-                              isSelected: activeSliderIndex == i,
-                            ),
-                        ],
+                      glassStrength: shellStrength,
+                      child: AppLiquidContentReveal(
+                        progress: raw,
+                        isClosing: isClosing,
+                        enabled: isGlass,
+                        child: cachedBar!,
                       ),
-                    ),
+                    );
+
+                    final transformed = Transform.translate(
+                      offset: Offset(0, translateY),
+                      child: Transform(
+                        alignment: Alignment.bottomLeft,
+                        transform: Matrix4.diagonal3Values(scaleX, scaleY, 1.0),
+                        child: dock,
+                      ),
+                    );
+                    return isGlass
+                        ? transformed
+                        : Opacity(opacity: raw, child: transformed);
+                  },
+                  child: AppSlidingSelectionBar(
+                    selectedIndex: activeSliderIndex,
+                    spacing: 2,
+                    indicatorDecorationBuilder: (context, _) {
+                      final colors = context.colors;
+                      return BoxDecoration(
+                        color: colors.primaryTint,
+                        borderRadius: BorderRadius.circular(AppRadius.pill),
+                      );
+                    },
+                    children: [
+                      for (var i = 0; i < widget.options.length; i++)
+                        _buildPopupOption(
+                          context,
+                          i,
+                          widget.options[i],
+                          isSelected: activeSliderIndex == i,
+                        ),
+                    ],
                   ),
                 ),
               ),

@@ -11,6 +11,7 @@
 library;
 
 import 'dart:math' as math;
+import 'dart:ui' show lerpDouble;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -19,6 +20,7 @@ import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_floating_dock.dart';
+import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 
 /// 把窗口全局坐标换算成指定 [overlay] 布局坐标系下的位置。
 ///
@@ -153,62 +155,171 @@ class _AnchoredPopoverRoute<T> extends PopupRoute<T> {
         : AppMotion.reduceMotionOverride;
   }
 
-  @override
-  Duration get transitionDuration =>
-      _reduceMotion ? Duration.zero : AppMotionDurations.dropdownOpen;
+  bool get _useLiquidGlassMotion {
+    final navContext = navigator?.context;
+    return navContext != null && navContext.isGlassEffectEnabled;
+  }
 
   @override
-  Duration get reverseTransitionDuration =>
-      _reduceMotion ? Duration.zero : AppMotionDurations.dropdownClose;
+  Duration get transitionDuration => _reduceMotion
+      ? Duration.zero
+      : (_useLiquidGlassMotion
+            ? AppMotionDurations.liquidPopoverOpen
+            : AppMotionDurations.dropdownOpen);
+
+  @override
+  Duration get reverseTransitionDuration => _reduceMotion
+      ? Duration.zero
+      : (_useLiquidGlassMotion
+            ? AppMotionDurations.liquidPopoverClose
+            : AppMotionDurations.dropdownClose);
 
   Widget _buildAnimatedPopover(
     BuildContext context,
     Animation<double> animation,
     Alignment originAlignment,
-    Widget child,
+    Widget innerContent,
   ) {
+    final colors = context.colors;
+    final isGlass = context.isGlassEffectEnabled;
+    final borderColor = isGlass ? null : colors.borderDefault;
+    final shadows = context.shadowElevated;
+
     if (_reduceMotion || AppMotion.shouldReduceMotion(context)) {
-      return child;
+      return AppFloatingDock(
+        surface: AppFloatingDockSurface.glassDock,
+        radius: AppRadius.lg,
+        padding: EdgeInsets.zero,
+        borderColor: borderColor,
+        shadows: shadows,
+        child: innerContent,
+      );
     }
+
+    if (!isGlass) {
+      final solidDock = AppFloatingDock(
+        surface: AppFloatingDockSurface.glassDock,
+        radius: AppRadius.lg,
+        padding: EdgeInsets.zero,
+        borderColor: borderColor,
+        shadows: shadows,
+        child: innerContent,
+      );
+      return AnimatedBuilder(
+        animation: animation,
+        builder: (context, innerChild) {
+          final isClosing = animation.status == AnimationStatus.reverse;
+          final raw = animation.value;
+          final opacity = AppMotion.evaluateDirectionalCurve(
+            raw,
+            isClosing: isClosing,
+            forwardCurve: AppMotionCurves.smoothOut,
+            exitCurve: AppMotionCurves.smoothOutReverse,
+          ).clamp(0.0, 1.0);
+          final geoT = AppMotion.evaluateDirectionalCurve(
+            raw,
+            isClosing: isClosing,
+            forwardCurve: AppMotionCurves.segmentSnap,
+            exitCurve: AppMotionCurves.closeEaseReverse,
+          );
+          final startScale = isClosing ? 0.96 : 0.94;
+          final scale = startScale + (1.0 - startScale) * geoT;
+          final dy = isClosing
+              ? 0.0
+              : (originAlignment.y >= 0 ? 6.0 : -6.0) * (1.0 - geoT);
+          return Opacity(
+            opacity: opacity,
+            child: Transform.translate(
+              offset: Offset(0, dy),
+              child: Transform.scale(
+                scale: scale,
+                alignment: originAlignment,
+                child: innerChild,
+              ),
+            ),
+          );
+        },
+        child: solidDock,
+      );
+    }
+
+    // 液态玻璃模式：外壳从锚点非等比弹性生长 + 圆角从液滴态收敛至卡片圆角，
+    // 内部内容通过 AppLiquidContentReveal 实现「离焦雾化 → 清晰聚焦 / 先离焦再回缩」，
+    // 全程不对外层 BackdropFilter 套 Opacity SaveLayer，杜绝闪屏。
     return AnimatedBuilder(
       animation: animation,
-      builder: (context, innerChild) {
+      builder: (context, cachedContent) {
         final isClosing = animation.status == AnimationStatus.reverse;
-        final raw = animation.value;
-        final opacity = AppMotion.evaluateDirectionalCurve(
-          raw,
-          isClosing: isClosing,
-          forwardCurve: AppMotionCurves.smoothOut,
-          exitCurve: AppMotionCurves.smoothOutReverse,
-        ).clamp(0.0, 1.0);
+        final raw = animation.value.clamp(0.0, 1.0);
         final geoT = AppMotion.evaluateDirectionalCurve(
           raw,
           isClosing: isClosing,
           forwardCurve: AppMotionCurves.segmentSnap,
           exitCurve: AppMotionCurves.closeEaseReverse,
         );
-        final isGlass = context.isGlassEffectEnabled;
-        final startScale = isGlass
-            ? (isClosing ? 0.90 : 0.86)
-            : (isClosing ? 0.96 : 0.94);
-        final scale = startScale + (1.0 - startScale) * geoT;
+        final smoothGeoT = AppMotion.evaluateDirectionalCurve(
+          raw,
+          isClosing: isClosing,
+          forwardCurve: AppMotionCurves.decelerate,
+          exitCurve: AppMotionCurves.closeEaseReverse,
+        ).clamp(0.0, 1.0);
+
+        // 水平先舒展、垂直略晚跟随，营造从按钮液态流淌张开的张力
+        final startScaleX = isClosing
+            ? 0.62
+            : AppMotionScales.liquidPopoverStart;
+        final startScaleY = isClosing ? 0.46 : 0.56;
+        final scaleX = (startScaleX + (1.0 - startScaleX) * geoT).clamp(
+          0.35,
+          1.12,
+        );
+        final scaleY = (startScaleY + (1.0 - startScaleY) * geoT).clamp(
+          0.30,
+          1.12,
+        );
         final dy = isClosing
-            ? 0.0
-            : (originAlignment.y >= 0 ? 6.0 : -6.0) * (1.0 - geoT);
-        final transformed = Transform.translate(
+            ? (originAlignment.y >= 0 ? 4.0 : -4.0) * (1.0 - smoothGeoT)
+            : (originAlignment.y >= 0 ? 8.0 : -8.0) * (1.0 - geoT);
+
+        // 圆角从饱胀液滴态 (bubble) 收敛至卡片标准圆角 (lg)
+        final dynamicRadius =
+            lerpDouble(AppRadius.bubble, AppRadius.lg, smoothGeoT) ??
+            AppRadius.lg;
+        // 玻璃强度：展开前 34% 快速充盈、收起末 48% 丝滑消融回锚点
+        final double shellStrength;
+        if (isClosing) {
+          shellStrength = AppMotionCurves.out.transform(
+            (raw / 0.58).clamp(0.0, 1.0),
+          );
+        } else {
+          shellStrength = AppMotionCurves.out.transform(
+            (raw / 0.34).clamp(0.0, 1.0),
+          );
+        }
+
+        final matrix = Matrix4.diagonal3Values(scaleX, scaleY, 1.0);
+        return Transform.translate(
           offset: Offset(0, dy),
-          child: Transform.scale(
-            scale: scale,
+          child: Transform(
+            transform: matrix,
             alignment: originAlignment,
-            child: innerChild,
+            child: AppFloatingDock(
+              surface: AppFloatingDockSurface.glassDock,
+              radius: dynamicRadius,
+              padding: EdgeInsets.zero,
+              borderColor: borderColor,
+              shadows: shadows,
+              glassStrength: shellStrength,
+              child: AppLiquidContentReveal(
+                progress: raw,
+                isClosing: isClosing,
+                child: cachedContent!,
+              ),
+            ),
           ),
         );
-        // 玻璃模式不套外层 Opacity < 1.0 SaveLayer，避免展开完瞬间 BackdropFilter 闪一下
-        return isGlass
-            ? transformed
-            : Opacity(opacity: opacity, child: transformed);
       },
-      child: child,
+      child: innerContent,
     );
   }
 
@@ -244,8 +355,7 @@ class _AnchoredPopoverRoute<T> extends PopupRoute<T> {
             .clamp(100.0, double.infinity)
             .toDouble();
 
-        final colors = layoutContext.colors;
-        final panelChild = Focus(
+        final panelContent = Focus(
           autofocus: autofocus,
           onKeyEvent: (node, event) {
             if (event.logicalKey != LogicalKeyboardKey.escape) {
@@ -267,24 +377,15 @@ class _AnchoredPopoverRoute<T> extends PopupRoute<T> {
             Navigator.of(layoutContext).maybePop();
             return KeyEventResult.handled;
           },
-          child: AppFloatingDock(
-            surface: AppFloatingDockSurface.glassDock,
-            radius: AppRadius.lg,
-            padding: EdgeInsets.zero,
-            borderColor: layoutContext.isGlassEffectEnabled
-                ? null
-                : colors.borderDefault,
-            shadows: layoutContext.shadowElevated,
-            // 浮层已由 Positioned 限定在安全区内，剥离外层屏幕 SafeArea padding，
-            // 防止内部的 ListView 在安卓/iOS 上额外注入状态栏高度的顶部空白。
-            child: MediaQuery.removePadding(
-              context: layoutContext,
-              removeTop: true,
-              removeBottom: true,
-              removeLeft: true,
-              removeRight: true,
-              child: Builder(builder: builder),
-            ),
+          // 浮层已由 Positioned 限定在安全区内，剥离外层屏幕 SafeArea padding，
+          // 防止内部的 ListView 在安卓/iOS 上额外注入状态栏高度的顶部空白。
+          child: MediaQuery.removePadding(
+            context: layoutContext,
+            removeTop: true,
+            removeBottom: true,
+            removeLeft: true,
+            removeRight: true,
+            child: Builder(builder: builder),
           ),
         );
 
@@ -301,7 +402,7 @@ class _AnchoredPopoverRoute<T> extends PopupRoute<T> {
                 layoutContext,
                 animation,
                 Alignment.center,
-                panelChild,
+                panelContent,
               ),
             ),
           );
@@ -367,7 +468,7 @@ class _AnchoredPopoverRoute<T> extends PopupRoute<T> {
                   layoutContext,
                   animation,
                   originAlignment,
-                  panelChild,
+                  panelContent,
                 ),
               ),
             ),

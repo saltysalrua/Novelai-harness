@@ -175,6 +175,10 @@ class AppFloatingDock extends StatelessWidget {
   /// 用于对齐 MaterialGlass `sizedFor(height)` 倒角缩放。
   final double? opticalHeight;
 
+  /// 玻璃/浮层表面连续显现强度（`0.0` 完全通透消融 → `1.0` 全强度材质），
+  /// 用于滚动感知顶栏与液态形变外壳的平滑渐显/消散，默认 `1.0` 保持既有行为不变。
+  final double glassStrength;
+
   const AppFloatingDock({
     super.key,
     required this.child,
@@ -189,6 +193,7 @@ class AppFloatingDock extends StatelessWidget {
     this.blurSigma,
     this.backdropKey,
     this.opticalHeight,
+    this.glassStrength = 1.0,
   });
 
   @override
@@ -300,7 +305,8 @@ class AppFloatingDock extends StatelessWidget {
                 ? glassBaseColor.withValues(alpha: glassAlpha)
                 : colors.cardBackground,
         };
-    final effectiveShadows =
+    final clampedStrength = glassStrength.clamp(0.0, 1.0);
+    final rawShadows =
         shadows ??
         switch (surface) {
           AppFloatingDockSurface.tonalPill => context.shadowSurface,
@@ -315,11 +321,30 @@ class AppFloatingDock extends StatelessWidget {
                 : context.shadowPanel,
           AppFloatingDockSurface.card => context.shadowElevated,
         };
+    final List<BoxShadow> effectiveShadows = clampedStrength >= 0.999
+        ? rawShadows
+        : (clampedStrength <= 0.005 || rawShadows.isEmpty
+              ? const <BoxShadow>[]
+              : <BoxShadow>[
+                  for (final s in rawShadows)
+                    s.copyWith(
+                      color: s.color.withValues(
+                        alpha: (s.color.a * clampedStrength).clamp(0.0, 1.0),
+                      ),
+                    ),
+                ]);
     // 无实时背景采样时若外部传入半透明底色与阴影叠加，预混合到画布底避免圆角边缘出现暗边。
-    final effectiveBg = !useGlass && effectiveShadows.isNotEmpty
+    final flattenedBg = !useGlass && effectiveShadows.isNotEmpty
         ? context.flattenOn(rawBg, colors.canvasBackground)
         : rawBg;
-    final Color? effectiveBorder = useTonalChrome
+    final effectiveBg = clampedStrength >= 0.999
+        ? flattenedBg
+        : (clampedStrength <= 0.005
+              ? Colors.transparent
+              : flattenedBg.withValues(
+                  alpha: (flattenedBg.a * clampedStrength).clamp(0.0, 1.0),
+                ));
+    final Color? rawBorder = useTonalChrome
         ? (borderColor ?? context.surfaceBorderColor)
         : (borderColor ??
               switch (surface) {
@@ -332,6 +357,15 @@ class AppFloatingDock extends StatelessWidget {
                 AppFloatingDockSurface.tonalPill ||
                 AppFloatingDockSurface.tonalDock => context.surfaceBorderColor,
               });
+    final Color? effectiveBorder = rawBorder == null
+        ? null
+        : (clampedStrength >= 0.999
+              ? rawBorder
+              : (clampedStrength <= 0.005
+                    ? null
+                    : rawBorder.withValues(
+                        alpha: (rawBorder.a * clampedStrength).clamp(0.0, 1.0),
+                      )));
     final borderRadius = BorderRadius.circular(radius);
 
     Widget content = Container(
@@ -363,6 +397,7 @@ class AppFloatingDock extends StatelessWidget {
         refractionIntensity: refractionIntensity,
         brightness: brightness,
         opticalHeight: opticalHeight,
+        strength: clampedStrength,
         child: content,
       );
       // 玻璃表面必须使用挖空内部的外阴影绘制器：

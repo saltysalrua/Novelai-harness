@@ -266,26 +266,28 @@ class StudioNarrowLayout extends StatelessWidget {
                       color: context.colors.canvasBackground,
                       child: SafeArea(
                         bottom: false,
-                        child: Stack(
-                          fit: StackFit.expand,
-                          children: [
-                            ParameterCard(
-                              compact: true,
-                              topContentInset: 54,
-                              viewModel: viewModel,
-                              activeTab: mobileComposerTab,
-                              onExitInpaint: onExitInpaintFromNarrow,
-                            ),
-                            Positioned.fill(
-                              child: AppFloatingHeaderScrim(
-                                scrimHeight: 68,
-                                scrimColor: context.colors.canvasBackground,
-                                smooth: true,
-                                useSafeArea: false,
-                                header: composerHeader,
+                        child: AppScrollGlassTracker(
+                          child: Stack(
+                            fit: StackFit.expand,
+                            children: [
+                              ParameterCard(
+                                compact: true,
+                                topContentInset: 54,
+                                viewModel: viewModel,
+                                activeTab: mobileComposerTab,
+                                onExitInpaint: onExitInpaintFromNarrow,
                               ),
-                            ),
-                          ],
+                              Positioned.fill(
+                                child: AppFloatingHeaderScrim(
+                                  scrimHeight: 68,
+                                  scrimColor: context.colors.canvasBackground,
+                                  smooth: true,
+                                  useSafeArea: false,
+                                  header: composerHeader,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     ),

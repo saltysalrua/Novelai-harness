@@ -834,16 +834,32 @@ class _MobileComposerHeader extends StatelessWidget {
       ),
       child: Row(
         children: [
-          AppIconButton(
-            key: const Key('mobile_composer_back_button'),
-            icon: Icons.arrow_back_rounded,
-            size: 36,
-            iconSize: 18,
-            radius: AppRadius.pill,
-            variant: AppIconButtonVariant.floating,
-            tooltip: l10n.close,
-            onPressed: onBack,
-          ),
+          if (context.isGlassEffectEnabled)
+            AppAdaptiveGlassChrome(
+              radius: AppRadius.pill,
+              opticalHeight: 36.0,
+              child: AppIconButton(
+                key: const Key('mobile_composer_back_button'),
+                icon: Icons.arrow_back_rounded,
+                size: 36,
+                iconSize: 18,
+                radius: AppRadius.pill,
+                variant: AppIconButtonVariant.ghost,
+                tooltip: l10n.close,
+                onPressed: onBack,
+              ),
+            )
+          else
+            AppIconButton(
+              key: const Key('mobile_composer_back_button'),
+              icon: Icons.arrow_back_rounded,
+              size: 36,
+              iconSize: 18,
+              radius: AppRadius.pill,
+              variant: AppIconButtonVariant.floating,
+              tooltip: l10n.close,
+              onPressed: onBack,
+            ),
           const SizedBox(width: AppSpacing.smMd),
           Expanded(
             child: AppSegmentedCardBar<StudioSidebarTab>(

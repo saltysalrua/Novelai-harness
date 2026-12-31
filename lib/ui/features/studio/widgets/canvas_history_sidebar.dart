@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:ui' show lerpDouble;
 
 import 'package:flutter/material.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
@@ -14,6 +15,7 @@ import 'package:novelai_harness/ui/core/widgets/app_empty_state.dart';
 import 'package:novelai_harness/ui/core/widgets/app_floating_dock.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_label.dart';
+import 'package:novelai_harness/ui/core/widgets/app_overlay_transition_shell.dart';
 import 'package:novelai_harness/ui/core/widgets/app_skeleton.dart';
 import 'package:novelai_harness/ui/core/widgets/app_thumbnail_card.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tooltip.dart';
@@ -379,118 +381,156 @@ class _CanvasHistorySidebarState extends State<CanvasHistorySidebar> {
     _isVirtualizationActive = useVirtualization;
     final maxGridHeight = math.max(96.0, widget.maxHeight - _headerHeight);
 
+    final Widget innerContent = LayoutBuilder(
+      builder: (context, constraints) {
+        final columnWidth = _computeColumnWidth(constraints.maxWidth);
+        final Widget body;
+        if (itemCount == 0) {
+          _pendingSelectedTopY = null;
+          body = SizedBox(
+            height: math.min(_emptyStateHeight, maxGridHeight),
+            child: const _HistoryEmptyState(),
+          );
+        } else {
+          final layout = _layoutMasonry(
+            gallery: gallery,
+            isGenerating: isGenerating,
+            columnWidth: columnWidth,
+          );
+          _pendingSelectedTopY = layout.selectedTopY;
+
+          final naturalGridHeight =
+              _gridTopPadding + _gridBottomPadding + layout.contentHeight;
+          final viewportHeight = math.min(naturalGridHeight, maxGridHeight);
+
+          Widget buildGridRow({
+            required double renderTop,
+            required double renderBottom,
+          }) {
+            return Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                for (var c = 0; c < _crossAxisCount; c++) ...[
+                  if (c > 0) const SizedBox(width: _gridSpacing),
+                  Expanded(
+                    child: _buildMasonryColumn(
+                      layout.columns[c],
+                      useVirtualization: useVirtualization,
+                      renderTop: renderTop,
+                      renderBottom: renderBottom,
+                      isGenerating: isGenerating,
+                      galleryLength: gallery.length,
+                    ),
+                  ),
+                ],
+              ],
+            );
+          }
+
+          body = SizedBox(
+            height: viewportHeight,
+            child: SingleChildScrollView(
+              controller: _scrollController,
+              padding: const EdgeInsets.fromLTRB(
+                _gridHorizontalPadding,
+                _gridTopPadding,
+                _gridHorizontalPadding,
+                _gridBottomPadding,
+              ),
+              child: useVirtualization
+                  ? ValueListenableBuilder<int>(
+                      valueListenable: _scrollBucket,
+                      builder: (context, bucket, _) {
+                        final effectiveBucket =
+                            _scrollController.positions.length == 1
+                            ? (_scrollController.offset / _scrollBucketExtent)
+                                  .floor()
+                            : bucket;
+                        final approxOffset =
+                            effectiveBucket * _scrollBucketExtent;
+                        final renderTop = approxOffset - 480.0;
+                        final renderBottom =
+                            approxOffset + viewportHeight + 480.0;
+                        return buildGridRow(
+                          renderTop: renderTop,
+                          renderBottom: renderBottom,
+                        );
+                      },
+                    )
+                  : buildGridRow(
+                      renderTop: double.negativeInfinity,
+                      renderBottom: double.infinity,
+                    ),
+            ),
+          );
+        }
+
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            ValueListenableBuilder<bool>(
+              valueListenable: _hasScrolledNotifier,
+              builder: (context, hasScrolled, _) {
+                return HistorySidebarHeader(
+                  galleryCount: gallery.length,
+                  showBottomDivider: hasScrolled,
+                  onCollapse: widget.onClose,
+                );
+              },
+            ),
+            AppCardResize(
+              duration: AppMotionDurations.fast,
+              curve: AppMotionCurves.smoothOut,
+              alignment: Alignment.topCenter,
+              child: body,
+            ),
+          ],
+        );
+      },
+    );
+
+    final isGlass = context.isGlassEffectEnabled;
+    final transitionAnim = AppOverlayTransitionScope.maybeAnimationOf(context);
+    if (isGlass && transitionAnim != null) {
+      return AnimatedBuilder(
+        animation: transitionAnim,
+        builder: (context, cachedContent) {
+          final raw = transitionAnim.value.clamp(0.0, 1.0);
+          final isClosing = transitionAnim.status == AnimationStatus.reverse;
+          final smoothT = AppMotion.evaluateDirectionalCurve(
+            raw,
+            isClosing: isClosing,
+            forwardCurve: AppMotionCurves.decelerate,
+            exitCurve: AppMotionCurves.closeEaseReverse,
+          ).clamp(0.0, 1.0);
+          final dynamicRadius =
+              lerpDouble(AppRadius.bubble, AppRadius.xl, smoothT) ??
+              AppRadius.xl;
+          final shellStrength = isClosing
+              ? AppMotionCurves.out.transform((raw / 0.56).clamp(0.0, 1.0))
+              : AppMotionCurves.out.transform((raw / 0.34).clamp(0.0, 1.0));
+          return AppFloatingDock(
+            surface: AppFloatingDockSurface.glassDock,
+            radius: dynamicRadius,
+            padding: EdgeInsets.zero,
+            glassStrength: shellStrength,
+            child: AppLiquidContentReveal(
+              progress: raw,
+              isClosing: isClosing,
+              child: cachedContent!,
+            ),
+          );
+        },
+        child: innerContent,
+      );
+    }
+
     return AppFloatingDock(
       surface: AppFloatingDockSurface.glassDock,
       radius: AppRadius.xl,
       padding: EdgeInsets.zero,
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final columnWidth = _computeColumnWidth(constraints.maxWidth);
-          final Widget body;
-          if (itemCount == 0) {
-            _pendingSelectedTopY = null;
-            body = SizedBox(
-              height: math.min(_emptyStateHeight, maxGridHeight),
-              child: const _HistoryEmptyState(),
-            );
-          } else {
-            final layout = _layoutMasonry(
-              gallery: gallery,
-              isGenerating: isGenerating,
-              columnWidth: columnWidth,
-            );
-            _pendingSelectedTopY = layout.selectedTopY;
-
-            final naturalGridHeight =
-                _gridTopPadding + _gridBottomPadding + layout.contentHeight;
-            final viewportHeight = math.min(naturalGridHeight, maxGridHeight);
-
-            Widget buildGridRow({
-              required double renderTop,
-              required double renderBottom,
-            }) {
-              return Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  for (var c = 0; c < _crossAxisCount; c++) ...[
-                    if (c > 0) const SizedBox(width: _gridSpacing),
-                    Expanded(
-                      child: _buildMasonryColumn(
-                        layout.columns[c],
-                        useVirtualization: useVirtualization,
-                        renderTop: renderTop,
-                        renderBottom: renderBottom,
-                        isGenerating: isGenerating,
-                        galleryLength: gallery.length,
-                      ),
-                    ),
-                  ],
-                ],
-              );
-            }
-
-            body = SizedBox(
-              height: viewportHeight,
-              child: SingleChildScrollView(
-                controller: _scrollController,
-                padding: const EdgeInsets.fromLTRB(
-                  _gridHorizontalPadding,
-                  _gridTopPadding,
-                  _gridHorizontalPadding,
-                  _gridBottomPadding,
-                ),
-                child: useVirtualization
-                    ? ValueListenableBuilder<int>(
-                        valueListenable: _scrollBucket,
-                        builder: (context, bucket, _) {
-                          final effectiveBucket =
-                              _scrollController.positions.length == 1
-                              ? (_scrollController.offset / _scrollBucketExtent)
-                                    .floor()
-                              : bucket;
-                          final approxOffset =
-                              effectiveBucket * _scrollBucketExtent;
-                          final renderTop = approxOffset - 480.0;
-                          final renderBottom =
-                              approxOffset + viewportHeight + 480.0;
-                          return buildGridRow(
-                            renderTop: renderTop,
-                            renderBottom: renderBottom,
-                          );
-                        },
-                      )
-                    : buildGridRow(
-                        renderTop: double.negativeInfinity,
-                        renderBottom: double.infinity,
-                      ),
-              ),
-            );
-          }
-
-          return Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              ValueListenableBuilder<bool>(
-                valueListenable: _hasScrolledNotifier,
-                builder: (context, hasScrolled, _) {
-                  return HistorySidebarHeader(
-                    galleryCount: gallery.length,
-                    showBottomDivider: hasScrolled,
-                    onCollapse: widget.onClose,
-                  );
-                },
-              ),
-              AppCardResize(
-                duration: AppMotionDurations.fast,
-                curve: AppMotionCurves.smoothOut,
-                alignment: Alignment.topCenter,
-                child: body,
-              ),
-            ],
-          );
-        },
-      ),
+      child: innerContent,
     );
   }
 }

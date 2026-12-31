@@ -168,8 +168,29 @@ class _AppSegmentedPillBarState<T> extends State<AppSegmentedPillBar<T>>
     return bestIndex;
   }
 
+  void _handleHorizontalDragStart(DragStartDetails details) {
+    if (widget.onValueChanged == null || _itemRects.isEmpty) return;
+    final hitIndex = _hitTestSegmentIndex(details.localPosition);
+    final fallback = (hitIndex != null && hitIndex < _itemRects.length)
+        ? _itemRects[hitIndex]
+        : null;
+    beginPillDrag(pointerDx: details.localPosition.dx, fallbackRect: fallback);
+    if (hitIndex != null && hitIndex < widget.items.length) {
+      final targetValue = widget.items[hitIndex].value;
+      if (targetValue != widget.selectedValue) {
+        AppHaptics.selection();
+        widget.onValueChanged!(targetValue);
+      }
+    }
+  }
+
   void _handleHorizontalDragUpdate(DragUpdateDetails details) {
     if (widget.onValueChanged == null) return;
+    updatePillDrag(
+      pointerDx: details.localPosition.dx,
+      deltaDx: details.delta.dx,
+      itemRects: _itemRects,
+    );
     final hitIndex = _hitTestSegmentIndex(details.localPosition);
     if (hitIndex == null || hitIndex >= widget.items.length) return;
     final targetValue = widget.items[hitIndex].value;
@@ -180,9 +201,26 @@ class _AppSegmentedPillBarState<T> extends State<AppSegmentedPillBar<T>>
   }
 
   void _handleHorizontalDragEnd(DragEndDetails details) {
+    final selectedIndex = widget.items.indexWhere(
+      (item) => item.value == widget.selectedValue,
+    );
+    final snapRect = (selectedIndex >= 0 && selectedIndex < _itemRects.length)
+        ? _itemRects[selectedIndex]
+        : null;
+    endPillDrag(snapTargetRect: snapRect);
     if (widget.onValueChanged != null) {
       AppHaptics.light();
     }
+  }
+
+  void _handleHorizontalDragCancel() {
+    final selectedIndex = widget.items.indexWhere(
+      (item) => item.value == widget.selectedValue,
+    );
+    final snapRect = (selectedIndex >= 0 && selectedIndex < _itemRects.length)
+        ? _itemRects[selectedIndex]
+        : null;
+    endPillDrag(snapTargetRect: snapRect);
   }
 
   @override
@@ -234,10 +272,20 @@ class _AppSegmentedPillBarState<T> extends State<AppSegmentedPillBar<T>>
         ? measuredRects[selectedIndex]
         : null;
 
+    final Rect? trackBounds = measuredRects.isNotEmpty
+        ? Rect.fromLTRB(
+            measuredRects.first.left,
+            measuredRects.first.top,
+            measuredRects.last.right,
+            measuredRects.last.bottom,
+          )
+        : null;
+
     applyPillTargetRect(
       targetRect,
       animate: animate,
       fromOverride: fromOverride,
+      trackBounds: trackBounds,
       onStateUpdate: () => _itemRects = measuredRects,
       hasExtraChange: !listEquals(measuredRects, _itemRects),
     );
@@ -349,6 +397,36 @@ class _AppSegmentedPillBarState<T> extends State<AppSegmentedPillBar<T>>
                     );
                   }
 
+                  final isGlass = context.isGlassEffectEnabled;
+                  final dragging = isPillDragging;
+                  final isDark = context.isDarkMode;
+                  final pillBorder =
+                      activeBorder ??
+                      (isGlass
+                          ? AppChromeColors.white.withValues(
+                              alpha: dragging
+                                  ? (isDark ? 0.36 : 0.72)
+                                  : (isDark ? 0.20 : 0.48),
+                            )
+                          : null);
+                  final pillGradient = isGlass
+                      ? LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [
+                            Color.lerp(
+                                  activeBg,
+                                  AppChromeColors.white,
+                                  dragging
+                                      ? (isDark ? 0.14 : 0.28)
+                                      : (isDark ? 0.08 : 0.16),
+                                ) ??
+                                activeBg,
+                            activeBg,
+                          ],
+                        )
+                      : null;
+
                   return Positioned(
                     left: rect.left,
                     top: rect.top,
@@ -357,10 +435,14 @@ class _AppSegmentedPillBarState<T> extends State<AppSegmentedPillBar<T>>
                     child: IgnorePointer(
                       child: DecoratedBox(
                         decoration: BoxDecoration(
-                          color: activeBg,
+                          color: pillGradient == null ? activeBg : null,
+                          gradient: pillGradient,
                           borderRadius: BorderRadius.circular(widget.radius),
-                          border: activeBorder != null
-                              ? Border.all(color: activeBorder)
+                          border: pillBorder != null
+                              ? Border.all(color: pillBorder)
+                              : null,
+                          boxShadow: isGlass && dragging
+                              ? context.shadowSegmentedThumb
                               : null,
                         ),
                       ),
@@ -387,8 +469,10 @@ class _AppSegmentedPillBarState<T> extends State<AppSegmentedPillBar<T>>
     } else if (canHorizontalDrag) {
       result = GestureDetector(
         behavior: HitTestBehavior.translucent,
+        onHorizontalDragStart: _handleHorizontalDragStart,
         onHorizontalDragUpdate: _handleHorizontalDragUpdate,
         onHorizontalDragEnd: _handleHorizontalDragEnd,
+        onHorizontalDragCancel: _handleHorizontalDragCancel,
         child: result,
       );
     }
@@ -820,6 +904,29 @@ class _AppSlidingSelectionBarState extends State<AppSlidingSelectionBar>
   }
 
   @override
+  void onMeasurePillIndicator({required bool animate, Rect? fromOverride}) {
+    final rects = _measureAllChildRects();
+    final index = widget.selectedIndex;
+    final Rect? targetRect = (index >= 0 && index < rects.length)
+        ? rects[index]
+        : null;
+    final Rect? trackBounds = rects.isNotEmpty
+        ? Rect.fromLTRB(
+            rects.first.left,
+            rects.first.top,
+            rects.last.right,
+            rects.last.bottom,
+          )
+        : null;
+    applyPillTargetRect(
+      targetRect,
+      animate: animate,
+      fromOverride: fromOverride,
+      trackBounds: trackBounds,
+    );
+  }
+
+  @override
   Rect? measurePillTargetRect() {
     final index = widget.selectedIndex;
     if (index < 0 || index >= _itemKeys.length) {
@@ -840,17 +947,25 @@ class _AppSlidingSelectionBarState extends State<AppSlidingSelectionBar>
     return topLeft & itemBox.size;
   }
 
-  int? _hitTestChildIndex(Offset localPosition) {
+  List<Rect> _measureAllChildRects() {
     final stackBox = _stackKey.currentContext?.findRenderObject() as RenderBox?;
-    if (stackBox == null || !stackBox.hasSize) return null;
-
-    var bestIndex = -1;
-    var bestDist = double.infinity;
+    if (stackBox == null || !stackBox.hasSize) return const <Rect>[];
+    final rects = <Rect>[];
     for (var i = 0; i < _itemKeys.length; i++) {
       final box = _itemKeys[i].currentContext?.findRenderObject() as RenderBox?;
-      if (box == null || !box.hasSize) continue;
+      if (box == null || !box.hasSize) return const <Rect>[];
       final topLeft = box.localToGlobal(Offset.zero, ancestor: stackBox);
-      final rect = topLeft & box.size;
+      rects.add(topLeft & box.size);
+    }
+    return rects;
+  }
+
+  int? _hitTestChildIndex(Offset localPosition, List<Rect> rects) {
+    if (rects.isEmpty) return null;
+    var bestIndex = -1;
+    var bestDist = double.infinity;
+    for (var i = 0; i < rects.length; i++) {
+      final rect = rects[i];
       if (localPosition.dx >= rect.left && localPosition.dx <= rect.right) {
         return i;
       }
@@ -863,10 +978,33 @@ class _AppSlidingSelectionBarState extends State<AppSlidingSelectionBar>
     return bestIndex >= 0 ? bestIndex : null;
   }
 
+  void _handleHorizontalDragStart(DragStartDetails details) {
+    final onDrag = widget.onDragIndexChanged;
+    if (onDrag == null) return;
+    final rects = _measureAllChildRects();
+    if (rects.isEmpty) return;
+    final hitIndex = _hitTestChildIndex(details.localPosition, rects);
+    final fallback = (hitIndex != null && hitIndex < rects.length)
+        ? rects[hitIndex]
+        : null;
+    beginPillDrag(pointerDx: details.localPosition.dx, fallbackRect: fallback);
+    if (hitIndex != null && hitIndex != widget.selectedIndex) {
+      AppHaptics.selection();
+      onDrag(hitIndex);
+    }
+  }
+
   void _handleHorizontalDragUpdate(DragUpdateDetails details) {
     final onDrag = widget.onDragIndexChanged;
     if (onDrag == null) return;
-    final hitIndex = _hitTestChildIndex(details.localPosition);
+    final rects = _measureAllChildRects();
+    if (rects.isEmpty) return;
+    updatePillDrag(
+      pointerDx: details.localPosition.dx,
+      deltaDx: details.delta.dx,
+      itemRects: rects,
+    );
+    final hitIndex = _hitTestChildIndex(details.localPosition, rects);
     if (hitIndex != null && hitIndex != widget.selectedIndex) {
       AppHaptics.selection();
       onDrag(hitIndex);
@@ -874,9 +1012,14 @@ class _AppSlidingSelectionBarState extends State<AppSlidingSelectionBar>
   }
 
   void _handleHorizontalDragEnd(DragEndDetails details) {
+    endPillDrag(snapTargetRect: measurePillTargetRect());
     if (widget.onDragIndexChanged != null) {
       AppHaptics.light();
     }
+  }
+
+  void _handleHorizontalDragCancel() {
+    endPillDrag(snapTargetRect: measurePillTargetRect());
   }
 
   @override
@@ -908,6 +1051,10 @@ class _AppSlidingSelectionBarState extends State<AppSlidingSelectionBar>
               builder: (context, _) {
                 final rect = renderedPillRect;
                 if (rect == null) return const SizedBox.shrink();
+                final baseDeco = widget.indicatorDecorationBuilder(
+                  context,
+                  widget.selectedIndex,
+                );
 
                 return Positioned(
                   left: rect.left,
@@ -915,12 +1062,7 @@ class _AppSlidingSelectionBarState extends State<AppSlidingSelectionBar>
                   width: rect.width.clamp(0.0, double.infinity),
                   height: rect.height.clamp(0.0, double.infinity),
                   child: IgnorePointer(
-                    child: Container(
-                      decoration: widget.indicatorDecorationBuilder(
-                        context,
-                        widget.selectedIndex,
-                      ),
-                    ),
+                    child: DecoratedBox(decoration: baseDeco),
                   ),
                 );
               },
@@ -940,8 +1082,10 @@ class _AppSlidingSelectionBarState extends State<AppSlidingSelectionBar>
     if (widget.onDragIndexChanged != null && widget.children.length > 1) {
       return GestureDetector(
         behavior: HitTestBehavior.translucent,
+        onHorizontalDragStart: _handleHorizontalDragStart,
         onHorizontalDragUpdate: _handleHorizontalDragUpdate,
         onHorizontalDragEnd: _handleHorizontalDragEnd,
+        onHorizontalDragCancel: _handleHorizontalDragCancel,
         child: stack,
       );
     }

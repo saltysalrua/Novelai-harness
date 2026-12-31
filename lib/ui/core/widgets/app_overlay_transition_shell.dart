@@ -1,9 +1,32 @@
 import 'package:flutter/material.dart';
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';
+import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
+
+/// 向后代浮层内容暴露外层 [AppOverlayTransitionShell] 动画进度的作用域，
+/// 供内部玻璃容器在不破坏外层 `BackdropFilter` 的前提下同步驱动内容离焦聚焦与玻璃强度。
+class AppOverlayTransitionScope extends InheritedWidget {
+  final Animation<double> animation;
+
+  const AppOverlayTransitionScope({
+    super.key,
+    required this.animation,
+    required super.child,
+  });
+
+  static Animation<double>? maybeAnimationOf(BuildContext context) {
+    return context
+        .dependOnInheritedWidgetOfExactType<AppOverlayTransitionScope>()
+        ?.animation;
+  }
+
+  @override
+  bool updateShouldNotify(covariant AppOverlayTransitionScope oldWidget) =>
+      oldWidget.animation != animation;
+}
 
 /// 悬浮自动补全与浮层面板的过渡形态
 enum AppOverlayTransitionStyle {
-  /// 悬浮弹层：淡入淡出 + 缩放（入场 `dropdown -> 1.0`，退场 `1.0 -> dropdownClose`）
+  /// 悬浮弹层：淡入淡出 + 缩放（玻璃模式下切换为锚点液态弹性生长）
   popover,
 
   /// 底部停靠条：淡入淡出 + 纵向轻位移（`AppMotionDistances.base`）
@@ -70,6 +93,19 @@ class _AppOverlayTransitionShellState extends State<AppOverlayTransitionShell>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    final isGlass = context.isGlassEffectEnabled;
+    final openDur = isGlass
+        ? AppMotionDurations.liquidPopoverOpen
+        : AppMotionDurations.dropdownOpen;
+    final closeDur = isGlass
+        ? AppMotionDurations.liquidPopoverClose
+        : AppMotionDurations.dropdownClose;
+    if (_controller.duration != openDur) {
+      _controller.duration = openDur;
+    }
+    if (_controller.reverseDuration != closeDur) {
+      _controller.reverseDuration = closeDur;
+    }
     _syncAnimation(initial: _controller.value == 0.0 && widget.visible);
   }
 
@@ -125,39 +161,66 @@ class _AppOverlayTransitionShellState extends State<AppOverlayTransitionShell>
 
   @override
   Widget build(BuildContext context) {
+    final isGlass = context.isGlassEffectEnabled;
     final closing =
         !widget.visible || _controller.status == AnimationStatus.reverse;
     return IgnorePointer(
       ignoring: !widget.visible,
-      child: AnimatedBuilder(
-        animation: _curved,
-        child: widget.child,
-        builder: (context, child) {
-          final t = _curved.value.clamp(0.0, 1.0);
-          return switch (widget.style) {
-            AppOverlayTransitionStyle.popover => () {
-              final startScale = closing
-                  ? AppMotionScales.dropdownClose
-                  : AppMotionScales.dropdown;
-              final scale = startScale + (1.0 - startScale) * t;
-              return Opacity(
-                opacity: t,
-                child: Transform.scale(
-                  alignment: widget.alignment,
-                  scale: scale,
-                  child: child,
-                ),
-              );
-            }(),
-            AppOverlayTransitionStyle.bottomBar => () {
-              final dy = AppMotionDistances.base * (1.0 - t);
-              return Opacity(
-                opacity: t,
-                child: Transform.translate(offset: Offset(0, dy), child: child),
-              );
-            }(),
-          };
-        },
+      child: AppOverlayTransitionScope(
+        animation: _controller,
+        child: AnimatedBuilder(
+          animation: _controller,
+          child: widget.child,
+          builder: (context, child) {
+            final raw = _controller.value.clamp(0.0, 1.0);
+            final t = _curved.value.clamp(0.0, 1.0);
+            return switch (widget.style) {
+              AppOverlayTransitionStyle.popover => () {
+                if (isGlass) {
+                  final geoT = AppMotion.evaluateDirectionalCurve(
+                    raw,
+                    isClosing: closing,
+                    forwardCurve: AppMotionCurves.segmentSnap,
+                    exitCurve: AppMotionCurves.closeEaseReverse,
+                  );
+                  final startScaleX = closing ? 0.72 : 0.80;
+                  final startScaleY = closing ? 0.56 : 0.64;
+                  final scaleX = (startScaleX + (1.0 - startScaleX) * geoT)
+                      .clamp(0.45, 1.10);
+                  final scaleY = (startScaleY + (1.0 - startScaleY) * geoT)
+                      .clamp(0.40, 1.10);
+                  return Transform(
+                    alignment: widget.alignment,
+                    transform: Matrix4.diagonal3Values(scaleX, scaleY, 1.0),
+                    child: child,
+                  );
+                }
+                final startScale = closing
+                    ? AppMotionScales.dropdownClose
+                    : AppMotionScales.dropdown;
+                final scale = startScale + (1.0 - startScale) * t;
+                return Opacity(
+                  opacity: t,
+                  child: Transform.scale(
+                    alignment: widget.alignment,
+                    scale: scale,
+                    child: child,
+                  ),
+                );
+              }(),
+              AppOverlayTransitionStyle.bottomBar => () {
+                final dy = AppMotionDistances.base * (1.0 - t);
+                return Opacity(
+                  opacity: t,
+                  child: Transform.translate(
+                    offset: Offset(0, dy),
+                    child: child,
+                  ),
+                );
+              }(),
+            };
+          },
+        ),
       ),
     );
   }

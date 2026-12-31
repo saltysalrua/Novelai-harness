@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
+import 'package:novelai_harness/ui/core/widgets/app_overlay_transition_shell.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/canvas_overlays.dart';
 
 /// 可选顶部悬浮控制栏 (如移动端 Stage A 顶部毛玻璃胶囊，位于历史浮岛层之下)
@@ -144,48 +145,68 @@ class CanvasHistoryTrayOverlay extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return AnimatedBuilder(
+    return AppOverlayTransitionScope(
       animation: historyController,
-      builder: (context, innerChild) {
-        final raw = historyController.value;
-        if (raw <= 0.001 && !targetShowSidebar) {
-          return const SizedBox.shrink();
-        }
-        if (reduceMotion || !tickerEnabled) {
-          return targetShowSidebar ? innerChild! : const SizedBox.shrink();
-        }
-        final isClosing =
-            historyController.status == AnimationStatus.reverse ||
-            !targetShowSidebar;
-        // 透明度使用合成层 FadeTransition (稳态零 saveLayer)；几何缩放展开采用 segmentSnap、收起采用翻转 closeEase
-        final geoT = AppMotion.evaluateDirectionalCurve(
-          raw,
-          isClosing: isClosing,
-          forwardCurve: AppMotionCurves.segmentSnap,
-          exitCurve: AppMotionCurves.closeEaseReverse,
-        );
-        final isGlass = context.isGlassEffectEnabled;
-        // 玻璃模式下跳过外层 FadeTransition：Opacity < 1.0 会创建隔离 SaveLayer 阻断
-        // BackdropFilter 采样外部画布，导致展开完成瞬间撤销 SaveLayer 时出现闪烁。
-        // 改用从右上锚点顺滑缩放绽放（0.82 -> 1.0），全程零闪变。
-        final startScale = isGlass
-            ? (isClosing ? 0.86 : 0.82)
-            : (isClosing ? 0.95 : 0.92);
-        final scale = startScale + (1.0 - startScale) * geoT;
-        final scaled = Transform.scale(
-          scale: scale,
-          alignment: Alignment.topRight,
-          child: innerChild!,
-        );
+      child: AnimatedBuilder(
+        animation: historyController,
+        builder: (context, innerChild) {
+          final raw = historyController.value.clamp(0.0, 1.0);
+          if (raw <= 0.001 && !targetShowSidebar) {
+            return const SizedBox.shrink();
+          }
+          if (reduceMotion || !tickerEnabled) {
+            return targetShowSidebar ? innerChild! : const SizedBox.shrink();
+          }
+          final isClosing =
+              historyController.status == AnimationStatus.reverse ||
+              !targetShowSidebar;
+          final geoT = AppMotion.evaluateDirectionalCurve(
+            raw,
+            isClosing: isClosing,
+            forwardCurve: AppMotionCurves.segmentSnap,
+            exitCurve: AppMotionCurves.closeEaseReverse,
+          );
+          final isGlass = context.isGlassEffectEnabled;
+          if (isGlass) {
+            // 液态玻璃模式：从右上角按钮原点做非等比液态生长/收拢，
+            // 内部 CanvasHistorySidebar 经 AppOverlayTransitionScope 同步驱动
+            // 玻璃强度渐显消融 + 内容离焦聚焦，彻底消除首尾闪现与截断停顿感。
+            final startScaleX = isClosing ? 0.42 : 0.48;
+            final startScaleY = isClosing ? 0.28 : 0.34;
+            final scaleX = (startScaleX + (1.0 - startScaleX) * geoT).clamp(
+              0.24,
+              1.08,
+            );
+            final scaleY = (startScaleY + (1.0 - startScaleY) * geoT).clamp(
+              0.20,
+              1.08,
+            );
+            return IgnorePointer(
+              ignoring: !targetShowSidebar,
+              child: Transform(
+                alignment: Alignment.topRight,
+                transform: Matrix4.diagonal3Values(scaleX, scaleY, 1.0),
+                child: innerChild!,
+              ),
+            );
+          }
 
-        return IgnorePointer(
-          ignoring: !targetShowSidebar,
-          child: isGlass
-              ? scaled
-              : FadeTransition(opacity: historyOpacityCurve, child: scaled),
-        );
-      },
-      child: RepaintBoundary(child: sidebarChild),
+          final startScale = isClosing ? 0.95 : 0.92;
+          final scale = startScale + (1.0 - startScale) * geoT;
+          return IgnorePointer(
+            ignoring: !targetShowSidebar,
+            child: FadeTransition(
+              opacity: historyOpacityCurve,
+              child: Transform.scale(
+                scale: scale,
+                alignment: Alignment.topRight,
+                child: innerChild!,
+              ),
+            ),
+          );
+        },
+        child: RepaintBoundary(child: sidebarChild),
+      ),
     );
   }
 }

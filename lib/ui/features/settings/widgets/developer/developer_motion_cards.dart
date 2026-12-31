@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_haptics.dart';
+import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_theme.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
@@ -15,10 +16,12 @@ import 'package:novelai_harness/ui/core/widgets/app_confirm_dialog.dart';
 import 'package:novelai_harness/ui/core/widgets/app_context_menu_region.dart';
 import 'package:novelai_harness/ui/core/widgets/app_expressive_button_group.dart';
 import 'package:novelai_harness/ui/core/widgets/app_floating_dock.dart';
+import 'package:novelai_harness/ui/core/widgets/app_floating_header_scrim.dart';
 import 'package:novelai_harness/ui/core/widgets/app_form_chrome.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_liquid_merge_dock.dart';
 import 'package:novelai_harness/ui/core/widgets/app_morph_visibility.dart';
+import 'package:novelai_harness/ui/core/widgets/app_page_stack.dart';
 import 'package:novelai_harness/ui/core/widgets/app_progress_bar.dart';
 import 'package:novelai_harness/ui/core/widgets/app_prompt_dialog.dart';
 import 'package:novelai_harness/ui/core/widgets/app_segmented_controls.dart';
@@ -26,6 +29,7 @@ import 'package:novelai_harness/ui/core/widgets/app_skeleton.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toast.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_undo_toast.dart';
+import 'package:novelai_harness/ui/core/widgets/overlay_anchor.dart';
 import 'package:novelai_harness/ui/features/settings/widgets/developer/developer_board_canvas.dart';
 
 /// 节点 6：动效实验室 A（图标切换 / 文本切换 / 数字弹出 / 成功勾选 / 错误晃动 / 流光 / 思考状态 / 点阵加载器）
@@ -660,9 +664,17 @@ class _ExpressiveGlassLab extends StatefulWidget {
 }
 
 class _ExpressiveGlassLabState extends State<_ExpressiveGlassLab> {
+  final ScrollController _adaptiveScrollController = ScrollController();
   int _selectedToolIndex = 0;
   int _selectedPillIndex = 0;
   bool _mergeExpanded = true;
+  bool _scrolledDown = false;
+
+  @override
+  void dispose() {
+    _adaptiveScrollController.dispose();
+    super.dispose();
+  }
 
   @override
   void didUpdateWidget(covariant _ExpressiveGlassLab oldWidget) {
@@ -673,7 +685,75 @@ class _ExpressiveGlassLabState extends State<_ExpressiveGlassLab> {
         _selectedPillIndex = (_selectedPillIndex + 1) % 3;
         _mergeExpanded = !_mergeExpanded;
       });
+      unawaited(_toggleAdaptiveScroll());
     }
+  }
+
+  Future<void> _toggleAdaptiveScroll() async {
+    if (!_adaptiveScrollController.hasClients) return;
+    _scrolledDown = !_scrolledDown;
+    final target = _scrolledDown ? 72.0 : 0.0;
+    await AppMotion.scrollTo(
+      _adaptiveScrollController,
+      target,
+      context: context,
+      duration: AppMotionDurations.medium,
+      curve: AppMotionCurves.decelerate,
+    );
+  }
+
+  Future<void> _openLiquidMenuPopover(BuildContext anchorContext) async {
+    await showAnchoredPopover<void>(
+      context: anchorContext,
+      preferAbove: false,
+      alignRight: true,
+      gap: AppSpacing.xs,
+      minWidth: 168,
+      maxWidth: 184,
+      maxHeight: 220,
+      builder: (popoverContext) {
+        final colors = popoverContext.colors;
+        return Padding(
+          padding: const EdgeInsets.all(AppSpacing.xs),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (final (icon, label) in const [
+                (Icons.search_rounded, '检索记录'),
+                (Icons.tune_rounded, '光学参数'),
+                (Icons.auto_awesome_rounded, '重播动效'),
+                (Icons.settings_outlined, '外观设置'),
+              ])
+                InkWell(
+                  borderRadius: BorderRadius.circular(AppRadius.smMd),
+                  onTap: () => Navigator.of(popoverContext).pop(),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.smMd,
+                      vertical: AppSpacing.sm,
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(icon, size: 15, color: colors.textSecondary),
+                        const SizedBox(width: AppSpacing.sm),
+                        Text(
+                          label,
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w500,
+                            color: colors.textPrimary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        );
+      },
+    );
   }
 
   @override
@@ -766,6 +846,135 @@ class _ExpressiveGlassLabState extends State<_ExpressiveGlassLab> {
             ),
           ),
         ),
+        const SizedBox(height: AppSpacing.md),
+        DeveloperSectionLabel(
+          title: 'Adaptive Glass Chrome & Liquid Popover',
+          trailing: AppInlineLink(
+            label: _scrolledDown ? '回到顶部' : '滚入玻璃',
+            onTap: () => unawaited(_toggleAdaptiveScroll()),
+          ),
+        ),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(AppRadius.lg),
+          child: Container(
+            height: 148,
+            decoration: BoxDecoration(
+              color: colors.cardBackground,
+              borderRadius: BorderRadius.circular(AppRadius.lg),
+              border: Border.all(color: colors.borderSubtle),
+            ),
+            child: AppScrollGlassTracker(
+              fadeDistance: 44.0,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  SingleChildScrollView(
+                    controller: _adaptiveScrollController,
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpacing.smMd,
+                      AppSpacing.xxl + AppSpacing.xl,
+                      AppSpacing.smMd,
+                      AppSpacing.smMd,
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Container(
+                          height: 82,
+                          padding: const EdgeInsets.all(AppSpacing.md),
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(AppRadius.md),
+                            gradient: LinearGradient(
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
+                              colors: [
+                                colors.primary.withValues(
+                                  alpha: AppOpacity.borderActive,
+                                ),
+                                colors.primaryTint,
+                                colors.elevatedBackground,
+                              ],
+                            ),
+                          ),
+                          child: Align(
+                            alignment: Alignment.bottomLeft,
+                            child: Text(
+                              '上滑覆盖顶栏，右上按钮自动浮现液态玻璃托底',
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w600,
+                                color: colors.textPrimary,
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: AppSpacing.sm),
+                        Container(
+                          height: 54,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppSpacing.smMd,
+                          ),
+                          alignment: Alignment.centerLeft,
+                          decoration: BoxDecoration(
+                            color: colors.elevatedBackground,
+                            borderRadius: BorderRadius.circular(AppRadius.md),
+                          ),
+                          child: Text(
+                            '点击右上 ⋮ 演示锚点液态生长与内容离焦聚焦',
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              color: colors.textSecondary,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Positioned(
+                    top: AppSpacing.xsSm,
+                    right: AppSpacing.sm,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        AppAdaptiveGlassChrome(
+                          radius: AppRadius.pill,
+                          opticalHeight: 32.0,
+                          child: AppIconButton(
+                            icon: Icons.add_rounded,
+                            tooltip: '滚动演示',
+                            size: 32,
+                            iconSize: 17,
+                            radius: AppRadius.pill,
+                            variant: AppIconButtonVariant.ghost,
+                            onPressed: () => unawaited(_toggleAdaptiveScroll()),
+                          ),
+                        ),
+                        const SizedBox(width: AppSpacing.xsSm),
+                        AppAdaptiveGlassChrome(
+                          radius: AppRadius.pill,
+                          opticalHeight: 32.0,
+                          child: Builder(
+                            builder: (menuAnchorCtx) => AppIconButton(
+                              icon: Icons.more_vert_rounded,
+                              tooltip: '液态玻璃菜单',
+                              size: 32,
+                              iconSize: 17,
+                              radius: AppRadius.pill,
+                              variant: AppIconButtonVariant.ghost,
+                              onPressed: () => unawaited(
+                                _openLiquidMenuPopover(menuAnchorCtx),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
         const SizedBox(height: AppSpacing.sm),
         AppSegmentedPillBar<int>(
           selectedValue: _selectedPillIndex,
@@ -777,6 +986,38 @@ class _ExpressiveGlassLabState extends State<_ExpressiveGlassLab> {
             AppSegmentedItem(value: 2, label: '磨砂'),
           ],
           onValueChanged: (v) => setState(() => _selectedPillIndex = v),
+        ),
+        const SizedBox(height: AppSpacing.xsSm),
+        SizedBox(
+          height: 36,
+          child: AppPageStack(
+            index: _selectedPillIndex,
+            itemCount: 3,
+            itemBuilder: (context, index) {
+              final label = switch (index) {
+                0 => '清透挡 · 拖拽上方滑块体验连续液态拉伸与吸附',
+                1 => '平衡挡 · 切换页签同步触发微景深玻璃聚焦转场',
+                _ => '磨砂挡 · 全部动效自动适配减弱动态效果偏好',
+              };
+              return Container(
+                alignment: Alignment.centerLeft,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.smMd,
+                ),
+                decoration: BoxDecoration(
+                  color: colors.elevatedBackground,
+                  borderRadius: BorderRadius.circular(AppRadius.md),
+                  border: Border.all(color: colors.borderSubtle),
+                ),
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 11.5, color: colors.textSecondary),
+                ),
+              );
+            },
+          ),
         ),
       ],
     );

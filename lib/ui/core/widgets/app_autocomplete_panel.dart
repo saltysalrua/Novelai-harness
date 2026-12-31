@@ -1,10 +1,13 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_autocomplete_hover_mixin.dart';
 import 'package:novelai_harness/ui/core/widgets/app_floating_dock.dart';
+import 'package:novelai_harness/ui/core/widgets/app_overlay_transition_shell.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
+import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 
 /// 统一浮动自动补全面板容器 (AppAutocompletePanel)
 ///
@@ -134,20 +137,52 @@ class _AppAutocompletePanelState<T> extends State<AppAutocompletePanel<T>>
       },
     );
 
+    final isGlass = context.isGlassEffectEnabled;
+    final transitionAnim = AppOverlayTransitionScope.maybeAnimationOf(context);
+    final borderColor = isGlass ? null : colors.borderDefault;
+    final shadows = context.shadowElevated;
+
+    final Widget dock = (isGlass && transitionAnim != null)
+        ? AnimatedBuilder(
+            animation: transitionAnim,
+            builder: (context, cachedList) {
+              final raw = transitionAnim.value.clamp(0.0, 1.0);
+              final isClosing =
+                  transitionAnim.status == AnimationStatus.reverse;
+              final shellStrength = isClosing
+                  ? AppMotionCurves.out.transform((raw / 0.56).clamp(0.0, 1.0))
+                  : AppMotionCurves.out.transform((raw / 0.34).clamp(0.0, 1.0));
+              return AppFloatingDock(
+                surface: AppFloatingDockSurface.glassDock,
+                radius: AppRadius.lg,
+                padding: EdgeInsets.zero,
+                borderColor: borderColor,
+                shadows: shadows,
+                glassStrength: shellStrength,
+                child: AppLiquidContentReveal(
+                  progress: raw,
+                  isClosing: isClosing,
+                  maxBlurSigma: AppMotionBlurs.liquidModalDefocus,
+                  child: cachedList!,
+                ),
+              );
+            },
+            child: list,
+          )
+        : AppFloatingDock(
+            surface: AppFloatingDockSurface.glassDock,
+            radius: AppRadius.lg,
+            padding: EdgeInsets.zero,
+            borderColor: borderColor,
+            shadows: shadows,
+            child: list,
+          );
+
     return SizedBox(
       width: widget.width,
       child: ConstrainedBox(
         constraints: BoxConstraints(maxHeight: widget.maxHeight),
-        child: AppFloatingDock(
-          surface: AppFloatingDockSurface.glassDock,
-          radius: AppRadius.lg,
-          padding: EdgeInsets.zero,
-          borderColor: context.isGlassEffectEnabled
-              ? null
-              : colors.borderDefault,
-          shadows: context.shadowElevated,
-          child: list,
-        ),
+        child: dock,
       ),
     );
   }
