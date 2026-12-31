@@ -74,6 +74,12 @@ class AgentChatMessageItem extends StatefulWidget {
   /// 跳过退避等待并立即重试的回调
   final VoidCallback? onSkipRetryDelay;
 
+  /// 可选实时流式监听源（传入时由助手气泡叶子节点局部刷新）
+  final Listenable? streamingListenable;
+  final ({String thoughts, String content, String? notice}) Function()?
+  streamingSnapshotReader;
+  final bool Function()? isExtentFrozen;
+
   /// 本地词库条目快照（用于用户消息气泡渲染 `@[标题]` / `@[系列:名称]` 的缩略图、分类与悬停摘要）
   final List<PromptComboEntry> libraryEntries;
 
@@ -98,6 +104,9 @@ class AgentChatMessageItem extends StatefulWidget {
     this.liveContent = '',
     this.liveNotice,
     this.onSkipRetryDelay,
+    this.streamingListenable,
+    this.streamingSnapshotReader,
+    this.isExtentFrozen,
     this.libraryEntries = const [],
     this.mentionIndex,
   });
@@ -210,6 +219,9 @@ class _AgentChatMessageItemState extends State<AgentChatMessageItem>
           liveContent: widget.liveContent,
           liveNotice: widget.liveNotice,
           onSkipRetryDelay: widget.onSkipRetryDelay,
+          streamingListenable: widget.streamingListenable,
+          streamingSnapshotReader: widget.streamingSnapshotReader,
+          isExtentFrozen: widget.isExtentFrozen,
           branch: widget.branch,
           onSwitchBranch: widget.onSwitchBranch,
           onFork: widget.onFork,

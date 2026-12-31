@@ -177,6 +177,8 @@ extension _InpaintCanvasControls on _InpaintRepairCanvasState {
         return InpaintCompactTopBar(
           isSavingActiveResult: saving.contains(activeResult?.id),
           topSafeInset: _topSafeInset,
+          leftSafeInset: _leftSafeInset,
+          rightSafeInset: _rightSafeInset,
           mode: inpaint.mode,
           isAiEdit: isAiEdit,
           isFree: !isAiEdit && _isCurrentOpusFree(vm, inpaint),
@@ -211,6 +213,8 @@ extension _InpaintCanvasControls on _InpaintRepairCanvasState {
   Widget _buildCompactZoomResetPill(BuildContext context) {
     return InpaintCompactZoomResetPill(
       topSafeInset: _topSafeInset,
+      leftSafeInset: _leftSafeInset,
+      rightSafeInset: _rightSafeInset,
       transformListenable: _transformController,
       onResetViewport: _resetViewport,
     );
@@ -228,6 +232,8 @@ extension _InpaintCanvasControls on _InpaintRepairCanvasState {
   }) {
     return InpaintCompactBottomStack(
       bottomSafeInset: _bottomSafeInset,
+      leftSafeInset: _leftSafeInset,
+      rightSafeInset: _rightSafeInset,
       activeTool: vm.inpaint.tool,
       brushRadius: inpaint.brushRadius,
       minBrushRadius: _InpaintRepairCanvasState._minBrushRadius,

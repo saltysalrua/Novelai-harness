@@ -3,11 +3,13 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
+import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_segmented_controls.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
+import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 import 'package:novelai_harness/ui/core/widgets/overlay_anchor.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
 
@@ -104,17 +106,28 @@ class _SeedSettingsOverlay extends StatelessWidget {
                   viewModel.workbench.setSeed(generateRandomSeed());
                 },
               ),
-              if (params.seed >= 0) ...[
-                const SizedBox(height: AppSpacing.xxs),
-                _buildActionRow(
-                  context: context,
-                  icon: Icons.restart_alt_rounded,
-                  title: l10n.paramsSeedResetRandom,
-                  onTap: () {
-                    viewModel.workbench.setSeed(-1);
-                  },
+              AppPanelReveal(
+                visible: params.seed >= 0,
+                openDuration: AppMotionDurations.fast,
+                closeDuration: AppMotionDurations.quick,
+                slideOffset: AppMotionDistances.micro,
+                enableBlur: false,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const SizedBox(height: AppSpacing.xxs),
+                    _buildActionRow(
+                      context: context,
+                      icon: Icons.restart_alt_rounded,
+                      title: l10n.paramsSeedResetRandom,
+                      onTap: () {
+                        viewModel.workbench.setSeed(-1);
+                      },
+                    ),
+                  ],
                 ),
-              ],
+              ),
             ],
           );
         },

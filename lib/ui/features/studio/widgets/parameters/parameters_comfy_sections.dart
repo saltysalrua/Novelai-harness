@@ -136,68 +136,94 @@ class ParametersComfySamplingSection extends StatelessWidget {
     final colors = context.colors;
     final l10n = context.l10n;
     final catalog = viewModel.comfyUi.optionCatalog;
+    final hasCatalog = catalog != null && catalog.isNotEmpty;
 
-    if (catalog == null || catalog.isEmpty) {
-      return AppSoftContainer(
-        radius: AppRadius.md,
-        child: Row(
-          children: [
-            Icon(Icons.tune_rounded, size: 14, color: colors.textMuted),
-            const SizedBox(width: AppSpacing.sm),
-            Expanded(
-              child: Text(
-                l10n.comfyOptionsPendingHint,
-                style: TextStyle(fontSize: 12, color: colors.textSecondary),
+    return AppCardResize(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          AppPanelReveal(
+            visible: !hasCatalog,
+            openDuration: AppMotionDurations.fast,
+            closeDuration: AppMotionDurations.quick,
+            slideOffset: AppMotionDistances.micro,
+            enableBlur: false,
+            child: AppSoftContainer(
+              radius: AppRadius.md,
+              child: Row(
+                children: [
+                  Icon(Icons.tune_rounded, size: 14, color: colors.textMuted),
+                  const SizedBox(width: AppSpacing.sm),
+                  Expanded(
+                    child: Text(
+                      l10n.comfyOptionsPendingHint,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: colors.textSecondary,
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
-          ],
-        ),
-      );
-    }
-
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              AppSectionHeader(
-                title: l10n.paramsSectionSampler,
-                padding: EdgeInsets.zero,
-              ),
-              const SizedBox(height: AppSpacing.sm),
-              AppDropdown<String>.simple(
-                value: viewModel.comfyUi.sampler,
-                items: ['', ...catalog.samplers],
-                labelOf: (v) => v.isEmpty ? l10n.comfyFollowWorkflow : v,
-                iconOf: (_) => Icons.tune_rounded,
-                onChanged: viewModel.comfyUi.setSampler,
-              ),
-            ],
           ),
-        ),
-        const SizedBox(width: AppSpacing.md),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              AppSectionHeader(
-                title: l10n.comfySchedulerLabel,
-                padding: EdgeInsets.zero,
-              ),
-              const SizedBox(height: AppSpacing.sm),
-              AppDropdown<String>.simple(
-                value: viewModel.comfyUi.scheduler,
-                items: ['', ...catalog.schedulers],
-                labelOf: (v) => v.isEmpty ? l10n.comfyFollowWorkflow : v,
-                iconOf: (_) => Icons.graphic_eq_rounded,
-                onChanged: viewModel.comfyUi.setScheduler,
-              ),
-            ],
+          AppPanelReveal(
+            visible: hasCatalog,
+            openDuration: AppMotionDurations.fast,
+            closeDuration: AppMotionDurations.quick,
+            slideOffset: AppMotionDistances.micro,
+            enableBlur: false,
+            child: hasCatalog
+                ? Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            AppSectionHeader(
+                              title: l10n.paramsSectionSampler,
+                              padding: EdgeInsets.zero,
+                            ),
+                            const SizedBox(height: AppSpacing.sm),
+                            AppDropdown<String>.simple(
+                              value: viewModel.comfyUi.sampler,
+                              items: ['', ...catalog.samplers],
+                              labelOf: (v) =>
+                                  v.isEmpty ? l10n.comfyFollowWorkflow : v,
+                              iconOf: (_) => Icons.tune_rounded,
+                              onChanged: viewModel.comfyUi.setSampler,
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: AppSpacing.md),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            AppSectionHeader(
+                              title: l10n.comfySchedulerLabel,
+                              padding: EdgeInsets.zero,
+                            ),
+                            const SizedBox(height: AppSpacing.sm),
+                            AppDropdown<String>.simple(
+                              value: viewModel.comfyUi.scheduler,
+                              items: ['', ...catalog.schedulers],
+                              labelOf: (v) =>
+                                  v.isEmpty ? l10n.comfyFollowWorkflow : v,
+                              iconOf: (_) => Icons.graphic_eq_rounded,
+                              onChanged: viewModel.comfyUi.setScheduler,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  )
+                : const SizedBox.shrink(),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }

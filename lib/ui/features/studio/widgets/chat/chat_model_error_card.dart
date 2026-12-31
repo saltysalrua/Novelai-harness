@@ -170,76 +170,103 @@ class _ChatModelErrorCardState extends State<ChatModelErrorCard> {
             if (hasHistory || hasActions) ...[
               const SizedBox(height: AppSpacing.sm),
               SelectionContainer.disabled(
-                child: Row(
-                  children: [
-                    if (hasHistory)
-                      AppTactileSurface(
-                        key: const ValueKey('chat_model_error_history_toggle'),
-                        tier: AppTactileTier.micro,
-                        onTap: () => setState(
-                          () => _historyExpanded = !_historyExpanded,
-                        ),
-                        borderRadius: BorderRadius.circular(AppRadius.sm),
-                        focusBorderRadius: BorderRadius.circular(AppRadius.sm),
-                        hoverColor: context.ghostHoverColor,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: AppSpacing.xs,
-                          vertical: AppSpacing.xs,
-                        ),
-                        semanticButton: true,
-                        child: AppIconLabel(
-                          leading: Icon(
-                            _historyExpanded
-                                ? Icons.keyboard_arrow_down_rounded
-                                : Icons.keyboard_arrow_right_rounded,
-                            size: 14,
-                            color: colors.textMuted,
+                child: SizedBox(
+                  width: double.infinity,
+                  child: Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: AppSpacing.sm,
+                    runSpacing: AppSpacing.xs,
+                    children: [
+                      if (hasHistory)
+                        AppTactileSurface(
+                          key: const ValueKey(
+                            'chat_model_error_history_toggle',
                           ),
-                          label:
-                              l10n?.chatModelErrorRetryHistory(
-                                widget.attemptReasons.length,
-                              ) ??
-                              '${widget.attemptReasons.length} 次重试',
-                          gap: AppSpacing.xs,
-                          style: TextStyle(
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w500,
-                            color: colors.textSecondary,
+                          tier: AppTactileTier.micro,
+                          onTap: () => setState(
+                            () => _historyExpanded = !_historyExpanded,
                           ),
+                          borderRadius: BorderRadius.circular(AppRadius.sm),
+                          focusBorderRadius: BorderRadius.circular(
+                            AppRadius.sm,
+                          ),
+                          hoverColor: context.ghostHoverColor,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppSpacing.xs,
+                            vertical: AppSpacing.xs,
+                          ),
+                          semanticButton: true,
+                          child: AppIconLabel(
+                            leading: AnimatedRotation(
+                              turns: _historyExpanded ? 0.25 : 0.0,
+                              duration: AppMotion.resolveDuration(
+                                context,
+                                AppMotionDurations.fast,
+                              ),
+                              curve: AppMotionCurves.smoothOut,
+                              child: Icon(
+                                Icons.keyboard_arrow_right_rounded,
+                                size: 14,
+                                color: colors.textMuted,
+                              ),
+                            ),
+                            label:
+                                l10n?.chatModelErrorRetryHistory(
+                                  widget.attemptReasons.length,
+                                ) ??
+                                '${widget.attemptReasons.length} 次重试',
+                            gap: AppSpacing.xs,
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w500,
+                              color: colors.textSecondary,
+                            ),
+                          ),
+                        )
+                      else
+                        const SizedBox.shrink(),
+                      if (hasActions)
+                        Wrap(
+                          spacing: AppSpacing.xs,
+                          runSpacing: AppSpacing.xs,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            if (widget.onRetryUntilSuccess != null)
+                              AppActionButton(
+                                key: const ValueKey(
+                                  'chat_model_error_retry_until_success',
+                                ),
+                                label:
+                                    l10n?.chatModelErrorRetryUntilSuccess ??
+                                    '持续重试',
+                                variant: AppActionButtonVariant.ghost,
+                                height: 28,
+                                radius: AppRadius.pill,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: AppSpacing.sm,
+                                ),
+                                onPressed: widget.onRetryUntilSuccess,
+                              ),
+                            if (widget.onQuickRetry != null)
+                              AppActionButton(
+                                key: const ValueKey(
+                                  'chat_model_error_quick_retry',
+                                ),
+                                icon: Icons.refresh_rounded,
+                                label: l10n?.chatModelErrorQuickRetry ?? '重试',
+                                variant: AppActionButtonVariant.primary,
+                                height: 28,
+                                radius: AppRadius.pill,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: AppSpacing.md,
+                                ),
+                                onPressed: widget.onQuickRetry,
+                              ),
+                          ],
                         ),
-                      ),
-                    const Spacer(),
-                    if (widget.onRetryUntilSuccess != null)
-                      AppActionButton(
-                        key: const ValueKey(
-                          'chat_model_error_retry_until_success',
-                        ),
-                        label: l10n?.chatModelErrorRetryUntilSuccess ?? '持续重试',
-                        variant: AppActionButtonVariant.ghost,
-                        height: 28,
-                        radius: AppRadius.pill,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: AppSpacing.sm,
-                        ),
-                        onPressed: widget.onRetryUntilSuccess,
-                      ),
-                    if (widget.onQuickRetry != null) ...[
-                      if (widget.onRetryUntilSuccess != null)
-                        const SizedBox(width: AppSpacing.xs),
-                      AppActionButton(
-                        key: const ValueKey('chat_model_error_quick_retry'),
-                        icon: Icons.refresh_rounded,
-                        label: l10n?.chatModelErrorQuickRetry ?? '重试',
-                        variant: AppActionButtonVariant.primary,
-                        height: 28,
-                        radius: AppRadius.pill,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: AppSpacing.md,
-                        ),
-                        onPressed: widget.onQuickRetry,
-                      ),
                     ],
-                  ],
+                  ),
                 ),
               ),
             ],

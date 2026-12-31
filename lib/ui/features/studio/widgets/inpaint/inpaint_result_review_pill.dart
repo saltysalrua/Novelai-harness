@@ -9,6 +9,7 @@ import 'package:novelai_harness/ui/core/widgets/app_action_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_floating_dock.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tool_chip.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/inpaint/inpaint_controller.dart'
     show InpaintCompareViewMode;
@@ -104,13 +105,16 @@ class InpaintResultReviewPill extends StatelessWidget {
       required String label,
     }) {
       final selected = compareViewMode == mode;
-      return AppTactilePressable(
+      return AppTactileSurface(
         key: key,
         tier: AppTactileTier.micro,
         hapticTier: AppHapticTier.light,
         focusBorderRadius: BorderRadius.circular(AppRadius.pill),
+        semanticContainer: true,
+        semanticButton: true,
+        semanticSelected: selected,
         onTap: () => onSelectCompareMode(mode),
-        child: AnimatedContainer(
+        builder: (context, isHovered) => AnimatedContainer(
           duration: AppMotion.resolveDuration(context, AppMotionDurations.fast),
           curve: AppMotionCurves.smoothOut,
           height: 28,
@@ -120,7 +124,11 @@ class InpaintResultReviewPill extends StatelessWidget {
             // 保持同色相零透明起点，避免与 Colors.transparent (透明黑) 插值产生发灰闪烁
             color: selected
                 ? colors.primaryTint
-                : colors.primaryTint.withValues(alpha: 0),
+                : (isHovered
+                      ? colors.primaryTint.withValues(
+                          alpha: AppOpacity.tintSubtle,
+                        )
+                      : colors.primaryTint.withValues(alpha: 0)),
             borderRadius: BorderRadius.circular(AppRadius.pill),
           ),
           child: Text(

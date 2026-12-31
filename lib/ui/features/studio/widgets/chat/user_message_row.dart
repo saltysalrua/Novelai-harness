@@ -233,7 +233,8 @@ class UserMessageRow extends StatelessWidget {
                           ChatFileAttachmentChip(
                             fileName: file.name,
                             sizeLabel: formatChatAttachmentSize(file.sizeBytes),
-                            onTap: () => _showFilePreviewDialog(context, file),
+                            onTap: () =>
+                                showChatFilePreviewDialog(context, file),
                           ),
                       ],
                     ),
@@ -362,51 +363,52 @@ class UserMessageRow extends StatelessWidget {
     }
     return SelectableText.rich(TextSpan(style: baseStyle, children: spans));
   }
+}
 
-  void _showFilePreviewDialog(BuildContext context, AgentMessageFile file) {
-    final colors = context.colors;
-    final l10n = context.maybeL10n;
-    unawaited(
-      showAppModalDialog<void>(
-        context: context,
-        barrierDismissible: true,
-        builder: (dialogCtx) => AppDialogScaffold(
-          minimalChrome: true,
-          title: file.name,
-          subtitle:
-              '${file.mimeType} · ${formatChatAttachmentSize(file.sizeBytes)}',
-          width: 560,
-          maxHeight: 520,
-          body: Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(AppSpacing.md),
-            decoration: BoxDecoration(
-              color: colors.elevatedBackground,
-              borderRadius: BorderRadius.circular(AppRadius.md),
-              border: Border.all(color: colors.borderSubtle),
-            ),
-            child: SingleChildScrollView(
-              child: SelectableText(
-                file.content,
-                style: TextStyle(
-                  fontSize: 12,
-                  fontFamily: AppTheme.monoFontFamily,
-                  fontFamilyFallback: AppTheme.monoFontFamilyFallback,
-                  color: colors.textPrimary,
-                  height: 1.5,
-                ),
+/// 预览聊天文本/代码附件内容的统一弹窗（用户消息历史与待发送附件条共用）
+void showChatFilePreviewDialog(BuildContext context, AgentMessageFile file) {
+  final colors = context.colors;
+  final l10n = context.maybeL10n;
+  unawaited(
+    showAppModalDialog<void>(
+      context: context,
+      barrierDismissible: true,
+      builder: (dialogCtx) => AppDialogScaffold(
+        minimalChrome: true,
+        title: file.name,
+        subtitle:
+            '${file.mimeType} · ${formatChatAttachmentSize(file.sizeBytes)}',
+        width: 560,
+        maxHeight: 520,
+        body: Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(AppSpacing.md),
+          decoration: BoxDecoration(
+            color: colors.elevatedBackground,
+            borderRadius: BorderRadius.circular(AppRadius.md),
+            border: Border.all(color: colors.borderSubtle),
+          ),
+          child: SingleChildScrollView(
+            child: SelectableText(
+              file.content,
+              style: TextStyle(
+                fontSize: 12,
+                fontFamily: AppTheme.monoFontFamily,
+                fontFamilyFallback: AppTheme.monoFontFamilyFallback,
+                color: colors.textPrimary,
+                height: 1.5,
               ),
             ),
           ),
-          actions: [
-            AppActionButton(
-              label: l10n?.close ?? '关闭',
-              variant: AppActionButtonVariant.outlined,
-              onPressed: () => Navigator.of(dialogCtx).pop(),
-            ),
-          ],
         ),
+        actions: [
+          AppActionButton(
+            label: l10n?.close ?? '关闭',
+            variant: AppActionButtonVariant.outlined,
+            onPressed: () => Navigator.of(dialogCtx).pop(),
+          ),
+        ],
       ),
-    );
-  }
+    ),
+  );
 }

@@ -622,7 +622,10 @@ class _ModelPickerThinkingBar extends StatelessWidget {
         borderRadius: const BorderRadius.vertical(
           bottom: Radius.circular(AppRadius.lg),
         ),
-        boxShadow: AppShadows.upwardPopover(context.themeBrightness),
+        border: Border(top: context.flatFallbackBorderSide),
+        boxShadow: context.isFlatShadowMode
+            ? null
+            : AppShadows.upwardPopover(context.themeBrightness),
       ),
       child: LayoutBuilder(
         builder: (context, constraints) {

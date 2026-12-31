@@ -46,9 +46,10 @@ extension _PromptComboEditorStyleParams on _PromptComboEditDialogState {
             ),
             onTap: _fillStyleParamsFromCurrentWorkspace,
           ),
-          if (params.isNotEmpty) ...[
-            const SizedBox(width: AppSpacing.xs),
-            AppIconButton(
+          AppMorphVisibility(
+            visible: params.isNotEmpty,
+            leadingGap: AppSpacing.xs,
+            child: AppIconButton(
               icon: Icons.close_rounded,
               size: 24,
               iconSize: 14,
@@ -59,7 +60,7 @@ extension _PromptComboEditorStyleParams on _PromptComboEditDialogState {
                 () => _styleParams = const PromptLibraryStyleParams(),
               ),
             ),
-          ],
+          ),
         ],
       ),
       child: _buildStyleParamsBody(context),
@@ -92,6 +93,7 @@ extension _PromptComboEditorStyleParams on _PromptComboEditDialogState {
       required String value,
       required List<AppDropdownItem<String>> items,
       required ValueChanged<String> onChanged,
+      bool enabled = true,
     }) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -102,6 +104,7 @@ extension _PromptComboEditorStyleParams on _PromptComboEditDialogState {
             value: value,
             items: items,
             variant: AppDropdownVariant.compact,
+            enabled: enabled,
             onChanged: onChanged,
           ),
         ],
@@ -190,6 +193,7 @@ extension _PromptComboEditorStyleParams on _PromptComboEditDialogState {
     final samplerField = buildDropdownField(
       label: l10n.paramsSectionSampler,
       value: samplerValue,
+      enabled: !isMediumEffort,
       items: [
         AppDropdownItem(value: _followSentinel, label: followLabel),
         for (final s in NaiSampler.values)
@@ -250,94 +254,181 @@ extension _PromptComboEditorStyleParams on _PromptComboEditDialogState {
           );
         }
 
+        final halfWidth = ((constraints.maxWidth - AppSpacing.smMd) / 2).clamp(
+          0.0,
+          double.infinity,
+        );
+        final modelAndEffort = twoCols
+            ? Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(child: modelField),
+                  AppPanelReveal(
+                    visible: showEffort,
+                    axis: Axis.horizontal,
+                    openDuration: AppMotionDurations.fast,
+                    closeDuration: AppMotionDurations.quick,
+                    slideOffset: AppMotionDistances.micro,
+                    enableBlur: false,
+                    child: SizedBox(
+                      width: halfWidth + AppSpacing.smMd,
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const SizedBox(width: AppSpacing.smMd),
+                          Expanded(child: effortField),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              )
+            : Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  modelField,
+                  AppPanelReveal(
+                    visible: showEffort,
+                    openDuration: AppMotionDurations.fast,
+                    closeDuration: AppMotionDurations.quick,
+                    slideOffset: AppMotionDistances.micro,
+                    enableBlur: false,
+                    child: Padding(
+                      padding: const EdgeInsets.only(top: AppSpacing.sm),
+                      child: effortField,
+                    ),
+                  ),
+                ],
+              );
+
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             pairRow(ucField, qualityField),
             const SizedBox(height: AppSpacing.smMd),
-            if (showEffort) pairRow(modelField, effortField) else modelField,
+            modelAndEffort,
+            AppPanelReveal(
+              visible: isMediumEffort,
+              openDuration: AppMotionDurations.fast,
+              closeDuration: AppMotionDurations.quick,
+              slideOffset: AppMotionDistances.base,
+              enableBlur: false,
+              child: Padding(
+                padding: const EdgeInsets.only(top: AppSpacing.sm),
+                child: Text(
+                  l10n.paramsEffortMediumHint,
+                  style: TextStyle(
+                    fontSize: 12,
+                    height: 1.4,
+                    color: context.colors.textSecondary,
+                  ),
+                ),
+              ),
+            ),
             const SizedBox(height: AppSpacing.smMd),
             pairRow(samplerField, scheduleField),
             const SizedBox(height: AppSpacing.smMd),
-            _OptionalNumericParamRow(
-              label: l10n.paramsSteps,
-              enabled: params.steps != null,
-              followLabel: followLabel,
-              onToggle: (checked) => _mutateState(() {
-                _styleParams = checked
-                    ? _styleParams.copyWith(
-                        steps: widget.viewModel.params.steps.clamp(1, 50),
-                      )
-                    : _styleParams.copyWith(clearSteps: true);
-              }),
-              slider: AppNumberSlider.integer(
-                title: l10n.paramsSteps,
-                value:
-                    params.steps ?? widget.viewModel.params.steps.clamp(1, 50),
-                min: 1,
-                max: 50,
-                enabled: !isMediumEffort,
-                onChanged: (v) => _mutateState(
-                  () => _styleParams = _styleParams.copyWith(steps: v),
-                ),
-              ),
-            ),
-            const SizedBox(height: AppSpacing.xsSm),
-            _OptionalNumericParamRow(
-              label: l10n.paramsPromptGuidance,
-              enabled: params.scale != null,
-              followLabel: followLabel,
-              onToggle: (checked) => _mutateState(() {
-                _styleParams = checked
-                    ? _styleParams.copyWith(
-                        scale: widget.viewModel.params.scale
-                            .clamp(1.0, 15.0)
-                            .toDouble(),
-                      )
-                    : _styleParams.copyWith(clearScale: true);
-              }),
-              slider: AppNumberSlider(
-                title: l10n.paramsPromptGuidance,
-                value:
-                    params.scale ??
-                    widget.viewModel.params.scale.clamp(1.0, 15.0).toDouble(),
-                min: 1.0,
-                max: 15.0,
-                fractionDigits: 1,
-                onChanged: (v) => _mutateState(
-                  () => _styleParams = _styleParams.copyWith(scale: v),
-                ),
-              ),
-            ),
-            const SizedBox(height: AppSpacing.xsSm),
-            _OptionalNumericParamRow(
-              label: l10n.paramsPromptGuidanceRescale,
-              enabled: params.cfgRescale != null,
-              followLabel: followLabel,
-              onToggle: (checked) => _mutateState(() {
-                _styleParams = checked
-                    ? _styleParams.copyWith(
-                        cfgRescale: widget.viewModel.params.cfgRescale
-                            .clamp(0.0, 1.0)
-                            .toDouble(),
-                      )
-                    : _styleParams.copyWith(clearCfgRescale: true);
-              }),
-              slider: AppNumberSlider(
-                title: l10n.paramsPromptGuidanceRescale,
-                value:
-                    params.cfgRescale ??
-                    widget.viewModel.params.cfgRescale
-                        .clamp(0.0, 1.0)
-                        .toDouble(),
-                min: 0.0,
-                max: 1.0,
-                fractionDigits: 2,
-                enabled: !isMediumEffort,
-                onChanged: (v) => _mutateState(
-                  () => _styleParams = _styleParams.copyWith(cfgRescale: v),
-                ),
-              ),
+            ValueListenableBuilder<PromptLibraryStyleParams>(
+              valueListenable: _styleParamsNotifier,
+              builder: (context, liveParams, _) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _OptionalNumericParamRow(
+                      label: l10n.paramsSteps,
+                      enabled: liveParams.steps != null,
+                      followLabel: followLabel,
+                      onToggle: (checked) => _mutateState(() {
+                        _styleParams = checked
+                            ? _styleParams.copyWith(
+                                steps: widget.viewModel.params.steps.clamp(
+                                  1,
+                                  50,
+                                ),
+                              )
+                            : _styleParams.copyWith(clearSteps: true);
+                      }),
+                      slider: AppNumberSlider.integer(
+                        title: l10n.paramsSteps,
+                        value:
+                            liveParams.steps ??
+                            widget.viewModel.params.steps.clamp(1, 50),
+                        min: 1,
+                        max: 50,
+                        enabled: !isMediumEffort,
+                        onChanged: (v) {
+                          _styleParamsNotifier.value = _styleParams.copyWith(
+                            steps: v,
+                          );
+                        },
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.xsSm),
+                    _OptionalNumericParamRow(
+                      label: l10n.paramsPromptGuidance,
+                      enabled: liveParams.scale != null,
+                      followLabel: followLabel,
+                      onToggle: (checked) => _mutateState(() {
+                        _styleParams = checked
+                            ? _styleParams.copyWith(
+                                scale: widget.viewModel.params.scale
+                                    .clamp(1.0, 15.0)
+                                    .toDouble(),
+                              )
+                            : _styleParams.copyWith(clearScale: true);
+                      }),
+                      slider: AppNumberSlider(
+                        title: l10n.paramsPromptGuidance,
+                        value:
+                            liveParams.scale ??
+                            widget.viewModel.params.scale
+                                .clamp(1.0, 15.0)
+                                .toDouble(),
+                        min: 1.0,
+                        max: 15.0,
+                        fractionDigits: 1,
+                        onChanged: (v) {
+                          _styleParamsNotifier.value = _styleParams.copyWith(
+                            scale: v,
+                          );
+                        },
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.xsSm),
+                    _OptionalNumericParamRow(
+                      label: l10n.paramsPromptGuidanceRescale,
+                      enabled: liveParams.cfgRescale != null,
+                      followLabel: followLabel,
+                      onToggle: (checked) => _mutateState(() {
+                        _styleParams = checked
+                            ? _styleParams.copyWith(
+                                cfgRescale: widget.viewModel.params.cfgRescale
+                                    .clamp(0.0, 1.0)
+                                    .toDouble(),
+                              )
+                            : _styleParams.copyWith(clearCfgRescale: true);
+                      }),
+                      slider: AppNumberSlider(
+                        title: l10n.paramsPromptGuidanceRescale,
+                        value:
+                            liveParams.cfgRescale ??
+                            widget.viewModel.params.cfgRescale
+                                .clamp(0.0, 1.0)
+                                .toDouble(),
+                        min: 0.0,
+                        max: 1.0,
+                        fractionDigits: 2,
+                        enabled: !isMediumEffort,
+                        onChanged: (v) {
+                          _styleParamsNotifier.value = _styleParams.copyWith(
+                            cfgRescale: v,
+                          );
+                        },
+                      ),
+                    ),
+                  ],
+                );
+              },
             ),
           ],
         );
@@ -424,11 +515,14 @@ class _OptionalNumericParamRow extends StatelessWidget {
                     ),
                   ),
                 ),
-                if (!enabled)
-                  Text(
+                AppMorphVisibility(
+                  visible: !enabled,
+                  leadingGap: AppSpacing.xs,
+                  child: Text(
                     followLabel,
                     style: TextStyle(fontSize: 11, color: colors.textMuted),
                   ),
+                ),
               ],
             ),
           ),

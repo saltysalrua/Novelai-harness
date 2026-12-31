@@ -80,7 +80,9 @@ class _AppThumbnailCardState extends State<AppThumbnailCard> {
         widget.badgePosition == AppThumbnailBadgePosition.topLeft;
 
     return MouseRegion(
-      cursor: SystemMouseCursors.click,
+      cursor: widget.onTap != null
+          ? SystemMouseCursors.click
+          : SystemMouseCursors.basic,
       onEnter: (_) => setState(() => _isHovered = true),
       onExit: (_) => setState(() => _isHovered = false),
       child: AppContextMenuRegion(

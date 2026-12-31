@@ -249,146 +249,161 @@ extension _PromptComboEditorRefs on _PromptComboEditDialogState {
         draft.pendingBytes != null ||
         (savedPath != null && savedPath.isNotEmpty);
 
+    final notifier = _preciseNotifierFor(draft);
     return Container(
       padding: const EdgeInsets.all(AppSpacing.smMd),
       decoration: BoxDecoration(
         color: colors.elevatedBackground,
         borderRadius: BorderRadius.circular(AppRadius.md),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
+      child: ValueListenableBuilder<_DraftPreciseRef>(
+        valueListenable: notifier,
+        builder: (context, liveDraft, _) {
+          final liveSupportsFidelity = supportsFidelity;
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              ClipRRect(
-                borderRadius: BorderRadius.circular(AppRadius.sm),
-                child: Container(
-                  width: 40,
-                  height: 40,
-                  color: colors.mutedBackground,
-                  child: hasThumb
-                      ? AppBoundedImage(
-                          bytes: draft.pendingBytes,
-                          filePath: draft.pendingBytes == null
-                              ? savedPath
-                              : null,
-                          cacheWidth: 96,
-                          cacheHeight: 96,
-                          fit: BoxFit.cover,
-                          filterQuality: FilterQuality.medium,
-                          evictOnDispose: false,
-                          errorBuilder: (_, _, _) => Icon(
-                            Icons.style_outlined,
-                            size: 16,
-                            color: colors.textMuted,
-                          ),
-                        )
-                      : Icon(
-                          Icons.style_outlined,
-                          size: 16,
-                          color: colors.textMuted,
-                        ),
-                ),
-              ),
-              const SizedBox(width: AppSpacing.sm),
-              AppBadge.pill(
-                label: l10n.tabReference,
-                variant: AppBadgeVariant.primary,
-                fontSize: 9.5,
-              ),
-              const SizedBox(width: AppSpacing.xsSm),
-              Expanded(
-                child: AppDropdown<NaiPreciseRefType>(
-                  value: draft.type,
-                  variant: AppDropdownVariant.compact,
-                  searchable: false,
-                  items: [
-                    for (final t in NaiPreciseRefType.values)
-                      AppDropdownItem(
-                        value: t,
-                        label: _refTypeLabel(context, t),
-                      ),
-                  ],
-                  onChanged: (next) {
-                    _mutateState(() {
-                      _preciseRefs[index] = draft.copyWith(type: next);
-                    });
-                  },
-                ),
-              ),
-              if (draft.type.supportsPreferSameOutfit) ...[
-                const SizedBox(width: AppSpacing.xsSm),
-                AppTooltip(
-                  triggerMode: TooltipTriggerMode.longPress,
-                  message: l10n.referencePreferSameOutfit,
-                  child: AppToolChip(
-                    icon: Icons.checkroom_outlined,
-                    label: l10n.referencePreferSameOutfitShort,
-                    isSelected: draft.preferSameOutfit,
-                    variant: AppToolChipVariant.tinted,
-                    fontSize: 11,
-                    iconSize: 13,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.sm,
-                      vertical: AppSpacing.xs,
+              Row(
+                children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(AppRadius.sm),
+                    child: Container(
+                      width: 40,
+                      height: 40,
+                      color: colors.mutedBackground,
+                      child: hasThumb
+                          ? AppBoundedImage(
+                              bytes: liveDraft.pendingBytes,
+                              filePath: liveDraft.pendingBytes == null
+                                  ? savedPath
+                                  : null,
+                              cacheWidth: 96,
+                              cacheHeight: 96,
+                              fit: BoxFit.cover,
+                              filterQuality: FilterQuality.medium,
+                              evictOnDispose: false,
+                              errorBuilder: (_, _, _) => Icon(
+                                Icons.style_outlined,
+                                size: 16,
+                                color: colors.textMuted,
+                              ),
+                            )
+                          : Icon(
+                              Icons.style_outlined,
+                              size: 16,
+                              color: colors.textMuted,
+                            ),
                     ),
-                    onTap: () {
-                      _mutateState(() {
-                        _preciseRefs[index] = draft.copyWith(
-                          preferSameOutfit: !draft.preferSameOutfit,
-                        );
-                      });
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                  AppBadge.pill(
+                    label: l10n.tabReference,
+                    variant: AppBadgeVariant.primary,
+                    fontSize: 9.5,
+                  ),
+                  const SizedBox(width: AppSpacing.xsSm),
+                  Expanded(
+                    child: AppDropdown<NaiPreciseRefType>(
+                      value: liveDraft.type,
+                      variant: AppDropdownVariant.compact,
+                      searchable: false,
+                      items: [
+                        for (final t in NaiPreciseRefType.values)
+                          AppDropdownItem(
+                            value: t,
+                            label: _refTypeLabel(context, t),
+                          ),
+                      ],
+                      onChanged: (next) {
+                        final updated = liveDraft.copyWith(type: next);
+                        _preciseRefs[index] = updated;
+                        notifier.value = updated;
+                      },
+                    ),
+                  ),
+                  AppMorphVisibility(
+                    visible: liveDraft.type.supportsPreferSameOutfit,
+                    leadingGap: AppSpacing.xsSm,
+                    child: AppTooltip(
+                      triggerMode: TooltipTriggerMode.longPress,
+                      message: l10n.referencePreferSameOutfit,
+                      child: AppToolChip(
+                        icon: Icons.checkroom_outlined,
+                        label: l10n.referencePreferSameOutfitShort,
+                        isSelected: liveDraft.preferSameOutfit,
+                        variant: AppToolChipVariant.tinted,
+                        fontSize: 11,
+                        iconSize: 13,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.sm,
+                          vertical: AppSpacing.xs,
+                        ),
+                        onTap: () {
+                          final updated = liveDraft.copyWith(
+                            preferSameOutfit: !liveDraft.preferSameOutfit,
+                          );
+                          _preciseRefs[index] = updated;
+                          notifier.value = updated;
+                        },
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.xs),
+                  AppIconButton(
+                    icon: Icons.close_rounded,
+                    size: 28,
+                    iconSize: 15,
+                    variant: AppIconButtonVariant.ghost,
+                    tooltip: l10n.delete,
+                    onPressed: () =>
+                        _mutateState(() => _removePreciseRefAt(index)),
+                  ),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              AppNumberSlider(
+                title: l10n.referenceStrength,
+                value: liveDraft.strength,
+                min: 0.0,
+                max: strengthMax,
+                step: 0.01,
+                fractionDigits: 2,
+                allowNegativeInput: true,
+                uncapInput: true,
+                onChanged: (v) {
+                  final updated = liveDraft.copyWith(strength: v);
+                  _preciseRefs[index] = updated;
+                  notifier.value = updated;
+                },
+              ),
+              AppPanelReveal(
+                visible: liveSupportsFidelity,
+                openDuration: AppMotionDurations.fast,
+                closeDuration: AppMotionDurations.quick,
+                slideOffset: AppMotionDistances.micro,
+                enableBlur: false,
+                child: Padding(
+                  padding: const EdgeInsets.only(top: AppSpacing.sm),
+                  child: AppNumberSlider(
+                    title: l10n.referenceFidelity,
+                    value: liveDraft.fidelity,
+                    min: 0.0,
+                    max: 1.0,
+                    step: 0.01,
+                    fractionDigits: 2,
+                    allowNegativeInput: true,
+                    uncapInput: true,
+                    onChanged: (v) {
+                      final updated = liveDraft.copyWith(fidelity: v);
+                      _preciseRefs[index] = updated;
+                      notifier.value = updated;
                     },
                   ),
                 ),
-              ],
-              const SizedBox(width: AppSpacing.xs),
-              AppIconButton(
-                icon: Icons.close_rounded,
-                size: 28,
-                iconSize: 15,
-                variant: AppIconButtonVariant.ghost,
-                tooltip: l10n.delete,
-                onPressed: () =>
-                    _mutateState(() => _preciseRefs.removeAt(index)),
               ),
             ],
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          AppNumberSlider(
-            title: l10n.referenceStrength,
-            value: draft.strength,
-            min: 0.0,
-            max: strengthMax,
-            step: 0.01,
-            fractionDigits: 2,
-            allowNegativeInput: true,
-            uncapInput: true,
-            onChanged: (v) {
-              _mutateState(() {
-                _preciseRefs[index] = draft.copyWith(strength: v);
-              });
-            },
-          ),
-          if (supportsFidelity) ...[
-            const SizedBox(height: AppSpacing.sm),
-            AppNumberSlider(
-              title: l10n.referenceFidelity,
-              value: draft.fidelity,
-              min: 0.0,
-              max: 1.0,
-              step: 0.01,
-              fractionDigits: 2,
-              allowNegativeInput: true,
-              uncapInput: true,
-              onChanged: (v) {
-                _mutateState(() {
-                  _preciseRefs[index] = draft.copyWith(fidelity: v);
-                });
-              },
-            ),
-          ],
-        ],
+          );
+        },
       ),
     );
   }
@@ -483,42 +498,55 @@ extension _PromptComboEditorRefs on _PromptComboEditDialogState {
                 iconSize: 15,
                 variant: AppIconButtonVariant.ghost,
                 tooltip: l10n.delete,
-                onPressed: () => _mutateState(() => _vibeRefs.removeAt(index)),
+                onPressed: () => _mutateState(() => _removeVibeRefAt(index)),
               ),
             ],
           ),
           const SizedBox(height: AppSpacing.sm),
-          AppNumberSlider(
-            title: l10n.referenceStrength,
-            value: draft.strength,
-            min: 0.0,
-            max: 1.0,
-            step: 0.01,
-            fractionDigits: 2,
-            allowNegativeInput: true,
-            uncapInput: true,
-            onChanged: (v) {
-              _mutateState(() {
-                _vibeRefs[index] = draft.copyWith(strength: v);
-              });
+          ValueListenableBuilder<_DraftVibeRef>(
+            valueListenable: _vibeNotifierFor(draft),
+            builder: (context, liveDraft, _) {
+              final notifier = _vibeNotifierFor(draft);
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  AppNumberSlider(
+                    title: l10n.referenceStrength,
+                    value: liveDraft.strength,
+                    min: 0.0,
+                    max: 1.0,
+                    step: 0.01,
+                    fractionDigits: 2,
+                    allowNegativeInput: true,
+                    uncapInput: true,
+                    onChanged: (v) {
+                      final updated = liveDraft.copyWith(strength: v);
+                      _vibeRefs[index] = updated;
+                      notifier.value = updated;
+                    },
+                  ),
+                  if (hasRawSource) ...[
+                    const SizedBox(height: AppSpacing.sm),
+                    AppNumberSlider(
+                      title: l10n.vibeInfoExtracted,
+                      value: liveDraft.informationExtracted,
+                      min: 0.01,
+                      max: 1.0,
+                      step: 0.01,
+                      fractionDigits: 2,
+                      onChanged: (v) {
+                        final updated = liveDraft.copyWith(
+                          informationExtracted: v,
+                        );
+                        _vibeRefs[index] = updated;
+                        notifier.value = updated;
+                      },
+                    ),
+                  ],
+                ],
+              );
             },
           ),
-          if (hasRawSource) ...[
-            const SizedBox(height: AppSpacing.sm),
-            AppNumberSlider(
-              title: l10n.vibeInfoExtracted,
-              value: draft.informationExtracted,
-              min: 0.01,
-              max: 1.0,
-              step: 0.01,
-              fractionDigits: 2,
-              onChanged: (v) {
-                _mutateState(() {
-                  _vibeRefs[index] = draft.copyWith(informationExtracted: v);
-                });
-              },
-            ),
-          ],
         ],
       ),
     );

@@ -628,7 +628,9 @@ class _AppPopoverRowTileState<T> extends State<AppPopoverRowTile<T>> {
     );
 
     final isRaised = _isOpen || (_isHovered && widget.enabled);
-    final bgColor = isRaised ? context.groupedRowHoverColor : null;
+    final bgColor = isRaised
+        ? context.groupedRowHoverColor
+        : context.groupedRowHoverColor.withValues(alpha: 0);
     final valueColor = !widget.enabled
         ? colors.textMuted
         : (_isOpen || widget.highlightValue
@@ -660,7 +662,12 @@ class _AppPopoverRowTileState<T> extends State<AppPopoverRowTile<T>> {
           semanticLabel: widget.title,
           semanticValue: widget.valueLabel,
           onTap: widget.enabled ? () => _openPopover(rowContext) : null,
-          child: Container(
+          child: AnimatedContainer(
+            duration: AppMotion.resolveDuration(
+              context,
+              AppMotionDurations.quick,
+            ),
+            curve: AppMotionCurves.smoothOut,
             constraints: const BoxConstraints(minHeight: 40),
             padding: const EdgeInsets.symmetric(
               horizontal: AppSpacing.md,

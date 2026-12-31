@@ -85,7 +85,7 @@ Future<String?> showChatToolsPopover(BuildContext anchorContext) {
             tile(
               key: const ValueKey('chat_mobile_tool_slash'),
               icon: Icons.terminal_rounded,
-              title: '/',
+              title: l10n.chatSlashCommandTitle,
               value: 'slash',
             ),
           ],
@@ -103,6 +103,7 @@ class AgentChatCompactFloatingComposer extends StatelessWidget {
   final ValueListenable<bool> hasDraftListenable;
   final ValueListenable<bool> compactExpandedListenable;
   final GlobalKey fieldSubtreeKey;
+  final bool processingImage;
   final bool hasPendingAttachments;
   final Widget contextStatus;
   final Widget implicitAutoLinksPreview;
@@ -117,6 +118,7 @@ class AgentChatCompactFloatingComposer extends StatelessWidget {
     required this.hasDraftListenable,
     required this.compactExpandedListenable,
     required this.fieldSubtreeKey,
+    this.processingImage = false,
     required this.hasPendingAttachments,
     required this.contextStatus,
     required this.implicitAutoLinksPreview,
@@ -135,8 +137,9 @@ class AgentChatCompactFloatingComposer extends StatelessWidget {
       builder: (btnCtx) => Stack(
         clipBehavior: Clip.none,
         children: [
-          AppIconButton(
+          AppAsyncIconButton(
             key: const ValueKey('chat_mobile_tools_button'),
+            isLoading: processingImage,
             icon: Icons.add_rounded,
             size: 36,
             iconSize: 19,
@@ -146,21 +149,36 @@ class AgentChatCompactFloatingComposer extends StatelessWidget {
             backgroundColor: colors.mutedBackground.withValues(alpha: 0.7),
             onPressed: () => onOpenToolsPopover(btnCtx),
           ),
-          if (hasPendingAttachments)
-            Positioned(
-              top: 2,
-              right: 2,
-              child: IgnorePointer(
-                child: Container(
-                  width: 6.5,
-                  height: 6.5,
-                  decoration: BoxDecoration(
-                    color: colors.primary,
-                    shape: BoxShape.circle,
+          Positioned(
+            top: 2,
+            right: 2,
+            child: IgnorePointer(
+              child: AnimatedScale(
+                scale: hasPendingAttachments ? 1.0 : 0.0,
+                duration: AppMotion.resolveDuration(
+                  context,
+                  AppMotionDurations.quick,
+                ),
+                curve: AppMotionCurves.smoothOut,
+                child: AnimatedOpacity(
+                  opacity: hasPendingAttachments ? 1.0 : 0.0,
+                  duration: AppMotion.resolveDuration(
+                    context,
+                    AppMotionDurations.quick,
+                  ),
+                  curve: AppMotionCurves.smoothOut,
+                  child: Container(
+                    width: 6.5,
+                    height: 6.5,
+                    decoration: BoxDecoration(
+                      color: colors.primary,
+                      shape: BoxShape.circle,
+                    ),
                   ),
                 ),
               ),
             ),
+          ),
         ],
       ),
     );

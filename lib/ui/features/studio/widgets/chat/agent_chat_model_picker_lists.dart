@@ -18,13 +18,11 @@ class _ModelPickerPresetList extends StatelessWidget {
     final colors = context.colors;
     if (presets.isEmpty) {
       return Padding(
-        padding: const EdgeInsets.symmetric(vertical: 28),
-        child: Center(
-          child: Icon(
-            Icons.search_off_rounded,
-            size: 22,
-            color: colors.textMuted,
-          ),
+        padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
+        child: AppEmptyState(
+          icon: Icons.search_off_rounded,
+          title: context.l10n.chatModelPickerNoResults,
+          isCompact: true,
         ),
       );
     }
@@ -173,13 +171,11 @@ class _ModelPickerModelList extends StatelessWidget {
     final colors = context.colors;
     if (groups.isEmpty) {
       return Padding(
-        padding: const EdgeInsets.symmetric(vertical: 28),
-        child: Center(
-          child: Icon(
-            Icons.search_off_rounded,
-            size: 22,
-            color: colors.textMuted,
-          ),
+        padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
+        child: AppEmptyState(
+          icon: Icons.search_off_rounded,
+          title: context.l10n.chatModelPickerNoResults,
+          isCompact: true,
         ),
       );
     }

@@ -142,9 +142,13 @@ extension _AgentChatInputSuggestions on _AgentChatInputBarState {
           AppSpacing.xs,
         ),
         child: SizedBox(
-          height: 72,
+          height: 78,
           child: ListView(
             scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.only(
+              top: AppSpacing.xsSm,
+              right: AppSpacing.xsSm,
+            ),
             children: [
               for (final attachment in _pendingAttachments)
                 Padding(
@@ -154,6 +158,8 @@ extension _AgentChatInputSuggestions on _AgentChatInputBarState {
                     badgeLabel: attachment.image.isGif
                         ? 'GIF'
                         : (attachment.image.isVideoStoryboard ? 'VIDEO' : null),
+                    onTap: () =>
+                        showImageLightboxBytes(context, attachment.bytes),
                     onRemove: () {
                       _mutateState(
                         () => _pendingAttachments.remove(attachment),
@@ -169,6 +175,7 @@ extension _AgentChatInputSuggestions on _AgentChatInputBarState {
                     child: ChatFileAttachmentChip(
                       fileName: file.name,
                       sizeLabel: formatChatAttachmentSize(file.sizeBytes),
+                      onTap: () => showChatFilePreviewDialog(context, file),
                       onRemove: () {
                         _mutateState(() => _pendingFiles.remove(file));
                         _syncComposerNotifiers();

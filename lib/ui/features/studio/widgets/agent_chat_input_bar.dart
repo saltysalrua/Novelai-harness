@@ -18,6 +18,7 @@ import 'package:novelai_harness/ui/core/theme/app_theme.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_dropdown.dart';
+import 'package:novelai_harness/ui/core/widgets/app_empty_state.dart';
 import 'package:novelai_harness/ui/core/widgets/app_floating_header_scrim.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_label.dart';
@@ -36,9 +37,12 @@ import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model
 import 'package:novelai_harness/ui/features/studio/widgets/character_mention_panel.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/chat/agent_chat_composer_shells.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/chat/agent_chat_queued_messages_strip.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/chat/user_message_row.dart'
+    show showChatFilePreviewDialog;
 import 'package:novelai_harness/ui/features/studio/widgets/chat_context_status.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/chat_image_thumbnail.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/chat_mention_text_controller.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/image_lightbox_dialog.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/slash_suggestion_panel.dart';
 import 'package:pasteboard/pasteboard.dart';
 
@@ -853,6 +857,12 @@ class _AgentChatInputBarState extends State<AgentChatInputBar> {
       activeModelKey: '${activeProvider.name}/${activeModel.id}',
       sessionModelUsage: widget.viewModel.chat.sessionModelUsage,
       cacheHealthBuilder: widget.viewModel.chat.analyzeSessionCacheHealth,
+      liveListenable: widget.viewModel.chat,
+      liveSnapshotReader: () => (
+        usage: widget.viewModel.chat.contextUsageSnapshot,
+        sessionModelUsage: widget.viewModel.chat.sessionModelUsage,
+        cacheHealth: widget.viewModel.chat.analyzeSessionCacheHealth(),
+      ),
       showCacheAffinityHint: _shouldShowCacheAffinityHint(
         activeProvider,
         activeModel,
@@ -868,6 +878,7 @@ class _AgentChatInputBarState extends State<AgentChatInputBar> {
             hasDraftListenable: _hasDraftNotifier,
             compactExpandedListenable: _compactExpandedNotifier,
             fieldSubtreeKey: _fieldSubtreeKey,
+            processingImage: _processingImage,
             hasPendingAttachments:
                 _pendingAttachments.isNotEmpty || _pendingFiles.isNotEmpty,
             contextStatus: contextStatus,

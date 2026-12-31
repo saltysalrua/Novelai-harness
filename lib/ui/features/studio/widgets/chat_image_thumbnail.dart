@@ -68,7 +68,10 @@ class ChatImageThumbnail extends StatelessWidget {
                 fit: BoxFit.cover,
                 cacheWidth: thumbCacheWidth,
                 gaplessPlayback: true,
-                errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                errorBuilder: (_, _, _) => const ChatBrokenImageFallback(
+                  iconSize: 20,
+                  borderRadius: BorderRadius.all(Radius.circular(AppRadius.sm)),
+                ),
               )
             : null,
         radius: AppRadius.sm,
@@ -147,6 +150,41 @@ class ChatImageThumbnail extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// 图片加载失败或文件缺失时的统一语义兜底容器（缩略图与聊天媒体预览共用）
+class ChatBrokenImageFallback extends StatelessWidget {
+  final double iconSize;
+  final double? width;
+  final double? height;
+  final BorderRadiusGeometry? borderRadius;
+
+  const ChatBrokenImageFallback({
+    super.key,
+    this.iconSize = 24,
+    this.width,
+    this.height,
+    this.borderRadius,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    return Container(
+      width: width,
+      height: height,
+      decoration: BoxDecoration(
+        color: colors.mutedBackground,
+        borderRadius: borderRadius,
+      ),
+      alignment: Alignment.center,
+      child: Icon(
+        Icons.broken_image_outlined,
+        size: iconSize,
+        color: colors.textMuted,
       ),
     );
   }

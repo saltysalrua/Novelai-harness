@@ -299,18 +299,24 @@ class UnseenLatestBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    return AppTactilePressable(
+    return AppTactileSurface(
       tier: AppTactileTier.button,
       hapticTier: AppHapticTier.light,
       focusBorderRadius: BorderRadius.circular(AppRadius.pill),
+      semanticContainer: true,
+      semanticButton: true,
       onTap: onViewLatest,
-      child: Container(
+      builder: (context, isHovered) => AnimatedContainer(
+        duration: AppMotion.resolveDuration(context, AppMotionDurations.quick),
+        curve: AppMotionCurves.smoothOut,
         padding: const EdgeInsets.symmetric(
           horizontal: AppSpacing.mdLg,
           vertical: 7,
         ),
         decoration: BoxDecoration(
-          color: colors.cardBackground,
+          color: isHovered
+              ? context.controlHoverOver(colors.cardBackground)
+              : colors.cardBackground,
           borderRadius: BorderRadius.circular(AppRadius.pill),
           border: Border.all(
             color: colors.primary.withValues(alpha: AppOpacity.half),
@@ -349,17 +355,23 @@ class UnseenLatestBanner extends StatelessWidget {
               ),
             ),
             const SizedBox(width: AppSpacing.xsSm),
-            AppTactilePressable(
-              tier: AppTactileTier.micro,
-              pressScale: 0.80,
-              hapticTier: AppHapticTier.light,
-              onTap: onDismiss,
-              child: Padding(
-                padding: const EdgeInsets.all(AppSpacing.xxs),
-                child: Icon(
-                  Icons.close_rounded,
-                  size: 14,
-                  color: colors.textSecondary,
+            AppMinHitTarget(
+              minWidth: 24.0,
+              minHeight: 24.0,
+              child: AppTactilePressable(
+                tier: AppTactileTier.micro,
+                pressScale: 0.80,
+                hapticTier: AppHapticTier.light,
+                focusBorderRadius: BorderRadius.circular(AppRadius.pill),
+                semanticButton: true,
+                onTap: onDismiss,
+                child: Padding(
+                  padding: const EdgeInsets.all(AppSpacing.xxs),
+                  child: Icon(
+                    Icons.close_rounded,
+                    size: 14,
+                    color: colors.textSecondary,
+                  ),
                 ),
               ),
             ),

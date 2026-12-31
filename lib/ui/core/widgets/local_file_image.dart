@@ -1,7 +1,26 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show Uint8List;
 import 'package:flutter/widgets.dart';
 import 'package:novelai_harness/ui/core/widgets/evicting_image_state_mixin.dart';
+
+/// Reads up to [maxBytes] from the beginning of a local file without requiring
+/// feature widgets to import `dart:io`. Returns `null` if the file does not
+/// exist or cannot be read.
+Future<Uint8List?> readLocalFileHeaderBytes(
+  String path, {
+  int maxBytes = 4096,
+}) async {
+  final file = File(path);
+  if (!await file.exists()) return null;
+  final chunks = <int>[];
+  await for (final chunk in file.openRead(0, maxBytes)) {
+    chunks.addAll(chunk);
+    if (chunks.length >= maxBytes) break;
+  }
+  if (chunks.isEmpty) return null;
+  return Uint8List.fromList(chunks);
+}
 
 /// Shared UI image helper for creating a local file [ImageProvider] (with
 /// optional decode-time resizing) without requiring feature widgets to import

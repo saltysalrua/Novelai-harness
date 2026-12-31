@@ -54,8 +54,7 @@ class AppBoundedImage extends StatefulWidget {
     this.evictOnDispose = true,
     this.frameBuilder,
     this.errorBuilder,
-  }) : assert(filePath != null || bytes != null),
-       assert(cacheWidth != null || cacheHeight != null);
+  }) : assert(filePath != null || bytes != null);
 
   @override
   State<AppBoundedImage> createState() => _AppBoundedImageState();
@@ -75,6 +74,9 @@ class _AppBoundedImageState extends State<AppBoundedImage>
     final ImageProvider base = path != null
         ? FileImage(File(path))
         : MemoryImage(widget.bytes!);
+    if (widget.cacheWidth == null && widget.cacheHeight == null) {
+      return base;
+    }
     return ResizeImage(
       base,
       width: widget.cacheWidth,

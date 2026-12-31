@@ -8,7 +8,7 @@ extension _PromptLibraryToolbar on _PromptLibraryViewState {
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final isNarrow = constraints.maxWidth < 600;
+        final isNarrow = constraints.maxWidth < 820;
 
         final title = Row(
           mainAxisSize: MainAxisSize.min,
@@ -606,62 +606,90 @@ extension _PromptLibraryToolbar on _PromptLibraryViewState {
               slideOffset: AppMotionDistances.base,
               enableBlur: false,
               maintainState: false,
-              child: AppSoftContainer(
-                margin: const EdgeInsets.fromLTRB(
-                  AppSpacing.xl,
-                  0,
-                  AppSpacing.xl,
-                  AppSpacing.smMd,
-                ),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.md,
-                  vertical: AppSpacing.sm,
-                ),
-                child: Row(
-                  children: [
-                    const AppMatrixDotLoader.inlineOrbit(),
-                    const SizedBox(width: 9),
-                    Expanded(
-                      child: AppShimmerText(
-                        text:
-                            vm.inboxOrganizer.status ??
-                            l10n.libraryInboxRunningBanner,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        baseColor: colors.textSecondary,
-                        highlightColor: colors.textPrimary,
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w500,
-                          color: colors.textPrimary,
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final isNarrow = constraints.maxWidth < 600;
+                  final hMargin = isNarrow ? AppSpacing.smMd : AppSpacing.xl;
+                  final statusRow = Row(
+                    children: [
+                      const AppMatrixDotLoader.inlineOrbit(),
+                      const SizedBox(width: 9),
+                      Expanded(
+                        child: AppShimmerText(
+                          text:
+                              vm.inboxOrganizer.status ??
+                              l10n.libraryInboxRunningBanner,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          baseColor: colors.textSecondary,
+                          highlightColor: colors.textPrimary,
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w500,
+                            color: colors.textPrimary,
+                          ),
                         ),
                       ),
+                    ],
+                  );
+                  final viewLogsButton = AppActionButton(
+                    icon: Icons.notes_rounded,
+                    label: l10n.libraryInboxViewLogs,
+                    variant: AppActionButtonVariant.ghost,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 9,
+                      vertical: AppSpacing.xs,
                     ),
-                    const SizedBox(width: AppSpacing.sm),
-                    AppActionButton(
-                      icon: Icons.notes_rounded,
-                      label: l10n.libraryInboxViewLogs,
-                      variant: AppActionButtonVariant.ghost,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 9,
-                        vertical: AppSpacing.xs,
-                      ),
-                      onPressed: () =>
-                          _mutateState(() => _showOrganizerLogs = true),
+                    onPressed: () =>
+                        _mutateState(() => _showOrganizerLogs = true),
+                  );
+                  final stopButton = AppActionButton(
+                    icon: Icons.stop_rounded,
+                    label: l10n.libraryInboxStopOrganizing,
+                    variant: AppActionButtonVariant.danger,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 9,
+                      vertical: AppSpacing.xs,
                     ),
-                    const SizedBox(width: AppSpacing.xs),
-                    AppActionButton(
-                      icon: Icons.stop_rounded,
-                      label: l10n.libraryInboxStopOrganizing,
-                      variant: AppActionButtonVariant.danger,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 9,
-                        vertical: AppSpacing.xs,
-                      ),
-                      onPressed: vm.inboxOrganizer.abort,
+                    onPressed: vm.inboxOrganizer.abort,
+                  );
+
+                  return AppSoftContainer(
+                    margin: EdgeInsets.fromLTRB(
+                      hMargin,
+                      0,
+                      hMargin,
+                      AppSpacing.smMd,
                     ),
-                  ],
-                ),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.md,
+                      vertical: AppSpacing.sm,
+                    ),
+                    child: isNarrow
+                        ? Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              statusRow,
+                              const SizedBox(height: AppSpacing.xsSm),
+                              Wrap(
+                                spacing: AppSpacing.xs,
+                                runSpacing: AppSpacing.xs,
+                                alignment: WrapAlignment.end,
+                                children: [viewLogsButton, stopButton],
+                              ),
+                            ],
+                          )
+                        : Row(
+                            children: [
+                              Expanded(child: statusRow),
+                              const SizedBox(width: AppSpacing.sm),
+                              viewLogsButton,
+                              const SizedBox(width: AppSpacing.xs),
+                              stopButton,
+                            ],
+                          ),
+                  );
+                },
               ),
             );
           },

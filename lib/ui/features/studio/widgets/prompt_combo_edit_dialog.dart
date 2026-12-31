@@ -20,6 +20,7 @@ import 'package:novelai_harness/ui/core/widgets/app_collapsible_section.dart';
 import 'package:novelai_harness/ui/core/widgets/app_dialog_scaffold.dart';
 import 'package:novelai_harness/ui/core/widgets/app_dropdown.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
+import 'package:novelai_harness/ui/core/widgets/app_morph_visibility.dart';
 import 'package:novelai_harness/ui/core/widgets/app_number_slider.dart';
 import 'package:novelai_harness/ui/core/widgets/app_popover_list_view.dart';
 import 'package:novelai_harness/ui/core/widgets/app_search_field.dart';
@@ -128,8 +129,68 @@ class _PromptComboEditDialogState extends State<PromptComboEditDialog> {
   final List<String> _linkedEntryIds = [];
   final List<_DraftPreciseRef> _preciseRefs = [];
   final List<_DraftVibeRef> _vibeRefs = [];
-  PromptLibraryStyleParams _styleParams = const PromptLibraryStyleParams();
+  final Map<String, ValueNotifier<_DraftPreciseRef>> _preciseRefNotifiers = {};
+  final Map<String, ValueNotifier<_DraftVibeRef>> _vibeRefNotifiers = {};
+  late final ValueNotifier<PromptLibraryStyleParams> _styleParamsNotifier;
   bool _styleParamsExpanded = false;
+
+  List<PromptComboEntry>? _cachedLibraryEntriesRef;
+  int _cachedLibraryEntriesLength = -1;
+  List<PromptLibrarySeriesGroup> _cachedSeriesGroups = const [];
+  Map<String, PromptComboEntry> _cachedEntriesById = const {};
+  List<PromptComboEntry> _cachedLinkableEntries = const [];
+
+  PromptLibraryStyleParams get _styleParams => _styleParamsNotifier.value;
+  set _styleParams(PromptLibraryStyleParams value) =>
+      _styleParamsNotifier.value = value;
+
+  ValueNotifier<_DraftPreciseRef> _preciseNotifierFor(_DraftPreciseRef draft) {
+    final existing = _preciseRefNotifiers[draft.id];
+    if (existing != null) return existing;
+    final created = ValueNotifier<_DraftPreciseRef>(draft);
+    _preciseRefNotifiers[draft.id] = created;
+    return created;
+  }
+
+  ValueNotifier<_DraftVibeRef> _vibeNotifierFor(_DraftVibeRef draft) {
+    final existing = _vibeRefNotifiers[draft.id];
+    if (existing != null) return existing;
+    final created = ValueNotifier<_DraftVibeRef>(draft);
+    _vibeRefNotifiers[draft.id] = created;
+    return created;
+  }
+
+  void _removePreciseRefAt(int index) {
+    final removed = _preciseRefs.removeAt(index);
+    _preciseRefNotifiers.remove(removed.id)?.dispose();
+  }
+
+  void _removeVibeRefAt(int index) {
+    final removed = _vibeRefs.removeAt(index);
+    _vibeRefNotifiers.remove(removed.id)?.dispose();
+  }
+
+  void _ensureLibraryIndexCache() {
+    final entries = widget.viewModel.library.entries;
+    if (identical(_cachedLibraryEntriesRef, entries) &&
+        _cachedLibraryEntriesLength == entries.length) {
+      return;
+    }
+    _cachedLibraryEntriesRef = entries;
+    _cachedLibraryEntriesLength = entries.length;
+    _cachedSeriesGroups = groupEntriesBySeries(entries);
+    _cachedEntriesById = <String, PromptComboEntry>{
+      for (final e in entries)
+        if (e.id.isNotEmpty) e.id: e,
+    };
+    final currentId = widget.initialEntry?.id;
+    _cachedLinkableEntries =
+        entries.where((e) => e.id.isNotEmpty && e.id != currentId).toList()
+          ..sort((a, b) {
+            if (a.isCharacter != b.isCharacter) return a.isCharacter ? -1 : 1;
+            return a.title.compareTo(b.title);
+          });
+  }
 
   bool get _isEdit =>
       widget.initialEntry != null && widget.initialEntry!.id.trim().isNotEmpty;
@@ -165,7 +226,9 @@ class _PromptComboEditDialogState extends State<PromptComboEditDialog> {
     _negativePromptController = TextEditingController(
       text: entry?.negativePrompt ?? '',
     );
-    _styleParams = entry?.styleParams ?? const PromptLibraryStyleParams();
+    _styleParamsNotifier = ValueNotifier<PromptLibraryStyleParams>(
+      entry?.styleParams ?? const PromptLibraryStyleParams(),
+    );
     _styleParamsExpanded = _styleParams.isNotEmpty;
     _tagsController = TextEditingController(text: entry?.tags.join(', ') ?? '');
     _formScrollController = SmoothWheelScrollController();
@@ -244,6 +307,15 @@ class _PromptComboEditDialogState extends State<PromptComboEditDialog> {
     _tagsController.dispose();
     _formScrollController.dispose();
     _previewTransformController.dispose();
+    _styleParamsNotifier.dispose();
+    for (final n in _preciseRefNotifiers.values) {
+      n.dispose();
+    }
+    _preciseRefNotifiers.clear();
+    for (final n in _vibeRefNotifiers.values) {
+      n.dispose();
+    }
+    _vibeRefNotifiers.clear();
     for (final c in _characterDrafts) {
       c.dispose();
     }
@@ -482,7 +554,8 @@ class _PromptComboEditDialogState extends State<PromptComboEditDialog> {
 
       // 落盘所有关联精准参考图与 Vibe 原图/缩略图到托管目录
       final persistedPreciseRefs = <PromptLibraryPreciseRef>[];
-      for (final draft in _preciseRefs) {
+      for (final rawDraft in _preciseRefs) {
+        final draft = _preciseRefNotifiers[rawDraft.id]?.value ?? rawDraft;
         var imgPath = draft.savedPath;
         if (draft.pendingBytes != null && draft.pendingBytes!.isNotEmpty) {
           imgPath = await widget.viewModel.library.savePreviewFromBytes(
@@ -509,7 +582,8 @@ class _PromptComboEditDialogState extends State<PromptComboEditDialog> {
       }
 
       final persistedVibeRefs = <PromptLibraryVibeRef>[];
-      for (final draft in _vibeRefs) {
+      for (final rawDraft in _vibeRefs) {
+        final draft = _vibeRefNotifiers[rawDraft.id]?.value ?? rawDraft;
         var rawPath = draft.savedRawPath;
         if (draft.pendingRawBytes != null &&
             draft.pendingRawBytes!.isNotEmpty) {

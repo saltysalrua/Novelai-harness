@@ -11,6 +11,7 @@ import 'package:novelai_harness/ui/core/widgets/app_action_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_badge.dart';
 import 'package:novelai_harness/ui/core/widgets/app_dialog_scaffold.dart';
 import 'package:novelai_harness/ui/core/widgets/app_segmented_controls.dart';
+import 'package:novelai_harness/ui/core/widgets/app_surface_containers.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toggle_controls.dart';
@@ -318,58 +319,62 @@ class _PromptComboApplyDialogState extends State<PromptComboApplyDialog> {
               ],
 
               // 4. 参考图追加 / 替换方式
-              if (hasAnyRefSelected) ...[
-                const SizedBox(height: AppSpacing.xsSm),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.smMd,
-                    vertical: AppSpacing.sm,
-                  ),
-                  decoration: BoxDecoration(
-                    color: colors.elevatedBackground,
-                    borderRadius: BorderRadius.circular(AppRadius.md),
-                  ),
-                  child: SizedBox(
-                    width: double.infinity,
-                    child: Wrap(
-                      alignment: WrapAlignment.spaceBetween,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      spacing: 10,
-                      runSpacing: 8,
-                      children: [
-                        Text(
-                          l10n.librarySelectiveApplyRefModeLabel,
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w500,
-                            color: colors.textSecondary,
-                          ),
-                        ),
-                        AppSegmentedPillBar<bool>(
-                          variant: AppPillVariant.soft,
-                          selectedValue: _replaceReferences,
-                          onValueChanged: (v) =>
-                              setState(() => _replaceReferences = v),
-                          itemPadding: const EdgeInsets.symmetric(
-                            horizontal: AppSpacing.smMd,
-                            vertical: AppSpacing.xs,
-                          ),
-                          items: [
-                            AppSegmentedItem<bool>(
-                              value: false,
-                              label: l10n.librarySelectiveApplyModeAppend,
+              AppPanelReveal(
+                visible: hasAnyRefSelected,
+                openDuration: AppMotionDurations.fast,
+                closeDuration: AppMotionDurations.quick,
+                slideOffset: AppMotionDistances.micro,
+                enableBlur: false,
+                child: Padding(
+                  padding: const EdgeInsets.only(top: AppSpacing.xsSm),
+                  child: AppSoftContainer(
+                    radius: AppRadius.md,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.smMd,
+                      vertical: AppSpacing.sm,
+                    ),
+                    child: SizedBox(
+                      width: double.infinity,
+                      child: Wrap(
+                        alignment: WrapAlignment.spaceBetween,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: 10,
+                        runSpacing: 8,
+                        children: [
+                          Text(
+                            l10n.librarySelectiveApplyRefModeLabel,
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w500,
+                              color: colors.textSecondary,
                             ),
-                            AppSegmentedItem<bool>(
-                              value: true,
-                              label: l10n.librarySelectiveApplyModeReplace,
+                          ),
+                          AppSegmentedPillBar<bool>(
+                            variant: AppPillVariant.soft,
+                            selectedValue: _replaceReferences,
+                            onValueChanged: (v) =>
+                                setState(() => _replaceReferences = v),
+                            itemPadding: const EdgeInsets.symmetric(
+                              horizontal: AppSpacing.smMd,
+                              vertical: AppSpacing.xs,
                             ),
-                          ],
-                        ),
-                      ],
+                            items: [
+                              AppSegmentedItem<bool>(
+                                value: false,
+                                label: l10n.librarySelectiveApplyModeAppend,
+                              ),
+                              AppSegmentedItem<bool>(
+                                value: true,
+                                label: l10n.librarySelectiveApplyModeReplace,
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
-              ],
+              ),
             ],
           ),
         ),

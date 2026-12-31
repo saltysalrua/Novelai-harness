@@ -146,7 +146,7 @@ String buildChatSessionUsageTooltip(
     }
     if (health.missCount > 0 && health.lastMissReason != null) {
       diag.write(
-        ' · 未命中 ${formatTokenCount(health.missedTokens)}（${health.lastMissReason}）',
+        ' · ${l10n.chatUsageCacheMissedTokens(formatTokenCount(health.missedTokens))} (${health.lastMissReason})',
       );
     }
     buffer.write('\n${diag.toString()}');
@@ -523,12 +523,16 @@ extension _AgentChatModelPickerExt on _AgentChatInputBarState {
                   ),
                   if (showThinking) ...[
                     Text(' · ', style: sepStyle),
-                    AppTextSwap(
-                      text: effortLabel,
-                      maxLines: 1,
-                      enableBlur: false,
-                      duration: AppMotionDurations.quick,
-                      style: effortStyle,
+                    Flexible(
+                      flex: 0,
+                      child: AppTextSwap(
+                        text: effortLabel,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        enableBlur: false,
+                        duration: AppMotionDurations.quick,
+                        style: effortStyle,
+                      ),
                     ),
                   ],
                   const SizedBox(width: AppSpacing.xxs),

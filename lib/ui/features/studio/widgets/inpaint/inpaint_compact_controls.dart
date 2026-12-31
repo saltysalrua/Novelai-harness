@@ -19,6 +19,8 @@ import 'package:novelai_harness/ui/features/studio/widgets/studio_shared.dart';
 /// 移动端 (compact == true) 3-Shape 悬浮毛玻璃顶栏（纯参数驱动）
 class InpaintCompactTopBar extends StatelessWidget {
   final double topSafeInset;
+  final double leftSafeInset;
+  final double rightSafeInset;
   final InpaintMode mode;
   final bool isAiEdit;
   final bool isFree;
@@ -42,6 +44,8 @@ class InpaintCompactTopBar extends StatelessWidget {
   const InpaintCompactTopBar({
     super.key,
     required this.topSafeInset,
+    this.leftSafeInset = 0.0,
+    this.rightSafeInset = 0.0,
     required this.mode,
     required this.isAiEdit,
     required this.isFree,
@@ -89,8 +93,8 @@ class InpaintCompactTopBar extends StatelessWidget {
 
     return Positioned(
       top: topSafeInset + 8,
-      left: 12,
-      right: 12,
+      left: 12 + leftSafeInset,
+      right: 12 + rightSafeInset,
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
@@ -280,12 +284,16 @@ class InpaintCompactTopBar extends StatelessWidget {
 /// 移动端缩放复位胶囊：仅在双指缩放或明显平移偏离默认视图时居中轻盈浮现，默认态零占位
 class InpaintCompactZoomResetPill extends StatelessWidget {
   final double topSafeInset;
+  final double leftSafeInset;
+  final double rightSafeInset;
   final ValueListenable<Matrix4> transformListenable;
   final VoidCallback onResetViewport;
 
   const InpaintCompactZoomResetPill({
     super.key,
     required this.topSafeInset,
+    this.leftSafeInset = 0.0,
+    this.rightSafeInset = 0.0,
     required this.transformListenable,
     required this.onResetViewport,
   });
@@ -296,8 +304,8 @@ class InpaintCompactZoomResetPill extends StatelessWidget {
     final l10n = context.l10n;
     return Positioned(
       top: topSafeInset + 54,
-      left: 0,
-      right: 0,
+      left: leftSafeInset,
+      right: rightSafeInset,
       child: ValueListenableBuilder<Matrix4>(
         valueListenable: transformListenable,
         builder: (context, matrix, _) {
@@ -364,6 +372,8 @@ class InpaintCompactZoomResetPill extends StatelessWidget {
 /// 移动端底部融合悬浮操作区：上方条件浮现状态/对比/笔刷条 + 底部单一毛玻璃主坞（纯参数驱动）
 class InpaintCompactBottomStack extends StatelessWidget {
   final double bottomSafeInset;
+  final double leftSafeInset;
+  final double rightSafeInset;
   final InpaintTool activeTool;
   final double brushRadius;
   final double minBrushRadius;
@@ -390,6 +400,8 @@ class InpaintCompactBottomStack extends StatelessWidget {
   const InpaintCompactBottomStack({
     super.key,
     required this.bottomSafeInset,
+    this.leftSafeInset = 0.0,
+    this.rightSafeInset = 0.0,
     required this.activeTool,
     required this.brushRadius,
     required this.minBrushRadius,
@@ -436,8 +448,8 @@ class InpaintCompactBottomStack extends StatelessWidget {
 
     return Positioned(
       bottom: bottomSafeInset + 12,
-      left: 12,
-      right: 12,
+      left: 12 + leftSafeInset,
+      right: 12 + rightSafeInset,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.center,
