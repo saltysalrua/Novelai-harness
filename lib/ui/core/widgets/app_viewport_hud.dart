@@ -144,9 +144,13 @@ class _AppViewportHudState extends State<AppViewportHud> {
                 color: colors.primary,
               ),
               const SizedBox(width: AppSpacing.xs),
-              Text(
-                '${logical.width.toStringAsFixed(0)}×${logical.height.toStringAsFixed(0)} · $zoomPct% · $refreshLabel',
-                style: mono,
+              Flexible(
+                child: Text(
+                  '${logical.width.toStringAsFixed(0)}×${logical.height.toStringAsFixed(0)} · $zoomPct% · $refreshLabel',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: mono,
+                ),
               ),
               const SizedBox(width: AppSpacing.xs),
               AppIconButton(
@@ -287,7 +291,9 @@ class _AppViewportHudState extends State<AppViewportHud> {
                 vertical: AppSpacing.xs,
               )
             : const EdgeInsets.all(AppSpacing.smMd),
-        child: dockContent,
+        child: isCollapsed
+            ? dockContent
+            : SingleChildScrollView(primary: false, child: dockContent),
       ),
     );
 
@@ -330,19 +336,13 @@ class _HudRow extends StatelessWidget {
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: AppSpacing.xxs),
-      child: Row(
+      child: Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: AppSpacing.sm,
         children: [
           Text(label, style: labelStyle),
-          const SizedBox(width: AppSpacing.sm),
-          Expanded(
-            child: Text(
-              value,
-              textAlign: TextAlign.end,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: valueStyle,
-            ),
-          ),
+          Text(value, textAlign: TextAlign.end, style: valueStyle),
         ],
       ),
     );
