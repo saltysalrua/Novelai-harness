@@ -309,6 +309,7 @@ extension _PromptComboEditorStyleParams on _PromptComboEditDialogState {
             modelAndEffort,
             AppPanelReveal(
               visible: isMediumEffort,
+              alignment: Alignment.topLeft,
               openDuration: AppMotionDurations.fast,
               closeDuration: AppMotionDurations.quick,
               slideOffset: AppMotionDistances.base,

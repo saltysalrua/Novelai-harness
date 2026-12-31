@@ -130,6 +130,7 @@ class ParametersModelSection extends StatelessWidget {
               ),
               AppPanelReveal(
                 visible: params.isMediumEffort,
+                alignment: Alignment.topLeft,
                 openDuration: AppMotionDurations.fast,
                 closeDuration: AppMotionDurations.quick,
                 slideOffset: AppMotionDistances.base,

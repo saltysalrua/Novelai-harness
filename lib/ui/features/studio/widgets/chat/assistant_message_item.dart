@@ -131,6 +131,7 @@ class AssistantMessageItem extends StatelessWidget {
       final hasNotice = notice != null && notice.isNotEmpty;
       return AppPanelReveal(
         visible: hasNotice,
+        alignment: Alignment.topLeft,
         openDuration: AppMotionDurations.fast,
         closeDuration: AppMotionDurations.quick,
         slideOffset: AppMotionDistances.micro,
@@ -184,6 +185,7 @@ class AssistantMessageItem extends StatelessWidget {
     }) {
       return AppPanelReveal(
         visible: showActions,
+        alignment: Alignment.topLeft,
         openDuration: AppMotionDurations.fast,
         closeDuration: AppMotionDurations.quick,
         slideOffset: AppMotionDistances.micro,
@@ -373,6 +375,7 @@ class AssistantMessageItem extends StatelessWidget {
                     children: [
                       AppPanelReveal(
                         visible: isStreamingBody,
+                        alignment: Alignment.topLeft,
                         openDuration: AppMotionDurations.fast,
                         closeDuration: AppMotionDurations.quick,
                         slideOffset: AppMotionDistances.micro,
@@ -459,6 +462,7 @@ class AssistantMessageItem extends StatelessWidget {
               ),
             AppPanelReveal(
               visible: isStreamingBody,
+              alignment: Alignment.topLeft,
               openDuration: AppMotionDurations.fast,
               closeDuration: AppMotionDurations.quick,
               slideOffset: AppMotionDistances.micro,
