@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 
+import 'package:novelai_harness/ui/core/theme/app_haptics.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_floating_dock.dart';
@@ -113,6 +114,7 @@ class InpaintBrushSizeSlider extends StatefulWidget {
 
 class _InpaintBrushSizeSliderState extends State<InpaintBrushSizeSlider> {
   double? _dragNormalized;
+  int? _lastHapticStep;
 
   double _toSlider(double radius) {
     final norm = ((radius - widget.min) / (widget.max - widget.min)).clamp(
@@ -137,12 +139,16 @@ class _InpaintBrushSizeSliderState extends State<InpaintBrushSizeSlider> {
       width: 92,
       height: 28,
       child: SliderTheme(
-        data: SliderThemeData(
-          trackHeight: 3,
+        data: SliderTheme.of(context).copyWith(
+          trackHeight: 4,
           activeTrackColor: colors.primary,
           inactiveTrackColor: colors.mutedBackground,
-          thumbColor: colors.primary,
-          thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 7),
+          thumbColor: AppChromeColors.white,
+          overlayColor: colors.primary.withValues(alpha: AppOpacity.tintMedium),
+          thumbShape: const RoundSliderThumbShape(
+            enabledThumbRadius: 8,
+            elevation: 2,
+          ),
           overlayShape: const RoundSliderOverlayShape(overlayRadius: 12),
         ),
         child: Slider(
@@ -150,10 +156,17 @@ class _InpaintBrushSizeSliderState extends State<InpaintBrushSizeSlider> {
           min: 0.0,
           max: 1.0,
           onChanged: (t) {
+            final step = (t * 24).round();
+            if (_lastHapticStep != step) {
+              _lastHapticStep = step;
+              AppHaptics.selection();
+            }
             setState(() => _dragNormalized = t);
             widget.onPreviewChanged(_fromSlider(t));
           },
           onChangeEnd: (t) {
+            _lastHapticStep = null;
+            AppHaptics.light();
             final radius = _fromSlider(t);
             setState(() => _dragNormalized = null);
             widget.onCommit(radius);

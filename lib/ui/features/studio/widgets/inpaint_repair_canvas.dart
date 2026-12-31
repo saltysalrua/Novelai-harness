@@ -125,6 +125,8 @@ class _InpaintRepairCanvasState extends State<InpaintRepairCanvas> {
   Rect _imageRect = Rect.zero;
   double _topSafeInset = 0.0;
   double _bottomSafeInset = 0.0;
+  double _leftSafeInset = 0.0;
+  double _rightSafeInset = 0.0;
   int _srcW = 1024;
   int _srcH = 1024;
   int? _lastTrackedSrcW;

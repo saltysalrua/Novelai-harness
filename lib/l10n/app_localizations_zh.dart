@@ -6558,6 +6558,28 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsWorkspaceWorking => '处理中...';
 
   @override
+  String get settingsWorkspaceProjectsEmpty => '暂无项目';
+
+  @override
+  String get settingsWorkspaceRetry => '重试';
+
+  @override
+  String get settingsWorkspaceResetConfirmTitle => '重置工作区运行环境？';
+
+  @override
+  String get settingsWorkspaceResetConfirmMessage =>
+      '将移除已安装的 Linux 运行环境并需要重新初始化，已有项目文件不会受影响。';
+
+  @override
+  String get settingsWorkspaceBrowserLoadFailed => '加载目录失败';
+
+  @override
+  String get chatSlashCommandTitle => '快捷指令';
+
+  @override
+  String get chatModelPickerNoResults => '未找到匹配项';
+
+  @override
   String get tokenInspectorColorGroupSurface => '表面';
 
   @override

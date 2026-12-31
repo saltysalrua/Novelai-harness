@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'package:novelai_harness/l10n/app_localizations.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
+import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_label.dart';
@@ -25,6 +26,13 @@ class AgentProcessTimeline extends StatefulWidget {
   /// 本轮正在实时流式输出的最新思考文本（工具返回后下一轮推理阶段传入，直接接在竖线上）
   final String liveThoughts;
 
+  /// 可选实时流式监听源（传入时仅头部摘要、实时思考尾节点与底栏随流式增量刷新，已完成工具卡不重建）
+  final Listenable? streamingListenable;
+  final String Function()? liveThoughtsReader;
+  final bool Function()? liveHasBodyReader;
+  final bool Function()? liveHasNoticeReader;
+  final bool Function()? isExtentFrozen;
+
   const AgentProcessTimeline({
     super.key,
     required this.anchorMessageId,
@@ -33,6 +41,11 @@ class AgentProcessTimeline extends StatefulWidget {
     this.isActiveTurn = false,
     this.forceExpanded = false,
     this.liveThoughts = '',
+    this.streamingListenable,
+    this.liveThoughtsReader,
+    this.liveHasBodyReader,
+    this.liveHasNoticeReader,
+    this.isExtentFrozen,
   });
 
   @override
@@ -42,16 +55,29 @@ class AgentProcessTimeline extends StatefulWidget {
 class _AgentProcessTimelineState extends State<AgentProcessTimeline> {
   late bool _expanded;
   bool _animateNext = true;
+  late List<AgentToolStep> _toolSteps;
+  late List<AgentThoughtStep> _thoughtSteps;
+  late bool _hasPendingTool;
+  late int _errorCount;
+  late List<(int, AgentProcessStep)> _visibleEntries;
+  String _cachedLiveThoughts = '';
+  bool _cachedLiveHasBody = false;
+  bool _cachedLiveHasNotice = false;
 
   @override
   void initState() {
     super.initState();
     _expanded = !widget.hasBody || widget.isActiveTurn;
+    _syncStepsCache();
   }
 
   @override
   void didUpdateWidget(covariant AgentProcessTimeline oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.steps, widget.steps) ||
+        oldWidget.steps.length != widget.steps.length) {
+      _syncStepsCache();
+    }
     if (oldWidget.forceExpanded != widget.forceExpanded) {
       _animateNext = false;
     }
@@ -61,13 +87,73 @@ class _AgentProcessTimelineState extends State<AgentProcessTimeline> {
     }
   }
 
+  void _syncStepsCache() {
+    final tools = <AgentToolStep>[];
+    final thoughts = <AgentThoughtStep>[];
+    final visible = <(int, AgentProcessStep)>[];
+    var pendingTool = false;
+    var errors = 0;
+
+    for (var i = 0; i < widget.steps.length; i++) {
+      final step = widget.steps[i];
+      if (step is AgentToolStep) {
+        tools.add(step);
+        if (step.result == null) {
+          pendingTool = true;
+        } else if (step.result!.isError) {
+          errors++;
+        }
+        visible.add((i, step));
+      } else if (step is AgentThoughtStep) {
+        thoughts.add(step);
+        if (sanitizeThoughtParagraphs(step.text).isNotEmpty) {
+          visible.add((i, step));
+        }
+      }
+    }
+
+    _toolSteps = tools;
+    _thoughtSteps = thoughts;
+    _hasPendingTool = pendingTool;
+    _errorCount = errors;
+    _visibleEntries = visible;
+  }
+
+  ({String thoughts, bool hasBody, bool hasNotice}) _readLiveState() {
+    if (widget.streamingListenable == null) {
+      return (
+        thoughts: widget.liveThoughts,
+        hasBody: widget.hasBody,
+        hasNotice: false,
+      );
+    }
+    if (widget.isExtentFrozen?.call() ?? false) {
+      return (
+        thoughts: _cachedLiveThoughts,
+        hasBody: _cachedLiveHasBody,
+        hasNotice: _cachedLiveHasNotice,
+      );
+    }
+    _cachedLiveThoughts =
+        widget.liveThoughtsReader?.call() ?? widget.liveThoughts;
+    _cachedLiveHasBody = widget.liveHasBodyReader?.call() ?? widget.hasBody;
+    _cachedLiveHasNotice = widget.liveHasNoticeReader?.call() ?? false;
+    return (
+      thoughts: _cachedLiveThoughts,
+      hasBody: _cachedLiveHasBody,
+      hasNotice: _cachedLiveHasNotice,
+    );
+  }
+
   String _buildSummaryLabel(
     AppLocalizations l10n,
     List<AgentToolStep> toolSteps,
     List<AgentThoughtStep> thoughtSteps,
-    String liveThoughts,
-  ) {
-    if (widget.isActiveTurn) {
+    String liveThoughts, {
+    required bool isActiveTurn,
+    required int errorCount,
+  }) {
+    if (isActiveTurn) {
       final running = toolSteps.cast<AgentToolStep?>().lastWhere(
         (step) => step!.result == null,
         orElse: () => null,
@@ -85,9 +171,6 @@ class _AgentProcessTimelineState extends State<AgentProcessTimeline> {
     }
 
     if (toolSteps.isNotEmpty) {
-      final errorCount = toolSteps
-          .where((s) => s.result?.isError ?? false)
-          .length;
       final lastTool = toolSteps.last;
       final lastMeta = describeToolStep(lastTool.call, lastTool.result, l10n);
 
@@ -113,34 +196,28 @@ class _AgentProcessTimelineState extends State<AgentProcessTimeline> {
     return l10n.chatThinkingProcess;
   }
 
-  @override
-  Widget build(BuildContext context) {
+  Widget _buildHeaderRow(
+    BuildContext context, {
+    required bool effectiveExpanded,
+    required String liveThoughts,
+    required bool liveHasBody,
+    required bool liveHasNotice,
+  }) {
     final colors = context.colors;
     final l10n = context.l10n;
-    final effectiveExpanded = _expanded || widget.forceExpanded;
-    final toolSteps = widget.steps.whereType<AgentToolStep>().toList();
-    final thoughtSteps = widget.steps.whereType<AgentThoughtStep>().toList();
-    final hasPendingTool = toolSteps.any((s) => s.result == null);
-    final errorCount = toolSteps
-        .where((s) => s.result?.isError ?? false)
-        .length;
-    final isRunning =
-        widget.isActiveTurn && (hasPendingTool || !widget.hasBody);
-    final liveThoughtsCleaned = sanitizeThoughtParagraphs(widget.liveThoughts);
-    final hasLiveThoughts = liveThoughtsCleaned.isNotEmpty;
+    final timelineActive =
+        widget.isActiveTurn && !liveHasBody && !liveHasNotice;
+    final isRunning = timelineActive && (_hasPendingTool || !liveHasBody);
     final summaryText = _buildSummaryLabel(
       l10n,
-      toolSteps,
-      thoughtSteps,
-      widget.liveThoughts,
+      _toolSteps,
+      _thoughtSteps,
+      liveThoughts,
+      isActiveTurn: timelineActive,
+      errorCount: _errorCount,
     );
     final shimmerHeader = isRunning && !effectiveExpanded;
-    final hasError = !isRunning && errorCount > 0;
-    final showFooter = toolSteps.isNotEmpty || isRunning;
-    final runningLabel = hasPendingTool
-        ? l10n.chatTimelineFooterRunning
-        : (hasLiveThoughts ? l10n.chatThinkingProgress : l10n.chatConceiving);
-
+    final hasError = !isRunning && _errorCount > 0;
     final headerTextStyle = TextStyle(
       fontSize: 13.5,
       fontWeight: FontWeight.w500,
@@ -148,6 +225,119 @@ class _AgentProcessTimelineState extends State<AgentProcessTimeline> {
       leadingDistribution: TextLeadingDistribution.even,
       color: hasError ? colors.error : colors.textSecondary,
     );
+
+    return SelectionContainer.disabled(
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          if (shimmerHeader) ...[
+            const AppMatrixDotLoader.inlineOrbit(),
+            const SizedBox(width: AppSpacing.sm),
+          ],
+          Flexible(
+            child: shimmerHeader
+                ? AppShimmerText(
+                    text: summaryText,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    baseColor: colors.textSecondary,
+                    highlightColor: colors.textPrimary,
+                    style: headerTextStyle,
+                  )
+                : Text(
+                    summaryText,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: headerTextStyle,
+                  ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildLiveTail(
+    BuildContext context, {
+    required Color railColor,
+    required String liveThoughts,
+    required bool liveHasBody,
+    required bool liveHasNotice,
+  }) {
+    final l10n = context.l10n;
+    final timelineActive =
+        widget.isActiveTurn && !liveHasBody && !liveHasNotice;
+    final isRunning = timelineActive && (_hasPendingTool || !liveHasBody);
+    final liveThoughtsCleaned = sanitizeThoughtParagraphs(liveThoughts);
+    final hasLiveThoughts = liveThoughtsCleaned.isNotEmpty;
+    final showFooter = _toolSteps.isNotEmpty || isRunning;
+    final runningLabel = _hasPendingTool
+        ? l10n.chatTimelineFooterRunning
+        : (hasLiveThoughts ? l10n.chatThinkingProgress : l10n.chatConceiving);
+
+    if (!hasLiveThoughts && !showFooter) {
+      return const SizedBox.shrink();
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (hasLiveThoughts)
+          _TimelineRailItem(
+            key: const ValueKey('timeline_live_thoughts'),
+            railColor: railColor,
+            isFirst: _visibleEntries.isEmpty,
+            hasNext: showFooter,
+            hasIconNode: false,
+            child: _TimelineThoughtNode(
+              text: liveThoughts,
+              forceFullText: widget.forceExpanded,
+            ),
+          ),
+        if (showFooter)
+          _TimelineRailItem(
+            key: const ValueKey('timeline_footer'),
+            railColor: railColor,
+            isFirst: _visibleEntries.isEmpty && !hasLiveThoughts,
+            hasNext: false,
+            hasIconNode: true,
+            child: _TimelineFooterNode(
+              isRunning: isRunning,
+              runningLabel: runningLabel,
+              errorCount: _errorCount,
+            ),
+          ),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final effectiveExpanded = _expanded || widget.forceExpanded;
+    final streamingListenable = widget.streamingListenable;
+
+    final headerWidget = streamingListenable != null
+        ? ListenableBuilder(
+            listenable: streamingListenable,
+            builder: (context, _) {
+              final live = _readLiveState();
+              return _buildHeaderRow(
+                context,
+                effectiveExpanded: effectiveExpanded,
+                liveThoughts: live.thoughts,
+                liveHasBody: live.hasBody,
+                liveHasNotice: live.hasNotice,
+              );
+            },
+          )
+        : _buildHeaderRow(
+            context,
+            effectiveExpanded: effectiveExpanded,
+            liveThoughts: widget.liveThoughts,
+            liveHasBody: widget.hasBody,
+            liveHasNotice: false,
+          );
 
     return CollapsibleTile(
       key: ValueKey('agent_process_timeline_${widget.anchorMessageId}'),
@@ -171,85 +361,51 @@ class _AgentProcessTimelineState extends State<AgentProcessTimeline> {
         _animateNext = true;
         _expanded = !_expanded;
       }),
-      header: SelectionContainer.disabled(
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            if (shimmerHeader) ...[
-              const AppMatrixDotLoader.inlineOrbit(),
-              const SizedBox(width: AppSpacing.sm),
-            ],
-            Flexible(
-              child: shimmerHeader
-                  ? AppShimmerText(
-                      text: summaryText,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      baseColor: colors.textSecondary,
-                      highlightColor: colors.textPrimary,
-                      style: headerTextStyle,
-                    )
-                  : Text(
-                      summaryText,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: headerTextStyle,
-                    ),
-            ),
-          ],
-        ),
-      ),
+      header: headerWidget,
       bodyBuilder: (context) {
         final railColor = colors.borderDefault.withValues(alpha: 0.8);
-        final visibleEntries = <(int, AgentProcessStep)>[
-          for (var i = 0; i < widget.steps.length; i++)
-            if (widget.steps[i] is! AgentThoughtStep ||
-                sanitizeThoughtParagraphs(
-                  (widget.steps[i] as AgentThoughtStep).text,
-                ).isNotEmpty)
-              (i, widget.steps[i]),
+        final staticStepItems = <Widget>[
+          for (var idx = 0; idx < _visibleEntries.length; idx++)
+            _TimelineRailItem(
+              // Key 必须挂在 Column 的直接子级上，前插思考步骤或追加工具时才能保活各节点折叠态
+              key: _stepKey(_visibleEntries[idx].$2, _visibleEntries[idx].$1),
+              railColor: railColor,
+              isFirst: idx == 0,
+              hasNext:
+                  idx < _visibleEntries.length - 1 ||
+                  _toolSteps.isNotEmpty ||
+                  widget.isActiveTurn ||
+                  widget.liveThoughts.trim().isNotEmpty,
+              hasIconNode: _visibleEntries[idx].$2 is AgentToolStep,
+              child: _buildStepNode(context, _visibleEntries[idx].$2),
+            ),
         ];
+
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            for (var idx = 0; idx < visibleEntries.length; idx++)
-              _TimelineRailItem(
-                // Key 必须挂在 Column 的直接子级上，前插思考步骤或追加工具时才能保活各节点折叠态
-                key: _stepKey(visibleEntries[idx].$2, visibleEntries[idx].$1),
+            ...staticStepItems,
+            if (streamingListenable != null)
+              ListenableBuilder(
+                listenable: streamingListenable,
+                builder: (context, _) {
+                  final live = _readLiveState();
+                  return _buildLiveTail(
+                    context,
+                    railColor: railColor,
+                    liveThoughts: live.thoughts,
+                    liveHasBody: live.hasBody,
+                    liveHasNotice: live.hasNotice,
+                  );
+                },
+              )
+            else
+              _buildLiveTail(
+                context,
                 railColor: railColor,
-                isFirst: idx == 0,
-                hasNext:
-                    idx < visibleEntries.length - 1 ||
-                    hasLiveThoughts ||
-                    showFooter,
-                hasIconNode: visibleEntries[idx].$2 is AgentToolStep,
-                child: _buildStepNode(context, visibleEntries[idx].$2),
-              ),
-            if (hasLiveThoughts)
-              _TimelineRailItem(
-                key: const ValueKey('timeline_live_thoughts'),
-                railColor: railColor,
-                isFirst: visibleEntries.isEmpty,
-                hasNext: showFooter,
-                hasIconNode: false,
-                child: _TimelineThoughtNode(
-                  text: widget.liveThoughts,
-                  forceFullText: widget.forceExpanded,
-                ),
-              ),
-            if (showFooter)
-              _TimelineRailItem(
-                key: const ValueKey('timeline_footer'),
-                railColor: railColor,
-                isFirst: visibleEntries.isEmpty && !hasLiveThoughts,
-                hasNext: false,
-                hasIconNode: true,
-                child: _TimelineFooterNode(
-                  isRunning: isRunning,
-                  runningLabel: runningLabel,
-                  errorCount: errorCount,
-                ),
+                liveThoughts: widget.liveThoughts,
+                liveHasBody: widget.hasBody,
+                liveHasNotice: false,
               ),
           ],
         );
@@ -392,32 +548,40 @@ class _TimelineThoughtNodeState extends State<_TimelineThoughtNode> {
     final cleaned = _cleanedText;
     if (cleaned.isEmpty) return const SizedBox.shrink();
 
-    final needsTruncate =
+    final isTruncatable =
         !widget.forceFullText &&
-        !_showAll &&
         (cleaned.length > _collapseCharThreshold ||
             _lineCount > _collapsedMaxLines);
+    final needsTruncate = isTruncatable && !_showAll;
 
     return Padding(
       padding: const EdgeInsets.only(left: kChatTimelineContentIndent),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SelectableText(
-            cleaned,
-            maxLines: needsTruncate ? _collapsedMaxLines : null,
-            style: TextStyle(
-              fontSize: 13,
-              color: colors.textSecondary,
-              height: 1.6,
+          AnimatedSize(
+            duration: AppMotion.resolveDuration(
+              context,
+              AppMotionDurations.fast,
+            ),
+            curve: AppMotionCurves.smoothOut,
+            alignment: Alignment.topLeft,
+            child: SelectableText(
+              cleaned,
+              maxLines: needsTruncate ? _collapsedMaxLines : null,
+              style: TextStyle(
+                fontSize: 13,
+                color: colors.textSecondary,
+                height: 1.6,
+              ),
             ),
           ),
-          if (needsTruncate)
+          if (isTruncatable)
             Padding(
               padding: const EdgeInsets.only(top: AppSpacing.xs),
               child: AppTactileSurface(
                 tier: AppTactileTier.micro,
-                onTap: () => setState(() => _showAll = true),
+                onTap: () => setState(() => _showAll = !_showAll),
                 borderRadius: BorderRadius.circular(AppRadius.sm),
                 hoverColor: colors.mutedBackground.withValues(
                   alpha: AppOpacity.mutedHover,
@@ -426,10 +590,14 @@ class _TimelineThoughtNodeState extends State<_TimelineThoughtNode> {
                   horizontal: AppSpacing.xs,
                   vertical: AppSpacing.xs,
                 ),
-                semanticLabel: l10n.chatTimelineShowFullReasoning,
+                semanticLabel: _showAll
+                    ? l10n.sidebarCollapse
+                    : l10n.chatTimelineShowFullReasoning,
                 semanticButton: true,
                 child: Text(
-                  l10n.chatTimelineShowFullReasoning,
+                  _showAll
+                      ? l10n.sidebarCollapse
+                      : l10n.chatTimelineShowFullReasoning,
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w500,
@@ -478,15 +646,21 @@ class _TimelineFooterNode extends StatelessWidget {
       width: kChatTimelineTrackWidth,
       height: kChatTimelineNodeBoxHeight,
       child: Center(
-        child: isRunning
-            ? const AppMatrixDotLoader.inlineOrbit()
-            : Icon(
-                hasError
-                    ? Icons.error_outline_rounded
-                    : Icons.check_circle_outline_rounded,
-                size: 16,
-                color: hasError ? colors.error : colors.textMuted,
-              ),
+        child: AppIconSwap(
+          child: isRunning
+              ? const KeyedSubtree(
+                  key: ValueKey('footer_running'),
+                  child: AppMatrixDotLoader.inlineOrbit(),
+                )
+              : Icon(
+                  hasError
+                      ? Icons.error_outline_rounded
+                      : Icons.check_circle_outline_rounded,
+                  key: ValueKey(hasError ? 'footer_error' : 'footer_done'),
+                  size: 16,
+                  color: hasError ? colors.error : colors.textMuted,
+                ),
+        ),
       ),
     );
 

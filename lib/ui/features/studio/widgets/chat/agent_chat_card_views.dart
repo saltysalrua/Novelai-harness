@@ -169,7 +169,6 @@ extension _AgentChatCardViews on AgentChatCardState {
   /// 左：正圆会话菜单键 + 一体化大按钮 (双行同时显示预设名与模型/思考档位，点开一站式切换)；
   /// 右：回溯 + 新建会话毛玻璃胶囊。
   Widget _buildCompactFloatingHeaderBar() {
-    final colors = context.colors;
     final l10n = context.l10n;
     final currentPreset = widget.viewModel.chat.currentPreset;
     final activeProvider = widget.viewModel.config.activeLlmProvider;
@@ -177,102 +176,20 @@ extension _AgentChatCardViews on AgentChatCardState {
     final currentEffort = widget.viewModel.currentThinkingEffort;
     final showThinking =
         activeModel.supportsThinking && currentEffort != ThinkingEffort.none;
+    final effortLabel = showThinking
+        ? thinkingEffortLabelOf(l10n, currentEffort)
+        : '';
 
     return _buildChatHeaderRow(
       key: const ValueKey('mobile_chat_floating_header'),
       rewindTooltip: l10n.rewindTitle,
       center: Align(
         alignment: Alignment.centerLeft,
-        child: Builder(
-          builder: (triggerContext) => AppTactileSurface(
-            key: const ValueKey('chat_model_selector'),
-            tier: AppTactileTier.button,
-            onTap: () => showChatModelThinkingPicker(
-              triggerContext,
-              widget.viewModel,
-              preferAbove: false,
-              showPresets: true,
-            ),
-            borderRadius: BorderRadius.circular(AppRadius.md),
-            hoverColor: colors.mutedBackground.withValues(
-              alpha: AppOpacity.mutedHover,
-            ),
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.sm,
-              vertical: AppSpacing.xs,
-            ),
-            semanticLabel: '${currentPreset.name} ${activeModel.name}',
-            semanticButton: true,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Flexible(
-                      child: Text(
-                        currentPreset.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 13.5,
-                          fontWeight: FontWeight.w600,
-                          height: 1.2,
-                          color: colors.textPrimary,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: AppSpacing.xxs),
-                    Icon(
-                      Icons.keyboard_arrow_down_rounded,
-                      size: 16,
-                      color: colors.textMuted,
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 1.5),
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Flexible(
-                      child: Text(
-                        activeModel.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w500,
-                          height: 1.2,
-                          color: colors.textSecondary,
-                        ),
-                      ),
-                    ),
-                    if (showThinking) ...[
-                      Text(
-                        ' · ',
-                        style: TextStyle(
-                          fontSize: 11.5,
-                          height: 1.2,
-                          color: colors.textMuted,
-                        ),
-                      ),
-                      Text(
-                        thinkingEffortLabelOf(l10n, currentEffort),
-                        maxLines: 1,
-                        style: TextStyle(
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w600,
-                          height: 1.2,
-                          color: colors.primary,
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              ],
-            ),
-          ),
+        child: _MobileModelTriggerButton(
+          viewModel: widget.viewModel,
+          presetName: currentPreset.name,
+          modelName: activeModel.name,
+          effortLabel: effortLabel,
         ),
       ),
     );
@@ -748,41 +665,36 @@ extension _AgentChatCardViews on AgentChatCardState {
         final branch = chat.messageBranchAt(index);
 
         if (isActiveTurn) {
-          return ListenableBuilder(
-            key: ValueKey('active_turn_${message.id}'),
-            listenable: chat.streamingText,
-            builder: (context, _) {
-              final frozenBubble = _frozenStreamingBubble;
-              if (_extentFrozen && frozenBubble != null) {
-                return frozenBubble;
+          return AgentChatMessageItem(
+            key: ValueKey(message.id),
+            message: message,
+            thinkingExpanded: thinkingExpanded,
+            keepAlive: keepAlive,
+            processSteps: processSteps,
+            isMergedToolResult: isHidden,
+            animateEntry: false,
+            isActiveTool: true,
+            streamingListenable: chat.streamingText,
+            streamingSnapshotReader: () {
+              if (!_extentFrozen) {
+                _autoScrollOnStream();
               }
-              _autoScrollOnStream();
               final streaming = chat.streamingText;
-              final built = AgentChatMessageItem(
-                key: ValueKey(message.id),
-                message: message,
-                thinkingExpanded: thinkingExpanded,
-                keepAlive: keepAlive,
-                processSteps: processSteps,
-                isMergedToolResult: isHidden,
-                animateEntry: false,
-                isActiveTool: true,
-                liveThoughts: streaming.strippedThoughts,
-                liveContent: streaming.strippedContent,
-                liveNotice: streaming.notice,
-                onSkipRetryDelay: chat.skipRetryDelay,
-                libraryEntries: libraryEntries,
-                mentionIndex: mentionIndex,
-                onRewind: _handleRewindMessage,
-                branch: branch,
-                onSwitchBranch: (entryId) =>
-                    unawaited(chat.switchMessageBranch(index, entryId)),
-                onFork: () =>
-                    unawaited(chat.forkSessionFromMessage(message.id)),
+              return (
+                thoughts: streaming.strippedThoughts,
+                content: streaming.strippedContent,
+                notice: streaming.notice,
               );
-              _frozenStreamingBubble = built;
-              return built;
             },
+            isExtentFrozen: () => _extentFrozen,
+            onSkipRetryDelay: chat.skipRetryDelay,
+            libraryEntries: libraryEntries,
+            mentionIndex: mentionIndex,
+            onRewind: _handleRewindMessage,
+            branch: branch,
+            onSwitchBranch: (entryId) =>
+                unawaited(chat.switchMessageBranch(index, entryId)),
+            onFork: () => unawaited(chat.forkSessionFromMessage(message.id)),
           );
         }
         final cached = _messageWidgetCache[message.id];
@@ -1041,6 +953,149 @@ class _AgentCardOverlayStackState extends State<_AgentCardOverlayStack>
     return StudioWorkspacePanel(
       color: context.colors.cardBackground,
       child: Stack(fit: StackFit.expand, children: [baseLayer, ?overlayLayer]),
+    );
+  }
+}
+
+class _MobileModelTriggerButton extends StatefulWidget {
+  final StudioViewModel viewModel;
+  final String presetName;
+  final String modelName;
+  final String effortLabel;
+
+  const _MobileModelTriggerButton({
+    required this.viewModel,
+    required this.presetName,
+    required this.modelName,
+    required this.effortLabel,
+  });
+
+  @override
+  State<_MobileModelTriggerButton> createState() =>
+      _MobileModelTriggerButtonState();
+}
+
+class _MobileModelTriggerButtonState extends State<_MobileModelTriggerButton> {
+  bool _pickerOpen = false;
+
+  Future<void> _openPicker(BuildContext triggerContext) async {
+    if (!mounted) return;
+    setState(() => _pickerOpen = true);
+    try {
+      await showChatModelThinkingPicker(
+        triggerContext,
+        widget.viewModel,
+        preferAbove: false,
+        showPresets: true,
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _pickerOpen = false);
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    return Builder(
+      builder: (triggerContext) => AppTactileSurface(
+        key: const ValueKey('chat_model_selector'),
+        tier: AppTactileTier.button,
+        onTap: () => unawaited(_openPicker(triggerContext)),
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        hoverColor: colors.mutedBackground.withValues(
+          alpha: AppOpacity.mutedHover,
+        ),
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.sm,
+          vertical: AppSpacing.xs,
+        ),
+        semanticLabel: '${widget.presetName} ${widget.modelName}',
+        semanticButton: true,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Flexible(
+                  child: AppTextSwap(
+                    text: widget.presetName,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    enableBlur: false,
+                    duration: AppMotionDurations.quick,
+                    style: TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w600,
+                      height: 1.2,
+                      color: colors.textPrimary,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.xxs),
+                AnimatedRotation(
+                  turns: _pickerOpen ? 0.5 : 0.0,
+                  duration: AppMotion.resolveDuration(
+                    context,
+                    AppMotionDurations.dropdownOpen,
+                  ),
+                  curve: AppMotionCurves.segmentSnap,
+                  child: Icon(
+                    Icons.keyboard_arrow_down_rounded,
+                    size: 16,
+                    color: _pickerOpen ? colors.primary : colors.textMuted,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 1.5),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Flexible(
+                  child: AppTextSwap(
+                    text: widget.modelName,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    enableBlur: false,
+                    duration: AppMotionDurations.quick,
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w500,
+                      height: 1.2,
+                      color: colors.textSecondary,
+                    ),
+                  ),
+                ),
+                if (widget.effortLabel.isNotEmpty) ...[
+                  Text(
+                    ' · ',
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      height: 1.2,
+                      color: colors.textMuted,
+                    ),
+                  ),
+                  Text(
+                    widget.effortLabel,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      height: 1.2,
+                      color: colors.primary,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

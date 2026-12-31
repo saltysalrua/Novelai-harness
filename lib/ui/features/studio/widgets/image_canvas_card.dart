@@ -448,6 +448,8 @@ class _ImageCanvasCardState extends State<ImageCanvasCard>
         ? mediaPadding.top + 8.0
         : compactTopReserve;
     final compactBottomSafe = mediaPadding.bottom;
+    final compactLeftSafe = widget.compact ? mediaPadding.left : 0.0;
+    final compactRightSafe = widget.compact ? mediaPadding.right : 0.0;
 
     return ColoredBox(
       color: context.colors.canvasBackground, // Notion 统一暖纸本底色
@@ -456,7 +458,13 @@ class _ImageCanvasCardState extends State<ImageCanvasCard>
           final trayWidth = widget.compact
               ? math.min(
                   268.0,
-                  math.max(200.0, canvasConstraints.maxWidth - 24.0),
+                  math.max(
+                    200.0,
+                    canvasConstraints.maxWidth -
+                        24.0 -
+                        compactLeftSafe -
+                        compactRightSafe,
+                  ),
                 )
               : math.min(
                   _historyTrayWidth,
@@ -533,6 +541,8 @@ class _ImageCanvasCardState extends State<ImageCanvasCard>
                             selectedImage: selectedImage,
                             compact: widget.compact,
                             compactBottomSafe: compactBottomSafe,
+                            compactLeftSafe: compactLeftSafe,
+                            compactRightSafe: compactRightSafe,
                             activeComposerTab: widget.activeComposerTab,
                             onOpenComposer: widget.onOpenComposer,
                             onSentToInpaint: widget.onSentToInpaint,
@@ -585,7 +595,7 @@ class _ImageCanvasCardState extends State<ImageCanvasCard>
                     ),
                   Positioned(
                     top: widget.compact ? compactTopReserve : 18,
-                    right: widget.compact ? 12 : 18,
+                    right: widget.compact ? 12 + compactRightSafe : 18,
                     child: CanvasHistoryButtonOverlay(
                       revealListenable: _buttonRevealListenable,
                       historyController: _historyController,
@@ -607,7 +617,7 @@ class _ImageCanvasCardState extends State<ImageCanvasCard>
                     ),
                   Positioned(
                     top: widget.compact ? compactTrayTop : 18,
-                    right: widget.compact ? 12 : 18,
+                    right: widget.compact ? 12 + compactRightSafe : 18,
                     width: trayWidth,
                     child: CanvasHistoryTrayOverlay(
                       historyController: _historyController,

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/l10n/app_localizations.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
+import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_theme.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
@@ -79,54 +80,76 @@ class _ParametersSeedAndSamplerRowState
     final l10n = context.l10n;
     final params = widget.viewModel.params;
 
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Expanded(
-          flex: 5,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              AppSectionHeader(
-                title: l10n.paramsSectionSeed,
-                padding: EdgeInsets.zero,
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final samplerColumnWidth =
+            ((constraints.maxWidth - AppSpacing.smMd) * (6 / 11)).clamp(
+              0.0,
+              double.infinity,
+            );
+
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  AppSectionHeader(
+                    title: l10n.paramsSectionSeed,
+                    padding: EdgeInsets.zero,
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  _SeedInputFieldBox(
+                    viewModel: widget.viewModel,
+                    seedController: widget.seedController,
+                    seedFocusNode: _seedFocusNode,
+                    isSeedFocused: _isSeedFocused,
+                    buttonKey: _buttonKey,
+                  ),
+                ],
               ),
-              const SizedBox(height: AppSpacing.sm),
-              _SeedInputFieldBox(
-                viewModel: widget.viewModel,
-                seedController: widget.seedController,
-                seedFocusNode: _seedFocusNode,
-                isSeedFocused: _isSeedFocused,
-                buttonKey: _buttonKey,
-              ),
-            ],
-          ),
-        ),
-        if (widget.showSampler) ...[
-          const SizedBox(width: AppSpacing.smMd),
-          Expanded(
-            flex: 6,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                AppSectionHeader(
-                  title: l10n.paramsSectionSampler,
-                  padding: EdgeInsets.zero,
-                ),
-                const SizedBox(height: AppSpacing.sm),
-                AppDropdown<NaiSampler>.simple(
-                  value: params.effectiveSampler,
-                  items: NaiSampler.values,
-                  labelOf: (s) => s.label,
-                  iconOf: (s) => Icons.tune_rounded,
-                  enabled: !params.isMediumEffort,
-                  onChanged: widget.viewModel.workbench.setSampler,
-                ),
-              ],
             ),
-          ),
-        ],
-      ],
+            AppPanelReveal(
+              visible: widget.showSampler,
+              axis: Axis.horizontal,
+              openDuration: AppMotionDurations.fast,
+              closeDuration: AppMotionDurations.quick,
+              slideOffset: AppMotionDistances.micro,
+              enableBlur: false,
+              child: SizedBox(
+                width: samplerColumnWidth + AppSpacing.smMd,
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const SizedBox(width: AppSpacing.smMd),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          AppSectionHeader(
+                            title: l10n.paramsSectionSampler,
+                            padding: EdgeInsets.zero,
+                          ),
+                          const SizedBox(height: AppSpacing.sm),
+                          AppDropdown<NaiSampler>.simple(
+                            value: params.effectiveSampler,
+                            items: NaiSampler.values,
+                            labelOf: (s) => s.label,
+                            iconOf: (s) => Icons.tune_rounded,
+                            enabled: !params.isMediumEffort,
+                            onChanged: widget.viewModel.workbench.setSampler,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 }

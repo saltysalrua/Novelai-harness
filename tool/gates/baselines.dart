@@ -156,7 +156,6 @@ const Map<String, int> kRawSpacingBaseline = {
   'lib/ui/features/studio/widgets/character_position_overlay.dart': 3,
   'lib/ui/features/studio/widgets/chat/agent_chat_card_views.dart': 1,
   'lib/ui/features/studio/widgets/chat/agent_chat_composer_shells.dart': 4,
-  'lib/ui/features/studio/widgets/chat/agent_chat_model_picker_lists.dart': 2,
   'lib/ui/features/studio/widgets/chat/agent_chat_model_picker_sheet.dart': 3,
   'lib/ui/features/studio/widgets/chat/user_message_row.dart': 1,
   'lib/ui/features/studio/widgets/chat_mention_text_controller.dart': 9,

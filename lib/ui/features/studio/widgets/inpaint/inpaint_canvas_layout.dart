@@ -23,6 +23,8 @@ extension _InpaintCanvasLayout on _InpaintRepairCanvasState {
             final mediaPadding = MediaQuery.paddingOf(context);
             _topSafeInset = widget.compact ? mediaPadding.top : 0.0;
             _bottomSafeInset = widget.compact ? mediaPadding.bottom : 0.0;
+            _leftSafeInset = widget.compact ? mediaPadding.left : 0.0;
+            _rightSafeInset = widget.compact ? mediaPadding.right : 0.0;
 
             final edge = widget.compact ? 10.0 : 16.0;
             const btnSize = 28.0;

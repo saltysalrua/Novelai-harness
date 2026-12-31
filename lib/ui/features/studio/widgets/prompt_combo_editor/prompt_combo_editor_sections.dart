@@ -625,8 +625,9 @@ extension _PromptComboEditorSections on _PromptComboEditDialogState {
     final colors = context.colors;
     final l10n = context.l10n;
     final currentId = widget.initialEntry?.id;
+    _ensureLibraryIndexCache();
     final allEntries = widget.viewModel.library.entries;
-    final existingSeriesGroups = groupEntriesBySeries(allEntries);
+    final existingSeriesGroups = _cachedSeriesGroups;
 
     return ValueListenableBuilder<TextEditingValue>(
       valueListenable: _seriesController,
@@ -747,22 +748,13 @@ extension _PromptComboEditorSections on _PromptComboEditDialogState {
   Widget _buildLinkedEntriesSection(BuildContext context) {
     final colors = context.colors;
     final l10n = context.l10n;
-    final currentId = widget.initialEntry?.id;
-    final allEntries = widget.viewModel.library.entries;
-    final byId = <String, PromptComboEntry>{
-      for (final e in allEntries)
-        if (e.id.isNotEmpty) e.id: e,
-    };
+    _ensureLibraryIndexCache();
+    final byId = _cachedEntriesById;
     final selectedEntries = _linkedEntryIds
         .map((id) => byId[id])
         .whereType<PromptComboEntry>()
         .toList(growable: false);
-    final linkableEntries =
-        allEntries.where((e) => e.id.isNotEmpty && e.id != currentId).toList()
-          ..sort((a, b) {
-            if (a.isCharacter != b.isCharacter) return a.isCharacter ? -1 : 1;
-            return a.title.compareTo(b.title);
-          });
+    final linkableEntries = _cachedLinkableEntries;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,

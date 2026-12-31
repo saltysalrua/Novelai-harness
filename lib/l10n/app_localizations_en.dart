@@ -6930,6 +6930,28 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsWorkspaceWorking => 'Working...';
 
   @override
+  String get settingsWorkspaceProjectsEmpty => 'No projects yet';
+
+  @override
+  String get settingsWorkspaceRetry => 'Retry';
+
+  @override
+  String get settingsWorkspaceResetConfirmTitle => 'Reset Workspace Runtime?';
+
+  @override
+  String get settingsWorkspaceResetConfirmMessage =>
+      'This will remove the installed Linux runtime and require re-initialization. Your projects will remain intact.';
+
+  @override
+  String get settingsWorkspaceBrowserLoadFailed => 'Failed to load directory';
+
+  @override
+  String get chatSlashCommandTitle => 'Slash commands';
+
+  @override
+  String get chatModelPickerNoResults => 'No matching results';
+
+  @override
   String get tokenInspectorColorGroupSurface => 'Surface';
 
   @override

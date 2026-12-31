@@ -15,6 +15,8 @@ class CanvasBottomOverlays extends StatelessWidget {
   final NaiGeneratedImage? selectedImage;
   final bool compact;
   final double compactBottomSafe;
+  final double compactLeftSafe;
+  final double compactRightSafe;
   final StudioSidebarTab activeComposerTab;
   final ValueChanged<StudioSidebarTab?>? onOpenComposer;
   final VoidCallback? onSentToInpaint;
@@ -25,6 +27,8 @@ class CanvasBottomOverlays extends StatelessWidget {
     required this.selectedImage,
     required this.compact,
     required this.compactBottomSafe,
+    this.compactLeftSafe = 0.0,
+    this.compactRightSafe = 0.0,
     required this.activeComposerTab,
     required this.onOpenComposer,
     required this.onSentToInpaint,
@@ -38,8 +42,8 @@ class CanvasBottomOverlays extends StatelessWidget {
         children: [
           Positioned(
             bottom: compactBottomSafe + 26,
-            left: 12,
-            right: 12,
+            left: 12 + compactLeftSafe,
+            right: 12 + compactRightSafe,
             child: Center(
               child: FittedBox(
                 fit: BoxFit.scaleDown,

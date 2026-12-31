@@ -4,14 +4,22 @@ import 'package:flutter/material.dart';
 import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
 import 'package:novelai_harness/data/models/workspace_models.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
+import 'package:novelai_harness/ui/core/theme/app_theme.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_action_button.dart';
+import 'package:novelai_harness/ui/core/widgets/app_async_icon_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_confirm_dialog.dart';
 import 'package:novelai_harness/ui/core/widgets/app_dialog_scaffold.dart';
 import 'package:novelai_harness/ui/core/widgets/app_empty_state.dart';
+import 'package:novelai_harness/ui/core/widgets/app_floating_header_scrim.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
+import 'package:novelai_harness/ui/core/widgets/app_skeleton.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toast.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tooltip.dart';
+import 'package:novelai_harness/ui/core/widgets/smooth_wheel_scroll_controller.dart';
 import 'package:novelai_harness/ui/features/settings/view_models/settings_controller.dart';
 
 /// 跨平台项目文件浏览与单文件清理弹窗（桌面端与安卓端通用）：
@@ -34,7 +42,7 @@ class WorkspaceFileBrowserDialog extends StatefulWidget {
     required String projectName,
     required SettingsController controller,
   }) async {
-    final changed = await showDialog<bool>(
+    final changed = await AppDialogScaffold.show<bool>(
       context: context,
       builder: (_) => WorkspaceFileBrowserDialog(
         workspaceDirectory: workspaceDirectory,
@@ -52,10 +60,18 @@ class WorkspaceFileBrowserDialog extends StatefulWidget {
 
 class _WorkspaceFileBrowserDialogState
     extends State<WorkspaceFileBrowserDialog> {
+  late final SmoothWheelScrollController _scrollController =
+      SmoothWheelScrollController();
+
   String _currentRelDir = '.';
+  String? _failedRelDir;
   List<WorkspaceEntryInfo> _entries = const [];
   bool _loading = true;
+  Object? _loadError;
+  int _loadGeneration = 0;
   bool _mutated = false;
+  bool _cleaningTemp = false;
+  final Set<String> _deletingPaths = <String>{};
 
   @override
   void initState() {
@@ -63,18 +79,33 @@ class _WorkspaceFileBrowserDialogState
     unawaited(_loadEntries());
   }
 
-  Future<void> _loadEntries() async {
-    setState(() => _loading = true);
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadEntries({String? targetRelDir}) async {
+    final nextDir = targetRelDir ?? _currentRelDir;
+    final generation = ++_loadGeneration;
+    setState(() {
+      _loading = true;
+      _loadError = null;
+      _failedRelDir = null;
+    });
     try {
       final entries = await widget.controller.listWorkspaceProjectEntries(
         workspaceDirectory: widget.workspaceDirectory,
         projectName: widget.projectName,
-        relativeDir: _currentRelDir,
+        relativeDir: nextDir,
       );
-      if (!mounted) return;
+      if (!mounted || generation != _loadGeneration) return;
       setState(() {
+        _currentRelDir = nextDir;
         _entries = entries;
         _loading = false;
+        _loadError = null;
+        _failedRelDir = null;
       });
     } catch (error, stackTrace) {
       DiagnosticLogger.logError(
@@ -83,13 +114,17 @@ class _WorkspaceFileBrowserDialogState
         error: error,
         stackTrace: stackTrace,
       );
-      if (!mounted) return;
-      setState(() => _loading = false);
+      if (!mounted || generation != _loadGeneration) return;
+      setState(() {
+        _loading = false;
+        _loadError = error;
+        _failedRelDir = nextDir;
+      });
       showAppToast(context, message: '$error', tone: AppToastTone.error);
     }
   }
 
-  Future<void> _recoverCurrentDirIfMissing() async {
+  Future<String> _resolveExistingDir() async {
     var candidate = _currentRelDir;
     while (candidate != '.' && candidate.isNotEmpty) {
       final exists = await widget.controller.workspaceProjectDirExists(
@@ -101,30 +136,29 @@ class _WorkspaceFileBrowserDialogState
       final parts = candidate.split('/')..removeLast();
       candidate = parts.isEmpty ? '.' : parts.join('/');
     }
-    if (candidate != _currentRelDir) {
-      _currentRelDir = candidate;
-    }
+    return candidate;
   }
 
   void _navigateUp() {
     if (_currentRelDir == '.' || _currentRelDir.isEmpty) return;
     final parts = _currentRelDir.split('/')..removeLast();
-    _currentRelDir = parts.isEmpty ? '.' : parts.join('/');
-    unawaited(_loadEntries());
+    final parentDir = parts.isEmpty ? '.' : parts.join('/');
+    unawaited(_loadEntries(targetRelDir: parentDir));
   }
 
   Future<void> _deleteEntry(WorkspaceEntryInfo entry) async {
+    if (_deletingPaths.contains(entry.relativePath)) return;
     final l10n = context.l10n;
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (_) => AppConfirmDialog(
-        title: l10n.settingsWorkspaceBrowserDeleteFileTitle(entry.name),
-        message: l10n.settingsWorkspaceBrowserDeleteFileMessage,
-        confirmLabel: l10n.settingsWorkspaceProjectDelete,
-        isDestructive: true,
-      ),
+    final confirmed = await showAppConfirmDialog(
+      context,
+      title: l10n.settingsWorkspaceBrowserDeleteFileTitle(entry.name),
+      message: l10n.settingsWorkspaceBrowserDeleteFileMessage,
+      confirmLabel: l10n.settingsWorkspaceProjectDelete,
+      isDestructive: true,
     );
     if (confirmed != true || !mounted) return;
+    if (_deletingPaths.contains(entry.relativePath)) return;
+    setState(() => _deletingPaths.add(entry.relativePath));
     try {
       await widget.controller.deleteWorkspaceProjectEntry(
         workspaceDirectory: widget.workspaceDirectory,
@@ -132,6 +166,7 @@ class _WorkspaceFileBrowserDialogState
         relativePath: entry.relativePath,
       );
       _mutated = true;
+      if (!mounted) return;
       await _loadEntries();
     } catch (error, stackTrace) {
       DiagnosticLogger.logError(
@@ -142,11 +177,19 @@ class _WorkspaceFileBrowserDialogState
       );
       if (!mounted) return;
       showAppToast(context, message: '$error', tone: AppToastTone.error);
+    } finally {
+      if (mounted) {
+        setState(() => _deletingPaths.remove(entry.relativePath));
+      } else {
+        _deletingPaths.remove(entry.relativePath);
+      }
     }
   }
 
   Future<void> _cleanTemp() async {
+    if (_cleaningTemp) return;
     final l10n = context.l10n;
+    setState(() => _cleaningTemp = true);
     try {
       final result = await widget.controller.cleanWorkspaceProjectTemp(
         workspaceDirectory: widget.workspaceDirectory,
@@ -163,9 +206,9 @@ class _WorkspaceFileBrowserDialogState
           ),
           tone: AppToastTone.success,
         );
-        await _recoverCurrentDirIfMissing();
+        final targetDir = await _resolveExistingDir();
         if (!mounted) return;
-        await _loadEntries();
+        await _loadEntries(targetRelDir: targetDir);
       } else {
         showAppToast(
           context,
@@ -182,6 +225,12 @@ class _WorkspaceFileBrowserDialogState
       );
       if (!mounted) return;
       showAppToast(context, message: '$error', tone: AppToastTone.error);
+    } finally {
+      if (mounted) {
+        setState(() => _cleaningTemp = false);
+      } else {
+        _cleaningTemp = false;
+      }
     }
   }
 
@@ -195,11 +244,167 @@ class _WorkspaceFileBrowserDialogState
     return '$bytes B';
   }
 
+  Widget _buildSkeletonList() {
+    return Padding(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.lg,
+        vertical: AppSpacing.xs,
+      ),
+      child: Column(
+        children: [
+          for (var i = 0; i < 5; i++) ...[
+            if (i > 0) const SizedBox(height: AppSpacing.xs),
+            const AppSkeletonBox(
+              width: double.infinity,
+              height: 44,
+              radius: AppRadius.md,
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildEntriesBody(BuildContext context) {
+    final l10n = context.l10n;
+    final colors = context.colors;
+
+    if (_loadError != null) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.lg),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.error_outline_rounded, size: 28, color: colors.error),
+              const SizedBox(height: AppSpacing.sm),
+              Text(
+                l10n.settingsWorkspaceBrowserLoadFailed,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w500,
+                  color: colors.textPrimary,
+                ),
+              ),
+              const SizedBox(height: AppSpacing.xs),
+              Text(
+                '$_loadError',
+                maxLines: 3,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 12, color: colors.textMuted),
+              ),
+              const SizedBox(height: AppSpacing.md),
+              AppActionButton(
+                label: l10n.settingsWorkspaceRetry,
+                icon: Icons.refresh_rounded,
+                onPressed: () => unawaited(
+                  _loadEntries(targetRelDir: _failedRelDir ?? _currentRelDir),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    if (_entries.isEmpty) {
+      return Center(
+        child: AppEmptyState(
+          icon: Icons.folder_open_rounded,
+          title: l10n.settingsWorkspaceBrowserEmpty,
+        ),
+      );
+    }
+
+    return AppScrollFadeEdge(
+      scrimColor: colors.cardBackground,
+      child: ListView.separated(
+        controller: _scrollController,
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.lg,
+          vertical: AppSpacing.xs,
+        ),
+        itemCount: _entries.length,
+        separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.xs),
+        itemBuilder: (context, index) {
+          final entry = _entries[index];
+          final isDeleting = _deletingPaths.contains(entry.relativePath);
+          return AppTactileSurface(
+            tier: AppTactileTier.row,
+            enabled: entry.isDirectory && !isDeleting,
+            onTap: entry.isDirectory && !isDeleting
+                ? () =>
+                      unawaited(_loadEntries(targetRelDir: entry.relativePath))
+                : null,
+            borderRadius: BorderRadius.circular(AppRadius.md),
+            backgroundColor: colors.mutedBackground,
+            hoverColor: entry.isDirectory
+                ? context.controlHoverOver(colors.mutedBackground)
+                : colors.mutedBackground,
+            borderColor: context.flatFallbackBorderColor,
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.smMd,
+              vertical: AppSpacing.sm,
+            ),
+            child: Row(
+              children: [
+                Icon(
+                  entry.isDirectory
+                      ? Icons.folder_rounded
+                      : Icons.insert_drive_file_outlined,
+                  size: 18,
+                  color: entry.isDirectory
+                      ? colors.accent
+                      : colors.textSecondary,
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: Text(
+                    entry.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 13, color: colors.textPrimary),
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                Text(
+                  _formatSize(entry.sizeBytes),
+                  style: TextStyle(fontSize: 12, color: colors.textMuted),
+                ),
+                if (entry.isDirectory) ...[
+                  const SizedBox(width: AppSpacing.xs),
+                  Icon(
+                    Icons.chevron_right_rounded,
+                    size: 16,
+                    color: colors.textMuted,
+                  ),
+                ],
+                const SizedBox(width: AppSpacing.xs),
+                AppAsyncIconButton(
+                  isLoading: isDeleting,
+                  icon: Icons.delete_outline_rounded,
+                  size: 28,
+                  iconSize: 16,
+                  tooltip: l10n.settingsWorkspaceProjectDelete,
+                  onPressed: isDeleting
+                      ? null
+                      : () => unawaited(_deleteEntry(entry)),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final colors = context.colors;
     final canGoUp = _currentRelDir != '.' && _currentRelDir.isNotEmpty;
+    final displayPath = canGoUp ? '/$_currentRelDir' : '/';
 
     return AppDialogScaffold(
       minimalChrome: true,
@@ -218,116 +423,42 @@ class _WorkspaceFileBrowserDialogState
                 AppSpacing.lg,
                 AppSpacing.sm,
               ),
-              child: Row(
-                children: [
-                  if (canGoUp) ...[
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 28),
+                child: Row(
+                  children: [
                     AppIconButton(
                       icon: Icons.arrow_upward_rounded,
                       size: 28,
                       iconSize: 16,
                       tooltip: l10n.settingsWorkspaceBrowserUp,
-                      onPressed: _navigateUp,
+                      onPressed: canGoUp && !_loading ? _navigateUp : null,
                     ),
                     const SizedBox(width: AppSpacing.xs),
-                  ],
-                  Expanded(
-                    child: Text(
-                      canGoUp ? '/$_currentRelDir' : '/',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: colors.textSecondary,
+                    Expanded(
+                      child: AppTooltip(
+                        message: displayPath,
+                        child: Text(
+                          displayPath,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTheme.monoStyle(
+                            fontSize: 12,
+                            color: colors.textSecondary,
+                          ),
+                        ),
                       ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
             Expanded(
-              child: _loading
-                  ? const Center(child: CircularProgressIndicator())
-                  : _entries.isEmpty
-                  ? Center(
-                      child: AppEmptyState(
-                        icon: Icons.folder_open_rounded,
-                        title: l10n.settingsWorkspaceBrowserEmpty,
-                      ),
-                    )
-                  : ListView.separated(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: AppSpacing.lg,
-                        vertical: AppSpacing.xs,
-                      ),
-                      itemCount: _entries.length,
-                      separatorBuilder: (_, _) =>
-                          const SizedBox(height: AppSpacing.xs),
-                      itemBuilder: (context, index) {
-                        final entry = _entries[index];
-                        return Material(
-                          color: colors.mutedBackground,
-                          borderRadius: BorderRadius.circular(AppRadius.md),
-                          clipBehavior: Clip.antiAlias,
-                          child: InkWell(
-                            onTap: entry.isDirectory
-                                ? () {
-                                    _currentRelDir = entry.relativePath;
-                                    unawaited(_loadEntries());
-                                  }
-                                : null,
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: AppSpacing.smMd,
-                                vertical: AppSpacing.sm,
-                              ),
-                              child: Row(
-                                children: [
-                                  Icon(
-                                    entry.isDirectory
-                                        ? Icons.folder_rounded
-                                        : Icons.insert_drive_file_outlined,
-                                    size: 18,
-                                    color: entry.isDirectory
-                                        ? colors.accent
-                                        : colors.textSecondary,
-                                  ),
-                                  const SizedBox(width: AppSpacing.sm),
-                                  Expanded(
-                                    child: Text(
-                                      entry.name,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(
-                                        fontSize: 13,
-                                        color: colors.textPrimary,
-                                      ),
-                                    ),
-                                  ),
-                                  const SizedBox(width: AppSpacing.sm),
-                                  Text(
-                                    _formatSize(entry.sizeBytes),
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      color: colors.textMuted,
-                                    ),
-                                  ),
-                                  const SizedBox(width: AppSpacing.xs),
-                                  AppIconButton(
-                                    icon: Icons.delete_outline_rounded,
-                                    size: 28,
-                                    iconSize: 16,
-                                    tooltip:
-                                        l10n.settingsWorkspaceProjectDelete,
-                                    onPressed: () =>
-                                        unawaited(_deleteEntry(entry)),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        );
-                      },
-                    ),
+              child: AppSkeletonReveal(
+                isLoaded: !_loading,
+                skeleton: _buildSkeletonList(),
+                child: _buildEntriesBody(context),
+              ),
             ),
           ],
         ),
@@ -336,7 +467,8 @@ class _WorkspaceFileBrowserDialogState
         AppActionButton(
           label: l10n.settingsWorkspaceProjectCleanTemp,
           icon: Icons.cleaning_services_outlined,
-          onPressed: () => unawaited(_cleanTemp()),
+          isLoading: _cleaningTemp,
+          onPressed: _cleaningTemp ? null : () => unawaited(_cleanTemp()),
         ),
         AppActionButton(
           label: l10n.close,

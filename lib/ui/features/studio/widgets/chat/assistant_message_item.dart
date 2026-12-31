@@ -1,9 +1,11 @@
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 
 import 'package:novelai_harness/core/harness/reply_marker.dart';
 import 'package:novelai_harness/core/harness/types.dart';
 import 'package:novelai_harness/data/models/session_models.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
+import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_action_button.dart';
@@ -56,6 +58,12 @@ class AssistantMessageItem extends StatelessWidget {
   /// 跳过退避等待并立即重试的回调
   final VoidCallback? onSkipRetryDelay;
 
+  /// 可选实时流式监听源（传入时仅叶子流式节点随文本增量刷新，已完成工具卡与直出附图不重建）
+  final Listenable? streamingListenable;
+  final ({String thoughts, String content, String? notice}) Function()?
+  streamingSnapshotReader;
+  final bool Function()? isExtentFrozen;
+
   const AssistantMessageItem({
     super.key,
     required this.message,
@@ -68,6 +76,9 @@ class AssistantMessageItem extends StatelessWidget {
     this.liveContent = '',
     this.liveNotice,
     this.onSkipRetryDelay,
+    this.streamingListenable,
+    this.streamingSnapshotReader,
+    this.isExtentFrozen,
     this.branch,
     this.onSwitchBranch,
     this.onFork,
@@ -103,16 +114,7 @@ class AssistantMessageItem extends StatelessWidget {
     final l10n = context.maybeL10n;
     // 展示层兜底：正文里的 [回复 #N] 标记与残渣一律不上 UI
     final persistedContent = ReplyMarker.strip(message.content).trim();
-    final streamingBody = persistedContent.isEmpty ? liveContent.trim() : '';
-    final content = persistedContent.isNotEmpty
-        ? persistedContent
-        : streamingBody;
-    final isStreamingBody =
-        persistedContent.isEmpty && streamingBody.isNotEmpty;
-    final hasNotice = liveNotice != null && liveNotice!.isNotEmpty;
     final steps = _resolveEffectiveSteps();
-    final hasBody = content.isNotEmpty;
-    final hasProcess = steps.isNotEmpty || liveThoughts.trim().isNotEmpty;
 
     // 仅显式发送到聊天区的媒体（如 send_chat_image）直出在正文区，不随过程时间线折叠；
     // 画板/工作区视觉自检图（view_canvas_image / view_image_annotations / inspect_workspace 等）
@@ -124,8 +126,305 @@ class AssistantMessageItem extends StatelessWidget {
           ...step.result!.chatDisplayImages,
     ];
     final hasChatMedia = chatDeliveredImages.isNotEmpty;
+
+    Widget buildNoticeBar(String? notice) {
+      final hasNotice = notice != null && notice.isNotEmpty;
+      return AppPanelReveal(
+        visible: hasNotice,
+        openDuration: AppMotionDurations.fast,
+        closeDuration: AppMotionDurations.quick,
+        slideOffset: AppMotionDistances.micro,
+        enableBlur: false,
+        child: Padding(
+          padding: const EdgeInsets.only(
+            top: AppSpacing.xsSm,
+            bottom: AppSpacing.xs,
+          ),
+          child: SelectionContainer.disabled(
+            child: Wrap(
+              spacing: AppSpacing.sm,
+              runSpacing: AppSpacing.xs,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                AppShimmerText(
+                  text: notice ?? '',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: colors.textMuted,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                  baseColor: colors.textMuted,
+                  highlightColor: colors.textPrimary,
+                ),
+                if (onSkipRetryDelay != null)
+                  AppActionButton(
+                    key: const ValueKey('chat_streaming_retry_now_button'),
+                    icon: Icons.bolt_rounded,
+                    label: l10n?.chatRetryNowButton ?? '立即重试',
+                    variant: AppActionButtonVariant.outlined,
+                    height: 24,
+                    radius: AppRadius.pill,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.sm,
+                    ),
+                    onPressed: onSkipRetryDelay,
+                  ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    Widget buildFooterActions({
+      required ValueListenable<bool> hoveredListenable,
+      required bool showActions,
+      required bool hasBody,
+      required String content,
+    }) {
+      return AppPanelReveal(
+        visible: showActions,
+        openDuration: AppMotionDurations.fast,
+        closeDuration: AppMotionDurations.quick,
+        slideOffset: AppMotionDistances.micro,
+        enableBlur: false,
+        child: Padding(
+          padding: const EdgeInsets.only(top: AppSpacing.xsSm),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (branch != null && onSwitchBranch != null)
+                MessageBranchSwitcher(
+                  branch: branch!,
+                  onSwitchTo: onSwitchBranch!,
+                ),
+              if (hasBody || onRewind != null || onFork != null)
+                MessageActionBar(
+                  hoveredListenable: hoveredListenable,
+                  copyText: hasBody ? content : null,
+                  copyKey: ValueKey('assistant_msg_copy_${message.id}'),
+                  copyTooltip: l10n?.chatCopyMessageTooltip ?? '复制内容',
+                  copiedTooltip: l10n?.commonCopied ?? '已复制',
+                  rewindKey: ValueKey('assistant_msg_rewind_${message.id}'),
+                  rewindIcon: Icons.history_rounded,
+                  rewindIconSize: 16.5,
+                  rewindTooltip: l10n?.chatRewindToHereTooltip ?? '回退到此回复',
+                  onRewind: onRewind != null
+                      ? () => onRewind!(message.id)
+                      : null,
+                  forkKey: ValueKey('assistant_msg_fork_${message.id}'),
+                  forkTooltip: l10n?.chatForkSessionTooltip ?? '从此分叉新会话',
+                  onFork: onFork,
+                  restAlpha: 0.85,
+                ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    final streamingListenable = this.streamingListenable;
+    final snapshotReader = streamingSnapshotReader;
+
+    if (streamingListenable != null && snapshotReader != null) {
+      ({String thoughts, String content, String? notice}) cachedSnapshot = (
+        thoughts: liveThoughts,
+        content: liveContent,
+        notice: liveNotice,
+      );
+
+      ({String thoughts, String content, String? notice}) readSnapshot() {
+        if (isExtentFrozen?.call() ?? false) {
+          return cachedSnapshot;
+        }
+        cachedSnapshot = snapshotReader();
+        return cachedSnapshot;
+      }
+
+      final timelineWidget = steps.isNotEmpty
+          ? AgentProcessTimeline(
+              anchorMessageId: message.id,
+              steps: steps,
+              hasBody: persistedContent.isNotEmpty,
+              isActiveTurn: isActiveTool,
+              forceExpanded: thinkingExpanded,
+              streamingListenable: streamingListenable,
+              liveThoughtsReader: () => readSnapshot().thoughts,
+              liveHasBodyReader: () {
+                if (persistedContent.isNotEmpty) return true;
+                return readSnapshot().content.trim().isNotEmpty;
+              },
+              liveHasNoticeReader: () {
+                final n = readSnapshot().notice;
+                return n != null && n.isNotEmpty;
+              },
+              isExtentFrozen: isExtentFrozen,
+            )
+          : ListenableBuilder(
+              listenable: streamingListenable,
+              builder: (context, _) {
+                final snap = readSnapshot();
+                if (snap.thoughts.trim().isEmpty) {
+                  return const SizedBox.shrink();
+                }
+                return AgentProcessTimeline(
+                  anchorMessageId: message.id,
+                  steps: steps,
+                  hasBody:
+                      persistedContent.isNotEmpty ||
+                      snap.content.trim().isNotEmpty,
+                  isActiveTurn: isActiveTool,
+                  forceExpanded: thinkingExpanded,
+                  streamingListenable: streamingListenable,
+                  liveThoughtsReader: () => readSnapshot().thoughts,
+                  liveHasBodyReader: () {
+                    if (persistedContent.isNotEmpty) return true;
+                    return readSnapshot().content.trim().isNotEmpty;
+                  },
+                  liveHasNoticeReader: () {
+                    final n = readSnapshot().notice;
+                    return n != null && n.isNotEmpty;
+                  },
+                  isExtentFrozen: isExtentFrozen,
+                );
+              },
+            );
+
+      final mediaGallery = hasChatMedia
+          ? Padding(
+              padding: EdgeInsets.only(
+                top: (persistedContent.isNotEmpty || steps.isNotEmpty)
+                    ? AppSpacing.sm
+                    : 0,
+              ),
+              child: ChatDeliveredMediaGallery(images: chatDeliveredImages),
+            )
+          : null;
+
+      return Padding(
+        padding: EdgeInsets.only(
+          bottom:
+              (persistedContent.isEmpty && !hasChatMedia && steps.isNotEmpty)
+              ? 10
+              : 18,
+        ),
+        child: HoverableMessageActionScope(
+          builder: (context, hoveredListenable) => Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              timelineWidget,
+              ListenableBuilder(
+                listenable: streamingListenable,
+                builder: (context, _) => buildNoticeBar(readSnapshot().notice),
+              ),
+              ListenableBuilder(
+                listenable: streamingListenable,
+                builder: (context, _) {
+                  final snap = readSnapshot();
+                  final streamingBody = persistedContent.isEmpty
+                      ? snap.content.trim()
+                      : '';
+                  final content = persistedContent.isNotEmpty
+                      ? persistedContent
+                      : streamingBody;
+                  final isStreamingBody =
+                      persistedContent.isEmpty && streamingBody.isNotEmpty;
+                  final hasBody = content.isNotEmpty;
+                  final hasProcess =
+                      steps.isNotEmpty || snap.thoughts.trim().isNotEmpty;
+                  if (!hasBody) return const SizedBox.shrink();
+                  return Padding(
+                    padding: EdgeInsets.only(
+                      top: hasProcess ? AppSpacing.md : 0,
+                    ),
+                    child: AgentMarkdownBody(
+                      data: content,
+                      isStreaming: isStreamingBody,
+                    ),
+                  );
+                },
+              ),
+              ?mediaGallery,
+              ListenableBuilder(
+                listenable: streamingListenable,
+                builder: (context, _) {
+                  final snap = readSnapshot();
+                  final streamingBody = persistedContent.isEmpty
+                      ? snap.content.trim()
+                      : '';
+                  final content = persistedContent.isNotEmpty
+                      ? persistedContent
+                      : streamingBody;
+                  final isStreamingBody =
+                      persistedContent.isEmpty && streamingBody.isNotEmpty;
+                  final hasBody = content.isNotEmpty;
+                  final hasProcess =
+                      steps.isNotEmpty || snap.thoughts.trim().isNotEmpty;
+                  final isProcessOnly = !hasBody && !hasChatMedia && hasProcess;
+                  final showActions =
+                      !isProcessOnly &&
+                      !isStreamingBody &&
+                      (hasBody ||
+                          onRewind != null ||
+                          (branch != null && onSwitchBranch != null) ||
+                          onFork != null);
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      AppPanelReveal(
+                        visible: isStreamingBody,
+                        openDuration: AppMotionDurations.fast,
+                        closeDuration: AppMotionDurations.quick,
+                        slideOffset: AppMotionDistances.micro,
+                        enableBlur: false,
+                        child: Padding(
+                          padding: const EdgeInsets.only(top: AppSpacing.sm),
+                          child: AppMatrixDotLoader(
+                            variant: AppMatrixDotVariant.scan,
+                            rounded: true,
+                            dotSize: 2.2,
+                            gap: 1.8,
+                            baseColor: colors.primary.withValues(
+                              alpha: AppOpacity.borderSubtle,
+                            ),
+                            activeColor: colors.primary,
+                          ),
+                        ),
+                      ),
+                      buildFooterActions(
+                        hoveredListenable: hoveredListenable,
+                        showActions: showActions,
+                        hasBody: hasBody,
+                        content: content,
+                      ),
+                    ],
+                  );
+                },
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    final streamingBody = persistedContent.isEmpty ? liveContent.trim() : '';
+    final content = persistedContent.isNotEmpty
+        ? persistedContent
+        : streamingBody;
+    final isStreamingBody =
+        persistedContent.isEmpty && streamingBody.isNotEmpty;
+    final hasNotice = liveNotice != null && liveNotice!.isNotEmpty;
+    final hasBody = content.isNotEmpty;
+    final hasProcess = steps.isNotEmpty || liveThoughts.trim().isNotEmpty;
     final isProcessOnly = !hasBody && !hasChatMedia && hasProcess;
     final timelineActive = isActiveTool && !hasBody && !hasNotice;
+    final showActions =
+        !isProcessOnly &&
+        !isStreamingBody &&
+        (hasBody ||
+            onRewind != null ||
+            (branch != null && onSwitchBranch != null) ||
+            onFork != null);
 
     return Padding(
       padding: EdgeInsets.only(bottom: isProcessOnly ? 10 : 18),
@@ -142,47 +441,7 @@ class AssistantMessageItem extends StatelessWidget {
                 forceExpanded: thinkingExpanded,
                 liveThoughts: liveThoughts,
               ),
-            if (hasNotice)
-              Padding(
-                padding: const EdgeInsets.only(
-                  top: AppSpacing.xsSm,
-                  bottom: AppSpacing.xs,
-                ),
-                child: SelectionContainer.disabled(
-                  child: Wrap(
-                    spacing: AppSpacing.sm,
-                    runSpacing: AppSpacing.xs,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      AppShimmerText(
-                        text: liveNotice!,
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: colors.textMuted,
-                          fontFeatures: const [FontFeature.tabularFigures()],
-                        ),
-                        baseColor: colors.textMuted,
-                        highlightColor: colors.textPrimary,
-                      ),
-                      if (onSkipRetryDelay != null)
-                        AppActionButton(
-                          key: const ValueKey(
-                            'chat_streaming_retry_now_button',
-                          ),
-                          icon: Icons.bolt_rounded,
-                          label: l10n?.chatRetryNowButton ?? '立即重试',
-                          variant: AppActionButtonVariant.outlined,
-                          height: 24,
-                          radius: AppRadius.pill,
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: AppSpacing.sm,
-                          ),
-                          onPressed: onSkipRetryDelay,
-                        ),
-                    ],
-                  ),
-                ),
-              ),
+            buildNoticeBar(liveNotice),
             if (hasBody)
               Padding(
                 padding: EdgeInsets.only(top: hasProcess ? AppSpacing.md : 0),
@@ -198,8 +457,13 @@ class AssistantMessageItem extends StatelessWidget {
                 ),
                 child: ChatDeliveredMediaGallery(images: chatDeliveredImages),
               ),
-            if (isStreamingBody)
-              Padding(
+            AppPanelReveal(
+              visible: isStreamingBody,
+              openDuration: AppMotionDurations.fast,
+              closeDuration: AppMotionDurations.quick,
+              slideOffset: AppMotionDistances.micro,
+              enableBlur: false,
+              child: Padding(
                 padding: const EdgeInsets.only(top: AppSpacing.sm),
                 child: AppMatrixDotLoader(
                   variant: AppMatrixDotVariant.scan,
@@ -212,43 +476,13 @@ class AssistantMessageItem extends StatelessWidget {
                   activeColor: colors.primary,
                 ),
               ),
-            if (!isProcessOnly &&
-                !isStreamingBody &&
-                (hasBody ||
-                    onRewind != null ||
-                    (branch != null && onSwitchBranch != null) ||
-                    onFork != null)) ...[
-              const SizedBox(height: AppSpacing.xsSm),
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (branch != null && onSwitchBranch != null)
-                    MessageBranchSwitcher(
-                      branch: branch!,
-                      onSwitchTo: onSwitchBranch!,
-                    ),
-                  if (hasBody || onRewind != null || onFork != null)
-                    MessageActionBar(
-                      hoveredListenable: hoveredListenable,
-                      copyText: hasBody ? content : null,
-                      copyKey: ValueKey('assistant_msg_copy_${message.id}'),
-                      copyTooltip: l10n?.chatCopyMessageTooltip ?? '复制内容',
-                      copiedTooltip: l10n?.commonCopied ?? '已复制',
-                      rewindKey: ValueKey('assistant_msg_rewind_${message.id}'),
-                      rewindIcon: Icons.history_rounded,
-                      rewindIconSize: 16.5,
-                      rewindTooltip: l10n?.chatRewindToHereTooltip ?? '回退到此回复',
-                      onRewind: onRewind != null
-                          ? () => onRewind!(message.id)
-                          : null,
-                      forkKey: ValueKey('assistant_msg_fork_${message.id}'),
-                      forkTooltip: l10n?.chatForkSessionTooltip ?? '从此分叉新会话',
-                      onFork: onFork,
-                      restAlpha: 0.85,
-                    ),
-                ],
-              ),
-            ],
+            ),
+            buildFooterActions(
+              hoveredListenable: hoveredListenable,
+              showActions: showActions,
+              hasBody: hasBody,
+              content: content,
+            ),
           ],
         ),
       ),

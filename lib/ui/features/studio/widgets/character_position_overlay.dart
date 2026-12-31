@@ -576,9 +576,7 @@ class CanvasPositionPlaceholderCard extends StatelessWidget {
         decoration: BoxDecoration(
           color: colors.cardBackground,
           borderRadius: BorderRadius.circular(AppRadius.md),
-          boxShadow: context.isDarkMode
-              ? context.shadowElevated
-              : AppShadows.elevated(colors.primary),
+          boxShadow: context.shadowElevated,
         ),
         foregroundDecoration: BoxDecoration(
           borderRadius: BorderRadius.circular(AppRadius.md),

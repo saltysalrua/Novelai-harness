@@ -9,12 +9,14 @@ import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_action_button.dart';
+import 'package:novelai_harness/ui/core/widgets/app_async_icon_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_badge.dart';
 import 'package:novelai_harness/ui/core/widgets/app_confirm_dialog.dart';
 import 'package:novelai_harness/ui/core/widgets/app_dropdown.dart';
-import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
+import 'package:novelai_harness/ui/core/widgets/app_empty_state.dart';
 import 'package:novelai_harness/ui/core/widgets/app_prompt_dialog.dart';
 import 'package:novelai_harness/ui/core/widgets/app_setting_tile.dart';
+import 'package:novelai_harness/ui/core/widgets/app_skeleton.dart';
 import 'package:novelai_harness/ui/core/widgets/app_surface_containers.dart';
 import 'package:novelai_harness/ui/core/widgets/app_text_fields.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toast.dart';
@@ -94,6 +96,11 @@ class _WorkspaceSettingsTabState extends State<WorkspaceSettingsTab>
 
   String _defaultWorkspacePath = '';
   late WorkspaceProjectsCoordinator _coordinator;
+  final ValueNotifier<int> _projectBusyVersion = ValueNotifier<int>(0);
+  bool _creatingProject = false;
+  final Set<String> _cleaningProjects = <String>{};
+  final Set<String> _clearingProjects = <String>{};
+  final Set<String> _deletingProjects = <String>{};
   AndroidLinuxStatus? _androidStatus;
   bool _busy = false;
   String? _statusError;
@@ -103,7 +110,6 @@ class _WorkspaceSettingsTabState extends State<WorkspaceSettingsTab>
   void initState() {
     super.initState();
     _coordinator = _createCoordinator();
-    _coordinator.addListener(_onCoordinatorChanged);
     _draft.workspaceDirController.addListener(_onWorkspaceDirChanged);
     unawaited(_loadDefaultDirectory());
     unawaited(_coordinator.refresh());
@@ -121,10 +127,8 @@ class _WorkspaceSettingsTabState extends State<WorkspaceSettingsTab>
       oldWidget.draft.workspaceDirController.removeListener(
         _onWorkspaceDirChanged,
       );
-      _coordinator.removeListener(_onCoordinatorChanged);
       _coordinator.dispose();
       _coordinator = _createCoordinator();
-      _coordinator.addListener(_onCoordinatorChanged);
       _draft.workspaceDirController.addListener(_onWorkspaceDirChanged);
       unawaited(_coordinator.refresh());
     }
@@ -143,17 +147,22 @@ class _WorkspaceSettingsTabState extends State<WorkspaceSettingsTab>
         onPersistActiveProject: widget.onPersistActiveProject,
       );
 
-  void _onCoordinatorChanged() {
+  bool _isProjectBusy(String projectName) =>
+      _cleaningProjects.contains(projectName) ||
+      _clearingProjects.contains(projectName) ||
+      _deletingProjects.contains(projectName);
+
+  void _notifyProjectBusyChanged() {
     if (!mounted) return;
-    setState(() {});
+    _projectBusyVersion.value++;
   }
 
   @override
   void dispose() {
     _dirDebounceTimer?.cancel();
     _draft.workspaceDirController.removeListener(_onWorkspaceDirChanged);
-    _coordinator.removeListener(_onCoordinatorChanged);
     _coordinator.dispose();
+    _projectBusyVersion.dispose();
     _scrollController.dispose();
     super.dispose();
   }
@@ -195,26 +204,27 @@ class _WorkspaceSettingsTabState extends State<WorkspaceSettingsTab>
   }
 
   Future<void> _createProject() async {
+    if (_creatingProject) return;
     final boundDir = _coordinator.loadedDirectory;
     if (boundDir == null || !_coordinator.canOperateOn(boundDir)) return;
     final l10n = context.l10n;
-    final name = await showDialog<String>(
-      context: context,
-      builder: (_) => AppPromptDialog(
-        title: l10n.settingsWorkspaceNewProject,
-        hintText: l10n.settingsWorkspaceNewProjectHint,
-        icon: Icons.create_new_folder_outlined,
-        validator: (value) {
-          final text = value?.trim() ?? '';
-          if (!widget.controller.isValidWorkspaceProjectName(text)) {
-            return l10n.settingsWorkspaceProjectNameInvalid;
-          }
-          return null;
-        },
-      ),
+    final name = await showAppPromptDialog(
+      context,
+      title: l10n.settingsWorkspaceNewProject,
+      hintText: l10n.settingsWorkspaceNewProjectHint,
+      icon: Icons.create_new_folder_outlined,
+      validator: (value) {
+        final text = value?.trim() ?? '';
+        if (!widget.controller.isValidWorkspaceProjectName(text)) {
+          return l10n.settingsWorkspaceProjectNameInvalid;
+        }
+        return null;
+      },
     );
     if (name == null || name.trim().isEmpty || !mounted) return;
-    if (!_coordinator.canOperateOn(boundDir)) return;
+    if (_creatingProject || !_coordinator.canOperateOn(boundDir)) return;
+    _creatingProject = true;
+    _notifyProjectBusyChanged();
     try {
       await _coordinator.createProject(name.trim());
     } catch (error, stackTrace) {
@@ -227,6 +237,9 @@ class _WorkspaceSettingsTabState extends State<WorkspaceSettingsTab>
       if (mounted) {
         showAppToast(context, message: '$error', tone: AppToastTone.error);
       }
+    } finally {
+      _creatingProject = false;
+      _notifyProjectBusyChanged();
     }
   }
 
@@ -250,8 +263,13 @@ class _WorkspaceSettingsTabState extends State<WorkspaceSettingsTab>
     String boundDirectory,
     WorkspaceProjectInfo project,
   ) async {
-    if (!_coordinator.canOperateOn(boundDirectory)) return;
+    if (_isProjectBusy(project.name) ||
+        !_coordinator.canOperateOn(boundDirectory)) {
+      return;
+    }
     final l10n = context.l10n;
+    _cleaningProjects.add(project.name);
+    _notifyProjectBusyChanged();
     try {
       final result = await _coordinator.cleanProjectTemp(
         boundDirectory,
@@ -284,6 +302,9 @@ class _WorkspaceSettingsTabState extends State<WorkspaceSettingsTab>
       if (mounted) {
         showAppToast(context, message: '$error', tone: AppToastTone.error);
       }
+    } finally {
+      _cleaningProjects.remove(project.name);
+      _notifyProjectBusyChanged();
     }
   }
 
@@ -291,19 +312,25 @@ class _WorkspaceSettingsTabState extends State<WorkspaceSettingsTab>
     String boundDirectory,
     WorkspaceProjectInfo project,
   ) async {
-    if (!_coordinator.canOperateOn(boundDirectory)) return;
+    if (_isProjectBusy(project.name) ||
+        !_coordinator.canOperateOn(boundDirectory)) {
+      return;
+    }
     final l10n = context.l10n;
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (_) => AppConfirmDialog(
-        title: l10n.settingsWorkspaceClearConfirmTitle(project.name),
-        message: l10n.settingsWorkspaceClearConfirmMessage,
-        confirmLabel: l10n.settingsWorkspaceProjectClear,
-        isDestructive: true,
-      ),
+    final confirmed = await showAppConfirmDialog(
+      context,
+      title: l10n.settingsWorkspaceClearConfirmTitle(project.name),
+      message: l10n.settingsWorkspaceClearConfirmMessage,
+      confirmLabel: l10n.settingsWorkspaceProjectClear,
+      isDestructive: true,
     );
     if (confirmed != true || !mounted) return;
-    if (!_coordinator.canOperateOn(boundDirectory)) return;
+    if (_isProjectBusy(project.name) ||
+        !_coordinator.canOperateOn(boundDirectory)) {
+      return;
+    }
+    _clearingProjects.add(project.name);
+    _notifyProjectBusyChanged();
     try {
       final result = await _coordinator.clearProject(
         boundDirectory,
@@ -328,6 +355,9 @@ class _WorkspaceSettingsTabState extends State<WorkspaceSettingsTab>
       if (mounted) {
         showAppToast(context, message: '$error', tone: AppToastTone.error);
       }
+    } finally {
+      _clearingProjects.remove(project.name);
+      _notifyProjectBusyChanged();
     }
   }
 
@@ -335,19 +365,25 @@ class _WorkspaceSettingsTabState extends State<WorkspaceSettingsTab>
     String boundDirectory,
     WorkspaceProjectInfo project,
   ) async {
-    if (!_coordinator.canOperateOn(boundDirectory)) return;
+    if (_isProjectBusy(project.name) ||
+        !_coordinator.canOperateOn(boundDirectory)) {
+      return;
+    }
     final l10n = context.l10n;
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (_) => AppConfirmDialog(
-        title: l10n.settingsWorkspaceDeleteConfirmTitle(project.name),
-        message: l10n.settingsWorkspaceDeleteConfirmMessage,
-        confirmLabel: l10n.settingsWorkspaceProjectDelete,
-        isDestructive: true,
-      ),
+    final confirmed = await showAppConfirmDialog(
+      context,
+      title: l10n.settingsWorkspaceDeleteConfirmTitle(project.name),
+      message: l10n.settingsWorkspaceDeleteConfirmMessage,
+      confirmLabel: l10n.settingsWorkspaceProjectDelete,
+      isDestructive: true,
     );
     if (confirmed != true || !mounted) return;
-    if (!_coordinator.canOperateOn(boundDirectory)) return;
+    if (_isProjectBusy(project.name) ||
+        !_coordinator.canOperateOn(boundDirectory)) {
+      return;
+    }
+    _deletingProjects.add(project.name);
+    _notifyProjectBusyChanged();
     try {
       await _coordinator.deleteProject(boundDirectory, project.name);
     } catch (error, stackTrace) {
@@ -360,6 +396,9 @@ class _WorkspaceSettingsTabState extends State<WorkspaceSettingsTab>
       if (mounted) {
         showAppToast(context, message: '$error', tone: AppToastTone.error);
       }
+    } finally {
+      _deletingProjects.remove(project.name);
+      _notifyProjectBusyChanged();
     }
   }
 
@@ -399,6 +438,15 @@ class _WorkspaceSettingsTabState extends State<WorkspaceSettingsTab>
 
   Future<void> _runReset() async {
     if (_busy) return;
+    final l10n = context.l10n;
+    final confirmed = await showAppConfirmDialog(
+      context,
+      title: l10n.settingsWorkspaceResetConfirmTitle,
+      message: l10n.settingsWorkspaceResetConfirmMessage,
+      confirmLabel: l10n.settingsWorkspaceResetAction,
+      isDestructive: true,
+    );
+    if (confirmed != true || !mounted || _busy) return;
     setState(() {
       _busy = true;
       _statusError = null;
@@ -521,53 +569,47 @@ class _WorkspaceSettingsTabState extends State<WorkspaceSettingsTab>
                 ],
               ),
               const SizedBox(height: AppSpacing.lg),
-              AppSettingGroup(
-                title: l10n.settingsWorkspaceGroupProjects,
-                trailing: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    AppIconButton(
-                      icon: Icons.refresh_rounded,
-                      size: 28,
-                      iconSize: 16,
-                      tooltip: l10n.settingsWorkspaceRefresh,
-                      onPressed: _coordinator.isLoading
-                          ? null
-                          : () => unawaited(_coordinator.refresh()),
+              ListenableBuilder(
+                listenable: Listenable.merge([
+                  _coordinator,
+                  _projectBusyVersion,
+                ]),
+                builder: (context, _) {
+                  final l10n = context.l10n;
+                  return AppSettingGroup(
+                    title: l10n.settingsWorkspaceGroupProjects,
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        AppAsyncIconButton(
+                          isLoading: _coordinator.isLoading,
+                          icon: Icons.refresh_rounded,
+                          size: 28,
+                          iconSize: 16,
+                          tooltip: l10n.settingsWorkspaceRefresh,
+                          onPressed: () => unawaited(_coordinator.refresh()),
+                        ),
+                        const SizedBox(width: AppSpacing.xs),
+                        AppActionButton(
+                          label: l10n.settingsWorkspaceNewProject,
+                          icon: Icons.create_new_folder_outlined,
+                          variant: AppActionButtonVariant.tonal,
+                          isLoading: _creatingProject,
+                          onPressed: _coordinator.isSynced && !_creatingProject
+                              ? () => unawaited(_createProject())
+                              : null,
+                        ),
+                      ],
                     ),
-                    const SizedBox(width: AppSpacing.xs),
-                    AppActionButton(
-                      label: l10n.settingsWorkspaceNewProject,
-                      icon: Icons.create_new_folder_outlined,
-                      variant: AppActionButtonVariant.tonal,
-                      onPressed: _coordinator.isSynced
-                          ? () => unawaited(_createProject())
-                          : null,
-                    ),
-                  ],
-                ),
-                children: [
-                  if (_coordinator.isLoading)
-                    const Padding(
-                      padding: EdgeInsets.all(AppSpacing.md),
-                      child: Center(child: CircularProgressIndicator()),
-                    )
-                  else if (_coordinator.hasLoadError)
-                    Padding(
-                      padding: const EdgeInsets.all(AppSpacing.md),
-                      child: Text(
-                        '${_coordinator.loadError}',
-                        style: TextStyle(fontSize: 12, color: colors.error),
+                    children: [
+                      AppSkeletonReveal(
+                        isLoaded: !_coordinator.isLoading,
+                        skeleton: _buildProjectsSkeleton(),
+                        child: _buildProjectsContent(context),
                       ),
-                    )
-                  else if (_coordinator.isSynced)
-                    for (final project in _coordinator.projects)
-                      _buildProjectTile(
-                        context,
-                        _coordinator.loadedDirectory!,
-                        project,
-                      ),
-                ],
+                    ],
+                  );
+                },
               ),
               const SizedBox(height: AppSpacing.lg),
               AppSettingGroup(
@@ -677,6 +719,101 @@ class _WorkspaceSettingsTabState extends State<WorkspaceSettingsTab>
     );
   }
 
+  Widget _buildProjectsSkeleton() {
+    return Padding(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.md,
+        vertical: AppSpacing.smMd,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (var i = 0; i < 2; i++) ...[
+            if (i > 0) const SizedBox(height: AppSpacing.md),
+            const Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      AppSkeletonBox(width: 140, height: 14),
+                      SizedBox(height: AppSpacing.xs),
+                      AppSkeletonBox(width: 210, height: 12),
+                    ],
+                  ),
+                ),
+                SizedBox(width: AppSpacing.sm),
+                AppSkeletonBox(width: 68, height: 26, radius: AppRadius.pill),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            const Row(
+              children: [
+                AppSkeletonBox(width: 72, height: 26, radius: AppRadius.md),
+                SizedBox(width: AppSpacing.xs),
+                AppSkeletonBox(width: 84, height: 26, radius: AppRadius.md),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildProjectsContent(BuildContext context) {
+    final l10n = context.l10n;
+    final colors = context.colors;
+    if (_coordinator.hasLoadError) {
+      return Padding(
+        padding: const EdgeInsets.all(AppSpacing.md),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            Icon(Icons.error_outline_rounded, size: 16, color: colors.error),
+            const SizedBox(width: AppSpacing.sm),
+            Expanded(
+              child: Text(
+                '${_coordinator.loadError}',
+                style: TextStyle(fontSize: 12, color: colors.error),
+              ),
+            ),
+            const SizedBox(width: AppSpacing.sm),
+            AppActionButton(
+              label: l10n.settingsWorkspaceRetry,
+              icon: Icons.refresh_rounded,
+              onPressed: () => unawaited(_coordinator.refresh()),
+            ),
+          ],
+        ),
+      );
+    }
+
+    if (_coordinator.isSynced && _coordinator.projects.isEmpty) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: AppSpacing.lg),
+        child: Center(
+          child: AppEmptyState(
+            icon: Icons.folder_open_rounded,
+            title: l10n.settingsWorkspaceProjectsEmpty,
+          ),
+        ),
+      );
+    }
+
+    if (!_coordinator.isSynced) {
+      return const SizedBox.shrink();
+    }
+
+    final boundDirectory = _coordinator.loadedDirectory!;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (final project in _coordinator.projects)
+          _buildProjectTile(context, boundDirectory, project),
+      ],
+    );
+  }
+
   Widget _buildProjectTile(
     BuildContext context,
     String boundDirectory,
@@ -684,6 +821,10 @@ class _WorkspaceSettingsTabState extends State<WorkspaceSettingsTab>
   ) {
     final l10n = context.l10n;
     final isActive = project.name == _draft.activeProject;
+    final isCleaning = _cleaningProjects.contains(project.name);
+    final isClearing = _clearingProjects.contains(project.name);
+    final isDeleting = _deletingProjects.contains(project.name);
+    final isBusy = isCleaning || isClearing || isDeleting;
     final statsSubtitle = project.tempBytes > 0
         ? l10n.settingsWorkspaceProjectStatsWithTemp(
             project.fileCount,
@@ -698,55 +839,64 @@ class _WorkspaceSettingsTabState extends State<WorkspaceSettingsTab>
     return AppSettingTile(
       title: project.name,
       subtitle: statsSubtitle,
-      control: Wrap(
+      control: isActive
+          ? AppBadge(
+              label: l10n.settingsWorkspaceProjectActiveBadge,
+              variant: AppBadgeVariant.primary,
+              shape: AppBadgeShape.pill,
+            )
+          : AppActionButton(
+              label: l10n.settingsWorkspaceProjectSwitch,
+              icon: Icons.check_circle_outline_rounded,
+              variant: AppActionButtonVariant.primary,
+              onPressed: isBusy
+                  ? null
+                  : () => unawaited(
+                      _coordinator.switchDraftActiveProject(
+                        boundDirectory,
+                        project.name,
+                      ),
+                    ),
+            ),
+      bottomChild: Wrap(
         spacing: AppSpacing.xs,
         runSpacing: AppSpacing.xs,
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
-          if (isActive)
-            AppBadge(
-              label: l10n.settingsWorkspaceProjectActiveBadge,
-              variant: AppBadgeVariant.primary,
-              shape: AppBadgeShape.pill,
-            ),
-          if (!isActive)
-            AppActionButton(
-              label: l10n.settingsWorkspaceProjectSwitch,
-              icon: Icons.check_circle_outline_rounded,
-              variant: AppActionButtonVariant.primary,
-              onPressed: () => unawaited(
-                _coordinator.switchDraftActiveProject(
-                  boundDirectory,
-                  project.name,
-                ),
-              ),
-            ),
           AppActionButton(
             label: l10n.settingsWorkspaceProjectBrowse,
             icon: Icons.folder_outlined,
-            onPressed: () => unawaited(_browseProject(boundDirectory, project)),
+            onPressed: isBusy
+                ? null
+                : () => unawaited(_browseProject(boundDirectory, project)),
           ),
           if (project.tempBytes > 0)
             AppActionButton(
               label: l10n.settingsWorkspaceProjectCleanTemp,
               icon: Icons.cleaning_services_outlined,
-              onPressed: () =>
-                  unawaited(_cleanProjectTemp(boundDirectory, project)),
+              isLoading: isCleaning,
+              onPressed: isBusy
+                  ? null
+                  : () => unawaited(_cleanProjectTemp(boundDirectory, project)),
             ),
           if (project.fileCount > 0)
             AppActionButton(
               label: l10n.settingsWorkspaceProjectClear,
               icon: Icons.delete_sweep_outlined,
-              onPressed: () =>
-                  unawaited(_clearProject(boundDirectory, project)),
+              isLoading: isClearing,
+              onPressed: isBusy
+                  ? null
+                  : () => unawaited(_clearProject(boundDirectory, project)),
             ),
           if (_coordinator.projects.length > 1)
             AppActionButton(
               label: l10n.settingsWorkspaceProjectDelete,
               icon: Icons.delete_outline_rounded,
               variant: AppActionButtonVariant.danger,
-              onPressed: () =>
-                  unawaited(_deleteProject(boundDirectory, project)),
+              isLoading: isDeleting,
+              onPressed: isBusy
+                  ? null
+                  : () => unawaited(_deleteProject(boundDirectory, project)),
             ),
         ],
       ),

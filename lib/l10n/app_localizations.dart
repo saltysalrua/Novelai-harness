@@ -11972,6 +11972,48 @@ abstract class AppLocalizations {
   /// **'处理中...'**
   String get settingsWorkspaceWorking;
 
+  /// No description provided for @settingsWorkspaceProjectsEmpty.
+  ///
+  /// In zh, this message translates to:
+  /// **'暂无项目'**
+  String get settingsWorkspaceProjectsEmpty;
+
+  /// No description provided for @settingsWorkspaceRetry.
+  ///
+  /// In zh, this message translates to:
+  /// **'重试'**
+  String get settingsWorkspaceRetry;
+
+  /// No description provided for @settingsWorkspaceResetConfirmTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'重置工作区运行环境？'**
+  String get settingsWorkspaceResetConfirmTitle;
+
+  /// No description provided for @settingsWorkspaceResetConfirmMessage.
+  ///
+  /// In zh, this message translates to:
+  /// **'将移除已安装的 Linux 运行环境并需要重新初始化，已有项目文件不会受影响。'**
+  String get settingsWorkspaceResetConfirmMessage;
+
+  /// No description provided for @settingsWorkspaceBrowserLoadFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'加载目录失败'**
+  String get settingsWorkspaceBrowserLoadFailed;
+
+  /// No description provided for @chatSlashCommandTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'快捷指令'**
+  String get chatSlashCommandTitle;
+
+  /// No description provided for @chatModelPickerNoResults.
+  ///
+  /// In zh, this message translates to:
+  /// **'未找到匹配项'**
+  String get chatModelPickerNoResults;
+
   /// No description provided for @tokenInspectorColorGroupSurface.
   ///
   /// In zh, this message translates to:

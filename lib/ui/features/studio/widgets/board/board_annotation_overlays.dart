@@ -561,26 +561,31 @@ class _AnnotationDeleteChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return AppTooltip(
-      triggerMode: TooltipTriggerMode.longPress,
-      message: tooltip,
-      child: AppTactilePressable(
-        tier: AppTactileTier.micro,
-        focusBorderRadius: BorderRadius.circular(AppRadius.pill),
-        onTap: onDelete,
-        child: Container(
-          width: 18,
-          height: 18,
-          decoration: BoxDecoration(
-            color: AppChromeColors.white,
-            shape: BoxShape.circle,
-            border: Border.all(color: context.colors.error, width: 1.5),
-            boxShadow: AppShadows.overlayHandle,
-          ),
-          child: Icon(
-            Icons.close_rounded,
-            size: 12,
-            color: context.colors.error,
+    return AppMinHitTarget(
+      minWidth: 24.0,
+      minHeight: 24.0,
+      child: AppTooltip(
+        triggerMode: TooltipTriggerMode.longPress,
+        message: tooltip,
+        child: AppTactilePressable(
+          tier: AppTactileTier.micro,
+          focusBorderRadius: BorderRadius.circular(AppRadius.pill),
+          semanticButton: true,
+          onTap: onDelete,
+          child: Container(
+            width: 18,
+            height: 18,
+            decoration: BoxDecoration(
+              color: AppChromeColors.white,
+              shape: BoxShape.circle,
+              border: Border.all(color: context.colors.error, width: 1.5),
+              boxShadow: AppShadows.overlayHandle,
+            ),
+            child: Icon(
+              Icons.close_rounded,
+              size: 12,
+              color: context.colors.error,
+            ),
           ),
         ),
       ),

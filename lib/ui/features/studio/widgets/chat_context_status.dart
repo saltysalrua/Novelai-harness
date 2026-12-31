@@ -33,6 +33,14 @@ class ChatContextStatus extends StatelessWidget {
   final String Function(AppLocalizations l10n)? sessionUsageBuilder;
   final bool compact;
   final bool preferAbove;
+  final Listenable? liveListenable;
+  final ({
+    ChatContextUsageSnapshot usage,
+    Map<String, TokenUsage> sessionModelUsage,
+    SessionCacheHealthSnapshot? cacheHealth,
+  })
+  Function()?
+  liveSnapshotReader;
 
   const ChatContextStatus({
     super.key,
@@ -46,6 +54,8 @@ class ChatContextStatus extends StatelessWidget {
     this.sessionUsageBuilder,
     this.compact = false,
     this.preferAbove = false,
+    this.liveListenable,
+    this.liveSnapshotReader,
   });
 
   Color _progressColor(BuildContext context) {
@@ -91,16 +101,38 @@ class ChatContextStatus extends StatelessWidget {
         minWidth: desiredMinWidth,
         maxWidth: 368,
         maxHeight: 480,
-        builder: (popoverContext) => _ContextUsagePopoverBody(
-          usage: usage,
-          modelName: modelName,
-          activeModelKey: activeModelKey,
-          sessionModelUsage: sessionModelUsage,
-          cacheHealth: cacheHealth,
-          showCacheAffinityHint: showCacheAffinityHint,
-          fallbackSessionUsage:
-              sessionUsageBuilder?.call(popoverContext.l10n) ?? sessionUsage,
-        ),
+        builder: (popoverContext) {
+          final listenable = liveListenable;
+          final reader = liveSnapshotReader;
+          if (listenable != null && reader != null) {
+            return ListenableBuilder(
+              listenable: listenable,
+              builder: (liveCtx, _) {
+                final snap = reader();
+                return _ContextUsagePopoverBody(
+                  usage: snap.usage,
+                  modelName: modelName,
+                  activeModelKey: activeModelKey,
+                  sessionModelUsage: snap.sessionModelUsage,
+                  cacheHealth: snap.cacheHealth,
+                  showCacheAffinityHint: showCacheAffinityHint,
+                  fallbackSessionUsage:
+                      sessionUsageBuilder?.call(liveCtx.l10n) ?? sessionUsage,
+                );
+              },
+            );
+          }
+          return _ContextUsagePopoverBody(
+            usage: usage,
+            modelName: modelName,
+            activeModelKey: activeModelKey,
+            sessionModelUsage: sessionModelUsage,
+            cacheHealth: cacheHealth,
+            showCacheAffinityHint: showCacheAffinityHint,
+            fallbackSessionUsage:
+                sessionUsageBuilder?.call(popoverContext.l10n) ?? sessionUsage,
+          );
+        },
       ),
     );
   }
@@ -445,13 +477,19 @@ class _ContextWindowSection extends StatelessWidget {
             Container(
               padding: const EdgeInsets.all(AppSpacing.sm),
               decoration: BoxDecoration(
-                color: colors.error.withValues(alpha: AppOpacity.tintSubtle),
-                borderRadius: BorderRadius.circular(AppRadius.sm),
-                border: Border.all(
-                  color: colors.error.withValues(
-                    alpha: AppOpacity.borderSubtle,
-                  ),
+                color: context.adaptiveTintSurface(
+                  colors.error,
+                  lightAlpha: AppOpacity.tintSubtle,
+                  darkAlpha: AppOpacity.tintMedium,
                 ),
+                borderRadius: BorderRadius.circular(AppRadius.sm),
+                border:
+                    context.flatFallbackBorder ??
+                    Border.all(
+                      color: colors.error.withValues(
+                        alpha: AppOpacity.borderSubtle,
+                      ),
+                    ),
               ),
               child: SelectableText(
                 usage.error!,
@@ -879,14 +917,24 @@ class _InlineInfoHint extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.colors;
     return AppTooltip(
       message: tooltip,
       triggerMode: TooltipTriggerMode.tap,
       waitDuration: AppMotionDurations.tooltipTapDelay,
       showDuration: const Duration(seconds: 4),
       preferBelow: false,
-      child: MouseRegion(
-        cursor: SystemMouseCursors.click,
+      child: AppTactileSurface(
+        tier: AppTactileTier.micro,
+        borderRadius: BorderRadius.circular(AppRadius.xs),
+        hoverColor: colors.mutedBackground.withValues(
+          alpha: AppOpacity.mutedHover,
+        ),
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.xxs,
+          vertical: AppSpacing.xxs,
+        ),
+        semanticLabel: tooltip,
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [

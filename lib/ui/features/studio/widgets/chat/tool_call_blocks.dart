@@ -1,7 +1,9 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart' show Uint8List;
 import 'package:flutter/material.dart';
+import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
 import 'package:novelai_harness/core/harness/types.dart';
 import 'package:novelai_harness/l10n/app_localizations.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
@@ -21,6 +23,8 @@ import 'package:novelai_harness/ui/features/studio/widgets/chat/chat_message_act
 import 'package:novelai_harness/ui/features/studio/widgets/chat/tool_argument_summary.dart'
     show summarizeToolArguments;
 import 'package:novelai_harness/ui/features/studio/widgets/chat/tool_display_formatter.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/chat_image_thumbnail.dart'
+    show ChatBrokenImageFallback;
 import 'package:novelai_harness/ui/features/studio/widgets/image_lightbox_dialog.dart';
 
 export 'package:novelai_harness/ui/features/studio/widgets/agent_chat_blocks.dart'
@@ -1482,9 +1486,11 @@ class ChatDeliveredMediaGallery extends StatelessWidget {
   }
 }
 
+typedef _FileHeaderCacheKey = ({String path, int modifiedMicros, int length});
+
 /// 工具结果附带的图片/动图预览：优先走外置文件 Image.file 零 RAM 驻留，按面板宽度量化解码尺寸；
 /// GIF 动图跳过 `cacheWidth` 重采样以保持原生流畅动画播放，并支持角标与说明文案。
-class ToolOutputImagePreview extends StatelessWidget {
+class ToolOutputImagePreview extends StatefulWidget {
   final Uint8List? bytes;
   final String? filePath;
   final Future<Uint8List?> Function()? loadBytes;
@@ -1504,30 +1510,168 @@ class ToolOutputImagePreview extends StatelessWidget {
     this.maxHeight,
   });
 
+  @override
+  State<ToolOutputImagePreview> createState() => _ToolOutputImagePreviewState();
+}
+
+class _ToolOutputImagePreviewState extends State<ToolOutputImagePreview> {
+  static const int _maxHeaderCacheEntries = 64;
+  static final Map<_FileHeaderCacheKey, ({int width, int height})>
+  _fileHeaderSizeCache = <_FileHeaderCacheKey, ({int width, int height})>{};
+
+  ({int width, int height})? _probedFileSize;
+  int _probeGeneration = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _resolveFileHeaderSize();
+  }
+
+  @override
+  void didUpdateWidget(covariant ToolOutputImagePreview oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final pathChanged = oldWidget.filePath != widget.filePath;
+    final bytesChanged = oldWidget.bytes != widget.bytes;
+    if (pathChanged) {
+      _probeGeneration++;
+      _probedFileSize = null;
+    }
+    if (pathChanged || bytesChanged || _shouldProbeFileHeader) {
+      _resolveFileHeaderSize();
+    }
+  }
+
+  @override
+  void dispose() {
+    _probeGeneration++;
+    super.dispose();
+  }
+
+  bool get _shouldProbeFileHeader {
+    final path = widget.filePath;
+    final memBytes = widget.bytes;
+    return path != null &&
+        path.isNotEmpty &&
+        (memBytes == null || memBytes.isEmpty);
+  }
+
+  void _resolveFileHeaderSize() {
+    if (!_shouldProbeFileHeader) {
+      _probeGeneration++;
+      return;
+    }
+    final path = widget.filePath!;
+    final generation = ++_probeGeneration;
+    unawaited(_probeFileHeaderAsync(path, generation));
+  }
+
+  Future<void> _probeFileHeaderAsync(String path, int generation) async {
+    ({int width, int height})? size;
+    try {
+      for (var attempt = 0; attempt < 2; attempt++) {
+        final versionBefore = await readLocalFileVersion(path);
+        if (!mounted ||
+            generation != _probeGeneration ||
+            widget.filePath != path) {
+          return;
+        }
+        if (versionBefore == null) {
+          size = null;
+          break;
+        }
+        final cacheKey = (
+          path: path,
+          modifiedMicros: versionBefore.modifiedMicros,
+          length: versionBefore.length,
+        );
+        final cached = _fileHeaderSizeCache.remove(cacheKey);
+        if (cached != null) {
+          _fileHeaderSizeCache[cacheKey] = cached;
+          size = cached;
+          break;
+        }
+        final headerBytes = await readLocalFileHeaderBytes(path);
+        if (!mounted ||
+            generation != _probeGeneration ||
+            widget.filePath != path) {
+          return;
+        }
+        if (headerBytes == null || headerBytes.isEmpty) {
+          size = null;
+          break;
+        }
+        final parsed = probeImageHeaderSize(headerBytes);
+        final versionAfter = await readLocalFileVersion(path);
+        if (!mounted ||
+            generation != _probeGeneration ||
+            widget.filePath != path) {
+          return;
+        }
+        if (versionAfter != versionBefore) {
+          continue;
+        }
+        size = parsed;
+        if (parsed != null) {
+          _cacheFileHeaderSize(cacheKey, parsed);
+        }
+        break;
+      }
+    } catch (e, stackTrace) {
+      DiagnosticLogger.logError(
+        scope: 'ToolOutputImagePreview',
+        operation: 'probeFileHeader',
+        error: e,
+        stackTrace: stackTrace,
+      );
+      size = null;
+    }
+    if (!mounted || generation != _probeGeneration || widget.filePath != path) {
+      return;
+    }
+    if (_probedFileSize != size) {
+      setState(() => _probedFileSize = size);
+    }
+  }
+
+  static void _cacheFileHeaderSize(
+    _FileHeaderCacheKey key,
+    ({int width, int height}) size,
+  ) {
+    _fileHeaderSizeCache.removeWhere(
+      (existingKey, _) => existingKey.path == key.path && existingKey != key,
+    );
+    _fileHeaderSizeCache.remove(key);
+    while (_fileHeaderSizeCache.length >= _maxHeaderCacheEntries) {
+      _fileHeaderSizeCache.remove(_fileHeaderSizeCache.keys.first);
+    }
+    _fileHeaderSizeCache[key] = size;
+  }
+
   bool get _isGif {
-    if (mimeType?.trim().toLowerCase() == 'image/gif') return true;
-    final p = filePath?.toLowerCase() ?? '';
+    if (widget.mimeType?.trim().toLowerCase() == 'image/gif') return true;
+    final p = widget.filePath?.toLowerCase() ?? '';
     return p.endsWith('.gif');
   }
 
   String? get _badgeLabel {
-    if (_isGif || mediaKind == 'gif') return 'GIF';
-    if (mediaKind == 'video_storyboard') return 'VIDEO';
+    if (_isGif || widget.mediaKind == 'gif') return 'GIF';
+    if (widget.mediaKind == 'video_storyboard') return 'VIDEO';
     return null;
   }
 
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    final path = filePath;
+    final path = widget.filePath;
     final hasFile = path != null && path.isNotEmpty;
-    final memBytes = bytes;
+    final memBytes = widget.bytes;
     if (!hasFile && (memBytes == null || memBytes.isEmpty)) {
       return const SizedBox.shrink();
     }
     final isGif = _isGif;
     final badge = _badgeLabel;
-    final trimmedCaption = caption?.trim() ?? '';
+    final trimmedCaption = widget.caption?.trim() ?? '';
 
     return Padding(
       padding: const EdgeInsets.only(top: AppSpacing.xs, bottom: AppSpacing.xs),
@@ -1545,6 +1689,12 @@ class ToolOutputImagePreview extends StatelessWidget {
               final int? cacheWidth = isGif
                   ? null
                   : (((rawCacheWidth + 127) ~/ 128) * 128).clamp(320, 1600);
+              final errorFallback = ChatBrokenImageFallback(
+                iconSize: 28,
+                width: double.infinity,
+                height: 112,
+                borderRadius: BorderRadius.circular(AppRadius.lg),
+              );
               final imageWidget = hasFile
                   ? LocalFileImage(
                       path: path,
@@ -1552,7 +1702,7 @@ class ToolOutputImagePreview extends StatelessWidget {
                       cacheWidth: cacheWidth,
                       filterQuality: FilterQuality.medium,
                       gaplessPlayback: true,
-                      errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                      errorBuilder: (_, _, _) => errorFallback,
                     )
                   : Image.memory(
                       memBytes!,
@@ -1560,7 +1710,7 @@ class ToolOutputImagePreview extends StatelessWidget {
                       cacheWidth: cacheWidth,
                       filterQuality: FilterQuality.medium,
                       gaplessPlayback: true,
-                      errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                      errorBuilder: (_, _, _) => errorFallback,
                     );
               final clipped = ClipRRect(
                 borderRadius: BorderRadius.circular(AppRadius.lg),
@@ -1609,15 +1759,15 @@ class ToolOutputImagePreview extends StatelessWidget {
                 onTap: () {
                   if (memBytes != null && memBytes.isNotEmpty) {
                     showImageLightboxBytes(context, memBytes);
-                  } else if (loadBytes != null) {
-                    showImageLightboxLoader(context, loader: loadBytes);
+                  } else if (widget.loadBytes != null) {
+                    showImageLightboxLoader(context, loader: widget.loadBytes);
                   }
                 },
                 child: clipped,
               );
               final probed = memBytes != null
                   ? probeImageHeaderSize(memBytes)
-                  : null;
+                  : _probedFileSize;
               Widget framed;
               if (probed == null) {
                 framed = SizedBox(width: double.infinity, child: image);
@@ -1630,9 +1780,9 @@ class ToolOutputImagePreview extends StatelessWidget {
                   ),
                 );
               }
-              if (maxHeight != null) {
+              if (widget.maxHeight != null) {
                 framed = ConstrainedBox(
-                  constraints: BoxConstraints(maxHeight: maxHeight!),
+                  constraints: BoxConstraints(maxHeight: widget.maxHeight!),
                   child: Align(
                     alignment: Alignment.centerLeft,
                     widthFactor: 1.0,

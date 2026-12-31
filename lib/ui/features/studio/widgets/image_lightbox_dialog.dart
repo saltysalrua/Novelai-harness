@@ -453,14 +453,24 @@ class _ImageLightboxDialogState extends State<ImageLightboxDialog>
                                           .clamp(128, maxDecodeSide);
                                     }
 
+                                    final isGif =
+                                        displayBytes.length >= 6 &&
+                                        displayBytes[0] == 0x47 &&
+                                        displayBytes[1] == 0x49 &&
+                                        displayBytes[2] == 0x46 &&
+                                        displayBytes[3] == 0x38 &&
+                                        (displayBytes[4] == 0x37 ||
+                                            displayBytes[4] == 0x39) &&
+                                        displayBytes[5] == 0x61;
+
                                     return AppBoundedImage(
                                       bytes: displayBytes,
-                                      cacheWidth: quantizeSide(
-                                        viewportSize.width,
-                                      ),
-                                      cacheHeight: quantizeSide(
-                                        viewportSize.height,
-                                      ),
+                                      cacheWidth: isGif
+                                          ? null
+                                          : quantizeSide(viewportSize.width),
+                                      cacheHeight: isGif
+                                          ? null
+                                          : quantizeSide(viewportSize.height),
                                       filterQuality: lod > 1.0
                                           ? FilterQuality.medium
                                           : FilterQuality.low,
