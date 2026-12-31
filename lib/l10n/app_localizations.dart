@@ -12529,6 +12529,294 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'在全部供应商中搜索 ({count})'**
   String chatModelSearchAllProviders(int count);
+
+  /// No description provided for @cloudSyncWorkerManageButton.
+  ///
+  /// In zh, this message translates to:
+  /// **'管理 / 部署 Worker'**
+  String get cloudSyncWorkerManageButton;
+
+  /// No description provided for @cloudSyncWorkerDialogTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'Cloudflare Worker 管理与部署'**
+  String get cloudSyncWorkerDialogTitle;
+
+  /// No description provided for @cloudSyncWorkerModeUpgrade.
+  ///
+  /// In zh, this message translates to:
+  /// **'升级已有 Worker'**
+  String get cloudSyncWorkerModeUpgrade;
+
+  /// No description provided for @cloudSyncWorkerModeBootstrap.
+  ///
+  /// In zh, this message translates to:
+  /// **'首次一键部署'**
+  String get cloudSyncWorkerModeBootstrap;
+
+  /// No description provided for @cloudSyncWorkerVersionUpToDate.
+  ///
+  /// In zh, this message translates to:
+  /// **'Worker v{version} · 最新'**
+  String cloudSyncWorkerVersionUpToDate(String version);
+
+  /// No description provided for @cloudSyncWorkerVersionUpdateAvailable.
+  ///
+  /// In zh, this message translates to:
+  /// **'Worker 可更新'**
+  String get cloudSyncWorkerVersionUpdateAvailable;
+
+  /// No description provided for @cloudSyncWorkerVersionRemoteNewer.
+  ///
+  /// In zh, this message translates to:
+  /// **'线上版本较新'**
+  String get cloudSyncWorkerVersionRemoteNewer;
+
+  /// No description provided for @cloudSyncWorkerVersionUnknown.
+  ///
+  /// In zh, this message translates to:
+  /// **'未检查版本'**
+  String get cloudSyncWorkerVersionUnknown;
+
+  /// No description provided for @cloudSyncWorkerRemoteVersionLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'线上版本'**
+  String get cloudSyncWorkerRemoteVersionLabel;
+
+  /// No description provided for @cloudSyncWorkerBundledVersionLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'客户端配套'**
+  String get cloudSyncWorkerBundledVersionLabel;
+
+  /// No description provided for @cloudSyncWorkerCheckVersionButton.
+  ///
+  /// In zh, this message translates to:
+  /// **'检查版本'**
+  String get cloudSyncWorkerCheckVersionButton;
+
+  /// No description provided for @cloudSyncWorkerUpdateBanner.
+  ///
+  /// In zh, this message translates to:
+  /// **'检测到线上 Worker ({remote}) 落后于客户端配套版本 ({bundled})，可一键在线升级。'**
+  String cloudSyncWorkerUpdateBanner(String remote, String bundled);
+
+  /// No description provided for @cloudSyncWorkerRemoteNewerBanner.
+  ///
+  /// In zh, this message translates to:
+  /// **'线上 Worker ({remote}) 高于当前客户端配套版本 ({bundled})，建议先升级客户端。'**
+  String cloudSyncWorkerRemoteNewerBanner(String remote, String bundled);
+
+  /// No description provided for @cloudSyncWorkerUpgradeAction.
+  ///
+  /// In zh, this message translates to:
+  /// **'更新 Worker'**
+  String get cloudSyncWorkerUpgradeAction;
+
+  /// No description provided for @cloudSyncWorkerApiTokenLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'Cloudflare API Token'**
+  String get cloudSyncWorkerApiTokenLabel;
+
+  /// No description provided for @cloudSyncWorkerApiTokenHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'粘贴 Cloudflare API Token'**
+  String get cloudSyncWorkerApiTokenHint;
+
+  /// No description provided for @cloudSyncWorkerTokenPermissionUpgrade.
+  ///
+  /// In zh, this message translates to:
+  /// **'需要权限：Workers Scripts: Edit（自动拉取账号需 Account Settings: Read）'**
+  String get cloudSyncWorkerTokenPermissionUpgrade;
+
+  /// No description provided for @cloudSyncWorkerTokenPermissionBootstrap.
+  ///
+  /// In zh, this message translates to:
+  /// **'需要权限：Workers Scripts: Edit + D1: Edit（自动拉取账号需 Account Settings: Read）'**
+  String get cloudSyncWorkerTokenPermissionBootstrap;
+
+  /// No description provided for @cloudSyncWorkerLoadAccountsButton.
+  ///
+  /// In zh, this message translates to:
+  /// **'加载账号'**
+  String get cloudSyncWorkerLoadAccountsButton;
+
+  /// No description provided for @cloudSyncWorkerSaveTokenLocally.
+  ///
+  /// In zh, this message translates to:
+  /// **'仅在本机安全保存 API Token'**
+  String get cloudSyncWorkerSaveTokenLocally;
+
+  /// No description provided for @cloudSyncWorkerClearTokenButton.
+  ///
+  /// In zh, this message translates to:
+  /// **'清除已存 Token'**
+  String get cloudSyncWorkerClearTokenButton;
+
+  /// No description provided for @cloudSyncWorkerAccountIdLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'Cloudflare Account ID'**
+  String get cloudSyncWorkerAccountIdLabel;
+
+  /// No description provided for @cloudSyncWorkerAccountIdHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'选择或粘贴 Account ID'**
+  String get cloudSyncWorkerAccountIdHint;
+
+  /// No description provided for @cloudSyncWorkerInspectAccountButton.
+  ///
+  /// In zh, this message translates to:
+  /// **'加载资源'**
+  String get cloudSyncWorkerInspectAccountButton;
+
+  /// No description provided for @cloudSyncWorkerScriptNameLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'Worker 名称'**
+  String get cloudSyncWorkerScriptNameLabel;
+
+  /// No description provided for @cloudSyncWorkerScriptNameHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'例如 novelai-prompt-library-sync'**
+  String get cloudSyncWorkerScriptNameHint;
+
+  /// No description provided for @cloudSyncWorkerSubdomainLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'workers.dev 子域名'**
+  String get cloudSyncWorkerSubdomainLabel;
+
+  /// No description provided for @cloudSyncWorkerSubdomainHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'首次使用请填写期望子域前缀'**
+  String get cloudSyncWorkerSubdomainHint;
+
+  /// No description provided for @cloudSyncWorkerSubdomainReady.
+  ///
+  /// In zh, this message translates to:
+  /// **'已激活：{subdomain}.workers.dev'**
+  String cloudSyncWorkerSubdomainReady(String subdomain);
+
+  /// No description provided for @cloudSyncWorkerDatabaseModeLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'D1 数据库'**
+  String get cloudSyncWorkerDatabaseModeLabel;
+
+  /// No description provided for @cloudSyncWorkerDatabaseModeCreate.
+  ///
+  /// In zh, this message translates to:
+  /// **'新建 D1 数据库'**
+  String get cloudSyncWorkerDatabaseModeCreate;
+
+  /// No description provided for @cloudSyncWorkerDatabaseModeReuse.
+  ///
+  /// In zh, this message translates to:
+  /// **'复用已有 D1'**
+  String get cloudSyncWorkerDatabaseModeReuse;
+
+  /// No description provided for @cloudSyncWorkerDatabaseNameLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'D1 数据库名称'**
+  String get cloudSyncWorkerDatabaseNameLabel;
+
+  /// No description provided for @cloudSyncWorkerDatabaseSelectLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'选择已有 D1 数据库'**
+  String get cloudSyncWorkerDatabaseSelectLabel;
+
+  /// No description provided for @cloudSyncWorkerSyncTokenLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'同步访问密钥 (SYNC_TOKEN)'**
+  String get cloudSyncWorkerSyncTokenLabel;
+
+  /// No description provided for @cloudSyncWorkerGenerateTokenButton.
+  ///
+  /// In zh, this message translates to:
+  /// **'随机生成'**
+  String get cloudSyncWorkerGenerateTokenButton;
+
+  /// No description provided for @cloudSyncWorkerUpgradeStartButton.
+  ///
+  /// In zh, this message translates to:
+  /// **'开始升级'**
+  String get cloudSyncWorkerUpgradeStartButton;
+
+  /// No description provided for @cloudSyncWorkerBootstrapStartButton.
+  ///
+  /// In zh, this message translates to:
+  /// **'一键部署并填入配置'**
+  String get cloudSyncWorkerBootstrapStartButton;
+
+  /// No description provided for @cloudSyncWorkerUpgradeSuccess.
+  ///
+  /// In zh, this message translates to:
+  /// **'Worker 已升级至 v{version}'**
+  String cloudSyncWorkerUpgradeSuccess(String version);
+
+  /// No description provided for @cloudSyncWorkerBootstrapSuccess.
+  ///
+  /// In zh, this message translates to:
+  /// **'部署完成，服务地址与同步密钥已自动填入'**
+  String get cloudSyncWorkerBootstrapSuccess;
+
+  /// No description provided for @cloudSyncWorkerStageLoadingAccounts.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在读取 Cloudflare 账号…'**
+  String get cloudSyncWorkerStageLoadingAccounts;
+
+  /// No description provided for @cloudSyncWorkerStageInspectingWorker.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在校验目标 Worker 绑定…'**
+  String get cloudSyncWorkerStageInspectingWorker;
+
+  /// No description provided for @cloudSyncWorkerStageCheckingRemoteVersion.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在比对线上 Worker 版本…'**
+  String get cloudSyncWorkerStageCheckingRemoteVersion;
+
+  /// No description provided for @cloudSyncWorkerStageEnsuringSubdomain.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在检查 workers.dev 子域…'**
+  String get cloudSyncWorkerStageEnsuringSubdomain;
+
+  /// No description provided for @cloudSyncWorkerStagePreparingDatabase.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在准备 D1 数据库…'**
+  String get cloudSyncWorkerStagePreparingDatabase;
+
+  /// No description provided for @cloudSyncWorkerStageUploadingScript.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在上传 Worker 模块代码…'**
+  String get cloudSyncWorkerStageUploadingScript;
+
+  /// No description provided for @cloudSyncWorkerStageEnablingSubdomain.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在启用 workers.dev 路由…'**
+  String get cloudSyncWorkerStageEnablingSubdomain;
+
+  /// No description provided for @cloudSyncWorkerStageVerifyingHealth.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在验证线上服务并初始化表结构…'**
+  String get cloudSyncWorkerStageVerifyingHealth;
 }
 
 class _AppLocalizationsDelegate

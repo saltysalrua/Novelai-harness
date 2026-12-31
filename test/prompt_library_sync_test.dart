@@ -23,6 +23,7 @@ import 'package:novelai_harness/data/models/skill_package.dart';
 import 'package:novelai_harness/data/services/cloud_sync/cloud_sync_merge_engine.dart';
 import 'package:novelai_harness/data/services/cloud_sync/cloud_sync_preview_planner.dart';
 import 'package:novelai_harness/data/services/cloud_sync/cloud_sync_transport.dart';
+import 'package:novelai_harness/data/services/cloud_sync/cloudflare_worker_deploy_service.dart';
 import 'package:novelai_harness/data/services/cloud_sync_codecs.dart';
 import 'package:novelai_harness/data/services/cloud_sync_crypto.dart';
 import 'package:novelai_harness/data/services/cloud_sync_service.dart';
@@ -6818,6 +6819,359 @@ void _registerCloudSyncOriginBindingAndPerfTests() {
         await svcA.sync(cfg, adapter: adapterA);
         final afterClear = await libA.loadEntries();
         expect(afterClear.single.styleParams, isNull);
+      },
+    );
+  });
+
+  group('CloudflareWorkerDeployService & VersionCheck', () {
+    test('evaluates worker protocol, semver, and build hash accurately', () {
+      const targetVer = CloudflareWorkerBundle.workerVersion;
+      const targetHash = CloudflareWorkerBundle.workerBuildHash;
+
+      final upToDate = CloudSyncWorkerVersionCheck.evaluate(
+        remoteProtocolVersion: CloudflareWorkerBundle.protocolVersion,
+        remoteVersion: targetVer,
+        remoteBuildHash: targetHash,
+      );
+      expect(upToDate.status, CloudSyncWorkerVersionStatus.upToDate);
+      expect(upToDate.isUpToDate, isTrue);
+
+      final missingHash = CloudSyncWorkerVersionCheck.evaluate(
+        remoteProtocolVersion: CloudflareWorkerBundle.protocolVersion,
+        remoteVersion: targetVer,
+        remoteBuildHash: '',
+      );
+      expect(missingHash.status, CloudSyncWorkerVersionStatus.updateAvailable);
+
+      final oldVersion = CloudSyncWorkerVersionCheck.evaluate(
+        remoteProtocolVersion: 2,
+        remoteVersion: '2.0.0',
+        remoteBuildHash: targetHash,
+      );
+      expect(oldVersion.status, CloudSyncWorkerVersionStatus.updateAvailable);
+
+      final legacyProtocol = CloudSyncWorkerVersionCheck.evaluate(
+        remoteProtocolVersion: 1,
+        remoteVersion: '1.x',
+        remoteBuildHash: '',
+      );
+      expect(
+        legacyProtocol.status,
+        CloudSyncWorkerVersionStatus.updateAvailable,
+      );
+
+      final remoteNewer = CloudSyncWorkerVersionCheck.evaluate(
+        remoteProtocolVersion: 2,
+        remoteVersion: '9.9.9',
+        remoteBuildHash: 'abcdef123456',
+      );
+      expect(remoteNewer.status, CloudSyncWorkerVersionStatus.remoteNewer);
+      expect(remoteNewer.isRemoteNewer, isTrue);
+    });
+
+    test('infers script name from workers.dev URL and builds multipart body', () {
+      final inferred = CloudflareWorkerDeployService.inferFromEndpoint(
+        'https://my-sync-worker.alice-sub.workers.dev/api/health',
+      );
+      expect(inferred.scriptName, 'my-sync-worker');
+      expect(inferred.subdomain, 'alice-sub');
+
+      final custom = CloudflareWorkerDeployService.inferFromEndpoint(
+        'https://sync.example.com',
+      );
+      expect(custom.scriptName, isNull);
+      expect(custom.subdomain, isNull);
+
+      final bodyBytes = CloudflareWorkerDeployService.buildWorkerMultipartBody(
+        boundary: 'TESTBOUNDARY',
+        metadata: const <String, dynamic>{
+          'main_module': 'worker.js',
+          'keep_bindings': <String>['d1', 'secret_text'],
+        },
+        modules: const <String, String>{
+          'worker.js': 'export default {};\n',
+          'constants.js': 'export const X = 1;\n',
+        },
+      );
+      final bodyText = utf8.decode(bodyBytes);
+      expect(bodyText, contains('--TESTBOUNDARY\r\n'));
+      expect(bodyText, contains('Content-Type: application/json'));
+      expect(bodyText, contains('"keep_bindings":["d1","secret_text"]'));
+      expect(
+        bodyText,
+        contains(
+          'Content-Disposition: form-data; name="worker.js"; filename="worker.js"',
+        ),
+      );
+      expect(bodyText, contains('Content-Type: application/javascript+module'));
+      expect(bodyText, endsWith('--TESTBOUNDARY--\r\n'));
+    });
+
+    test(
+      'upgradeExistingWorker blocks non-DB targets and downgrade, and preserves bindings on valid upgrade',
+      () async {
+        final requests = <String>[];
+        String? uploadedMultipartBody;
+        var hasDbBinding = false;
+        var remoteVersion = '2.0.0';
+        var remoteHash = '';
+
+        final client = MockClient((request) async {
+          requests.add('${request.method} ${request.url.path}');
+          if (request.url.host == 'api.cloudflare.com') {
+            if (request.method == 'GET' &&
+                request.url.path.endsWith('/settings')) {
+              return http.Response(
+                jsonEncode(<String, dynamic>{
+                  'success': true,
+                  'result': <String, dynamic>{
+                    'compatibility_date': '2026-06-01',
+                    'bindings': <Map<String, dynamic>>[
+                      if (hasDbBinding)
+                        const <String, dynamic>{
+                          'name': 'DB',
+                          'type': 'd1',
+                          'database_id': 'db-uuid-1',
+                        },
+                      const <String, dynamic>{
+                        'name': 'SYNC_TOKEN',
+                        'type': 'secret_text',
+                      },
+                    ],
+                  },
+                }),
+                200,
+              );
+            }
+            if (request.method == 'PUT' &&
+                request.url.path.contains('/workers/scripts/')) {
+              uploadedMultipartBody = utf8.decode(request.bodyBytes);
+              remoteVersion = CloudflareWorkerBundle.workerVersion;
+              remoteHash = CloudflareWorkerBundle.workerBuildHash;
+              return http.Response(
+                jsonEncode(const <String, dynamic>{
+                  'success': true,
+                  'result': <String, dynamic>{'id': 'my-sync'},
+                }),
+                200,
+              );
+            }
+          }
+          if (request.url.host == 'my-sync.demo.workers.dev' &&
+              request.url.path == '/api/health') {
+            return http.Response(
+              jsonEncode(<String, dynamic>{
+                'ok': true,
+                'protocolVersion': CloudflareWorkerBundle.protocolVersion,
+                'workerVersion': remoteVersion,
+                'workerBuildHash': remoteHash,
+                'capabilities': const <String>['batch_v2'],
+                'namespace': 'default',
+                'revision': 3,
+                'activeEntries': 5,
+                'tombstoneEntries': 0,
+                'blobCount': 1,
+                'blobBytes': 1024,
+                'scopes': const <String, dynamic>{},
+                'serverTime': '2026-12-31T00:00:00.000Z',
+              }),
+              200,
+            );
+          }
+          return http.Response('{"success":false}', 404);
+        });
+
+        final service = CloudflareWorkerDeployService(
+          httpClient: client,
+          healthRetryDelay: Duration.zero,
+          moduleLoader: () async => const <String, String>{
+            'worker.js': 'export default {};',
+            'constants.js': 'export const PROTOCOL_VERSION = 2;',
+          },
+        );
+
+        const syncCfg = CloudSyncConfig(
+          endpoint: 'https://my-sync.demo.workers.dev',
+          token: 'sync-secret-123',
+          namespace: 'default',
+        );
+
+        // 1. Target without DB binding must be rejected.
+        await expectLater(
+          service.upgradeExistingWorker(
+            apiToken: 'cf-token',
+            accountId: 'acc-1',
+            scriptName: 'my-sync',
+            currentSyncConfig: syncCfg,
+          ),
+          throwsA(isA<CloudflareWorkerDeployException>()),
+        );
+        expect(uploadedMultipartBody, isNull);
+
+        // 2. Remote version newer than bundled must be rejected by default.
+        hasDbBinding = true;
+        remoteVersion = '9.9.9';
+        await expectLater(
+          service.upgradeExistingWorker(
+            apiToken: 'cf-token',
+            accountId: 'acc-1',
+            scriptName: 'my-sync',
+            currentSyncConfig: syncCfg,
+          ),
+          throwsA(isA<CloudflareWorkerDeployException>()),
+        );
+        expect(uploadedMultipartBody, isNull);
+
+        // 3. Valid upgrade preserves bindings, keeps newer compatibility_date, and verifies health.
+        remoteVersion = '2.0.0';
+        final result = await service.upgradeExistingWorker(
+          apiToken: 'cf-token',
+          accountId: 'acc-1',
+          scriptName: 'my-sync',
+          currentSyncConfig: syncCfg,
+        );
+        expect(uploadedMultipartBody, isNotNull);
+        expect(
+          uploadedMultipartBody,
+          contains('"compatibility_date":"2026-06-01"'),
+        );
+        expect(uploadedMultipartBody, contains('"keep_bindings"'));
+        expect(uploadedMultipartBody, contains('"secret_text"'));
+        expect(uploadedMultipartBody, contains('"d1"'));
+        expect(result.health?.versionCheck.isUpToDate, isTrue);
+        expect(result.databaseId, 'db-uuid-1');
+      },
+    );
+
+    test(
+      'bootstrapNewWorker creates D1, binds DB & SYNC_TOKEN, enables workers.dev, and verifies health',
+      () async {
+        final stages = <CloudflareWorkerDeployStage>[];
+        String? uploadedBody;
+        var subdomainEnabled = false;
+
+        final client = MockClient((request) async {
+          if (request.url.host == 'api.cloudflare.com') {
+            if (request.method == 'GET' &&
+                request.url.path ==
+                    '/client/v4/accounts/acc-9/workers/subdomain') {
+              return http.Response(
+                jsonEncode(const <String, dynamic>{
+                  'success': true,
+                  'result': <String, dynamic>{'subdomain': 'inori-dev'},
+                }),
+                200,
+              );
+            }
+            if (request.method == 'POST' &&
+                request.url.path == '/client/v4/accounts/acc-9/d1/database') {
+              final body = jsonDecode(request.body) as Map<String, dynamic>;
+              return http.Response(
+                jsonEncode(<String, dynamic>{
+                  'success': true,
+                  'result': <String, dynamic>{
+                    'uuid': 'new-d1-uuid-42',
+                    'name': body['name'],
+                  },
+                }),
+                200,
+              );
+            }
+            if (request.method == 'PUT' &&
+                request.url.path ==
+                    '/client/v4/accounts/acc-9/workers/scripts/my-new-sync') {
+              uploadedBody = utf8.decode(request.bodyBytes);
+              return http.Response(
+                jsonEncode(const <String, dynamic>{
+                  'success': true,
+                  'result': <String, dynamic>{'id': 'my-new-sync'},
+                }),
+                200,
+              );
+            }
+            if (request.method == 'POST' &&
+                request.url.path ==
+                    '/client/v4/accounts/acc-9/workers/scripts/my-new-sync/subdomain') {
+              final body = jsonDecode(request.body) as Map<String, dynamic>;
+              subdomainEnabled = body['enabled'] == true;
+              return http.Response(
+                jsonEncode(const <String, dynamic>{
+                  'success': true,
+                  'result': <String, dynamic>{'enabled': true},
+                }),
+                200,
+              );
+            }
+          }
+          if (request.url.host == 'my-new-sync.inori-dev.workers.dev' &&
+              request.url.path == '/api/health') {
+            expect(
+              request.headers['Authorization'],
+              'Bearer super-secret-sync-token',
+            );
+            return http.Response(
+              jsonEncode(<String, dynamic>{
+                'ok': true,
+                'protocolVersion': CloudflareWorkerBundle.protocolVersion,
+                'workerVersion': CloudflareWorkerBundle.workerVersion,
+                'workerBuildHash': CloudflareWorkerBundle.workerBuildHash,
+                'capabilities': const <String>[
+                  'batch_v2',
+                  'schema_auto_bootstrap',
+                ],
+                'namespace': 'default',
+                'revision': 0,
+                'activeEntries': 0,
+                'tombstoneEntries': 0,
+                'blobCount': 0,
+                'blobBytes': 0,
+                'scopes': const <String, dynamic>{},
+                'serverTime': '2026-12-31T00:00:00.000Z',
+              }),
+              200,
+            );
+          }
+          return http.Response('{"success":false}', 404);
+        });
+
+        final service = CloudflareWorkerDeployService(
+          httpClient: client,
+          healthRetryDelay: Duration.zero,
+          moduleLoader: () async => const <String, String>{
+            'worker.js': 'export default {};',
+          },
+        );
+
+        final result = await service.bootstrapNewWorker(
+          apiToken: 'cf-admin-token',
+          accountId: 'acc-9',
+          scriptName: 'my-new-sync',
+          syncToken: 'super-secret-sync-token',
+          databaseName: 'prompt_library_sync',
+          onStage: stages.add,
+        );
+
+        expect(subdomainEnabled, isTrue);
+        expect(uploadedBody, isNotNull);
+        expect(uploadedBody, contains('"database_id":"new-d1-uuid-42"'));
+        expect(uploadedBody, contains('"name":"SYNC_TOKEN"'));
+        expect(uploadedBody, contains('"text":"super-secret-sync-token"'));
+        expect(result.endpoint, 'https://my-new-sync.inori-dev.workers.dev');
+        expect(result.syncToken, 'super-secret-sync-token');
+        expect(result.databaseId, 'new-d1-uuid-42');
+        expect(result.createdNewDatabase, isTrue);
+        expect(result.health?.versionCheck.isUpToDate, isTrue);
+        expect(result.warnings, isEmpty);
+        expect(
+          stages,
+          containsAllInOrder(const <CloudflareWorkerDeployStage>[
+            CloudflareWorkerDeployStage.ensuringSubdomain,
+            CloudflareWorkerDeployStage.preparingDatabase,
+            CloudflareWorkerDeployStage.uploadingScript,
+            CloudflareWorkerDeployStage.enablingSubdomain,
+            CloudflareWorkerDeployStage.verifyingHealth,
+          ]),
+        );
       },
     );
   });

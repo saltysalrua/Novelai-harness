@@ -6,7 +6,10 @@
 export const PROTOCOL_VERSION = 2;
 
 /** @type {string} */
-export const WORKER_VERSION = '2.0.0';
+export const WORKER_VERSION = '2.1.0';
+
+/** @type {string} */
+export const WORKER_BUILD_HASH = '0f466269b5ab';
 
 /** @type {number} */
 export const MAX_BLOB_BYTES = 8 * 1024 * 1024; // 8 MiB
@@ -92,6 +95,7 @@ export const WORKER_CAPABILITIES = [
   'blobs',
   'batch_v2',
   'pull_pagination_v2',
+  'schema_auto_bootstrap',
 ];
 
 /** @type {Readonly<Record<string, string>>} */

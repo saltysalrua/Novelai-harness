@@ -19,6 +19,7 @@ import 'package:novelai_harness/ui/core/widgets/app_segmented_controls.dart';
 import 'package:novelai_harness/ui/core/widgets/app_surface_containers.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toast.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
+import 'package:novelai_harness/ui/shared/widgets/cloud_sync/cloudflare_worker_manager_dialog.dart';
 
 /// 云同步作用域显示名称（单一事实源，供快捷弹窗、Diff 弹窗、历史弹窗与设置页共用）
 String cloudSyncScopeLabel(AppLocalizations l10n, CloudSyncScope scope) =>
@@ -210,6 +211,8 @@ class CloudSyncStatusCard extends StatelessWidget {
   final bool statusIsSuccess;
   final String? lastSyncError;
   final VoidCallback? onResolveConflicts;
+  final CloudSyncWorkerVersionCheck? workerVersionCheck;
+  final VoidCallback? onManageWorker;
   final bool showLastResultSummary;
   final bool embedded;
 
@@ -233,6 +236,8 @@ class CloudSyncStatusCard extends StatelessWidget {
     this.statusIsSuccess = true,
     this.lastSyncError,
     this.onResolveConflicts,
+    this.workerVersionCheck,
+    this.onManageWorker,
     this.showLastResultSummary = true,
     this.embedded = false,
   });
@@ -355,6 +360,37 @@ class CloudSyncStatusCard extends StatelessWidget {
                               fontSize: 9.5,
                               iconSize: 10,
                             ),
+                          if (workerVersionCheck case final check?
+                              when check.status !=
+                                  CloudSyncWorkerVersionStatus.unknown)
+                            AppBadge(
+                              label: switch (check.status) {
+                                CloudSyncWorkerVersionStatus.upToDate =>
+                                  l10n.cloudSyncWorkerVersionUpToDate(
+                                    check.remoteVersion,
+                                  ),
+                                CloudSyncWorkerVersionStatus.updateAvailable =>
+                                  l10n.cloudSyncWorkerVersionUpdateAvailable,
+                                CloudSyncWorkerVersionStatus.remoteNewer =>
+                                  l10n.cloudSyncWorkerVersionRemoteNewer,
+                                CloudSyncWorkerVersionStatus.unknown =>
+                                  l10n.cloudSyncWorkerVersionUnknown,
+                              },
+                              variant: switch (check.status) {
+                                CloudSyncWorkerVersionStatus.upToDate =>
+                                  AppBadgeVariant.success,
+                                CloudSyncWorkerVersionStatus.updateAvailable =>
+                                  AppBadgeVariant.warning,
+                                CloudSyncWorkerVersionStatus.remoteNewer =>
+                                  AppBadgeVariant.primary,
+                                CloudSyncWorkerVersionStatus.unknown =>
+                                  AppBadgeVariant.neutral,
+                              },
+                              shape: AppBadgeShape.pill,
+                              animate: false,
+                              fontSize: 9.5,
+                              iconSize: 10,
+                            ),
                         ],
                       ),
                       const SizedBox(height: AppSpacing.xxs),
@@ -464,6 +500,54 @@ class CloudSyncStatusCard extends StatelessWidget {
                       horizontal: AppSpacing.smMd,
                     ),
                     onPressed: busy ? null : onResolveConflicts,
+                  )
+                : null,
+          ),
+        ],
+
+        // 4.5 Worker 版本更新/兼容提醒横幅
+        if (workerVersionCheck case final check?
+            when check.needsUpgrade || check.isRemoteNewer) ...[
+          const SizedBox(height: AppSpacing.smMd),
+          _SemanticAlertBox(
+            icon: check.needsUpgrade
+                ? Icons.system_update_alt_rounded
+                : Icons.info_outline_rounded,
+            accent: check.needsUpgrade ? colors.warning : colors.primary,
+            background: (check.needsUpgrade ? colors.warning : colors.primary)
+                .withValues(alpha: AppOpacity.tintSubtle),
+            borderColor: (check.needsUpgrade ? colors.warning : colors.primary)
+                .withValues(alpha: AppOpacity.disabled),
+            message: check.needsUpgrade
+                ? l10n.cloudSyncWorkerUpdateBanner(
+                    formatCloudSyncWorkerVersionLabel(
+                      check.remoteVersion,
+                      check.remoteBuildHash,
+                    ),
+                    formatCloudSyncWorkerVersionLabel(
+                      check.bundledVersion,
+                      check.bundledBuildHash,
+                    ),
+                  )
+                : l10n.cloudSyncWorkerRemoteNewerBanner(
+                    formatCloudSyncWorkerVersionLabel(
+                      check.remoteVersion,
+                      check.remoteBuildHash,
+                    ),
+                    formatCloudSyncWorkerVersionLabel(
+                      check.bundledVersion,
+                      check.bundledBuildHash,
+                    ),
+                  ),
+            trailing: check.needsUpgrade && onManageWorker != null
+                ? AppActionButton(
+                    label: l10n.cloudSyncWorkerUpgradeAction,
+                    variant: AppActionButtonVariant.outlined,
+                    height: 28,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.smMd,
+                    ),
+                    onPressed: busy ? null : onManageWorker,
                   )
                 : null,
           ),

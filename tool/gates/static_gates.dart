@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:crypto/crypto.dart';
+
 import 'baselines.dart';
 import 'gate_utils.dart';
 
@@ -1999,6 +2001,228 @@ bool runAboutVersionSyncGate(
 
   reporter.info(
     '[gates] About 版本号兜底常量与 pubspec.yaml 一致 ($expectedVersion+$expectedBuild)。',
+  );
+  return reporter.pass();
+}
+
+final RegExp _workerBuildHashLinePattern = RegExp(
+  r'''^export const WORKER_BUILD_HASH = ['"][^'"]*['"];$''',
+  multiLine: true,
+);
+
+/// 根据 Cloudflare Worker `src/*.js` 内容计算确定性 12 位 SHA-256 源码指纹。
+///
+/// 统一换行符为 LF 并掩码 `constants.js` 中的 `WORKER_BUILD_HASH` 声明行，
+/// 确保跨平台一致且不会产生哈希自指循环。
+String computeCloudflareWorkerBuildHash(Map<String, String> moduleSources) {
+  final fileNames = moduleSources.keys.toList()..sort();
+  final buffer = StringBuffer();
+  for (final name in fileNames) {
+    var normalized = (moduleSources[name] ?? '').replaceAll('\r\n', '\n');
+    if (name == 'constants.js') {
+      normalized = normalized.replaceAll(
+        _workerBuildHashLinePattern,
+        "export const WORKER_BUILD_HASH = '<BUILD_HASH>';",
+      );
+    }
+    buffer
+      ..write(name)
+      ..write('\n')
+      ..write(normalized)
+      ..write('\n');
+  }
+  return sha256
+      .convert(utf8.encode(buffer.toString()))
+      .toString()
+      .substring(0, 12);
+}
+
+/// 静态 Cloudflare Worker 资产与版本同步门禁：
+/// 校验 `cloudflare/prompt-library-sync/src/*.js`、`wrangler.toml`、
+/// `assets/cloudflare_worker/*.js` 与 `lib/data/models/cloud_sync/cloudflare_worker_bundle.dart`
+/// 之间的版本、指纹、兼容日期与模块文件完全一致。
+bool runCloudflareWorkerSyncGate(
+  String title,
+  DateTime scriptStart, {
+  String rootDir = '.',
+  bool emitOutput = true,
+}) {
+  final reporter = GateReporter(title, scriptStart, emitOutput: emitOutput);
+
+  final normalizedRoot = normalizeRelPath(
+    rootDir,
+  ).replaceAll(RegExp(r'/+$'), '');
+  String joinRoot(String rel) =>
+      normalizedRoot == '.' ? rel : '$normalizedRoot/$rel';
+
+  final srcDir = Directory(joinRoot('cloudflare/prompt-library-sync/src'));
+  final assetDir = Directory(joinRoot('assets/cloudflare_worker'));
+  final wranglerFile = File(
+    joinRoot('cloudflare/prompt-library-sync/wrangler.toml'),
+  );
+  final bundleFile = File(
+    joinRoot('lib/data/models/cloud_sync/cloudflare_worker_bundle.dart'),
+  );
+
+  if (!srcDir.existsSync() ||
+      !assetDir.existsSync() ||
+      !wranglerFile.existsSync() ||
+      !bundleFile.existsSync()) {
+    reporter.error(
+      '[gates] 缺少 Cloudflare Worker 源码、wrangler.toml、assets/cloudflare_worker 或 cloudflare_worker_bundle.dart。',
+    );
+    return reporter.fail();
+  }
+
+  Map<String, String> readJsFiles(Directory dir) {
+    final map = <String, String>{};
+    for (final entity in dir.listSync()) {
+      if (entity is! File) continue;
+      final name = normalizeRelPath(entity.path).split('/').last;
+      if (!name.endsWith('.js')) continue;
+      map[name] = entity.readAsStringSync().replaceAll('\r\n', '\n');
+    }
+    return map;
+  }
+
+  final srcFiles = readJsFiles(srcDir);
+  final assetFiles = readJsFiles(assetDir);
+  if (srcFiles.isEmpty) {
+    reporter.error('[gates] cloudflare/prompt-library-sync/src 下未找到任何 .js 模块。');
+    return reporter.fail();
+  }
+
+  final violations = <String>[];
+  final srcNames = srcFiles.keys.toList()..sort();
+  final assetNames = assetFiles.keys.toList()..sort();
+
+  for (final name in srcNames) {
+    if (!assetFiles.containsKey(name)) {
+      violations.add('assets/cloudflare_worker 缺少模块文件: $name');
+    } else if (assetFiles[name] != srcFiles[name]) {
+      violations.add('assets/cloudflare_worker/$name 与 Worker 源码不一致');
+    }
+  }
+  for (final name in assetNames) {
+    if (!srcFiles.containsKey(name)) {
+      violations.add('assets/cloudflare_worker 存在多余文件: $name');
+    }
+  }
+
+  final constantsSource = srcFiles['constants.js'] ?? '';
+  final protoMatch = RegExp(
+    r'export const PROTOCOL_VERSION = (\d+);',
+  ).firstMatch(constantsSource);
+  final versionMatch = RegExp(
+    r'''export const WORKER_VERSION = ['"]([^'"]+)['"];''',
+  ).firstMatch(constantsSource);
+  final hashMatch = RegExp(
+    r'''export const WORKER_BUILD_HASH = ['"]([^'"]+)['"];''',
+  ).firstMatch(constantsSource);
+
+  if (protoMatch == null || versionMatch == null || hashMatch == null) {
+    violations.add(
+      'constants.js 缺少 PROTOCOL_VERSION / WORKER_VERSION / WORKER_BUILD_HASH 声明',
+    );
+  } else {
+    final expectedHash = computeCloudflareWorkerBuildHash(srcFiles);
+    final actualSrcHash = hashMatch.group(1)!;
+    if (actualSrcHash != expectedHash) {
+      violations.add(
+        'constants.js 的 WORKER_BUILD_HASH=$actualSrcHash 与源码计算值 $expectedHash 不一致',
+      );
+    }
+
+    final wranglerSource = wranglerFile.readAsStringSync();
+    final compatMatch = RegExp(
+      r'''^compatibility_date\s*=\s*['"]([^'"]+)['"]''',
+      multiLine: true,
+    ).firstMatch(wranglerSource);
+    final mainMatch = RegExp(
+      r'''^main\s*=\s*['"]([^'"]+)['"]''',
+      multiLine: true,
+    ).firstMatch(wranglerSource);
+    final expectedCompat = compatMatch?.group(1) ?? '';
+    final expectedMain = (mainMatch?.group(1) ?? '').replaceFirst(
+      RegExp(r'^src/'),
+      '',
+    );
+    if (expectedCompat.isEmpty || expectedMain.isEmpty) {
+      violations.add('wrangler.toml 缺少 compatibility_date 或 main 声明');
+    }
+
+    final bundleSource = bundleFile.readAsStringSync();
+    final dartProto = RegExp(
+      r'static const int protocolVersion = (\d+);',
+    ).firstMatch(bundleSource)?.group(1);
+    final dartVersion = RegExp(
+      r'''static const String workerVersion = ['"]([^'"]+)['"];''',
+    ).firstMatch(bundleSource)?.group(1);
+    final dartHash = RegExp(
+      r'''static const String workerBuildHash = ['"]([^'"]+)['"];''',
+    ).firstMatch(bundleSource)?.group(1);
+    final dartCompat = RegExp(
+      r'''static const String compatibilityDate = ['"]([^'"]+)['"];''',
+    ).firstMatch(bundleSource)?.group(1);
+    final dartMain = RegExp(
+      r'''static const String mainModule = ['"]([^'"]+)['"];''',
+    ).firstMatch(bundleSource)?.group(1);
+
+    final moduleListMatch = RegExp(
+      r'static const List<String> moduleFiles = <String>\[([\s\S]*?)\];',
+    ).firstMatch(bundleSource);
+    final dartModules = <String>[
+      if (moduleListMatch != null)
+        for (final m in RegExp(
+          r'''['"]([^'"]+)['"]''',
+        ).allMatches(moduleListMatch.group(1)!))
+          m.group(1)!,
+    ]..sort();
+
+    if (dartProto != protoMatch.group(1)) {
+      violations.add(
+        'CloudflareWorkerBundle.protocolVersion ($dartProto) 与 constants.js (${protoMatch.group(1)}) 不一致',
+      );
+    }
+    if (dartVersion != versionMatch.group(1)) {
+      violations.add(
+        'CloudflareWorkerBundle.workerVersion ($dartVersion) 与 constants.js (${versionMatch.group(1)}) 不一致',
+      );
+    }
+    if (dartHash != expectedHash) {
+      violations.add(
+        'CloudflareWorkerBundle.workerBuildHash ($dartHash) 与源码指纹 ($expectedHash) 不一致',
+      );
+    }
+    if (expectedCompat.isNotEmpty && dartCompat != expectedCompat) {
+      violations.add(
+        'CloudflareWorkerBundle.compatibilityDate ($dartCompat) 与 wrangler.toml ($expectedCompat) 不一致',
+      );
+    }
+    if (expectedMain.isNotEmpty && dartMain != expectedMain) {
+      violations.add(
+        'CloudflareWorkerBundle.mainModule ($dartMain) 与 wrangler.toml ($expectedMain) 不一致',
+      );
+    }
+    if (dartModules.join(',') != srcNames.join(',')) {
+      violations.add(
+        'CloudflareWorkerBundle.moduleFiles (${dartModules.join(', ')}) 与 src/*.js (${srcNames.join(', ')}) 不一致',
+      );
+    }
+  }
+
+  if (violations.isNotEmpty) {
+    reporter.error(
+      '[gates] Cloudflare Worker 资产与版本同步检查失败（请运行 dart run tool/sync_cloudflare_worker_assets.dart）：',
+    );
+    for (final v in violations) {
+      reporter.error('  - $v');
+    }
+    return reporter.fail('${violations.length} 处不一致');
+  }
+
+  reporter.info(
+    '[gates] Cloudflare Worker 内置资产与版本指纹一致 (v${versionMatch!.group(1)} · ${hashMatch!.group(1)} · ${srcNames.length} 个模块)。',
   );
   return reporter.pass();
 }

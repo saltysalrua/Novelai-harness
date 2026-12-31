@@ -85,6 +85,7 @@ flutter:
     - assets/danbooru.tsv.gz
     - assets/images/app_icon.png
     - assets/tokenizers/
+    - assets/cloudflare_worker/
 
   fonts:
     - family: MiSans

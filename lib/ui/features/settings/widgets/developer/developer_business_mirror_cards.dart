@@ -40,6 +40,7 @@ import 'package:novelai_harness/ui/features/settings/widgets/model_profile_dialo
 import 'package:novelai_harness/ui/features/settings/widgets/shared/settings_master_rail.dart';
 import 'package:novelai_harness/ui/shared/widgets/cloud_sync/cloud_sync_diff_dialog.dart';
 import 'package:novelai_harness/ui/shared/widgets/cloud_sync/cloud_sync_shared.dart';
+import 'package:novelai_harness/ui/shared/widgets/cloud_sync/cloudflare_worker_manager_dialog.dart';
 import 'package:novelai_harness/ui/shared/widgets/prompt_organizer_category_selector.dart';
 
 /// 业务镜像节点 1：跨模块共享组件（CloudSync 与 Prompt 整理分类选择器）
@@ -60,6 +61,7 @@ class _DeveloperSharedBusinessShowcaseState
     extends State<DeveloperSharedBusinessShowcase> {
   bool _isSyncing = false;
   int _conflictCount = 1;
+  bool _workerDemoUpgraded = false;
   Set<String> _excludedCategories = <String>{'other'};
   Timer? _syncDemoTimer;
 
@@ -139,6 +141,133 @@ class _DeveloperSharedBusinessShowcaseState
         ),
       ];
 
+  CloudSyncWorkerVersionCheck get _demoWorkerVersionCheck => _workerDemoUpgraded
+      ? CloudSyncWorkerVersionCheck.evaluate(
+          remoteProtocolVersion: CloudflareWorkerBundle.protocolVersion,
+          remoteVersion: CloudflareWorkerBundle.workerVersion,
+          remoteBuildHash: CloudflareWorkerBundle.workerBuildHash,
+        )
+      : CloudSyncWorkerVersionCheck.evaluate(
+          remoteProtocolVersion: 2,
+          remoteVersion: '2.0.0',
+          remoteBuildHash: '',
+        );
+
+  Future<void> _openWorkerManagerDemoModal() {
+    return CloudflareWorkerManagerDialog.show(
+      context,
+      initialVersionCheck: _demoWorkerVersionCheck,
+      initialMode: _workerDemoUpgraded
+          ? CloudflareWorkerManagerMode.bootstrap
+          : CloudflareWorkerManagerMode.upgrade,
+      canCheckRemoteVersion: true,
+      initialEndpoint: 'https://novelai-prompt-library-sync.demo.workers.dev',
+      initialNamespace: 'default',
+      inferredScriptName: 'novelai-prompt-library-sync',
+      onLoadProfile: () async => const CloudflareDeployProfile(
+        accountId: 'demo-account-001',
+        scriptName: 'novelai-prompt-library-sync',
+        databaseName: 'prompt_library_sync',
+      ),
+      onSaveProfile: (_) async {},
+      onClearSavedToken: () async {},
+      onCheckVersion: () async => CloudSyncHealth(
+        protocolVersion: CloudflareWorkerBundle.protocolVersion,
+        workerVersion: _workerDemoUpgraded
+            ? CloudflareWorkerBundle.workerVersion
+            : '2.0.0',
+        workerBuildHash: _workerDemoUpgraded
+            ? CloudflareWorkerBundle.workerBuildHash
+            : '',
+        capabilities: const <String>['batch_v2', 'schema_auto_bootstrap'],
+        namespace: 'default',
+        revision: 12,
+        activeEntries: 42,
+        tombstoneEntries: 1,
+        blobCount: 8,
+        blobBytes: 1024 * 512,
+        scopes: const <CloudSyncScope, CloudSyncScopeHealth>{},
+        serverTime: DateTime.now().toUtc(),
+      ),
+      onLoadAccounts: (_) async => const <CloudflareAccountInfo>[
+        CloudflareAccountInfo(id: 'demo-account-001', name: 'Demo Account'),
+      ],
+      onInspectAccount: ({required apiToken, required accountId}) async =>
+          const CloudflareAccountOverview(
+            accountId: 'demo-account-001',
+            workersSubdomain: 'demo-sub',
+            scripts: <CloudflareWorkerScriptInfo>[
+              CloudflareWorkerScriptInfo(id: 'novelai-prompt-library-sync'),
+            ],
+            databases: <CloudflareD1DatabaseInfo>[
+              CloudflareD1DatabaseInfo(
+                uuid: 'demo-d1-uuid',
+                name: 'prompt_library_sync',
+              ),
+            ],
+          ),
+      onUpgradeWorker:
+          ({
+            required apiToken,
+            required accountId,
+            required scriptName,
+            onStage,
+          }) async {
+            onStage?.call(CloudflareWorkerDeployStage.uploadingScript);
+            await Future<void>.delayed(const Duration(milliseconds: 250));
+            onStage?.call(CloudflareWorkerDeployStage.verifyingHealth);
+            await Future<void>.delayed(const Duration(milliseconds: 200));
+            if (mounted) setState(() => _workerDemoUpgraded = true);
+            return CloudflareWorkerDeployResult(
+              accountId: accountId,
+              scriptName: scriptName,
+              endpoint: 'https://$scriptName.demo-sub.workers.dev',
+              health: CloudSyncHealth(
+                protocolVersion: CloudflareWorkerBundle.protocolVersion,
+                workerVersion: CloudflareWorkerBundle.workerVersion,
+                workerBuildHash: CloudflareWorkerBundle.workerBuildHash,
+                capabilities: const <String>['batch_v2'],
+                namespace: 'default',
+                revision: 12,
+                activeEntries: 42,
+                tombstoneEntries: 0,
+                blobCount: 8,
+                blobBytes: 1024 * 512,
+                scopes: const <CloudSyncScope, CloudSyncScopeHealth>{},
+                serverTime: DateTime.now().toUtc(),
+              ),
+            );
+          },
+      onBootstrapWorker:
+          ({
+            required apiToken,
+            required accountId,
+            required scriptName,
+            required syncToken,
+            required databaseName,
+            existingDatabaseId,
+            registerSubdomain,
+            onStage,
+          }) async {
+            onStage?.call(CloudflareWorkerDeployStage.preparingDatabase);
+            await Future<void>.delayed(const Duration(milliseconds: 200));
+            onStage?.call(CloudflareWorkerDeployStage.uploadingScript);
+            await Future<void>.delayed(const Duration(milliseconds: 200));
+            if (mounted) setState(() => _workerDemoUpgraded = true);
+            return CloudflareWorkerDeployResult(
+              accountId: accountId,
+              scriptName: scriptName,
+              endpoint: 'https://$scriptName.demo-sub.workers.dev',
+              syncToken: syncToken,
+              databaseId: existingDatabaseId ?? 'demo-new-d1-uuid',
+              databaseName: databaseName,
+              createdNewDatabase: existingDatabaseId == null,
+            );
+          },
+      onGenerateSyncToken: () => 'demo-generated-sync-token-0123456789abcdef',
+    );
+  }
+
   Future<void> _openFullHistoryModal() {
     return AppDialogScaffold.show<void>(
       context: context,
@@ -208,6 +337,8 @@ class _DeveloperSharedBusinessShowcaseState
           pendingConflictCount: _conflictCount,
           e2eeActive: true,
           statusMessage: 'Delta sync healthy',
+          workerVersionCheck: _demoWorkerVersionCheck,
+          onManageWorker: () => unawaited(_openWorkerManagerDemoModal()),
           onResolveConflicts: () => setState(() => _conflictCount = 0),
           embedded: true,
         ),
@@ -245,6 +376,12 @@ class _DeveloperSharedBusinessShowcaseState
                 label: 'History',
                 variant: AppActionButtonVariant.tonal,
                 onPressed: () => unawaited(_openFullHistoryModal()),
+              ),
+              const SizedBox(width: AppSpacing.xs),
+              AppActionButton(
+                label: 'Worker',
+                variant: AppActionButtonVariant.outlined,
+                onPressed: () => unawaited(_openWorkerManagerDemoModal()),
               ),
             ],
           ),

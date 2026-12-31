@@ -6860,4 +6860,160 @@ class AppLocalizationsZh extends AppLocalizations {
   String chatModelSearchAllProviders(int count) {
     return '在全部供应商中搜索 ($count)';
   }
+
+  @override
+  String get cloudSyncWorkerManageButton => '管理 / 部署 Worker';
+
+  @override
+  String get cloudSyncWorkerDialogTitle => 'Cloudflare Worker 管理与部署';
+
+  @override
+  String get cloudSyncWorkerModeUpgrade => '升级已有 Worker';
+
+  @override
+  String get cloudSyncWorkerModeBootstrap => '首次一键部署';
+
+  @override
+  String cloudSyncWorkerVersionUpToDate(String version) {
+    return 'Worker v$version · 最新';
+  }
+
+  @override
+  String get cloudSyncWorkerVersionUpdateAvailable => 'Worker 可更新';
+
+  @override
+  String get cloudSyncWorkerVersionRemoteNewer => '线上版本较新';
+
+  @override
+  String get cloudSyncWorkerVersionUnknown => '未检查版本';
+
+  @override
+  String get cloudSyncWorkerRemoteVersionLabel => '线上版本';
+
+  @override
+  String get cloudSyncWorkerBundledVersionLabel => '客户端配套';
+
+  @override
+  String get cloudSyncWorkerCheckVersionButton => '检查版本';
+
+  @override
+  String cloudSyncWorkerUpdateBanner(String remote, String bundled) {
+    return '检测到线上 Worker ($remote) 落后于客户端配套版本 ($bundled)，可一键在线升级。';
+  }
+
+  @override
+  String cloudSyncWorkerRemoteNewerBanner(String remote, String bundled) {
+    return '线上 Worker ($remote) 高于当前客户端配套版本 ($bundled)，建议先升级客户端。';
+  }
+
+  @override
+  String get cloudSyncWorkerUpgradeAction => '更新 Worker';
+
+  @override
+  String get cloudSyncWorkerApiTokenLabel => 'Cloudflare API Token';
+
+  @override
+  String get cloudSyncWorkerApiTokenHint => '粘贴 Cloudflare API Token';
+
+  @override
+  String get cloudSyncWorkerTokenPermissionUpgrade =>
+      '需要权限：Workers Scripts: Edit（自动拉取账号需 Account Settings: Read）';
+
+  @override
+  String get cloudSyncWorkerTokenPermissionBootstrap =>
+      '需要权限：Workers Scripts: Edit + D1: Edit（自动拉取账号需 Account Settings: Read）';
+
+  @override
+  String get cloudSyncWorkerLoadAccountsButton => '加载账号';
+
+  @override
+  String get cloudSyncWorkerSaveTokenLocally => '仅在本机安全保存 API Token';
+
+  @override
+  String get cloudSyncWorkerClearTokenButton => '清除已存 Token';
+
+  @override
+  String get cloudSyncWorkerAccountIdLabel => 'Cloudflare Account ID';
+
+  @override
+  String get cloudSyncWorkerAccountIdHint => '选择或粘贴 Account ID';
+
+  @override
+  String get cloudSyncWorkerInspectAccountButton => '加载资源';
+
+  @override
+  String get cloudSyncWorkerScriptNameLabel => 'Worker 名称';
+
+  @override
+  String get cloudSyncWorkerScriptNameHint => '例如 novelai-prompt-library-sync';
+
+  @override
+  String get cloudSyncWorkerSubdomainLabel => 'workers.dev 子域名';
+
+  @override
+  String get cloudSyncWorkerSubdomainHint => '首次使用请填写期望子域前缀';
+
+  @override
+  String cloudSyncWorkerSubdomainReady(String subdomain) {
+    return '已激活：$subdomain.workers.dev';
+  }
+
+  @override
+  String get cloudSyncWorkerDatabaseModeLabel => 'D1 数据库';
+
+  @override
+  String get cloudSyncWorkerDatabaseModeCreate => '新建 D1 数据库';
+
+  @override
+  String get cloudSyncWorkerDatabaseModeReuse => '复用已有 D1';
+
+  @override
+  String get cloudSyncWorkerDatabaseNameLabel => 'D1 数据库名称';
+
+  @override
+  String get cloudSyncWorkerDatabaseSelectLabel => '选择已有 D1 数据库';
+
+  @override
+  String get cloudSyncWorkerSyncTokenLabel => '同步访问密钥 (SYNC_TOKEN)';
+
+  @override
+  String get cloudSyncWorkerGenerateTokenButton => '随机生成';
+
+  @override
+  String get cloudSyncWorkerUpgradeStartButton => '开始升级';
+
+  @override
+  String get cloudSyncWorkerBootstrapStartButton => '一键部署并填入配置';
+
+  @override
+  String cloudSyncWorkerUpgradeSuccess(String version) {
+    return 'Worker 已升级至 v$version';
+  }
+
+  @override
+  String get cloudSyncWorkerBootstrapSuccess => '部署完成，服务地址与同步密钥已自动填入';
+
+  @override
+  String get cloudSyncWorkerStageLoadingAccounts => '正在读取 Cloudflare 账号…';
+
+  @override
+  String get cloudSyncWorkerStageInspectingWorker => '正在校验目标 Worker 绑定…';
+
+  @override
+  String get cloudSyncWorkerStageCheckingRemoteVersion => '正在比对线上 Worker 版本…';
+
+  @override
+  String get cloudSyncWorkerStageEnsuringSubdomain => '正在检查 workers.dev 子域…';
+
+  @override
+  String get cloudSyncWorkerStagePreparingDatabase => '正在准备 D1 数据库…';
+
+  @override
+  String get cloudSyncWorkerStageUploadingScript => '正在上传 Worker 模块代码…';
+
+  @override
+  String get cloudSyncWorkerStageEnablingSubdomain => '正在启用 workers.dev 路由…';
+
+  @override
+  String get cloudSyncWorkerStageVerifyingHealth => '正在验证线上服务并初始化表结构…';
 }

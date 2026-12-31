@@ -1447,6 +1447,82 @@ class AboutSettingsTab {
     }
   }
 
+  // 13. Cloudflare Worker asset & build hash sync gate self-check.
+  {
+    final tempDir = Directory.systemTemp.createTempSync(
+      'gates_worker_sync_check_',
+    );
+    try {
+      final srcDir = Directory(
+        '${tempDir.path}/cloudflare/prompt-library-sync/src',
+      )..createSync(recursive: true);
+      final assetDir = Directory('${tempDir.path}/assets/cloudflare_worker')
+        ..createSync(recursive: true);
+      final bundleDir = Directory('${tempDir.path}/lib/data/models/cloud_sync')
+        ..createSync(recursive: true);
+
+      const workerJs =
+          'export default { fetch() { return new Response("ok"); } };\n';
+      const draftConstantsJs =
+          "export const PROTOCOL_VERSION = 2;\nexport const WORKER_VERSION = '2.1.0';\nexport const WORKER_BUILD_HASH = 'placeholder';\n";
+      final expectedHash = computeCloudflareWorkerBuildHash({
+        'constants.js': draftConstantsJs,
+        'worker.js': workerJs,
+      });
+      final cleanConstantsJs =
+          "export const PROTOCOL_VERSION = 2;\nexport const WORKER_VERSION = '2.1.0';\nexport const WORKER_BUILD_HASH = '$expectedHash';\n";
+
+      File('${srcDir.path}/worker.js').writeAsStringSync(workerJs);
+      File('${srcDir.path}/constants.js').writeAsStringSync(cleanConstantsJs);
+      File('${assetDir.path}/worker.js').writeAsStringSync(workerJs);
+      File('${assetDir.path}/constants.js').writeAsStringSync(cleanConstantsJs);
+      File(
+        '${tempDir.path}/cloudflare/prompt-library-sync/wrangler.toml',
+      ).writeAsStringSync('''
+name = "novelai-prompt-library-sync"
+main = "src/worker.js"
+compatibility_date = "2026-01-01"
+''');
+      File('${bundleDir.path}/cloudflare_worker_bundle.dart').writeAsStringSync(
+        '''
+abstract final class CloudflareWorkerBundle {
+  static const int protocolVersion = 2;
+  static const String workerVersion = '2.1.0';
+  static const String workerBuildHash = '$expectedHash';
+  static const String compatibilityDate = '2026-01-01';
+  static const String mainModule = 'worker.js';
+  static const List<String> moduleFiles = <String>['constants.js', 'worker.js'];
+}
+''',
+      );
+
+      expect(
+        runCloudflareWorkerSyncGate(
+          'self-check-worker-sync-clean',
+          scriptStart,
+          rootDir: tempDir.path,
+          emitOutput: false,
+        ),
+        'worker-sync-gate-clean-passes',
+        'expected matching worker assets and build hash to pass',
+      );
+
+      File('${assetDir.path}/worker.js').writeAsStringSync('// drifted\n');
+      expect(
+        !runCloudflareWorkerSyncGate(
+          'self-check-worker-sync-drift',
+          scriptStart,
+          rootDir: tempDir.path,
+          emitOutput: false,
+        ),
+        'worker-sync-gate-drift-fails',
+        'expected drifted worker asset file to fail',
+      );
+    } finally {
+      tempDir.deleteSync(recursive: true);
+    }
+  }
+
   if (failures.isNotEmpty) {
     reporter.error('[gates] self-check 失败 (${failures.length} 项)：');
     for (final f in failures) {

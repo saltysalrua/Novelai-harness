@@ -3,8 +3,12 @@ part of '../cloud_sync_settings_tab.dart';
 /// Cloudflare Worker 连接配置区
 class _CloudSyncConnectionSection extends StatelessWidget {
   final CloudSyncSettingsDraft draft;
+  final VoidCallback onManageWorker;
 
-  const _CloudSyncConnectionSection({required this.draft});
+  const _CloudSyncConnectionSection({
+    required this.draft,
+    required this.onManageWorker,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -12,6 +16,13 @@ class _CloudSyncConnectionSection extends StatelessWidget {
     final colors = context.colors;
     return AppSettingGroup(
       title: l10n.cloudSyncConnectionSection,
+      trailing: AppActionButton(
+        key: const Key('cloud_sync_manage_worker_button'),
+        icon: Icons.rocket_launch_outlined,
+        label: l10n.cloudSyncWorkerManageButton,
+        height: AppFormMetrics.controlHeight,
+        onPressed: onManageWorker,
+      ),
       children: [
         AppSettingTile(
           title: l10n.settingsLibrarySyncEndpointTitle,

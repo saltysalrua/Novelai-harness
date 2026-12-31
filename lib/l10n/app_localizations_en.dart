@@ -7239,4 +7239,170 @@ class AppLocalizationsEn extends AppLocalizations {
   String chatModelSearchAllProviders(int count) {
     return 'Search all providers ($count)';
   }
+
+  @override
+  String get cloudSyncWorkerManageButton => 'Manage / Deploy Worker';
+
+  @override
+  String get cloudSyncWorkerDialogTitle => 'Cloudflare Worker Manager';
+
+  @override
+  String get cloudSyncWorkerModeUpgrade => 'Upgrade Existing';
+
+  @override
+  String get cloudSyncWorkerModeBootstrap => 'First-Time Deploy';
+
+  @override
+  String cloudSyncWorkerVersionUpToDate(String version) {
+    return 'Worker v$version · Up to date';
+  }
+
+  @override
+  String get cloudSyncWorkerVersionUpdateAvailable => 'Worker Update';
+
+  @override
+  String get cloudSyncWorkerVersionRemoteNewer => 'Remote Newer';
+
+  @override
+  String get cloudSyncWorkerVersionUnknown => 'Version Unchecked';
+
+  @override
+  String get cloudSyncWorkerRemoteVersionLabel => 'Remote Version';
+
+  @override
+  String get cloudSyncWorkerBundledVersionLabel => 'Bundled Version';
+
+  @override
+  String get cloudSyncWorkerCheckVersionButton => 'Check Version';
+
+  @override
+  String cloudSyncWorkerUpdateBanner(String remote, String bundled) {
+    return 'Remote Worker ($remote) is behind bundled version ($bundled). Upgrade online.';
+  }
+
+  @override
+  String cloudSyncWorkerRemoteNewerBanner(String remote, String bundled) {
+    return 'Remote Worker ($remote) is newer than bundled ($bundled). Update the app first.';
+  }
+
+  @override
+  String get cloudSyncWorkerUpgradeAction => 'Update Worker';
+
+  @override
+  String get cloudSyncWorkerApiTokenLabel => 'Cloudflare API Token';
+
+  @override
+  String get cloudSyncWorkerApiTokenHint => 'Paste Cloudflare API Token';
+
+  @override
+  String get cloudSyncWorkerTokenPermissionUpgrade =>
+      'Requires: Workers Scripts: Edit (add Account Settings: Read to auto-list accounts)';
+
+  @override
+  String get cloudSyncWorkerTokenPermissionBootstrap =>
+      'Requires: Workers Scripts: Edit + D1: Edit (add Account Settings: Read to auto-list accounts)';
+
+  @override
+  String get cloudSyncWorkerLoadAccountsButton => 'Load Accounts';
+
+  @override
+  String get cloudSyncWorkerSaveTokenLocally => 'Save API Token locally only';
+
+  @override
+  String get cloudSyncWorkerClearTokenButton => 'Clear Saved Token';
+
+  @override
+  String get cloudSyncWorkerAccountIdLabel => 'Cloudflare Account ID';
+
+  @override
+  String get cloudSyncWorkerAccountIdHint => 'Select or paste Account ID';
+
+  @override
+  String get cloudSyncWorkerInspectAccountButton => 'Load Resources';
+
+  @override
+  String get cloudSyncWorkerScriptNameLabel => 'Worker Name';
+
+  @override
+  String get cloudSyncWorkerScriptNameHint =>
+      'e.g. novelai-prompt-library-sync';
+
+  @override
+  String get cloudSyncWorkerSubdomainLabel => 'workers.dev Subdomain';
+
+  @override
+  String get cloudSyncWorkerSubdomainHint => 'Enter desired subdomain prefix';
+
+  @override
+  String cloudSyncWorkerSubdomainReady(String subdomain) {
+    return 'Active: $subdomain.workers.dev';
+  }
+
+  @override
+  String get cloudSyncWorkerDatabaseModeLabel => 'D1 Database';
+
+  @override
+  String get cloudSyncWorkerDatabaseModeCreate => 'Create New D1';
+
+  @override
+  String get cloudSyncWorkerDatabaseModeReuse => 'Reuse Existing D1';
+
+  @override
+  String get cloudSyncWorkerDatabaseNameLabel => 'D1 Database Name';
+
+  @override
+  String get cloudSyncWorkerDatabaseSelectLabel => 'Select Existing D1';
+
+  @override
+  String get cloudSyncWorkerSyncTokenLabel => 'Sync Token (SYNC_TOKEN)';
+
+  @override
+  String get cloudSyncWorkerGenerateTokenButton => 'Generate';
+
+  @override
+  String get cloudSyncWorkerUpgradeStartButton => 'Upgrade Worker';
+
+  @override
+  String get cloudSyncWorkerBootstrapStartButton => 'Deploy & Apply Config';
+
+  @override
+  String cloudSyncWorkerUpgradeSuccess(String version) {
+    return 'Worker upgraded to v$version';
+  }
+
+  @override
+  String get cloudSyncWorkerBootstrapSuccess =>
+      'Deployed. Endpoint and sync token applied.';
+
+  @override
+  String get cloudSyncWorkerStageLoadingAccounts =>
+      'Loading Cloudflare accounts...';
+
+  @override
+  String get cloudSyncWorkerStageInspectingWorker =>
+      'Verifying Worker bindings...';
+
+  @override
+  String get cloudSyncWorkerStageCheckingRemoteVersion =>
+      'Comparing remote Worker version...';
+
+  @override
+  String get cloudSyncWorkerStageEnsuringSubdomain =>
+      'Checking workers.dev subdomain...';
+
+  @override
+  String get cloudSyncWorkerStagePreparingDatabase =>
+      'Preparing D1 database...';
+
+  @override
+  String get cloudSyncWorkerStageUploadingScript =>
+      'Uploading Worker modules...';
+
+  @override
+  String get cloudSyncWorkerStageEnablingSubdomain =>
+      'Enabling workers.dev route...';
+
+  @override
+  String get cloudSyncWorkerStageVerifyingHealth =>
+      'Verifying health & bootstrapping schema...';
 }

@@ -4336,5 +4336,94 @@
         "type": "int"
       }
     }
-  }
+  },
+  "cloudSyncWorkerManageButton": "Manage / Deploy Worker",
+  "cloudSyncWorkerDialogTitle": "Cloudflare Worker Manager",
+  "cloudSyncWorkerModeUpgrade": "Upgrade Existing",
+  "cloudSyncWorkerModeBootstrap": "First-Time Deploy",
+  "cloudSyncWorkerVersionUpToDate": "Worker v{version} · Up to date",
+  "@cloudSyncWorkerVersionUpToDate": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudSyncWorkerVersionUpdateAvailable": "Worker Update",
+  "cloudSyncWorkerVersionRemoteNewer": "Remote Newer",
+  "cloudSyncWorkerVersionUnknown": "Version Unchecked",
+  "cloudSyncWorkerRemoteVersionLabel": "Remote Version",
+  "cloudSyncWorkerBundledVersionLabel": "Bundled Version",
+  "cloudSyncWorkerCheckVersionButton": "Check Version",
+  "cloudSyncWorkerUpdateBanner": "Remote Worker ({remote}) is behind bundled version ({bundled}). Upgrade online.",
+  "@cloudSyncWorkerUpdateBanner": {
+    "placeholders": {
+      "remote": {
+        "type": "String"
+      },
+      "bundled": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudSyncWorkerRemoteNewerBanner": "Remote Worker ({remote}) is newer than bundled ({bundled}). Update the app first.",
+  "@cloudSyncWorkerRemoteNewerBanner": {
+    "placeholders": {
+      "remote": {
+        "type": "String"
+      },
+      "bundled": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudSyncWorkerUpgradeAction": "Update Worker",
+  "cloudSyncWorkerApiTokenLabel": "Cloudflare API Token",
+  "cloudSyncWorkerApiTokenHint": "Paste Cloudflare API Token",
+  "cloudSyncWorkerTokenPermissionUpgrade": "Requires: Workers Scripts: Edit (add Account Settings: Read to auto-list accounts)",
+  "cloudSyncWorkerTokenPermissionBootstrap": "Requires: Workers Scripts: Edit + D1: Edit (add Account Settings: Read to auto-list accounts)",
+  "cloudSyncWorkerLoadAccountsButton": "Load Accounts",
+  "cloudSyncWorkerSaveTokenLocally": "Save API Token locally only",
+  "cloudSyncWorkerClearTokenButton": "Clear Saved Token",
+  "cloudSyncWorkerAccountIdLabel": "Cloudflare Account ID",
+  "cloudSyncWorkerAccountIdHint": "Select or paste Account ID",
+  "cloudSyncWorkerInspectAccountButton": "Load Resources",
+  "cloudSyncWorkerScriptNameLabel": "Worker Name",
+  "cloudSyncWorkerScriptNameHint": "e.g. novelai-prompt-library-sync",
+  "cloudSyncWorkerSubdomainLabel": "workers.dev Subdomain",
+  "cloudSyncWorkerSubdomainHint": "Enter desired subdomain prefix",
+  "cloudSyncWorkerSubdomainReady": "Active: {subdomain}.workers.dev",
+  "@cloudSyncWorkerSubdomainReady": {
+    "placeholders": {
+      "subdomain": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudSyncWorkerDatabaseModeLabel": "D1 Database",
+  "cloudSyncWorkerDatabaseModeCreate": "Create New D1",
+  "cloudSyncWorkerDatabaseModeReuse": "Reuse Existing D1",
+  "cloudSyncWorkerDatabaseNameLabel": "D1 Database Name",
+  "cloudSyncWorkerDatabaseSelectLabel": "Select Existing D1",
+  "cloudSyncWorkerSyncTokenLabel": "Sync Token (SYNC_TOKEN)",
+  "cloudSyncWorkerGenerateTokenButton": "Generate",
+  "cloudSyncWorkerUpgradeStartButton": "Upgrade Worker",
+  "cloudSyncWorkerBootstrapStartButton": "Deploy & Apply Config",
+  "cloudSyncWorkerUpgradeSuccess": "Worker upgraded to v{version}",
+  "@cloudSyncWorkerUpgradeSuccess": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudSyncWorkerBootstrapSuccess": "Deployed. Endpoint and sync token applied.",
+  "cloudSyncWorkerStageLoadingAccounts": "Loading Cloudflare accounts...",
+  "cloudSyncWorkerStageInspectingWorker": "Verifying Worker bindings...",
+  "cloudSyncWorkerStageCheckingRemoteVersion": "Comparing remote Worker version...",
+  "cloudSyncWorkerStageEnsuringSubdomain": "Checking workers.dev subdomain...",
+  "cloudSyncWorkerStagePreparingDatabase": "Preparing D1 database...",
+  "cloudSyncWorkerStageUploadingScript": "Uploading Worker modules...",
+  "cloudSyncWorkerStageEnablingSubdomain": "Enabling workers.dev route...",
+  "cloudSyncWorkerStageVerifyingHealth": "Verifying health & bootstrapping schema..."
 }

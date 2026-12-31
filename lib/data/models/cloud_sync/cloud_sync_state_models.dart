@@ -181,6 +181,8 @@ class SkillResourceFingerprint {
 class CloudSyncState {
   final DateTime? lastSyncAt;
   final int lastWorkerProtocolVersion;
+  final String lastWorkerVersion;
+  final String lastWorkerBuildHash;
   final Map<String, int> scopeRevisions;
   final Map<String, Map<String, DateTime>> scopeTombstones;
   final Map<String, Map<String, String>> pushedDocDigests;
@@ -205,6 +207,8 @@ class CloudSyncState {
   const CloudSyncState({
     this.lastSyncAt,
     this.lastWorkerProtocolVersion = 0,
+    this.lastWorkerVersion = '',
+    this.lastWorkerBuildHash = '',
     this.scopeRevisions = const {},
     this.scopeTombstones = const {},
     this.pushedDocDigests = const {},
@@ -235,6 +239,8 @@ class CloudSyncState {
     DateTime? lastSyncAt,
     bool clearLastSyncAt = false,
     int? lastWorkerProtocolVersion,
+    String? lastWorkerVersion,
+    String? lastWorkerBuildHash,
     Map<String, int>? scopeRevisions,
     Map<String, Map<String, DateTime>>? scopeTombstones,
     Map<String, Map<String, String>>? pushedDocDigests,
@@ -252,6 +258,8 @@ class CloudSyncState {
       lastSyncAt: clearLastSyncAt ? null : (lastSyncAt ?? this.lastSyncAt),
       lastWorkerProtocolVersion:
           lastWorkerProtocolVersion ?? this.lastWorkerProtocolVersion,
+      lastWorkerVersion: lastWorkerVersion ?? this.lastWorkerVersion,
+      lastWorkerBuildHash: lastWorkerBuildHash ?? this.lastWorkerBuildHash,
       scopeRevisions: scopeRevisions ?? this.scopeRevisions,
       scopeTombstones: scopeTombstones ?? this.scopeTombstones,
       pushedDocDigests: pushedDocDigests ?? this.pushedDocDigests,
@@ -271,6 +279,9 @@ class CloudSyncState {
   Map<String, dynamic> toJson() => {
     'lastSyncAt': lastSyncAt?.toUtc().toIso8601String(),
     'lastWorkerProtocolVersion': lastWorkerProtocolVersion,
+    if (lastWorkerVersion.isNotEmpty) 'lastWorkerVersion': lastWorkerVersion,
+    if (lastWorkerBuildHash.isNotEmpty)
+      'lastWorkerBuildHash': lastWorkerBuildHash,
     'scopeRevisions': scopeRevisions,
     'scopeTombstones': {
       for (final e in scopeTombstones.entries)
@@ -422,6 +433,9 @@ class CloudSyncState {
     return CloudSyncState(
       lastSyncAt: lastSyncAt,
       lastWorkerProtocolVersion: readJsonInt(json, 'lastWorkerProtocolVersion'),
+      lastWorkerVersion: (json['lastWorkerVersion'] as String?)?.trim() ?? '',
+      lastWorkerBuildHash:
+          (json['lastWorkerBuildHash'] as String?)?.trim() ?? '',
       scopeRevisions: scopeRevisions,
       scopeTombstones: scopeTombstones,
       pushedDocDigests: pushedDocDigests,

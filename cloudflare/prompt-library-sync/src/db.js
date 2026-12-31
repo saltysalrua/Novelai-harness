@@ -272,6 +272,87 @@ async function addColumnIfMissing(db, sql) {
 export async function ensureSchema(db) {
   if (migratedSchemaDbs.has(db)) return;
 
+  // 0. 冷启动自建全表（支持全新空 D1 数据库零手工 SQL 初始化）
+  await db
+    .prepare(
+      `CREATE TABLE IF NOT EXISTS sync_meta (
+         namespace TEXT PRIMARY KEY,
+         revision INTEGER NOT NULL DEFAULT 0,
+         updated_at TEXT NOT NULL
+       )`,
+    )
+    .run();
+
+  await db
+    .prepare(
+      `CREATE TABLE IF NOT EXISTS sync_entries (
+         namespace TEXT NOT NULL,
+         id TEXT NOT NULL,
+         title TEXT NOT NULL,
+         category TEXT NOT NULL,
+         series TEXT NOT NULL DEFAULT '',
+         prompt TEXT NOT NULL,
+         negative_prompt TEXT NOT NULL DEFAULT '',
+         prefix_prompt TEXT NOT NULL DEFAULT '',
+         suffix_prompt TEXT NOT NULL DEFAULT '',
+         style_params_json TEXT NOT NULL DEFAULT '{}',
+         tags_json TEXT NOT NULL DEFAULT '[]',
+         is_favorite INTEGER NOT NULL DEFAULT 0,
+         is_builtin INTEGER NOT NULL DEFAULT 0,
+         preview_hash TEXT,
+         preview_ext TEXT,
+         characters_json TEXT NOT NULL DEFAULT '[]',
+         linked_ids_json TEXT NOT NULL DEFAULT '[]',
+         references_json TEXT NOT NULL DEFAULT '[]',
+         vibes_json TEXT NOT NULL DEFAULT '[]',
+         created_at TEXT NOT NULL,
+         updated_at TEXT NOT NULL,
+         deleted_at TEXT,
+         revision INTEGER NOT NULL DEFAULT 0,
+         PRIMARY KEY (namespace, id)
+       )`,
+    )
+    .run();
+
+  await db
+    .prepare(
+      `CREATE INDEX IF NOT EXISTS idx_sync_entries_ns_rev
+         ON sync_entries (namespace, revision)`,
+    )
+    .run();
+
+  await db
+    .prepare(
+      `CREATE INDEX IF NOT EXISTS idx_sync_entries_preview_hash
+         ON sync_entries (preview_hash)`,
+    )
+    .run();
+
+  await db
+    .prepare(
+      `CREATE TABLE IF NOT EXISTS sync_images (
+         hash TEXT PRIMARY KEY,
+         mime_type TEXT NOT NULL,
+         ext TEXT NOT NULL,
+         size_bytes INTEGER NOT NULL,
+         chunk_count INTEGER NOT NULL,
+         created_at TEXT NOT NULL
+       )`,
+    )
+    .run();
+
+  await db
+    .prepare(
+      `CREATE TABLE IF NOT EXISTS sync_image_chunks (
+         hash TEXT NOT NULL,
+         chunk_index INTEGER NOT NULL,
+         data_b64 TEXT NOT NULL,
+         created_at TEXT NOT NULL DEFAULT '',
+         PRIMARY KEY (hash, chunk_index)
+       )`,
+    )
+    .run();
+
   // 1. 兼容旧版 sync_entries 逐列自动补齐
   const { results } = await db.prepare('PRAGMA table_info(sync_entries)').all();
   const cols = new Set((results || []).map((r) => String(r.name)));

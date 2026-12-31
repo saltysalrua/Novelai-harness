@@ -1,6 +1,7 @@
 import {
   DOCUMENT_SCOPES,
   PROTOCOL_VERSION,
+  WORKER_BUILD_HASH,
   WORKER_CAPABILITIES,
   WORKER_VERSION,
 } from './constants.js';
@@ -121,6 +122,7 @@ export async function handleHealth(url, env) {
     ok: true,
     protocolVersion: PROTOCOL_VERSION,
     workerVersion: WORKER_VERSION,
+    workerBuildHash: WORKER_BUILD_HASH,
     capabilities: WORKER_CAPABILITIES,
     namespace,
     revision: promptRev,

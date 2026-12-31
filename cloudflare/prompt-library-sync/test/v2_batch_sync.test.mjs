@@ -824,3 +824,79 @@ test('raw JSON row serialization matches mapRowToEntry and mapRowToDocument for 
     mapRowToDocument(docRow),
   );
 });
+
+test('cold-start empty D1 database auto-bootstraps all tables and reports workerBuildHash', async () => {
+  const env = makeEnv(createD1Mock(''));
+
+  const healthRes = await handleRequest(
+    authedRequest('/api/health?namespace=bootstrap-ns'),
+    env,
+  );
+  assert.equal(healthRes.status, 200);
+  const health = await healthRes.json();
+  assert.equal(health.ok, true);
+  assert.equal(health.protocolVersion, 2);
+  assert.match(health.workerVersion, /^\d+\.\d+\.\d+/);
+  assert.match(health.workerBuildHash, /^[a-f0-9]{12}$/);
+  assert.ok(
+    Array.isArray(health.capabilities) &&
+      health.capabilities.includes('schema_auto_bootstrap'),
+  );
+  assert.equal(health.activeEntries, 0);
+  assert.equal(health.blobCount, 0);
+
+  // Immediately push an entry and a blob against the freshly bootstrapped DB
+  const payloadBytes = new Uint8Array([1, 2, 3, 4, 5, 6]);
+  const blobHash = await sha256Hex(payloadBytes);
+  const putBlob = await handleRequest(
+    authedRequest(`/api/blobs/${blobHash}`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/octet-stream',
+        'X-Blob-Ext': 'bin',
+      },
+      body: payloadBytes,
+    }),
+    env,
+  );
+  assert.equal(putBlob.status, 200);
+
+  const pushRes = await handleRequest(
+    authedRequest('/api/v2/sync/push', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        namespace: 'bootstrap-ns',
+        mode: 'merge',
+        prompt_library: {
+          entries: [
+            {
+              id: 'boot-1',
+              title: 'ColdStart',
+              category: '角色',
+              prompt: '1girl',
+              tags: [],
+              createdAt: '2026-12-31T00:00:00.000Z',
+              updatedAt: '2026-12-31T00:00:00.000Z',
+            },
+          ],
+        },
+        documents: {
+          preferences: [
+            {
+              docKey: 'general',
+              payload: { theme: 'dark' },
+              blobHashes: [blobHash],
+              updatedAt: '2026-12-31T00:00:00.000Z',
+            },
+          ],
+        },
+      }),
+    }),
+    env,
+  );
+  assert.equal(pushRes.status, 200);
+  const pushJson = await pushRes.json();
+  assert.equal(pushJson.scopes.prompt_library.appliedCount, 1);
+  assert.equal(pushJson.scopes.preferences.appliedCount, 1);
+});

@@ -26,6 +26,7 @@ import 'package:novelai_harness/ui/features/settings/widgets/settings_shared.dar
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
 import 'package:novelai_harness/ui/shared/widgets/cloud_sync/cloud_sync_diff_dialog.dart';
 import 'package:novelai_harness/ui/shared/widgets/cloud_sync/cloud_sync_shared.dart';
+import 'package:novelai_harness/ui/shared/widgets/cloud_sync/cloudflare_worker_manager_dialog.dart';
 
 part 'cloud_sync/cloud_sync_maintenance_section.dart';
 part 'cloud_sync/cloud_sync_scopes_section.dart';
@@ -236,6 +237,108 @@ class _CloudSyncSettingsTabState extends State<CloudSyncSettingsTab>
     }
   }
 
+  Future<void> _handleOpenWorkerManager({
+    CloudflareWorkerManagerMode? initialMode,
+  }) async {
+    final ctrl = widget.viewModel.cloudSync;
+    final draftCfg = _draft.toConfig();
+    final isReady =
+        draftCfg.isConfigured && draftCfg.resolveApiUri('/api/health') != null;
+    final inferred = ctrl.inferWorkerFromEndpoint(draftCfg.endpoint);
+    final mode =
+        initialMode ??
+        (isReady
+            ? CloudflareWorkerManagerMode.upgrade
+            : CloudflareWorkerManagerMode.bootstrap);
+
+    await CloudflareWorkerManagerDialog.show(
+      context,
+      initialVersionCheck: ctrl.workerVersionCheck,
+      initialMode: mode,
+      canCheckRemoteVersion: isReady,
+      initialEndpoint: draftCfg.endpoint,
+      initialNamespace: draftCfg.normalizedNamespace,
+      inferredScriptName: inferred.scriptName,
+      onLoadProfile: ctrl.loadDeployProfile,
+      onSaveProfile: ctrl.saveDeployProfile,
+      onClearSavedToken: ctrl.clearSavedDeployToken,
+      onCheckVersion: isReady
+          ? () => ctrl.testConnection(_draft.toConfig())
+          : null,
+      onLoadAccounts: ctrl.fetchCloudflareAccounts,
+      onInspectAccount: ctrl.inspectCloudflareAccount,
+      onUpgradeWorker:
+          ({
+            required apiToken,
+            required accountId,
+            required scriptName,
+            onStage,
+          }) => ctrl.upgradeCloudflareWorker(
+            apiToken: apiToken,
+            accountId: accountId,
+            scriptName: scriptName,
+            currentSyncConfig: _draft.toConfig(),
+            onStage: onStage,
+          ),
+      onBootstrapWorker:
+          ({
+            required apiToken,
+            required accountId,
+            required scriptName,
+            required syncToken,
+            required databaseName,
+            existingDatabaseId,
+            registerSubdomain,
+            onStage,
+          }) => ctrl.bootstrapCloudflareWorker(
+            apiToken: apiToken,
+            accountId: accountId,
+            scriptName: scriptName,
+            syncToken: syncToken,
+            databaseName: databaseName,
+            existingDatabaseId: existingDatabaseId,
+            registerSubdomain: registerSubdomain,
+            namespace: _draft.toConfig().normalizedNamespace,
+            onStage: onStage,
+          ),
+      onGenerateSyncToken: ctrl.generateWorkerSyncToken,
+      onDeploySucceeded: (result) async {
+        final nextEndpoint = result.endpoint?.trim() ?? '';
+        final nextToken = result.syncToken?.trim() ?? '';
+        var configUpdated = false;
+        if (nextEndpoint.isNotEmpty &&
+            nextEndpoint != _draft.endpointController.text.trim()) {
+          _draft.endpointController.text = nextEndpoint;
+          configUpdated = true;
+        }
+        if (nextToken.isNotEmpty &&
+            nextToken != _draft.tokenController.text.trim()) {
+          _draft.tokenController.text = nextToken;
+          configUpdated = true;
+        }
+        if (configUpdated) {
+          await ctrl.saveConfig(_draft.toConfig());
+        }
+        if (!mounted) return;
+        final health = result.health;
+        if (health != null) {
+          final l10n = context.l10n;
+          final sizeMb = (health.blobBytes / (1024 * 1024)).toStringAsFixed(2);
+          setState(() {
+            _legacyWorkerDetected = !health.supportsV2Batch;
+            _statusIsSuccess = true;
+            _statusMessage = l10n.cloudSyncWorkerV2Ready(
+              health.workerVersion,
+              health.activeEntries,
+              health.blobCount,
+              sizeMb,
+            );
+          });
+        }
+      },
+    );
+  }
+
   Future<void> _handleRunGc() async {
     final l10n = context.l10n;
     final cfg = _draft.toConfig();
@@ -428,6 +531,12 @@ class _CloudSyncSettingsTabState extends State<CloudSyncSettingsTab>
                                   statusMessage: _statusMessage,
                                   statusIsSuccess: _statusIsSuccess,
                                   lastSyncError: ctrl.lastSyncError,
+                                  workerVersionCheck: ctrl.workerVersionCheck,
+                                  onManageWorker: () =>
+                                      _handleOpenWorkerManager(
+                                        initialMode:
+                                            CloudflareWorkerManagerMode.upgrade,
+                                      ),
                                   onResolveConflicts: (!isReady || busy)
                                       ? null
                                       : () => _handleSync(
@@ -455,7 +564,10 @@ class _CloudSyncSettingsTabState extends State<CloudSyncSettingsTab>
                           },
                         ),
                         const SizedBox(height: AppSpacing.lg),
-                        _CloudSyncConnectionSection(draft: _draft),
+                        _CloudSyncConnectionSection(
+                          draft: _draft,
+                          onManageWorker: _handleOpenWorkerManager,
+                        ),
                         const SizedBox(height: AppSpacing.lg),
                         _CloudSyncScopesSection(
                           draft: _draft,

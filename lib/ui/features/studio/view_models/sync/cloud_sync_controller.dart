@@ -5,6 +5,7 @@ import 'package:novelai_harness/core/utils/debounced_action.dart';
 import 'package:novelai_harness/data/models/app_config.dart';
 import 'package:novelai_harness/data/models/cloud_sync_models.dart';
 import 'package:novelai_harness/data/models/prompt_library_sync_models.dart';
+import 'package:novelai_harness/data/services/cloud_sync/cloudflare_worker_deploy_service.dart';
 import 'package:novelai_harness/data/services/cloud_sync_service.dart';
 import 'package:novelai_harness/data/services/prompt_library_service.dart';
 import 'package:novelai_harness/data/services/prompt_library_vector_service.dart';
@@ -27,14 +28,17 @@ class CloudSyncController extends ChangeNotifier with SafeChangeNotifierMixin {
     required this._host,
     required this._libraryService,
     required this._syncService,
+    CloudflareWorkerDeployService? workerDeployService,
     this._syncChangeBus,
-  }) {
+  }) : _workerDeployService =
+           workerDeployService ?? CloudflareWorkerDeployService.instance {
     _syncChangeBus?.addListener(_onLocalDirty);
   }
 
   final CloudSyncHost _host;
   final PromptLibraryService _libraryService;
   final CloudSyncService _syncService;
+  final CloudflareWorkerDeployService _workerDeployService;
   final SyncChangeBus? _syncChangeBus;
 
   void _onLocalDirty() {
@@ -69,14 +73,18 @@ class CloudSyncController extends ChangeNotifier with SafeChangeNotifierMixin {
   bool _isSyncing = false;
   bool _isTesting = false;
   bool _isCleaningUp = false;
+  bool _isDeployingWorker = false;
   bool _isApplyingRemote = false;
   String? _syncStage;
+  CloudflareWorkerDeployStage? _workerDeployStage;
   DateTime? _lastSyncAt;
   DateTime? _lastAutoAttemptAt;
   CloudSyncResult? _lastSyncResult;
   String? _lastSyncError;
   int _dailyRequestsUsed = 0;
   int _lastWorkerProtocolVersion = 0;
+  String _lastWorkerVersion = '';
+  String _lastWorkerBuildHash = '';
   int _consecutiveAutoFailures = 0;
   DateTime? _autoBackoffUntil;
   int _pendingConflictCount = 0;
@@ -101,13 +109,23 @@ class CloudSyncController extends ChangeNotifier with SafeChangeNotifierMixin {
   bool get isSyncing => _isSyncing;
   bool get isTesting => _isTesting;
   bool get isCleaningUp => _isCleaningUp;
+  bool get isDeployingWorker => _isDeployingWorker;
   String? get syncStage => _syncStage;
+  CloudflareWorkerDeployStage? get workerDeployStage => _workerDeployStage;
   DateTime? get lastSyncAt => _lastSyncAt;
   CloudSyncResult? get lastSyncResult => _lastSyncResult;
   String? get lastSyncError => _lastSyncError;
   int get dailyRequestsUsed => _dailyRequestsUsed;
   int get dailyRequestBudget => syncConfig.normalizedDailyRequestBudget;
   int get lastWorkerProtocolVersion => _lastWorkerProtocolVersion;
+  String get lastWorkerVersion => _lastWorkerVersion;
+  String get lastWorkerBuildHash => _lastWorkerBuildHash;
+  CloudSyncWorkerVersionCheck get workerVersionCheck =>
+      CloudSyncWorkerVersionCheck.evaluate(
+        remoteProtocolVersion: _lastWorkerProtocolVersion,
+        remoteVersion: _lastWorkerVersion,
+        remoteBuildHash: _lastWorkerBuildHash,
+      );
   int get pendingConflictCount => _pendingConflictCount;
   bool get hasPendingConflicts => _pendingConflictCount > 0;
   int get remoteConfigApplyEpoch => _remoteConfigApplyGuard.current;
@@ -131,6 +149,8 @@ class CloudSyncController extends ChangeNotifier with SafeChangeNotifierMixin {
       _lastSyncAt = state.lastSyncAt;
       _dailyRequestsUsed = state.requestsUsedToday();
       _lastWorkerProtocolVersion = state.lastWorkerProtocolVersion;
+      _lastWorkerVersion = state.lastWorkerVersion;
+      _lastWorkerBuildHash = state.lastWorkerBuildHash;
       _history = history;
       notifyListeners();
     } catch (error, stackTrace) {
@@ -185,6 +205,8 @@ class CloudSyncController extends ChangeNotifier with SafeChangeNotifierMixin {
       final health = await _syncService.testConnection(cfg);
       if (isAlive) {
         _lastWorkerProtocolVersion = health.protocolVersion;
+        _lastWorkerVersion = health.workerVersion;
+        _lastWorkerBuildHash = health.workerBuildHash;
         _lastSyncError = null;
         final state = await _libraryService.loadCloudSyncState();
         _dailyRequestsUsed = state.requestsUsedToday();
@@ -198,6 +220,134 @@ class CloudSyncController extends ChangeNotifier with SafeChangeNotifierMixin {
     } finally {
       if (isAlive) {
         _isTesting = false;
+        notifyListeners();
+      }
+    }
+  }
+
+  /// 从同步地址推断 `workers.dev` 脚本名与子域名。
+  ({String? scriptName, String? subdomain}) inferWorkerFromEndpoint(
+    String endpoint,
+  ) => CloudflareWorkerDeployService.inferFromEndpoint(endpoint);
+
+  /// 生成新的 256-bit 随机同步访问密钥 (SYNC_TOKEN)。
+  String generateWorkerSyncToken() =>
+      CloudflareWorkerDeployService.generateSyncToken();
+
+  Future<CloudflareDeployProfile> loadDeployProfile() =>
+      _workerDeployService.loadLocalProfile();
+
+  Future<void> saveDeployProfile(CloudflareDeployProfile profile) =>
+      _workerDeployService.saveLocalProfile(profile);
+
+  Future<void> clearSavedDeployToken() =>
+      _workerDeployService.clearSavedApiToken();
+
+  Future<List<CloudflareAccountInfo>> fetchCloudflareAccounts(
+    String apiToken,
+  ) => _workerDeployService.listAccounts(apiToken);
+
+  Future<CloudflareAccountOverview> inspectCloudflareAccount({
+    required String apiToken,
+    required String accountId,
+  }) => _workerDeployService.inspectAccount(
+    apiToken: apiToken,
+    accountId: accountId,
+  );
+
+  Future<CloudflareWorkerDeployResult> upgradeCloudflareWorker({
+    required String apiToken,
+    required String accountId,
+    required String scriptName,
+    CloudSyncConfig? currentSyncConfig,
+    bool allowDowngrade = false,
+    void Function(CloudflareWorkerDeployStage stage)? onStage,
+  }) async {
+    _isDeployingWorker = true;
+    _workerDeployStage = CloudflareWorkerDeployStage.inspectingWorker;
+    notifyListeners();
+    try {
+      final result = await _workerDeployService.upgradeExistingWorker(
+        apiToken: apiToken,
+        accountId: accountId,
+        scriptName: scriptName,
+        currentSyncConfig: currentSyncConfig,
+        healthChecker: _syncService.testConnection,
+        allowDowngrade: allowDowngrade,
+        onStage: (stage) {
+          if (isAlive) {
+            _workerDeployStage = stage;
+            notifyListeners();
+          }
+          onStage?.call(stage);
+        },
+      );
+      if (isAlive && result.health != null) {
+        final health = result.health!;
+        _lastWorkerProtocolVersion = health.protocolVersion;
+        _lastWorkerVersion = health.workerVersion;
+        _lastWorkerBuildHash = health.workerBuildHash;
+        _lastSyncError = null;
+        final state = await _libraryService.loadCloudSyncState();
+        _dailyRequestsUsed = state.requestsUsedToday();
+      }
+      return result;
+    } finally {
+      if (isAlive) {
+        _isDeployingWorker = false;
+        _workerDeployStage = null;
+        notifyListeners();
+      }
+    }
+  }
+
+  Future<CloudflareWorkerDeployResult> bootstrapCloudflareWorker({
+    required String apiToken,
+    required String accountId,
+    required String scriptName,
+    required String syncToken,
+    required String databaseName,
+    String? existingDatabaseId,
+    String? registerSubdomain,
+    String namespace = 'default',
+    void Function(CloudflareWorkerDeployStage stage)? onStage,
+  }) async {
+    _isDeployingWorker = true;
+    _workerDeployStage = CloudflareWorkerDeployStage.ensuringSubdomain;
+    notifyListeners();
+    try {
+      final result = await _workerDeployService.bootstrapNewWorker(
+        apiToken: apiToken,
+        accountId: accountId,
+        scriptName: scriptName,
+        syncToken: syncToken,
+        databaseName: databaseName,
+        existingDatabaseId: existingDatabaseId,
+        registerSubdomain: registerSubdomain,
+        namespace: namespace,
+        healthChecker: _syncService.testConnection,
+        onStage: (stage) {
+          if (isAlive) {
+            _workerDeployStage = stage;
+            notifyListeners();
+          }
+          onStage?.call(stage);
+        },
+      );
+      if (isAlive && result.health != null) {
+        final health = result.health!;
+        _lastWorkerProtocolVersion = health.protocolVersion;
+        _lastWorkerVersion = health.workerVersion;
+        _lastWorkerBuildHash = health.workerBuildHash;
+        _lastSyncError = null;
+        final state = await _libraryService.loadCloudSyncState();
+        _dailyRequestsUsed = state.requestsUsedToday();
+      }
+      return result;
+    } finally {
+      if (isAlive) {
+        _isDeployingWorker = false;
+        _workerDeployStage = null;
         notifyListeners();
       }
     }

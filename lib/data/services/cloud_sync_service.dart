@@ -292,6 +292,8 @@ class CloudSyncService {
         state,
         client.requestCount,
         protocolVersion: health.protocolVersion,
+        workerVersion: health.workerVersion,
+        workerBuildHash: health.workerBuildHash,
       );
       return health;
     });
@@ -901,8 +903,15 @@ class CloudSyncService {
     CloudSyncState state,
     int delta, {
     int? protocolVersion,
+    String? workerVersion,
+    String? workerBuildHash,
   }) async {
-    if (delta <= 0 && protocolVersion == null) return;
+    if (delta <= 0 &&
+        protocolVersion == null &&
+        workerVersion == null &&
+        workerBuildHash == null) {
+      return;
+    }
     final today = CloudSyncState.todayUtcDateKey();
     final nextCount =
         (state.dailyRequestDate == today ? state.dailyRequestCount : 0) + delta;
@@ -912,6 +921,8 @@ class CloudSyncService {
         dailyRequestCount: nextCount,
         lastWorkerProtocolVersion:
             protocolVersion ?? state.lastWorkerProtocolVersion,
+        lastWorkerVersion: workerVersion ?? state.lastWorkerVersion,
+        lastWorkerBuildHash: workerBuildHash ?? state.lastWorkerBuildHash,
       ),
     );
   }

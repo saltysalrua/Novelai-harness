@@ -4336,5 +4336,94 @@
         "type": "int"
       }
     }
-  }
+  },
+  "cloudSyncWorkerManageButton": "管理 / 部署 Worker",
+  "cloudSyncWorkerDialogTitle": "Cloudflare Worker 管理与部署",
+  "cloudSyncWorkerModeUpgrade": "升级已有 Worker",
+  "cloudSyncWorkerModeBootstrap": "首次一键部署",
+  "cloudSyncWorkerVersionUpToDate": "Worker v{version} · 最新",
+  "@cloudSyncWorkerVersionUpToDate": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudSyncWorkerVersionUpdateAvailable": "Worker 可更新",
+  "cloudSyncWorkerVersionRemoteNewer": "线上版本较新",
+  "cloudSyncWorkerVersionUnknown": "未检查版本",
+  "cloudSyncWorkerRemoteVersionLabel": "线上版本",
+  "cloudSyncWorkerBundledVersionLabel": "客户端配套",
+  "cloudSyncWorkerCheckVersionButton": "检查版本",
+  "cloudSyncWorkerUpdateBanner": "检测到线上 Worker ({remote}) 落后于客户端配套版本 ({bundled})，可一键在线升级。",
+  "@cloudSyncWorkerUpdateBanner": {
+    "placeholders": {
+      "remote": {
+        "type": "String"
+      },
+      "bundled": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudSyncWorkerRemoteNewerBanner": "线上 Worker ({remote}) 高于当前客户端配套版本 ({bundled})，建议先升级客户端。",
+  "@cloudSyncWorkerRemoteNewerBanner": {
+    "placeholders": {
+      "remote": {
+        "type": "String"
+      },
+      "bundled": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudSyncWorkerUpgradeAction": "更新 Worker",
+  "cloudSyncWorkerApiTokenLabel": "Cloudflare API Token",
+  "cloudSyncWorkerApiTokenHint": "粘贴 Cloudflare API Token",
+  "cloudSyncWorkerTokenPermissionUpgrade": "需要权限：Workers Scripts: Edit（自动拉取账号需 Account Settings: Read）",
+  "cloudSyncWorkerTokenPermissionBootstrap": "需要权限：Workers Scripts: Edit + D1: Edit（自动拉取账号需 Account Settings: Read）",
+  "cloudSyncWorkerLoadAccountsButton": "加载账号",
+  "cloudSyncWorkerSaveTokenLocally": "仅在本机安全保存 API Token",
+  "cloudSyncWorkerClearTokenButton": "清除已存 Token",
+  "cloudSyncWorkerAccountIdLabel": "Cloudflare Account ID",
+  "cloudSyncWorkerAccountIdHint": "选择或粘贴 Account ID",
+  "cloudSyncWorkerInspectAccountButton": "加载资源",
+  "cloudSyncWorkerScriptNameLabel": "Worker 名称",
+  "cloudSyncWorkerScriptNameHint": "例如 novelai-prompt-library-sync",
+  "cloudSyncWorkerSubdomainLabel": "workers.dev 子域名",
+  "cloudSyncWorkerSubdomainHint": "首次使用请填写期望子域前缀",
+  "cloudSyncWorkerSubdomainReady": "已激活：{subdomain}.workers.dev",
+  "@cloudSyncWorkerSubdomainReady": {
+    "placeholders": {
+      "subdomain": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudSyncWorkerDatabaseModeLabel": "D1 数据库",
+  "cloudSyncWorkerDatabaseModeCreate": "新建 D1 数据库",
+  "cloudSyncWorkerDatabaseModeReuse": "复用已有 D1",
+  "cloudSyncWorkerDatabaseNameLabel": "D1 数据库名称",
+  "cloudSyncWorkerDatabaseSelectLabel": "选择已有 D1 数据库",
+  "cloudSyncWorkerSyncTokenLabel": "同步访问密钥 (SYNC_TOKEN)",
+  "cloudSyncWorkerGenerateTokenButton": "随机生成",
+  "cloudSyncWorkerUpgradeStartButton": "开始升级",
+  "cloudSyncWorkerBootstrapStartButton": "一键部署并填入配置",
+  "cloudSyncWorkerUpgradeSuccess": "Worker 已升级至 v{version}",
+  "@cloudSyncWorkerUpgradeSuccess": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudSyncWorkerBootstrapSuccess": "部署完成，服务地址与同步密钥已自动填入",
+  "cloudSyncWorkerStageLoadingAccounts": "正在读取 Cloudflare 账号…",
+  "cloudSyncWorkerStageInspectingWorker": "正在校验目标 Worker 绑定…",
+  "cloudSyncWorkerStageCheckingRemoteVersion": "正在比对线上 Worker 版本…",
+  "cloudSyncWorkerStageEnsuringSubdomain": "正在检查 workers.dev 子域…",
+  "cloudSyncWorkerStagePreparingDatabase": "正在准备 D1 数据库…",
+  "cloudSyncWorkerStageUploadingScript": "正在上传 Worker 模块代码…",
+  "cloudSyncWorkerStageEnablingSubdomain": "正在启用 workers.dev 路由…",
+  "cloudSyncWorkerStageVerifyingHealth": "正在验证线上服务并初始化表结构…"
 }
