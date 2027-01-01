@@ -71,6 +71,8 @@ class _WorkspaceFileBrowserDialogState
   int _loadGeneration = 0;
   bool _mutated = false;
   bool _cleaningTemp = false;
+  final Set<String> _openingPaths = <String>{};
+  final Set<String> _exportingPaths = <String>{};
   final Set<String> _deletingPaths = <String>{};
 
   @override
@@ -151,6 +153,12 @@ class _WorkspaceFileBrowserDialogState
       await _loadEntries(targetRelDir: entry.relativePath);
       return;
     }
+    if (_openingPaths.contains(entry.relativePath) ||
+        _exportingPaths.contains(entry.relativePath) ||
+        _deletingPaths.contains(entry.relativePath)) {
+      return;
+    }
+    setState(() => _openingPaths.add(entry.relativePath));
     try {
       final ok = await widget.controller.openWorkspaceProjectFile(
         workspaceDirectory: widget.workspaceDirectory,
@@ -173,12 +181,22 @@ class _WorkspaceFileBrowserDialogState
       );
       if (!mounted) return;
       showAppToast(context, message: '$error', tone: AppToastTone.error);
+    } finally {
+      if (mounted) {
+        setState(() => _openingPaths.remove(entry.relativePath));
+      }
     }
   }
 
   Future<void> _exportEntry(WorkspaceEntryInfo entry) async {
     if (entry.isDirectory) return;
+    if (_openingPaths.contains(entry.relativePath) ||
+        _exportingPaths.contains(entry.relativePath) ||
+        _deletingPaths.contains(entry.relativePath)) {
+      return;
+    }
     final l10n = context.l10n;
+    setState(() => _exportingPaths.add(entry.relativePath));
     try {
       final saved = await widget.controller.exportWorkspaceProjectFile(
         workspaceDirectory: widget.workspaceDirectory,
@@ -200,6 +218,10 @@ class _WorkspaceFileBrowserDialogState
       );
       if (!mounted) return;
       showAppToast(context, message: '$error', tone: AppToastTone.error);
+    } finally {
+      if (mounted) {
+        setState(() => _exportingPaths.remove(entry.relativePath));
+      }
     }
   }
 
@@ -387,10 +409,13 @@ class _WorkspaceFileBrowserDialogState
         itemBuilder: (context, index) {
           final entry = _entries[index];
           final isDeleting = _deletingPaths.contains(entry.relativePath);
+          final isOpening = _openingPaths.contains(entry.relativePath);
+          final isExporting = _exportingPaths.contains(entry.relativePath);
+          final isRowBusy = isOpening || isExporting || isDeleting;
           return AppTactileSurface(
             tier: AppTactileTier.row,
-            enabled: !isDeleting,
-            onTap: isDeleting ? null : () => unawaited(_openEntry(entry)),
+            enabled: !isRowBusy,
+            onTap: isRowBusy ? null : () => unawaited(_openEntry(entry)),
             borderRadius: BorderRadius.circular(AppRadius.md),
             backgroundColor: colors.mutedBackground,
             hoverColor: context.controlHoverOver(colors.mutedBackground),
@@ -412,14 +437,17 @@ class _WorkspaceFileBrowserDialogState
                 ),
                 const SizedBox(width: AppSpacing.sm),
                 Expanded(
-                  child: Text(
-                    entry.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 13, color: colors.textPrimary),
+                  child: AppTooltip(
+                    message: entry.name,
+                    child: Text(
+                      entry.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 13, color: colors.textPrimary),
+                    ),
                   ),
                 ),
-                const SizedBox(width: AppSpacing.sm),
+                const SizedBox(width: AppSpacing.xsSm),
                 Text(
                   _formatSize(entry.sizeBytes),
                   style: TextStyle(fontSize: 12, color: colors.textMuted),
@@ -433,21 +461,23 @@ class _WorkspaceFileBrowserDialogState
                   ),
                 ] else ...[
                   const SizedBox(width: AppSpacing.xs),
-                  AppIconButton(
+                  AppAsyncIconButton(
+                    isLoading: isOpening,
                     icon: Icons.open_in_new_rounded,
                     size: 28,
                     iconSize: 15,
                     tooltip: l10n.settingsWorkspaceBrowserOpen,
-                    onPressed: isDeleting
+                    onPressed: isRowBusy
                         ? null
                         : () => unawaited(_openEntry(entry)),
                   ),
-                  AppIconButton(
+                  AppAsyncIconButton(
+                    isLoading: isExporting,
                     icon: Icons.download_rounded,
                     size: 28,
                     iconSize: 16,
                     tooltip: l10n.settingsWorkspaceBrowserExport,
-                    onPressed: isDeleting
+                    onPressed: isRowBusy
                         ? null
                         : () => unawaited(_exportEntry(entry)),
                   ),
@@ -459,7 +489,7 @@ class _WorkspaceFileBrowserDialogState
                   size: 28,
                   iconSize: 16,
                   tooltip: l10n.settingsWorkspaceProjectDelete,
-                  onPressed: isDeleting
+                  onPressed: isRowBusy
                       ? null
                       : () => unawaited(_deleteEntry(entry)),
                 ),

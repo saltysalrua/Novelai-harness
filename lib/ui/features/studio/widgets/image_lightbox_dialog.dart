@@ -16,6 +16,7 @@ import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
+import 'package:novelai_harness/ui/core/widgets/app_async_icon_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_bounded_image.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_scale_gesture_region.dart';
@@ -116,6 +117,20 @@ class _ImageLightboxDialogState extends State<ImageLightboxDialog>
   Size _viewportSize = Size.zero;
   Uint8List? _activeBytes;
   bool _isLoading = false;
+  bool _isSaving = false;
+
+  Future<void> _handleSave() async {
+    final onSave = widget.onSave;
+    if (onSave == null || _isSaving) return;
+    setState(() => _isSaving = true);
+    try {
+      await onSave();
+    } finally {
+      if (mounted) {
+        setState(() => _isSaving = false);
+      }
+    }
+  }
 
   @override
   void initState() {
@@ -520,7 +535,7 @@ class _ImageLightboxDialogState extends State<ImageLightboxDialog>
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       if (widget.onSave != null) ...[
-                        AppIconButton(
+                        AppAsyncIconButton(
                           icon: Icons.download_rounded,
                           tooltip:
                               context.maybeL10n?.lightboxDownloadTooltip ??
@@ -531,7 +546,8 @@ class _ImageLightboxDialogState extends State<ImageLightboxDialog>
                           backgroundColor: AppChromeColors.modalBarrier,
                           borderColor: AppChromeColors.overlaySubtleBorder,
                           iconColor: AppChromeColors.white,
-                          onPressed: () => unawaited(widget.onSave!()),
+                          isLoading: _isSaving,
+                          onPressed: _isSaving ? null : _handleSave,
                         ),
                         const SizedBox(width: AppSpacing.sm),
                       ],

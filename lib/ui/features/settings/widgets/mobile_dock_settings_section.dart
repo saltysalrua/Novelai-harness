@@ -192,13 +192,42 @@ class MobileDockSettingsSection extends StatelessWidget {
                             onChanged(config.moveItem(oldIndex, newIndex));
                           },
                           proxyDecorator: (child, index, animation) {
-                            return Material(
-                              color: colors.elevatedBackground,
-                              borderRadius: BorderRadius.circular(AppRadius.md),
-                              elevation: 3,
-                              shadowColor: AppChromeColors.black.withValues(
-                                alpha: AppOpacity.selectedHoverTint,
-                              ),
+                            final reduceMotion = AppMotion.shouldReduceMotion(
+                              context,
+                            );
+                            final surfaceBorder = context.surfaceBorder;
+                            final shadows = context.isFlatShadowMode
+                                ? null
+                                : context.shadowSurface;
+                            return AnimatedBuilder(
+                              animation: animation,
+                              builder: (context, proxyChild) {
+                                final t = reduceMotion
+                                    ? 1.0
+                                    : AppMotionCurves.smoothOut.transform(
+                                        animation.value,
+                                      );
+                                return Transform.scale(
+                                  scale: reduceMotion ? 1.0 : 1.0 + 0.015 * t,
+                                  child: DecoratedBox(
+                                    decoration: BoxDecoration(
+                                      color: colors.elevatedBackground,
+                                      borderRadius: BorderRadius.circular(
+                                        AppRadius.md,
+                                      ),
+                                      border: surfaceBorder,
+                                      boxShadow: shadows,
+                                    ),
+                                    child: Material(
+                                      type: MaterialType.transparency,
+                                      borderRadius: BorderRadius.circular(
+                                        AppRadius.md,
+                                      ),
+                                      child: proxyChild,
+                                    ),
+                                  ),
+                                );
+                              },
                               child: child,
                             );
                           },
@@ -432,17 +461,20 @@ class _ActiveDockItemRow extends StatelessWidget {
       ),
       child: Row(
         children: [
-          ReorderableDragStartListener(
-            index: index,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.xs,
-                vertical: AppSpacing.xs,
-              ),
-              child: Icon(
-                Icons.drag_indicator_rounded,
-                size: 18,
-                color: colors.textMuted,
+          MouseRegion(
+            cursor: SystemMouseCursors.grab,
+            child: ReorderableDragStartListener(
+              index: index,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.xs,
+                  vertical: AppSpacing.xs,
+                ),
+                child: Icon(
+                  Icons.drag_indicator_rounded,
+                  size: 18,
+                  color: colors.textMuted,
+                ),
               ),
             ),
           ),
@@ -492,27 +524,29 @@ class _ActiveDockItemRow extends StatelessWidget {
           AppIconButton(
             key: ValueKey('mobile_dock_up_${item.storageValue}'),
             icon: Icons.keyboard_arrow_up_rounded,
-            size: 26,
+            size: 28,
             iconSize: 16,
             radius: AppRadius.pill,
             variant: AppIconButtonVariant.ghost,
             tooltip: l10n.settingsMobileDockMoveUpTooltip,
             onPressed: onMoveUp,
           ),
+          const SizedBox(width: AppSpacing.xxs),
           AppIconButton(
             key: ValueKey('mobile_dock_down_${item.storageValue}'),
             icon: Icons.keyboard_arrow_down_rounded,
-            size: 26,
+            size: 28,
             iconSize: 16,
             radius: AppRadius.pill,
             variant: AppIconButtonVariant.ghost,
             tooltip: l10n.settingsMobileDockMoveDownTooltip,
             onPressed: onMoveDown,
           ),
+          const SizedBox(width: AppSpacing.xxs),
           AppIconButton(
             key: ValueKey('mobile_dock_hide_${item.storageValue}'),
             icon: Icons.remove_circle_outline_rounded,
-            size: 26,
+            size: 28,
             iconSize: 16,
             radius: AppRadius.pill,
             variant: AppIconButtonVariant.ghost,

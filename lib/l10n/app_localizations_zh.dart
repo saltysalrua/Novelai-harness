@@ -624,6 +624,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsNoModelsInProvider => '当前供应商暂无模型';
 
   @override
+  String get settingsNoMatchingImageModels => '当前供应商暂无支持生图的模型';
+
+  @override
+  String get settingsExportFolderPickFailed => '选择导出文件夹失败';
+
+  @override
   String settingsNoMatchingModels(String query) {
     return '没有匹配 \"$query\" 的模型';
   }

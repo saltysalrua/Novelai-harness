@@ -380,6 +380,7 @@ class AppKeyField extends StatefulWidget {
   final double? width;
   final bool soft;
   final bool outlined;
+  final bool enabled;
   final Color? fillColor;
 
   const AppKeyField({
@@ -389,6 +390,7 @@ class AppKeyField extends StatefulWidget {
     this.width = AppFormMetrics.fieldWidth,
     this.soft = true,
     this.outlined = false,
+    this.enabled = true,
     this.fillColor,
   });
 
@@ -415,7 +417,9 @@ class _AppKeyFieldState extends State<AppKeyField> {
         iconSize: 15,
         variant: AppIconButtonVariant.ghost,
         iconColor: colors.textMuted,
-        onPressed: () => setState(() => _obscure = !_obscure),
+        onPressed: widget.enabled
+            ? () => setState(() => _obscure = !_obscure)
+            : null,
       ),
     );
 
@@ -423,6 +427,7 @@ class _AppKeyFieldState extends State<AppKeyField> {
       controller: widget.controller,
       hintText: widget.hintText,
       outlined: widget.outlined,
+      enabled: widget.enabled,
       obscureText: _obscure,
       maxWidth: widget.width,
       fillColor: widget.fillColor,

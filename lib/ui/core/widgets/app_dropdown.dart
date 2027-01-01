@@ -404,28 +404,17 @@ class _AppDropdownState<T> extends State<AppDropdown<T>> {
                   ? context.controlHoverOver(controlBaseBg)
                   : controlBaseBg,
           };
-    final hasStaticBorder = widget.variant == AppDropdownVariant.pill;
-    final triggerBorderColor = !widget.enabled
-        ? colors.borderSubtle
-        : (_isHovered ? colors.borderHover : colors.borderDefault);
     final leadingIconColor = !widget.enabled
         ? colors.textMuted.withValues(alpha: AppOpacity.disabled)
         : (_isOpen ? colors.primary : colors.textMuted);
 
     final hasControlShadow =
-        widget.enabled &&
-        !hasStaticBorder &&
-        widget.variant != AppDropdownVariant.inline;
+        widget.enabled && widget.variant != AppDropdownVariant.inline;
     final fallbackBorder = context.surfaceBorderColor;
-    final BoxBorder? staticDecorationBorder = hasStaticBorder
-        ? Border.all(color: triggerBorderColor)
-        : null;
     final BoxBorder? foregroundBorder =
         _isOpen && widget.variant != AppDropdownVariant.inline
         ? Border.all(color: colors.primary, width: 1.5)
-        : (!hasStaticBorder &&
-                  widget.variant != AppDropdownVariant.inline &&
-                  fallbackBorder != null
+        : (widget.variant != AppDropdownVariant.inline && fallbackBorder != null
               ? Border.all(
                   color: !widget.enabled
                       ? colors.borderSubtle
@@ -475,7 +464,6 @@ class _AppDropdownState<T> extends State<AppDropdown<T>> {
             decoration: BoxDecoration(
               color: triggerFillColor,
               borderRadius: triggerBorderRadius,
-              border: staticDecorationBorder,
               boxShadow: hasControlShadow ? context.shadowControl : null,
             ),
             foregroundDecoration: foregroundBorder != null

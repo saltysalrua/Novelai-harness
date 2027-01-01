@@ -57,6 +57,9 @@ class ChatMediaActionScope extends InheritedWidget {
   static ChatMediaActionScope? maybeOf(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<ChatMediaActionScope>();
 
+  static ChatMediaActionScope? readOf(BuildContext context) =>
+      context.getInheritedWidgetOfExactType<ChatMediaActionScope>();
+
   @override
   bool updateShouldNotify(covariant ChatMediaActionScope oldWidget) =>
       onSaveMedia != oldWidget.onSaveMedia ||
@@ -69,7 +72,7 @@ Future<void> triggerChatMediaSave(
   BuildContext context,
   ChatMediaDescriptor media,
 ) async {
-  final scope = ChatMediaActionScope.maybeOf(context);
+  final scope = ChatMediaActionScope.readOf(context);
   if (scope == null) return;
   final l10n = context.maybeL10n;
   try {
@@ -96,7 +99,7 @@ Future<void> triggerChatMediaPlayVideo(
   BuildContext context,
   ChatMediaDescriptor media,
 ) async {
-  final scope = ChatMediaActionScope.maybeOf(context);
+  final scope = ChatMediaActionScope.readOf(context);
   if (scope == null) return;
   final l10n = context.maybeL10n;
   final opened = await scope.onPlayVideo(media);
@@ -114,7 +117,7 @@ Future<void> triggerChatMediaOpenExternal(
   BuildContext context,
   ChatMediaDescriptor media,
 ) async {
-  final scope = ChatMediaActionScope.maybeOf(context);
+  final scope = ChatMediaActionScope.readOf(context);
   if (scope == null) return;
   final l10n = context.maybeL10n;
   final opened = await scope.onOpenExternal(media);
@@ -134,7 +137,7 @@ void showChatMediaContextMenu(
   required ChatMediaDescriptor media,
   VoidCallback? onPreviewLightbox,
 }) {
-  final scope = ChatMediaActionScope.maybeOf(context);
+  final scope = ChatMediaActionScope.readOf(context);
   if (scope == null) return;
   final l10n = context.maybeL10n;
   final hasVideoSource =
@@ -232,7 +235,12 @@ class _ChatMediaMobileActionSheet extends StatelessWidget {
                   child: AppTactileSurface(
                     tier: AppTactileTier.row,
                     borderRadius: BorderRadius.circular(AppRadius.md),
+                    focusBorderRadius: BorderRadius.circular(AppRadius.md),
                     backgroundColor: colors.mutedBackground,
+                    hoverColor: context.controlHoverOver(
+                      colors.mutedBackground,
+                    ),
+                    semanticButton: true,
                     padding: const EdgeInsets.symmetric(
                       horizontal: AppSpacing.md,
                       vertical: AppSpacing.smMd,

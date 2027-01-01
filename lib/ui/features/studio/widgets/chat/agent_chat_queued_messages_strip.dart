@@ -10,7 +10,7 @@ import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
 
 /// 输入框上方排队消息条：默认等待回复结束发送；点击条目发送键立即提升至下轮工具结束后发送
-class AgentChatQueuedMessagesStrip extends StatelessWidget {
+class AgentChatQueuedMessagesStrip extends StatefulWidget {
   final StudioViewModel viewModel;
   final bool compact;
 
@@ -21,74 +21,131 @@ class AgentChatQueuedMessagesStrip extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
-    return ListenableBuilder(
-      listenable: viewModel.chat,
-      builder: (context, _) {
-        final allEntries = viewModel.chat.queuedInputViews;
-        Widget content = const SizedBox.shrink();
-        if (allEntries.isNotEmpty) {
-          final colors = context.colors;
-          final l10n = context.l10n;
+  State<AgentChatQueuedMessagesStrip> createState() =>
+      _AgentChatQueuedMessagesStripState();
+}
 
-          final listBody = ConstrainedBox(
-            constraints: const BoxConstraints(maxHeight: 132),
-            child: SingleChildScrollView(
-              padding: EdgeInsets.symmetric(
-                horizontal: compact ? 10 : 8,
-                vertical: compact ? 6 : 5,
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  for (var i = 0; i < allEntries.length; i++) ...[
-                    if (i > 0)
-                      Divider(
-                        height: compact ? 8 : 6,
-                        thickness: 0.8,
-                        color: colors.borderSubtle,
-                      ),
-                    _QueuedMessageRow(
-                      viewModel: viewModel,
-                      item: allEntries[i],
-                      compact: compact,
-                      l10n: l10n,
-                    ),
-                  ],
-                ],
-              ),
-            ),
-          );
+class _AgentChatQueuedMessagesStripState
+    extends State<AgentChatQueuedMessagesStrip> {
+  late List<QueuedChatInputView> _entries;
 
-          final Widget surface = compact
-              ? AppFloatingDock(
-                  key: const ValueKey('chat_queued_messages_strip'),
-                  surface: AppFloatingDockSurface.glassDock,
-                  backgroundColor: colors.elevatedBackground,
-                  radius: AppRadius.xl,
-                  padding: EdgeInsets.zero,
-                  child: listBody,
-                )
-              : DecoratedBox(
-                  key: const ValueKey('chat_queued_messages_strip'),
-                  decoration: BoxDecoration(
-                    color: colors.elevatedBackground,
-                    borderRadius: BorderRadius.circular(AppRadius.lg),
-                    border: Border.all(color: colors.borderDefault),
-                  ),
-                  child: listBody,
-                );
-
-          content = Padding(
-            padding: const EdgeInsets.only(bottom: AppSpacing.xsSm),
-            child: surface,
-          );
-        }
-
-        return AppCardResize(alignment: Alignment.bottomCenter, child: content);
-      },
+  @override
+  void initState() {
+    super.initState();
+    _entries = List<QueuedChatInputView>.of(
+      widget.viewModel.chat.queuedInputViews,
     );
+    widget.viewModel.chat.addListener(_handleChatChanged);
+  }
+
+  @override
+  void didUpdateWidget(covariant AgentChatQueuedMessagesStrip oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.viewModel.chat != widget.viewModel.chat) {
+      oldWidget.viewModel.chat.removeListener(_handleChatChanged);
+      widget.viewModel.chat.addListener(_handleChatChanged);
+      _entries = List<QueuedChatInputView>.of(
+        widget.viewModel.chat.queuedInputViews,
+      );
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.viewModel.chat.removeListener(_handleChatChanged);
+    super.dispose();
+  }
+
+  bool _sameEntries(List<QueuedChatInputView> a, List<QueuedChatInputView> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      final left = a[i];
+      final right = b[i];
+      if (left.id != right.id ||
+          left.text != right.text ||
+          left.imageCount != right.imageCount ||
+          left.fileCount != right.fileCount ||
+          left.isSteering != right.isSteering) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  void _handleChatChanged() {
+    final next = widget.viewModel.chat.queuedInputViews;
+    if (_sameEntries(_entries, next)) return;
+    if (!mounted) return;
+    setState(() {
+      _entries = List<QueuedChatInputView>.of(next);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final allEntries = _entries;
+    final compact = widget.compact;
+    Widget content = const SizedBox.shrink();
+    if (allEntries.isNotEmpty) {
+      final colors = context.colors;
+      final l10n = context.l10n;
+
+      final listBody = ConstrainedBox(
+        constraints: const BoxConstraints(maxHeight: 132),
+        child: SingleChildScrollView(
+          padding: EdgeInsets.symmetric(
+            horizontal: compact ? 10 : 8,
+            vertical: compact ? 6 : 5,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (var i = 0; i < allEntries.length; i++) ...[
+                if (i > 0)
+                  Divider(
+                    height: compact ? 8 : 6,
+                    thickness: 0.8,
+                    color: colors.borderSubtle,
+                  ),
+                _QueuedMessageRow(
+                  viewModel: widget.viewModel,
+                  item: allEntries[i],
+                  compact: compact,
+                  l10n: l10n,
+                ),
+              ],
+            ],
+          ),
+        ),
+      );
+
+      final Widget surface = compact
+          ? AppFloatingDock(
+              key: const ValueKey('chat_queued_messages_strip'),
+              surface: AppFloatingDockSurface.glassDock,
+              radius: AppRadius.xl,
+              padding: EdgeInsets.zero,
+              child: listBody,
+            )
+          : DecoratedBox(
+              key: const ValueKey('chat_queued_messages_strip'),
+              decoration: BoxDecoration(
+                color: colors.elevatedBackground,
+                borderRadius: BorderRadius.circular(AppRadius.lg),
+                border: context.surfaceBorder,
+                boxShadow: context.shadowSurface,
+              ),
+              child: listBody,
+            );
+
+      content = Padding(
+        padding: const EdgeInsets.only(bottom: AppSpacing.xsSm),
+        child: surface,
+      );
+    }
+
+    return AppCardResize(alignment: Alignment.bottomCenter, child: content);
   }
 }
 

@@ -187,6 +187,22 @@ class AgentChatCardState extends State<AgentChatCard> {
     }
   }
 
+  Future<String?> _handleSaveChatMedia(ChatMediaDescriptor media) =>
+      widget.viewModel.saveChatMediaPayload(
+        mimeType: media.mimeType,
+        fileName: media.fileName,
+        mediaKind: media.mediaKind,
+        sourceFilePath: media.sourceFilePath,
+        loadBytes: media.loadBytes,
+      );
+
+  Future<bool> _handlePlayChatVideo(ChatMediaDescriptor media) => widget
+      .viewModel
+      .openChatMediaVideoPath(media.sourceFilePath, title: media.fileName);
+
+  Future<bool> _handleOpenChatMediaExternal(ChatMediaDescriptor media) =>
+      widget.viewModel.openChatMediaExternalPath(media.sourceFilePath);
+
   @override
   void dispose() {
     _scrollController.dispose();
@@ -799,19 +815,9 @@ class AgentChatCardState extends State<AgentChatCard> {
           overlayView: hasOverlay ? _currentView : null,
           compact: widget.compact,
           baseChild: ChatMediaActionScope(
-            onSaveMedia: (media) => widget.viewModel.saveChatMediaPayload(
-              mimeType: media.mimeType,
-              fileName: media.fileName,
-              mediaKind: media.mediaKind,
-              sourceFilePath: media.sourceFilePath,
-              loadBytes: media.loadBytes,
-            ),
-            onPlayVideo: (media) => widget.viewModel.openChatMediaVideoPath(
-              media.sourceFilePath,
-              title: media.fileName,
-            ),
-            onOpenExternal: (media) => widget.viewModel
-                .openChatMediaExternalPath(media.sourceFilePath),
+            onSaveMedia: _handleSaveChatMedia,
+            onPlayVideo: _handlePlayChatVideo,
+            onOpenExternal: _handleOpenChatMediaExternal,
             child: chatStage,
           ),
           overlayBuilder: (view) => switch (view) {

@@ -1,4 +1,4 @@
-import 'dart:async' show unawaited;
+import 'dart:async' show Timer, unawaited;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -13,6 +13,7 @@ import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/app_ui_zoom_controller.dart';
 import 'package:novelai_harness/ui/core/theme/m3_accent_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
+import 'package:novelai_harness/ui/core/widgets/app_async_icon_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_color_picker_dialog.dart';
 import 'package:novelai_harness/ui/core/widgets/app_dropdown.dart';
 import 'package:novelai_harness/ui/core/widgets/app_form_chrome.dart';
@@ -705,6 +706,8 @@ class _NetworkProxySectionState extends State<_NetworkProxySection>
   NotifiableSettingsDraft get settingsDraft => _draft;
 
   bool _refreshing = false;
+  bool _refreshSucceeded = false;
+  Timer? _refreshSuccessTimer;
 
   @override
   void initState() {
@@ -712,14 +715,36 @@ class _NetworkProxySectionState extends State<_NetworkProxySection>
     unawaited(AppNetworkProxyController.instance.refreshSystemProxy());
   }
 
+  @override
+  void dispose() {
+    _refreshSuccessTimer?.cancel();
+    super.dispose();
+  }
+
   Future<void> _handleRefreshSystemProxy() async {
     if (_refreshing) return;
-    setState(() => _refreshing = true);
+    _refreshSuccessTimer?.cancel();
+    setState(() {
+      _refreshing = true;
+      _refreshSucceeded = false;
+    });
+    var succeeded = false;
     try {
       await AppNetworkProxyController.instance.refreshSystemProxy(force: true);
+      succeeded = true;
     } finally {
       if (mounted) {
-        setState(() => _refreshing = false);
+        setState(() {
+          _refreshing = false;
+          _refreshSucceeded = succeeded;
+        });
+        if (succeeded) {
+          _refreshSuccessTimer = Timer(const Duration(milliseconds: 1200), () {
+            if (mounted) {
+              setState(() => _refreshSucceeded = false);
+            }
+          });
+        }
       }
     }
   }
@@ -783,35 +808,39 @@ class _NetworkProxySectionState extends State<_NetworkProxySection>
                 }
                 return AppSettingTile(
                   title: l10n.settingsProxySystemStatus,
-                  keepInline: true,
                   control: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Flexible(
-                        child: Text(
-                          statusText,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontFamily: useMonospace
-                                ? AppTheme.monoFontFamily
-                                : null,
-                            fontFamilyFallback: useMonospace
-                                ? AppTheme.monoFontFamilyFallback
-                                : null,
-                            color: statusColor,
+                        child: AppTooltip(
+                          message: statusText,
+                          child: Text(
+                            statusText,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontFamily: useMonospace
+                                  ? AppTheme.monoFontFamily
+                                  : null,
+                              fontFamilyFallback: useMonospace
+                                  ? AppTheme.monoFontFamilyFallback
+                                  : null,
+                              color: statusColor,
+                            ),
                           ),
                         ),
                       ),
                       const SizedBox(width: AppSpacing.xs),
-                      AppIconButton(
+                      AppAsyncIconButton(
                         icon: Icons.refresh_rounded,
                         size: AppFormMetrics.controlHeight,
                         iconSize: 16,
                         radius: AppRadius.md,
                         variant: AppIconButtonVariant.ghost,
                         tooltip: l10n.settingsProxyRefreshTooltip,
+                        isLoading: _refreshing,
+                        isSuccess: _refreshSucceeded,
                         onPressed: _refreshing
                             ? null
                             : _handleRefreshSystemProxy,

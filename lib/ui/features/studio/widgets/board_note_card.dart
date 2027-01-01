@@ -121,21 +121,18 @@ class _BoardNoteCardState extends State<BoardNoteCard> {
               clipBehavior: Clip.none,
               children: [
                 Positioned.fill(
-                  child: Material(
-                    elevation: context.isFlatShadowMode ? 0 : 4,
-                    borderRadius: BorderRadius.circular(AppRadius.md),
-                    color: colors.cardBackground,
-                    shadowColor: context.isDarkMode
-                        ? AppChromeColors.black54
-                        : AppChromeColors.black26,
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(AppRadius.md),
-                        border: Border.all(
-                          color: color.withValues(alpha: AppOpacity.mutedHover),
-                          width: 1.5,
-                        ),
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: colors.cardBackground,
+                      borderRadius: BorderRadius.circular(AppRadius.md),
+                      border: Border.all(
+                        color: color.withValues(alpha: AppOpacity.mutedHover),
+                        width: 1.5,
                       ),
+                      boxShadow: context.shadowBoardNote,
+                    ),
+                    child: Material(
+                      type: MaterialType.transparency,
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [

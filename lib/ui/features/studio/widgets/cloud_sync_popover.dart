@@ -180,15 +180,19 @@ class _CloudSyncPopoverState extends State<CloudSyncPopover> {
                   color: syncing ? colors.primary : colors.textSecondary,
                 ),
                 const SizedBox(width: AppSpacing.xsSm),
-                Text(
-                  l10n.librarySyncButton,
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color: colors.textPrimary,
+                Expanded(
+                  child: Text(
+                    l10n.librarySyncButton,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: colors.textPrimary,
+                    ),
                   ),
                 ),
-                const Spacer(),
+                const SizedBox(width: AppSpacing.sm),
                 if (showTabs) ...[
                   AppSegmentedPillBar<_CloudSyncPopoverTab>(
                     variant: AppPillVariant.soft,

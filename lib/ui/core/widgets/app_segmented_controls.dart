@@ -230,6 +230,15 @@ class _AppSegmentedPillBarState<T> extends State<AppSegmentedPillBar<T>>
   @override
   void didUpdateWidget(covariant AppSegmentedPillBar<T> oldWidget) {
     super.didUpdateWidget(oldWidget);
+    final itemsChanged = widget.items.length != oldWidget.items.length;
+    final dragDisabled =
+        widget.onValueChanged == null ||
+        !widget.enableDragSwitch ||
+        widget.scrollable ||
+        widget.items.length <= 1;
+    if (isPillDragging && (dragDisabled || itemsChanged)) {
+      cancelPillDrag(snapToTarget: !itemsChanged);
+    }
     if (widget.items.length != _itemKeys.length) {
       _itemKeys = List.generate(widget.items.length, (_) => GlobalKey());
       _itemRects = const [];
@@ -863,6 +872,14 @@ class _AppSlidingSelectionBarState extends State<AppSlidingSelectionBar>
   @override
   void didUpdateWidget(covariant AppSlidingSelectionBar oldWidget) {
     super.didUpdateWidget(oldWidget);
+    final childrenChanged = widget.children.length != oldWidget.children.length;
+    final dragDisabled =
+        widget.onDragIndexChanged == null ||
+        (widget.scrollable && !widget.expand) ||
+        widget.children.length <= 1;
+    if (isPillDragging && (dragDisabled || childrenChanged)) {
+      cancelPillDrag(snapToTarget: !childrenChanged);
+    }
     if (widget.duration != oldWidget.duration ||
         widget.curve != oldWidget.curve) {
       updatePillAnimation(duration: widget.duration, curve: widget.curve);

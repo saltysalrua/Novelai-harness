@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';
@@ -50,22 +52,40 @@ class AppMorphVisibility extends StatefulWidget {
 
 class _AppMorphVisibilityState extends State<AppMorphVisibility>
     with SingleTickerProviderStateMixin {
+  static const Curve _openSizeCurve = Interval(
+    0.0,
+    0.65,
+    curve: AppMotionCurves.smoothOut,
+  );
+
   late final AnimationController _controller;
   bool _reduceMotion = false;
+  double _opacityFrom = 0.0;
+  double _opacityStartRaw = 0.0;
+  bool _opacityClosing = false;
+  double _lastOpacity = 0.0;
 
   @override
   void initState() {
     super.initState();
+    final initialValue = widget.visible ? 1.0 : 0.0;
     _controller = AnimationController(
       vsync: this,
       duration: widget.duration,
-      value: widget.visible ? 1.0 : 0.0,
+      value: initialValue,
     )..addStatusListener(_handleStatus);
+    _lastOpacity = initialValue;
+    _opacityFrom = initialValue;
+    _opacityStartRaw = initialValue;
+    _opacityClosing = !widget.visible;
   }
 
   void _handleStatus(AnimationStatus status) {
     if (status == AnimationStatus.dismissed && mounted) {
+      _lastOpacity = 0.0;
       setState(() {});
+    } else if (status == AnimationStatus.completed) {
+      _lastOpacity = 1.0;
     }
   }
 
@@ -74,7 +94,12 @@ class _AppMorphVisibilityState extends State<AppMorphVisibility>
     super.didChangeDependencies();
     _reduceMotion = AppMotion.shouldReduceMotion(context);
     if (_reduceMotion) {
-      _controller.value = widget.visible ? 1.0 : 0.0;
+      final target = widget.visible ? 1.0 : 0.0;
+      _controller.value = target;
+      _lastOpacity = target;
+      _opacityFrom = target;
+      _opacityStartRaw = target;
+      _opacityClosing = !widget.visible;
     }
   }
 
@@ -86,13 +111,41 @@ class _AppMorphVisibilityState extends State<AppMorphVisibility>
     }
     if (oldWidget.visible != widget.visible) {
       if (_reduceMotion) {
-        _controller.value = widget.visible ? 1.0 : 0.0;
-      } else if (widget.visible) {
-        _controller.forward();
+        final target = widget.visible ? 1.0 : 0.0;
+        _controller.value = target;
+        _lastOpacity = target;
+        _opacityFrom = target;
+        _opacityStartRaw = target;
+        _opacityClosing = !widget.visible;
       } else {
-        _controller.reverse();
+        _opacityClosing = !widget.visible;
+        _opacityFrom = _lastOpacity;
+        _opacityStartRaw = _controller.value;
+        if (widget.visible) {
+          _controller.forward();
+        } else {
+          _controller.reverse();
+        }
       }
     }
+  }
+
+  double _evaluateOpacity(double raw, {required bool isClosing}) {
+    if (isClosing) {
+      if (_opacityStartRaw <= 0.001) return 0.0;
+      final fadeSpan = math.min(_opacityStartRaw, 0.25);
+      final progress = ((_opacityStartRaw - raw) / fadeSpan).clamp(0.0, 1.0);
+      final eased = AppMotionCurves.smoothOut.transform(progress);
+      return (_opacityFrom * (1.0 - eased)).clamp(0.0, 1.0);
+    }
+    if (_opacityStartRaw <= 0.001 && _opacityFrom <= 0.001) {
+      final progress = ((raw - 0.15) / 0.55).clamp(0.0, 1.0);
+      return AppMotionCurves.smoothOut.transform(progress).clamp(0.0, 1.0);
+    }
+    final remaining = math.max(0.001, (1.0 - _opacityStartRaw) * 0.55);
+    final progress = ((raw - _opacityStartRaw) / remaining).clamp(0.0, 1.0);
+    final eased = AppMotionCurves.smoothOut.transform(progress);
+    return (_opacityFrom + (1.0 - _opacityFrom) * eased).clamp(0.0, 1.0);
   }
 
   @override
@@ -131,12 +184,12 @@ class _AppMorphVisibilityState extends State<AppMorphVisibility>
         final raw = _controller.value;
         final isClosing = _controller.status == AnimationStatus.reverse;
         // 单驱动子阶段编排：
-        // - 展开：空间先舒展、主体轻微弹性外冲，内容在后 85% 平滑浮现；
-        // - 收起：内容在前 25% 率先利落淡出，随后空间无回弹地平滑缩回，避免内容被挤扁。
+        // - 展开：空间在前 65% 率先舒展完毕以解除裁切，确保 tactileBounce 弹性过冲与阴影零硬裁；
+        // - 收起：内容自当前不透明度平滑淡出至 0，随后空间无回弹地平滑缩回。
         final sizeT = AppMotion.evaluateDirectionalCurve(
           raw,
           isClosing: isClosing,
-          forwardCurve: AppMotionCurves.smoothOut,
+          forwardCurve: _openSizeCurve,
           exitCurve: AppMotionCurves.morphOutReverse,
         ).clamp(0.0, 1.0);
         final scaleT = AppMotion.evaluateDirectionalCurve(
@@ -146,15 +199,11 @@ class _AppMorphVisibilityState extends State<AppMorphVisibility>
           exitCurve: AppMotionCurves.morphOutReverse,
         );
         final scale = widget.hiddenScale + (1.0 - widget.hiddenScale) * scaleT;
-        final double opacity;
-        if (isClosing) {
-          // collapse = 1 - raw；前 25% 收起阶段快速淡出至 0
-          final collapse = (1.0 - raw).clamp(0.0, 1.0);
-          opacity = (1.0 - collapse / 0.25).clamp(0.0, 1.0);
-        } else {
-          // 展开过 15% 后内容快速显现，避免极窄裁切帧透出变形图标
-          opacity = ((raw - 0.15) / 0.55).clamp(0.0, 1.0);
-        }
+        final opacity = _evaluateOpacity(
+          raw,
+          isClosing: _opacityClosing || isClosing,
+        );
+        _lastOpacity = opacity;
         final alignment = widget.axis == Axis.horizontal
             ? Alignment(widget.axisAlignment, 0.0)
             : Alignment(0.0, widget.axisAlignment);

@@ -1244,6 +1244,18 @@ abstract class AppLocalizations {
   /// **'当前供应商暂无模型'**
   String get settingsNoModelsInProvider;
 
+  /// No description provided for @settingsNoMatchingImageModels.
+  ///
+  /// In zh, this message translates to:
+  /// **'当前供应商暂无支持生图的模型'**
+  String get settingsNoMatchingImageModels;
+
+  /// No description provided for @settingsExportFolderPickFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'选择导出文件夹失败'**
+  String get settingsExportFolderPickFailed;
+
   /// No description provided for @settingsNoMatchingModels.
   ///
   /// In zh, this message translates to:

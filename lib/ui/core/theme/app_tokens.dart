@@ -472,15 +472,88 @@ abstract final class AppShadows {
     BoxShadow(color: Color(0x29000000), blurRadius: 3, offset: Offset(0, 1)),
   ];
 
-  /// 大画布图片卡片投影
+  /// 大画布图片卡片投影 (静态兜底)
   static const List<BoxShadow> boardCard = [
     BoxShadow(color: Color(0x42000000), blurRadius: 12, offset: Offset(0, 4)),
   ];
 
-  /// 大画布悬浮工具栏/药丸投影
+  /// 大画布悬浮工具栏/药丸投影 (静态兜底)
   static const List<BoxShadow> boardToolbar = [
     BoxShadow(color: Color(0x1F000000), blurRadius: 4, offset: Offset(0, 1)),
   ];
+
+  /// 大画布图片卡片自适应投影 (自动响应亮暗模式与界面阴影强度，暗色模式零 spreadRadius)
+  static List<BoxShadow> boardCardScaled(
+    Color shadowColor, {
+    Brightness brightness = Brightness.light,
+    double scale = 1.0,
+  }) {
+    return _scaleLayers(
+      switch (brightness) {
+        Brightness.light => const [
+          (alpha: 0.09, blur: 2.0, dy: 0.0),
+          (alpha: 0.14, blur: 10.0, dy: 4.0),
+          (alpha: 0.08, blur: 20.0, dy: 8.0),
+        ],
+        Brightness.dark => const [
+          (alpha: 0.48, blur: 2.5, dy: 0.0),
+          (alpha: 0.34, blur: 12.0, dy: 4.0),
+          (alpha: 0.24, blur: 22.0, dy: 8.0),
+        ],
+      },
+      shadowColor: shadowColor,
+      brightness: brightness,
+      scale: scale,
+    );
+  }
+
+  /// 大画布悬浮工具栏自适应投影 (自动响应亮暗模式与界面阴影强度)
+  static List<BoxShadow> boardToolbarScaled(
+    Color shadowColor, {
+    Brightness brightness = Brightness.light,
+    double scale = 1.0,
+  }) {
+    return _scaleLayers(
+      switch (brightness) {
+        Brightness.light => const [
+          (alpha: 0.08, blur: 1.5, dy: 0.0),
+          (alpha: 0.10, blur: 5.0, dy: 1.5),
+        ],
+        Brightness.dark => const [
+          (alpha: 0.44, blur: 2.0, dy: 0.0),
+          (alpha: 0.28, blur: 6.0, dy: 2.0),
+        ],
+      },
+      shadowColor: shadowColor,
+      brightness: brightness,
+      scale: scale,
+    );
+  }
+
+  /// 大画布便签卡片自适应投影 (自动响应亮暗模式与界面阴影强度)
+  static List<BoxShadow> boardNoteScaled(
+    Color shadowColor, {
+    Brightness brightness = Brightness.light,
+    double scale = 1.0,
+  }) {
+    return _scaleLayers(
+      switch (brightness) {
+        Brightness.light => const [
+          (alpha: 0.085, blur: 1.5, dy: 0.0),
+          (alpha: 0.10, blur: 8.0, dy: 3.0),
+          (alpha: 0.06, blur: 16.0, dy: 6.0),
+        ],
+        Brightness.dark => const [
+          (alpha: 0.46, blur: 2.0, dy: 0.0),
+          (alpha: 0.32, blur: 10.0, dy: 3.5),
+          (alpha: 0.22, blur: 18.0, dy: 6.5),
+        ],
+      },
+      shadowColor: shadowColor,
+      brightness: brightness,
+      scale: scale,
+    );
+  }
 
   /// 画布锚点/连线端口浅阴影 (Colors.black26, blurRadius: 3)
   static const List<BoxShadow> overlayPinLight = [

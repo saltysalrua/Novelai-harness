@@ -67,7 +67,6 @@ class InpaintResultReviewPill extends StatelessWidget {
         surface: surface,
         radius: AppRadius.pill,
         padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 3),
-        enableBlur: false,
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -161,18 +160,9 @@ class InpaintResultReviewPill extends StatelessWidget {
       child: Container(width: 1, height: 16, color: colors.borderDefault),
     );
 
-    return FittedBox(
-      fit: BoxFit.scaleDown,
-      child: AppFloatingDock(
-        key: const ValueKey('inpaint-result-review-pill'),
-        surface: surface,
-        radius: AppRadius.pill,
-        padding: const EdgeInsets.symmetric(
-          horizontal: 5,
-          vertical: AppSpacing.xs,
-        ),
-        enableBlur: false,
-        child: Row(
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final scrollableControls = Row(
           mainAxisSize: MainAxisSize.min,
           children: [
             if (resultCount > 1) ...[
@@ -225,8 +215,8 @@ class InpaintResultReviewPill extends StatelessWidget {
               mode: InpaintCompareViewMode.result,
               label: l10n.inpaintCompareResult,
             ),
-            divider(),
             if (!compact && !isAiEdit) ...[
+              divider(),
               AppToolChip(
                 key: const Key('inpaint_edit_mask_button'),
                 icon: Icons.brush_outlined,
@@ -239,22 +229,53 @@ class InpaintResultReviewPill extends StatelessWidget {
                 radius: AppRadius.pill,
                 onTap: onEditMask,
               ),
-              const SizedBox(width: AppSpacing.xs),
             ],
-            AppActionButton(
-              key: const Key('inpaint_adopt_result_button'),
-              icon: Icons.check_rounded,
-              label: l10n.inpaintAdoptAsSource,
-              variant: AppActionButtonVariant.primary,
-              iconSize: 14,
-              height: 28,
-              radius: AppRadius.pill,
-              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.smMd),
-              onPressed: onAdoptAsSource,
-            ),
           ],
-        ),
-      ),
+        );
+
+        final dock = AppFloatingDock(
+          key: const ValueKey('inpaint-result-review-pill'),
+          surface: surface,
+          radius: AppRadius.pill,
+          padding: const EdgeInsets.symmetric(
+            horizontal: 5,
+            vertical: AppSpacing.xs,
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Flexible(
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: scrollableControls,
+                ),
+              ),
+              divider(),
+              AppActionButton(
+                key: const Key('inpaint_adopt_result_button'),
+                icon: Icons.check_rounded,
+                label: l10n.inpaintAdoptAsSource,
+                variant: AppActionButtonVariant.primary,
+                iconSize: 14,
+                height: 28,
+                radius: AppRadius.pill,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.smMd,
+                ),
+                onPressed: onAdoptAsSource,
+              ),
+            ],
+          ),
+        );
+
+        if (constraints.hasBoundedWidth) {
+          return ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: constraints.maxWidth),
+            child: dock,
+          );
+        }
+        return dock;
+      },
     );
   }
 }

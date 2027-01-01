@@ -83,6 +83,7 @@ class _MobileComposerDockSwitcherState extends State<MobileComposerDockSwitcher>
   bool _showFocusHighlight = false;
   bool _dragSelectionEngaged = false;
   int? _hoveredIndex;
+  int? _keyboardFocusedIndex;
   Offset? _longPressStartGlobal;
   Rect _triggerRectInOverlay = Rect.zero;
   Size _overlaySize = Size.zero;
@@ -122,6 +123,12 @@ class _MobileComposerDockSwitcherState extends State<MobileComposerDockSwitcher>
       );
       if (_hoveredIndex != null && _hoveredIndex! >= widget.options.length) {
         _hoveredIndex = null;
+      }
+      if (_keyboardFocusedIndex != null &&
+          _keyboardFocusedIndex! >= widget.options.length) {
+        _keyboardFocusedIndex = widget.options.isEmpty
+            ? null
+            : widget.options.length - 1;
       }
     }
   }
@@ -179,7 +186,7 @@ class _MobileComposerDockSwitcherState extends State<MobileComposerDockSwitcher>
     return (triggerRect: rect, overlaySize: size);
   }
 
-  void _openMenu({required Offset longPressGlobal}) {
+  void _openMenu({required Offset longPressGlobal, bool fromKeyboard = false}) {
     if (widget.onSelect == null || widget.options.isEmpty) return;
     final measured = _measureInOverlay();
     _triggerRectInOverlay = measured.triggerRect;
@@ -187,6 +194,7 @@ class _MobileComposerDockSwitcherState extends State<MobileComposerDockSwitcher>
     _longPressStartGlobal = longPressGlobal;
     _dragSelectionEngaged = false;
     _hoveredIndex = null;
+    _keyboardFocusedIndex = fromKeyboard ? _activeOptionIndex : null;
     _isClosing = false;
     _isMenuVisible = true;
     AppHaptics.medium();
@@ -218,6 +226,7 @@ class _MobileComposerDockSwitcherState extends State<MobileComposerDockSwitcher>
     if (mounted) {
       setState(() {
         _hoveredIndex = null;
+        _keyboardFocusedIndex = null;
       });
     }
     if (immediate || AppMotion.shouldReduceMotion(context)) {
@@ -374,10 +383,47 @@ class _MobileComposerDockSwitcherState extends State<MobileComposerDockSwitcher>
     return idx;
   }
 
-  void _selectOptionByTap(StudioSidebarTab tab) {
+  void _selectOptionByTap(StudioSidebarTab tab, {bool restoreFocus = false}) {
     AppHaptics.selection();
-    unawaited(_closeMenu(immediate: true));
+    unawaited(_closeMenu(immediate: true, restoreFocus: restoreFocus));
     widget.onSelect?.call(tab);
+  }
+
+  void _moveKeyboardSelection(int delta) {
+    if (widget.options.isEmpty) return;
+    final current = _keyboardFocusedIndex ?? _activeOptionIndex;
+    final next = (current + delta) % widget.options.length;
+    final normalized = next < 0 ? next + widget.options.length : next;
+    if (_keyboardFocusedIndex != normalized) {
+      AppHaptics.selection();
+      setState(() {
+        _dragSelectionEngaged = false;
+        _hoveredIndex = null;
+        _keyboardFocusedIndex = normalized;
+      });
+    }
+  }
+
+  void _jumpKeyboardSelection(int index) {
+    if (widget.options.isEmpty) return;
+    final clamped = index.clamp(0, widget.options.length - 1);
+    if (_keyboardFocusedIndex != clamped) {
+      AppHaptics.selection();
+      setState(() {
+        _dragSelectionEngaged = false;
+        _hoveredIndex = null;
+        _keyboardFocusedIndex = clamped;
+      });
+    }
+  }
+
+  void _activateKeyboardSelection() {
+    if (widget.options.isEmpty) return;
+    final idx = (_keyboardFocusedIndex ?? _activeOptionIndex).clamp(
+      0,
+      widget.options.length - 1,
+    );
+    _selectOptionByTap(widget.options[idx].tab, restoreFocus: true);
   }
 
   Widget _buildOverlay(BuildContext context) {
@@ -386,25 +432,38 @@ class _MobileComposerDockSwitcherState extends State<MobileComposerDockSwitcher>
         ? _triggerRectInOverlay
         : measured.triggerRect;
     final mediaPadding = MediaQuery.paddingOf(context);
-    // 拖动中按真实命中索引驱动滑块（拖离感应区为 -1 隐藏滑块）；未拖动时默认停在当前页签
+    // 拖动中按真实命中索引驱动滑块（拖离感应区为 -1 隐藏滑块）；未拖动时优先跟随键盘焦点，否则停在当前页签
     final activeSliderIndex = _dragSelectionEngaged
         ? (_hoveredIndex ?? -1)
-        : _activeOptionIndex;
+        : (_keyboardFocusedIndex ?? _activeOptionIndex);
 
-    return FocusScope(
-      node: _overlayFocusScopeNode,
-      autofocus: true,
-      child: CallbackShortcuts(
-        bindings: <ShortcutActivator, VoidCallback>{
-          const SingleActivator(LogicalKeyboardKey.escape): () =>
-              unawaited(_closeMenu(restoreFocus: true)),
-        },
+    // 初次打开时焦点在作用域本身，快捷键必须位于其事件冒泡路径上。
+    return CallbackShortcuts(
+      bindings: <ShortcutActivator, VoidCallback>{
+        const SingleActivator(LogicalKeyboardKey.escape): () =>
+            unawaited(_closeMenu(restoreFocus: true)),
+        const SingleActivator(LogicalKeyboardKey.arrowLeft): () =>
+            _moveKeyboardSelection(-1),
+        const SingleActivator(LogicalKeyboardKey.arrowRight): () =>
+            _moveKeyboardSelection(1),
+        const SingleActivator(LogicalKeyboardKey.home): () =>
+            _jumpKeyboardSelection(0),
+        const SingleActivator(LogicalKeyboardKey.end): () =>
+            _jumpKeyboardSelection(widget.options.length - 1),
+        const SingleActivator(LogicalKeyboardKey.enter):
+            _activateKeyboardSelection,
+        const SingleActivator(LogicalKeyboardKey.space):
+            _activateKeyboardSelection,
+      },
+      child: FocusScope(
+        node: _overlayFocusScopeNode,
+        autofocus: true,
         child: Stack(
           children: [
-            // 仅在点击浮层外空白处时关闭（不拦截拖拽手势）
+            // 点击浮层外空白处时关闭并吸收点击，防止穿透误触底层按钮
             Positioned.fill(
               child: GestureDetector(
-                behavior: HitTestBehavior.translucent,
+                behavior: HitTestBehavior.opaque,
                 onTap: () => unawaited(_closeMenu()),
               ),
             ),
@@ -416,49 +475,47 @@ class _MobileComposerDockSwitcherState extends State<MobileComposerDockSwitcher>
                   screenMargin: _screenMargin,
                   mediaPadding: mediaPadding,
                 ),
-                child: FadeTransition(
-                  opacity: _animController,
-                  child: AnimatedBuilder(
-                    animation: _openCurve,
-                    builder: (context, child) {
-                      final curved = _openCurve.value.clamp(0.0, 1.0);
-                      final scale = 0.92 + 0.08 * curved;
-                      final translateY =
-                          AppMotionDistances.base * (1.0 - curved);
-                      return Transform.translate(
-                        offset: Offset(0, translateY),
-                        child: Transform.scale(
-                          scale: scale,
-                          alignment: Alignment.bottomLeft,
-                          child: child,
-                        ),
-                      );
-                    },
-                    child: AppFloatingDock(
-                      key: _popupKey,
-                      surface: AppFloatingDockSurface.glassDock,
-                      radius: AppRadius.pill,
-                      padding: const EdgeInsets.all(AppSpacing.xs),
-                      child: AppSlidingSelectionBar(
-                        selectedIndex: activeSliderIndex,
-                        spacing: 2,
-                        indicatorDecorationBuilder: (context, _) {
-                          final colors = context.colors;
-                          return BoxDecoration(
-                            color: colors.primaryTint,
-                            borderRadius: BorderRadius.circular(AppRadius.pill),
-                          );
-                        },
-                        children: [
-                          for (var i = 0; i < widget.options.length; i++)
-                            _buildPopupOption(
-                              context,
-                              i,
-                              widget.options[i],
-                              isSelected: activeSliderIndex == i,
-                            ),
-                        ],
+                child: AnimatedBuilder(
+                  animation: _openCurve,
+                  builder: (context, child) {
+                    final curved = _openCurve.value.clamp(0.0, 1.0);
+                    final scale = 0.92 + 0.08 * curved;
+                    final translateY = AppMotionDistances.base * (1.0 - curved);
+                    return Transform.translate(
+                      offset: Offset(0, translateY),
+                      child: Transform.scale(
+                        scale: scale,
+                        alignment: Alignment.bottomLeft,
+                        child: child,
                       ),
+                    );
+                  },
+                  child: AppFloatingDock(
+                    key: _popupKey,
+                    surface: AppFloatingDockSurface.glassDock,
+                    radius: AppRadius.pill,
+                    padding: const EdgeInsets.all(AppSpacing.xs),
+                    revealOpacity: _animController,
+                    groupedBackdrop: false,
+                    child: AppSlidingSelectionBar(
+                      selectedIndex: activeSliderIndex,
+                      spacing: 2,
+                      indicatorDecorationBuilder: (context, _) {
+                        final colors = context.colors;
+                        return BoxDecoration(
+                          color: colors.primaryTint,
+                          borderRadius: BorderRadius.circular(AppRadius.pill),
+                        );
+                      },
+                      children: [
+                        for (var i = 0; i < widget.options.length; i++)
+                          _buildPopupOption(
+                            context,
+                            i,
+                            widget.options[i],
+                            isSelected: activeSliderIndex == i,
+                          ),
+                      ],
                     ),
                   ),
                 ),
@@ -591,6 +648,14 @@ class _MobileComposerDockSwitcherState extends State<MobileComposerDockSwitcher>
                 setState(() => _showFocusHighlight = focused);
               }
             },
+            shortcuts: isEnabled
+                ? const <ShortcutActivator, Intent>{
+                    SingleActivator(LogicalKeyboardKey.arrowUp):
+                        _OpenMobileDockMenuIntent(),
+                    SingleActivator(LogicalKeyboardKey.arrowDown):
+                        _OpenMobileDockMenuIntent(),
+                  }
+                : null,
             actions: isEnabled
                 ? <Type, Action<Intent>>{
                     ActivateIntent: CallbackAction<ActivateIntent>(
@@ -605,6 +670,16 @@ class _MobileComposerDockSwitcherState extends State<MobileComposerDockSwitcher>
                         return null;
                       },
                     ),
+                    _OpenMobileDockMenuIntent:
+                        CallbackAction<_OpenMobileDockMenuIntent>(
+                          onInvoke: (_) {
+                            _openMenu(
+                              longPressGlobal: Offset.zero,
+                              fromKeyboard: true,
+                            );
+                            return null;
+                          },
+                        ),
                   }
                 : null,
             child: GestureDetector(
@@ -719,6 +794,10 @@ class _MobileComposerDockSwitcherState extends State<MobileComposerDockSwitcher>
       ),
     );
   }
+}
+
+class _OpenMobileDockMenuIntent extends Intent {
+  const _OpenMobileDockMenuIntent();
 }
 
 class _MobileComposerPopupLayoutDelegate extends SingleChildLayoutDelegate {

@@ -287,7 +287,7 @@ class UserMessageRow extends StatelessWidget {
   }
 
   Widget _buildUserImageThumb(BuildContext context, AgentMessageImage img) {
-    final hasActionScope = ChatMediaActionScope.maybeOf(context) != null;
+    final hasActionScope = ChatMediaActionScope.readOf(context) != null;
     final descriptor = ChatMediaDescriptor(
       mimeType: img.mimeType,
       filePath: img.filePath,
@@ -296,6 +296,10 @@ class UserMessageRow extends StatelessWidget {
       sourceFilePath: img.sourceFilePath,
       loadBytes: img.loadBytes,
     );
+    final canPlayVideo =
+        hasActionScope &&
+        descriptor.hasSourceFile &&
+        (descriptor.isVideo || descriptor.isVideoStoryboard);
     void openLightbox() {
       final Future<void> Function()? saveCallback = hasActionScope
           ? () => triggerChatMediaSave(context, descriptor)
@@ -319,7 +323,9 @@ class UserMessageRow extends StatelessWidget {
       badgeLabel: img.isGif
           ? 'GIF'
           : ((img.isVideo || img.isVideoStoryboard) ? 'VIDEO' : null),
-      onTap: openLightbox,
+      onTap: canPlayVideo
+          ? () => unawaited(triggerChatMediaPlayVideo(context, descriptor))
+          : openLightbox,
     );
 
     if (!hasActionScope) return thumb;

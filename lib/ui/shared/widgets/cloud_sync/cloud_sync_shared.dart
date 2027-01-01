@@ -442,7 +442,7 @@ class CloudSyncStatusCard extends StatelessWidget {
             decoration: BoxDecoration(
               color: colors.cardBackground,
               borderRadius: BorderRadius.circular(AppRadius.md),
-              border: Border.all(color: colors.borderSubtle),
+              border: context.surfaceBorder,
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -483,105 +483,148 @@ class CloudSyncStatusCard extends StatelessWidget {
         ],
 
         // 4. 冲突提醒横幅
-        if (hasConflicts) ...[
-          const SizedBox(height: AppSpacing.smMd),
-          _SemanticAlertBox(
-            icon: Icons.warning_amber_rounded,
-            accent: colors.warning,
-            background: colors.warning.withValues(alpha: 0.1),
-            borderColor: colors.warning.withValues(alpha: 0.4),
-            message: l10n.cloudSyncPendingConflictsBanner(pendingConflictCount),
-            trailing: onResolveConflicts != null
-                ? AppActionButton(
-                    label: l10n.cloudSyncResolveConflictsButton,
-                    variant: AppActionButtonVariant.outlined,
-                    height: 28,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.smMd,
+        AppPanelReveal(
+          visible: hasConflicts,
+          enableBlur: false,
+          child: !hasConflicts
+              ? null
+              : Padding(
+                  padding: const EdgeInsets.only(top: AppSpacing.smMd),
+                  child: _SemanticAlertBox(
+                    icon: Icons.warning_amber_rounded,
+                    accent: colors.warning,
+                    background: colors.warning.withValues(
+                      alpha: AppOpacity.tintSubtle,
                     ),
-                    onPressed: busy ? null : onResolveConflicts,
-                  )
-                : null,
-          ),
-        ],
+                    borderColor: colors.warning.withValues(
+                      alpha: AppOpacity.borderActive,
+                    ),
+                    message: l10n.cloudSyncPendingConflictsBanner(
+                      pendingConflictCount,
+                    ),
+                    trailing: onResolveConflicts != null
+                        ? AppActionButton(
+                            label: l10n.cloudSyncResolveConflictsButton,
+                            variant: AppActionButtonVariant.outlined,
+                            height: 28,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: AppSpacing.smMd,
+                            ),
+                            onPressed: busy ? null : onResolveConflicts,
+                          )
+                        : null,
+                  ),
+                ),
+        ),
 
         // 4.5 Worker 版本更新/兼容提醒横幅
-        if (workerVersionCheck case final check?
-            when check.needsUpgrade || check.isRemoteNewer) ...[
-          const SizedBox(height: AppSpacing.smMd),
-          _SemanticAlertBox(
-            icon: check.needsUpgrade
-                ? Icons.system_update_alt_rounded
-                : Icons.info_outline_rounded,
-            accent: check.needsUpgrade ? colors.warning : colors.primary,
-            background: (check.needsUpgrade ? colors.warning : colors.primary)
-                .withValues(alpha: AppOpacity.tintSubtle),
-            borderColor: (check.needsUpgrade ? colors.warning : colors.primary)
-                .withValues(alpha: AppOpacity.disabled),
-            message: check.needsUpgrade
-                ? l10n.cloudSyncWorkerUpdateBanner(
-                    formatCloudSyncWorkerVersionLabel(
-                      check.remoteVersion,
-                      check.remoteBuildHash,
-                    ),
-                    formatCloudSyncWorkerVersionLabel(
-                      check.bundledVersion,
-                      check.bundledBuildHash,
-                    ),
-                  )
-                : l10n.cloudSyncWorkerRemoteNewerBanner(
-                    formatCloudSyncWorkerVersionLabel(
-                      check.remoteVersion,
-                      check.remoteBuildHash,
-                    ),
-                    formatCloudSyncWorkerVersionLabel(
-                      check.bundledVersion,
-                      check.bundledBuildHash,
-                    ),
-                  ),
-            trailing: check.needsUpgrade && onManageWorker != null
-                ? AppActionButton(
-                    label: l10n.cloudSyncWorkerUpgradeAction,
-                    variant: AppActionButtonVariant.outlined,
-                    height: 28,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.smMd,
-                    ),
-                    onPressed: busy ? null : onManageWorker,
-                  )
-                : null,
-          ),
-        ],
+        AppPanelReveal(
+          visible:
+              workerVersionCheck != null &&
+              (workerVersionCheck!.needsUpgrade ||
+                  workerVersionCheck!.isRemoteNewer),
+          enableBlur: false,
+          child: switch (workerVersionCheck) {
+            final check? when check.needsUpgrade || check.isRemoteNewer =>
+              Padding(
+                padding: const EdgeInsets.only(top: AppSpacing.smMd),
+                child: _SemanticAlertBox(
+                  icon: check.needsUpgrade
+                      ? Icons.system_update_alt_rounded
+                      : Icons.info_outline_rounded,
+                  accent: check.needsUpgrade ? colors.warning : colors.primary,
+                  background:
+                      (check.needsUpgrade ? colors.warning : colors.primary)
+                          .withValues(alpha: AppOpacity.tintSubtle),
+                  borderColor:
+                      (check.needsUpgrade ? colors.warning : colors.primary)
+                          .withValues(alpha: AppOpacity.disabled),
+                  message: check.needsUpgrade
+                      ? l10n.cloudSyncWorkerUpdateBanner(
+                          formatCloudSyncWorkerVersionLabel(
+                            check.remoteVersion,
+                            check.remoteBuildHash,
+                          ),
+                          formatCloudSyncWorkerVersionLabel(
+                            check.bundledVersion,
+                            check.bundledBuildHash,
+                          ),
+                        )
+                      : l10n.cloudSyncWorkerRemoteNewerBanner(
+                          formatCloudSyncWorkerVersionLabel(
+                            check.remoteVersion,
+                            check.remoteBuildHash,
+                          ),
+                          formatCloudSyncWorkerVersionLabel(
+                            check.bundledVersion,
+                            check.bundledBuildHash,
+                          ),
+                        ),
+                  trailing: check.needsUpgrade && onManageWorker != null
+                      ? AppActionButton(
+                          label: l10n.cloudSyncWorkerUpgradeAction,
+                          variant: AppActionButtonVariant.outlined,
+                          height: 28,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppSpacing.smMd,
+                          ),
+                          onPressed: busy ? null : onManageWorker,
+                        )
+                      : null,
+                ),
+              ),
+            _ => null,
+          },
+        ),
 
         // 5. 自动同步熔断暂停提醒
-        if (isAutoPausedByFailures && !hasError) ...[
-          const SizedBox(height: AppSpacing.smMd),
-          _SemanticAlertBox(
-            icon: Icons.pause_circle_outline_rounded,
-            accent: colors.warning,
-            background: colors.warning.withValues(alpha: 0.1),
-            borderColor: colors.warning.withValues(alpha: 0.4),
-            message: l10n.cloudSyncAutoPausedBanner,
-          ),
-        ],
+        AppPanelReveal(
+          visible: isAutoPausedByFailures && !hasError,
+          enableBlur: false,
+          child: !(isAutoPausedByFailures && !hasError)
+              ? null
+              : Padding(
+                  padding: const EdgeInsets.only(top: AppSpacing.smMd),
+                  child: _SemanticAlertBox(
+                    icon: Icons.pause_circle_outline_rounded,
+                    accent: colors.warning,
+                    background: colors.warning.withValues(
+                      alpha: AppOpacity.tintSubtle,
+                    ),
+                    borderColor: colors.warning.withValues(
+                      alpha: AppOpacity.borderActive,
+                    ),
+                    message: l10n.cloudSyncAutoPausedBanner,
+                  ),
+                ),
+        ),
 
         // 6. 状态反馈 / 错误横幅（支持一键复制错误）
-        if (statusMessage != null && statusMessage!.isNotEmpty) ...[
-          const SizedBox(height: AppSpacing.smMd),
-          _buildStatusOrErrorRow(
-            context,
-            isSuccess: statusIsSuccess,
-            message: statusMessage!,
-          ),
-        ] else if (hasError) ...[
-          const SizedBox(height: AppSpacing.smMd),
-          _buildStatusOrErrorRow(
-            context,
-            isSuccess: false,
-            message: l10n.librarySyncFailed(lastSyncError!),
-            copyText: lastSyncError,
-          ),
-        ],
+        AppPanelReveal(
+          visible:
+              (statusMessage != null && statusMessage!.isNotEmpty) || hasError,
+          enableBlur: false,
+          child: (statusMessage != null && statusMessage!.isNotEmpty)
+              ? Padding(
+                  padding: const EdgeInsets.only(top: AppSpacing.smMd),
+                  child: _buildStatusOrErrorRow(
+                    context,
+                    isSuccess: statusIsSuccess,
+                    message: statusMessage!,
+                  ),
+                )
+              : (hasError
+                    ? Padding(
+                        padding: const EdgeInsets.only(top: AppSpacing.smMd),
+                        child: _buildStatusOrErrorRow(
+                          context,
+                          isSuccess: false,
+                          message: l10n.librarySyncFailed(lastSyncError!),
+                          copyText: lastSyncError,
+                        ),
+                      )
+                    : null),
+        ),
       ],
     );
 
@@ -615,7 +658,7 @@ class CloudSyncStatusCard extends StatelessWidget {
     return _SemanticAlertBox(
       icon: Icons.error_outline_rounded,
       accent: colors.error,
-      background: colors.errorSurface.withValues(alpha: 0.8),
+      background: colors.errorSurface,
       borderColor: colors.error.withValues(alpha: AppOpacity.borderActive),
       message: message,
       trailing: AppIconButton(
@@ -716,26 +759,41 @@ class _SemanticAlertBox extends StatelessWidget {
         borderRadius: BorderRadius.circular(AppRadius.md),
         border: Border.all(color: borderColor),
       ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          Icon(icon, size: 15, color: accent),
-          const SizedBox(width: AppSpacing.sm),
-          Expanded(
-            child: Text(
-              message,
-              style: TextStyle(
-                fontSize: 11.5,
-                height: 1.35,
-                color: colors.textPrimary,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final stackTrailing = trailing != null && constraints.maxWidth < 360;
+          final messageRow = Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Icon(icon, size: 15, color: accent),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: Text(
+                  message,
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    height: 1.35,
+                    color: colors.textPrimary,
+                  ),
+                ),
               ),
-            ),
-          ),
-          if (trailing != null) ...[
-            const SizedBox(width: AppSpacing.sm),
-            trailing!,
-          ],
-        ],
+              if (trailing != null && !stackTrailing) ...[
+                const SizedBox(width: AppSpacing.sm),
+                trailing!,
+              ],
+            ],
+          );
+          if (!stackTrailing) return messageRow;
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              messageRow,
+              const SizedBox(height: AppSpacing.xsSm),
+              Align(alignment: Alignment.centerRight, child: trailing!),
+            ],
+          );
+        },
       ),
     );
   }
@@ -773,7 +831,7 @@ class CloudSyncWarningBanner extends StatelessWidget {
       padding: padding,
       margin: margin,
       decoration: BoxDecoration(
-        color: colors.warning.withValues(alpha: 0.1),
+        color: colors.warning.withValues(alpha: AppOpacity.tintSubtle),
         borderRadius: BorderRadius.circular(borderRadius),
         border: Border.all(
           color: colors.warning.withValues(alpha: AppOpacity.borderActive),
