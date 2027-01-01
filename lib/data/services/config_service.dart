@@ -90,6 +90,7 @@ abstract class _ConfigServiceCore {
       :nai,
       :providers,
       :mcpServers,
+      :localMcpServer,
       :cloud,
       :semanticSearch,
     ) = await _secrets.runWithLoadSnapshot(() async {
@@ -102,6 +103,10 @@ abstract class _ConfigServiceCore {
         autoImportCredentials: _autoImportCredentials,
       );
       final mcpServers = await _secrets.loadMcpServers(prefs);
+      final localMcpServer = await ConfigSectionCodecs.loadLocalMcpServerConfig(
+        prefs,
+        _secrets,
+      );
       final cloud = await _loadCloudSyncSection(prefs);
       final semanticSearch = await ConfigSectionCodecs.loadSemanticSearchConfig(
         prefs,
@@ -111,6 +116,7 @@ abstract class _ConfigServiceCore {
         nai: nai,
         providers: providers,
         mcpServers: mcpServers,
+        localMcpServer: localMcpServer,
         cloud: cloud,
         semanticSearch: semanticSearch,
       );
@@ -319,6 +325,7 @@ abstract class _ConfigServiceCore {
       customSkills: ConfigSectionCodecs.loadCustomSkills(prefs),
       customTools: ConfigSectionCodecs.loadCustomTools(prefs),
       mcpServers: mcpServers,
+      localMcpServer: localMcpServer,
     );
   }
 

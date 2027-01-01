@@ -4016,6 +4016,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get extensionsSegmentMcp => 'MCP 服务';
 
   @override
+  String get extensionsSegmentLocalMcp => '本机 MCP';
+
+  @override
   String get skillFilterPackaged => '含资源包';
 
   @override
@@ -4191,6 +4194,101 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get mcpValidationError => '请填写完整的服务名称与端点地址（或命令）。';
+
+  @override
+  String get localMcpEnableTitle => '本机 MCP 服务';
+
+  @override
+  String get localMcpStatusRunning => '运行中';
+
+  @override
+  String get localMcpStatusStarting => '启动中';
+
+  @override
+  String get localMcpStatusStopped => '已停止';
+
+  @override
+  String get localMcpStatusError => '启动失败';
+
+  @override
+  String get localMcpPortLabel => '监听端口';
+
+  @override
+  String get localMcpPortInvalid => '端口需在 1024–65535 之间';
+
+  @override
+  String get localMcpApplyPort => '应用端口';
+
+  @override
+  String get localMcpRestart => '重启服务';
+
+  @override
+  String get localMcpEndpointLabel => '服务端点';
+
+  @override
+  String get localMcpCopyEndpoint => '复制端点地址';
+
+  @override
+  String get localMcpEndpointCopied => '已复制端点地址';
+
+  @override
+  String get localMcpTokenLabel => 'Bearer Token';
+
+  @override
+  String get localMcpTokenShow => '显示 Token';
+
+  @override
+  String get localMcpTokenHide => '隐藏 Token';
+
+  @override
+  String get localMcpTokenCopy => '复制 Token';
+
+  @override
+  String get localMcpTokenCopied => '已复制 Bearer Token';
+
+  @override
+  String get localMcpTokenRegenerate => '重新生成';
+
+  @override
+  String get localMcpTokenRegenerateTitle => '重新生成 Bearer Token';
+
+  @override
+  String get localMcpTokenRegenerateConfirm =>
+      '重新生成后旧 Token 会立即失效，已连接的外部 Agent 需要更新配置。';
+
+  @override
+  String get localMcpTokenRegenerated => '已生成新的 Bearer Token';
+
+  @override
+  String get localMcpCopyClientJson => '复制客户端 JSON';
+
+  @override
+  String get localMcpClientJsonCopied => '已复制外部 Agent MCP 配置 JSON';
+
+  @override
+  String get localMcpPaidPolicyLabel => '需点数操作策略';
+
+  @override
+  String get localMcpPaidPolicyAsk => '弹窗确认';
+
+  @override
+  String get localMcpPaidPolicyFreeOnly => '仅限免费';
+
+  @override
+  String get localMcpPaidPolicyAllowPaid => '自动放行';
+
+  @override
+  String get localMcpExposedToolsTitle => '对外开放工具';
+
+  @override
+  String localMcpRuntimeStats(int requests) {
+    return '已处理 $requests 次请求';
+  }
+
+  @override
+  String localMcpLastToolCall(String name) {
+    return '最近调用：$name';
+  }
 
   @override
   String get inpaintToolPan => '抓手漫游 (H / 按住空格 / 中键或右键拖拽)';

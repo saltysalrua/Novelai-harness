@@ -4311,6 +4311,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get extensionsSegmentMcp => 'MCP Servers';
 
   @override
+  String get extensionsSegmentLocalMcp => 'Local MCP';
+
+  @override
   String get skillFilterPackaged => 'Packaged';
 
   @override
@@ -4491,6 +4494,101 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get mcpValidationError =>
       'Please enter a valid server name and endpoint URL (or command).';
+
+  @override
+  String get localMcpEnableTitle => 'Local MCP Server';
+
+  @override
+  String get localMcpStatusRunning => 'Running';
+
+  @override
+  String get localMcpStatusStarting => 'Starting';
+
+  @override
+  String get localMcpStatusStopped => 'Stopped';
+
+  @override
+  String get localMcpStatusError => 'Error';
+
+  @override
+  String get localMcpPortLabel => 'Port';
+
+  @override
+  String get localMcpPortInvalid => 'Port must be between 1024 and 65535';
+
+  @override
+  String get localMcpApplyPort => 'Apply Port';
+
+  @override
+  String get localMcpRestart => 'Restart';
+
+  @override
+  String get localMcpEndpointLabel => 'Endpoint';
+
+  @override
+  String get localMcpCopyEndpoint => 'Copy Endpoint';
+
+  @override
+  String get localMcpEndpointCopied => 'Endpoint URL copied';
+
+  @override
+  String get localMcpTokenLabel => 'Bearer Token';
+
+  @override
+  String get localMcpTokenShow => 'Show Token';
+
+  @override
+  String get localMcpTokenHide => 'Hide Token';
+
+  @override
+  String get localMcpTokenCopy => 'Copy Token';
+
+  @override
+  String get localMcpTokenCopied => 'Bearer token copied';
+
+  @override
+  String get localMcpTokenRegenerate => 'Regenerate';
+
+  @override
+  String get localMcpTokenRegenerateTitle => 'Regenerate Bearer Token';
+
+  @override
+  String get localMcpTokenRegenerateConfirm =>
+      'The previous token will stop working immediately and connected external agents must update their configuration.';
+
+  @override
+  String get localMcpTokenRegenerated => 'New bearer token generated';
+
+  @override
+  String get localMcpCopyClientJson => 'Copy Client JSON';
+
+  @override
+  String get localMcpClientJsonCopied => 'MCP client JSON copied';
+
+  @override
+  String get localMcpPaidPolicyLabel => 'Paid Generation Policy';
+
+  @override
+  String get localMcpPaidPolicyAsk => 'Ask';
+
+  @override
+  String get localMcpPaidPolicyFreeOnly => 'Free Only';
+
+  @override
+  String get localMcpPaidPolicyAllowPaid => 'Allow Paid';
+
+  @override
+  String get localMcpExposedToolsTitle => 'Exposed Tools';
+
+  @override
+  String localMcpRuntimeStats(int requests) {
+    return '$requests requests';
+  }
+
+  @override
+  String localMcpLastToolCall(String name) {
+    return 'Last call: $name';
+  }
 
   @override
   String get inpaintToolPan =>

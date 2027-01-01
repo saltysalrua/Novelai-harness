@@ -186,6 +186,8 @@ class ConfigSecretCoordinator {
           config.semanticSearch.embeddingApiKey,
       ConfigStorageKeys.semanticRerankApiKey:
           config.semanticSearch.rerankApiKey,
+      ConfigStorageKeys.localMcpServerAuthToken:
+          config.localMcpServer.authToken,
     };
     final novelAiSecrets = config.novelAiKeys.isEmpty
         ? <String, String>{

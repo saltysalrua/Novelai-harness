@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
 import 'package:novelai_harness/core/harness/agent_harness.dart';
+import 'package:novelai_harness/core/harness/mcp/local_mcp_server.dart';
 import 'package:novelai_harness/core/harness/mcp/mcp_manager.dart';
 import 'package:novelai_harness/core/harness/mcp/mcp_models.dart';
 import 'package:novelai_harness/core/harness/presets/agent_preset.dart';
@@ -196,6 +197,13 @@ class StudioViewModel extends ChangeNotifier
         if (!isAlive) return;
         _syncMcpToolsToRegistry();
         mcpStateNotifier.value++;
+      },
+    );
+    _localMcpServer = LocalMcpServer(
+      toolsProvider: () => _localMcpTools,
+      onStateChanged: () {
+        if (!isAlive) return;
+        localMcpServerStateNotifier.value++;
       },
     );
     _sessionLogBaseDir = sessionLogBaseDir;
@@ -501,6 +509,7 @@ class StudioViewModel extends ChangeNotifier
     // 阶段 3：首屏内容全部到位后再启动后台网络查询与历史会话列表扫描。
     // 提示词分词器改为进入编辑界面时按需懒加载，不在冷启动预热。
     unawaited(_mcpManager.syncConfigs(_config.mcpServers));
+    unawaited(_syncLocalMcpServerOnStartup());
     unawaited(_promptAndroidStoragePermissionOnce());
 
     // 后台应用已安装的在线词库并按开关静默检查更新 (24 小时节流，不阻塞启动)
@@ -760,6 +769,9 @@ class StudioViewModel extends ChangeNotifier
     if (_mcpServersChanged(oldConfig, newConfig)) {
       unawaited(_mcpManager.syncConfigs(_config.mcpServers));
     }
+    if (oldConfig.localMcpServer != newConfig.localMcpServer) {
+      unawaited(_localMcpServer.syncConfig(newConfig.localMcpServer));
+    }
 
     // 同步图片持久化状态与上限调整
     if (newConfig.enableImagePersistence != oldConfig.enableImagePersistence ||
@@ -942,7 +954,7 @@ class StudioViewModel extends ChangeNotifier
   /// 全部落盘成功后、真正销毁窗口前的资源回收：终止 MCP 子进程避免残留。
   Future<void> prepareForDestroy() async {
     await _pendingUndoRegistry.flushAll();
-    await _mcpManager.dispose();
+    await Future.wait([_mcpManager.dispose(), _localMcpServer.dispose()]);
   }
 
   /// 防抖保存全局配置 (避免滑块/高频拖拽频繁写盘)
@@ -1032,7 +1044,9 @@ class StudioViewModel extends ChangeNotifier
     _syncChangeBus.dispose();
     _harness.dispose();
     unawaited(_mcpManager.dispose());
+    unawaited(_localMcpServer.dispose());
     mcpStateNotifier.dispose();
+    localMcpServerStateNotifier.dispose();
     notificationNotifier.dispose();
     _liveProgressController.dispose();
     bannerController.dispose();

@@ -3,9 +3,13 @@ part of 'studio_view_model.dart';
 /// Agent Harness 装配 / LLM 与思考强度切换 / 预设技能工具 CRUD
 mixin _StudioHarnessMixin on _StudioCore {
   void _setupHarnessAndTools() {
-    StudioToolAssembler.assemble(
-      _StudioToolAssemblerHost(this as StudioViewModel),
+    final host = _StudioToolAssemblerHost(this as StudioViewModel);
+    StudioToolAssembler.assemble(host);
+    _localMcpTools = StudioToolAssembler.assembleLocalMcpTools(
+      host,
+      getPaidPolicy: () => _config.localMcpServer.paidPolicy,
     );
+    _localMcpServer.refreshExposedTools();
   }
 
   void _syncMcpToolsToRegistry() {
@@ -473,4 +477,73 @@ mixin _StudioHarnessMixin on _StudioCore {
 
   /// 重连所有已启用的 MCP 服务
   Future<void> reconnectAllMcpServers() => _mcpManager.reconnectAllEnabled();
+
+  // ------------------------- 本机 MCP Server (对外暴露应用能力) -------------------------
+
+  LocalMcpServerConfig get localMcpServerConfig => _config.localMcpServer;
+
+  LocalMcpServerRuntimeState get localMcpServerState => _localMcpServer.state;
+
+  bool get isLocalMcpServerRunning => _localMcpServer.isRunning;
+
+  List<AgentTool> get localMcpExposableTools =>
+      List<AgentTool>.unmodifiable(_localMcpTools);
+
+  Future<void> _syncLocalMcpServerOnStartup() async {
+    var serverCfg = _config.localMcpServer;
+    if (serverCfg.enabled && serverCfg.authToken.trim().isEmpty) {
+      serverCfg = serverCfg.copyWith(
+        authToken: LocalMcpServerConfig.generateAuthToken(),
+      );
+      _config = _config.copyWith(localMcpServer: serverCfg);
+      try {
+        await _configService.saveConfig(_config);
+      } catch (error, stackTrace) {
+        DiagnosticLogger.logError(
+          scope: 'StudioViewModel',
+          operation: 'syncLocalMcpServerOnStartup.saveToken',
+          error: error,
+          stackTrace: stackTrace,
+        );
+      }
+    }
+    await _localMcpServer.syncConfig(serverCfg);
+  }
+
+  /// 更新本机 MCP Server 配置并立即应用到运行中的监听实例。
+  Future<LocalMcpServerRuntimeState> updateLocalMcpServerConfig(
+    LocalMcpServerConfig next,
+  ) async {
+    var resolved = next.copyWith(
+      port: LocalMcpServerConfig.normalizePort(next.port),
+    );
+    if (resolved.enabled && resolved.authToken.trim().isEmpty) {
+      resolved = resolved.copyWith(
+        authToken: LocalMcpServerConfig.generateAuthToken(),
+      );
+    }
+    _config = _config.copyWith(localMcpServer: resolved);
+    await _configService.saveConfig(_config);
+    final runtime = await _localMcpServer.syncConfig(resolved);
+    notifyListeners();
+    return runtime;
+  }
+
+  /// 启停本机 MCP Server（首次启用且未生成密钥时自动签发随机 Bearer Token）。
+  Future<LocalMcpServerRuntimeState> setLocalMcpServerEnabled(bool enabled) =>
+      updateLocalMcpServerConfig(
+        _config.localMcpServer.copyWith(enabled: enabled),
+      );
+
+  /// 轮换本机 MCP Server 的 Bearer Token（旧会话将自动失效）。
+  Future<LocalMcpServerRuntimeState> regenerateLocalMcpServerToken() =>
+      updateLocalMcpServerConfig(
+        _config.localMcpServer.copyWith(
+          authToken: LocalMcpServerConfig.generateAuthToken(),
+        ),
+      );
+
+  /// 重启本机 MCP Server 监听端口。
+  Future<LocalMcpServerRuntimeState> restartLocalMcpServer() =>
+      _localMcpServer.restart();
 }

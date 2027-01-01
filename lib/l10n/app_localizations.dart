@@ -7407,6 +7407,12 @@ abstract class AppLocalizations {
   /// **'MCP 服务'**
   String get extensionsSegmentMcp;
 
+  /// No description provided for @extensionsSegmentLocalMcp.
+  ///
+  /// In zh, this message translates to:
+  /// **'本机 MCP'**
+  String get extensionsSegmentLocalMcp;
+
   /// No description provided for @skillFilterPackaged.
   ///
   /// In zh, this message translates to:
@@ -7718,6 +7724,186 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'请填写完整的服务名称与端点地址（或命令）。'**
   String get mcpValidationError;
+
+  /// No description provided for @localMcpEnableTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'本机 MCP 服务'**
+  String get localMcpEnableTitle;
+
+  /// No description provided for @localMcpStatusRunning.
+  ///
+  /// In zh, this message translates to:
+  /// **'运行中'**
+  String get localMcpStatusRunning;
+
+  /// No description provided for @localMcpStatusStarting.
+  ///
+  /// In zh, this message translates to:
+  /// **'启动中'**
+  String get localMcpStatusStarting;
+
+  /// No description provided for @localMcpStatusStopped.
+  ///
+  /// In zh, this message translates to:
+  /// **'已停止'**
+  String get localMcpStatusStopped;
+
+  /// No description provided for @localMcpStatusError.
+  ///
+  /// In zh, this message translates to:
+  /// **'启动失败'**
+  String get localMcpStatusError;
+
+  /// No description provided for @localMcpPortLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'监听端口'**
+  String get localMcpPortLabel;
+
+  /// No description provided for @localMcpPortInvalid.
+  ///
+  /// In zh, this message translates to:
+  /// **'端口需在 1024–65535 之间'**
+  String get localMcpPortInvalid;
+
+  /// No description provided for @localMcpApplyPort.
+  ///
+  /// In zh, this message translates to:
+  /// **'应用端口'**
+  String get localMcpApplyPort;
+
+  /// No description provided for @localMcpRestart.
+  ///
+  /// In zh, this message translates to:
+  /// **'重启服务'**
+  String get localMcpRestart;
+
+  /// No description provided for @localMcpEndpointLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'服务端点'**
+  String get localMcpEndpointLabel;
+
+  /// No description provided for @localMcpCopyEndpoint.
+  ///
+  /// In zh, this message translates to:
+  /// **'复制端点地址'**
+  String get localMcpCopyEndpoint;
+
+  /// No description provided for @localMcpEndpointCopied.
+  ///
+  /// In zh, this message translates to:
+  /// **'已复制端点地址'**
+  String get localMcpEndpointCopied;
+
+  /// No description provided for @localMcpTokenLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'Bearer Token'**
+  String get localMcpTokenLabel;
+
+  /// No description provided for @localMcpTokenShow.
+  ///
+  /// In zh, this message translates to:
+  /// **'显示 Token'**
+  String get localMcpTokenShow;
+
+  /// No description provided for @localMcpTokenHide.
+  ///
+  /// In zh, this message translates to:
+  /// **'隐藏 Token'**
+  String get localMcpTokenHide;
+
+  /// No description provided for @localMcpTokenCopy.
+  ///
+  /// In zh, this message translates to:
+  /// **'复制 Token'**
+  String get localMcpTokenCopy;
+
+  /// No description provided for @localMcpTokenCopied.
+  ///
+  /// In zh, this message translates to:
+  /// **'已复制 Bearer Token'**
+  String get localMcpTokenCopied;
+
+  /// No description provided for @localMcpTokenRegenerate.
+  ///
+  /// In zh, this message translates to:
+  /// **'重新生成'**
+  String get localMcpTokenRegenerate;
+
+  /// No description provided for @localMcpTokenRegenerateTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'重新生成 Bearer Token'**
+  String get localMcpTokenRegenerateTitle;
+
+  /// No description provided for @localMcpTokenRegenerateConfirm.
+  ///
+  /// In zh, this message translates to:
+  /// **'重新生成后旧 Token 会立即失效，已连接的外部 Agent 需要更新配置。'**
+  String get localMcpTokenRegenerateConfirm;
+
+  /// No description provided for @localMcpTokenRegenerated.
+  ///
+  /// In zh, this message translates to:
+  /// **'已生成新的 Bearer Token'**
+  String get localMcpTokenRegenerated;
+
+  /// No description provided for @localMcpCopyClientJson.
+  ///
+  /// In zh, this message translates to:
+  /// **'复制客户端 JSON'**
+  String get localMcpCopyClientJson;
+
+  /// No description provided for @localMcpClientJsonCopied.
+  ///
+  /// In zh, this message translates to:
+  /// **'已复制外部 Agent MCP 配置 JSON'**
+  String get localMcpClientJsonCopied;
+
+  /// No description provided for @localMcpPaidPolicyLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'需点数操作策略'**
+  String get localMcpPaidPolicyLabel;
+
+  /// No description provided for @localMcpPaidPolicyAsk.
+  ///
+  /// In zh, this message translates to:
+  /// **'弹窗确认'**
+  String get localMcpPaidPolicyAsk;
+
+  /// No description provided for @localMcpPaidPolicyFreeOnly.
+  ///
+  /// In zh, this message translates to:
+  /// **'仅限免费'**
+  String get localMcpPaidPolicyFreeOnly;
+
+  /// No description provided for @localMcpPaidPolicyAllowPaid.
+  ///
+  /// In zh, this message translates to:
+  /// **'自动放行'**
+  String get localMcpPaidPolicyAllowPaid;
+
+  /// No description provided for @localMcpExposedToolsTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'对外开放工具'**
+  String get localMcpExposedToolsTitle;
+
+  /// No description provided for @localMcpRuntimeStats.
+  ///
+  /// In zh, this message translates to:
+  /// **'已处理 {requests} 次请求'**
+  String localMcpRuntimeStats(int requests);
+
+  /// No description provided for @localMcpLastToolCall.
+  ///
+  /// In zh, this message translates to:
+  /// **'最近调用：{name}'**
+  String localMcpLastToolCall(String name);
 
   /// No description provided for @inpaintToolPan.
   ///

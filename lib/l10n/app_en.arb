@@ -2497,6 +2497,7 @@
   "settingsTabExtensions": "Skills & MCP",
   "extensionsSegmentSkills": "Skills",
   "extensionsSegmentMcp": "MCP Servers",
+  "extensionsSegmentLocalMcp": "Local MCP",
   "skillFilterPackaged": "Packaged",
   "skillBadgeModified": "Modified",
   "skillResetDefault": "Reset to default",
@@ -2612,6 +2613,50 @@
     }
   },
   "mcpValidationError": "Please enter a valid server name and endpoint URL (or command).",
+  "localMcpEnableTitle": "Local MCP Server",
+  "localMcpStatusRunning": "Running",
+  "localMcpStatusStarting": "Starting",
+  "localMcpStatusStopped": "Stopped",
+  "localMcpStatusError": "Error",
+  "localMcpPortLabel": "Port",
+  "localMcpPortInvalid": "Port must be between 1024 and 65535",
+  "localMcpApplyPort": "Apply Port",
+  "localMcpRestart": "Restart",
+  "localMcpEndpointLabel": "Endpoint",
+  "localMcpCopyEndpoint": "Copy Endpoint",
+  "localMcpEndpointCopied": "Endpoint URL copied",
+  "localMcpTokenLabel": "Bearer Token",
+  "localMcpTokenShow": "Show Token",
+  "localMcpTokenHide": "Hide Token",
+  "localMcpTokenCopy": "Copy Token",
+  "localMcpTokenCopied": "Bearer token copied",
+  "localMcpTokenRegenerate": "Regenerate",
+  "localMcpTokenRegenerateTitle": "Regenerate Bearer Token",
+  "localMcpTokenRegenerateConfirm": "The previous token will stop working immediately and connected external agents must update their configuration.",
+  "localMcpTokenRegenerated": "New bearer token generated",
+  "localMcpCopyClientJson": "Copy Client JSON",
+  "localMcpClientJsonCopied": "MCP client JSON copied",
+  "localMcpPaidPolicyLabel": "Paid Generation Policy",
+  "localMcpPaidPolicyAsk": "Ask",
+  "localMcpPaidPolicyFreeOnly": "Free Only",
+  "localMcpPaidPolicyAllowPaid": "Allow Paid",
+  "localMcpExposedToolsTitle": "Exposed Tools",
+  "localMcpRuntimeStats": "{requests} requests",
+  "@localMcpRuntimeStats": {
+    "placeholders": {
+      "requests": {
+        "type": "int"
+      }
+    }
+  },
+  "localMcpLastToolCall": "Last call: {name}",
+  "@localMcpLastToolCall": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "inpaintToolPan": "Pan view (H / Hold Space / Middle or Right drag)",
   "inpaintToolPanLabel": "Pan view",
   "inpaintToolRectTooltip": "Marquee (R)",

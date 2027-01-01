@@ -39,11 +39,14 @@ import 'package:novelai_harness/ui/features/settings/widgets/settings_shared.dar
 import 'package:novelai_harness/ui/features/settings/widgets/skill_card.dart';
 import 'package:novelai_harness/ui/features/settings/widgets/skill_editor_dialog.dart';
 import 'package:novelai_harness/ui/features/settings/widgets/skill_settings_actions.dart';
+import 'package:novelai_harness/ui/features/settings/widgets/tool_card.dart';
+import 'package:novelai_harness/ui/features/settings/widgets/tool_editor_dialog.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
 
 part 'extensions/extensions_cards_and_dialogs.dart';
+part 'extensions/local_mcp_server_section.dart';
 
-enum ExtensionsSettingsSegment { skills, mcp }
+enum ExtensionsSettingsSegment { skills, mcp, localMcp }
 
 enum _SkillFilterMode { all, builtin, custom, packaged }
 
@@ -68,6 +71,7 @@ class ExtensionsSettingsTab extends StatefulWidget {
     AppLocalizations l10n, {
     required int skillCount,
     required int mcpCount,
+    bool localMcpRunning = false,
   }) => [
     AppSegmentedItem(
       value: ExtensionsSettingsSegment.skills,
@@ -80,6 +84,12 @@ class ExtensionsSettingsTab extends StatefulWidget {
       icon: Icons.hub_outlined,
       label: l10n.extensionsSegmentMcp,
       badgeLabel: '$mcpCount',
+    ),
+    AppSegmentedItem(
+      value: ExtensionsSettingsSegment.localMcp,
+      icon: Icons.dns_outlined,
+      label: l10n.extensionsSegmentLocalMcp,
+      badgeLabel: localMcpRunning ? 'ON' : null,
     ),
   ];
 
@@ -95,6 +105,7 @@ class _ExtensionsSettingsTabState extends State<ExtensionsSettingsTab>
         > {
   late final SmoothWheelScrollController _skillsScrollController;
   late final SmoothWheelScrollController _mcpScrollController;
+  late final SmoothWheelScrollController _localMcpScrollController;
   final TextEditingController _skillSearchController = TextEditingController();
   final ValueNotifier<String> _skillSearchQueryNotifier = ValueNotifier<String>(
     '',
@@ -129,12 +140,14 @@ class _ExtensionsSettingsTabState extends State<ExtensionsSettingsTab>
     super.initState();
     _skillsScrollController = SmoothWheelScrollController();
     _mcpScrollController = SmoothWheelScrollController();
+    _localMcpScrollController = SmoothWheelScrollController();
   }
 
   @override
   void dispose() {
     _skillsScrollController.dispose();
     _mcpScrollController.dispose();
+    _localMcpScrollController.dispose();
     _skillSearchController.dispose();
     _skillSearchQueryNotifier.dispose();
     _isDraggingFileNotifier.dispose();
@@ -432,6 +445,7 @@ class _ExtensionsSettingsTabState extends State<ExtensionsSettingsTab>
     final l10n = context.l10n;
     final skillCount = widget.viewModel.availableSkills.length;
     final mcpCount = widget.viewModel.mcpServers.length;
+    final localMcpRunning = widget.viewModel.isLocalMcpServerRunning;
 
     return SettingsSegmentedTabScaffold<ExtensionsSettingsSegment>(
       showSegmentBar: widget.showSegmentBar,
@@ -441,24 +455,29 @@ class _ExtensionsSettingsTabState extends State<ExtensionsSettingsTab>
         l10n,
         skillCount: skillCount,
         mcpCount: mcpCount,
+        localMcpRunning: localMcpRunning,
       ),
       selectedValue: activeSegment,
       onValueChanged: selectSegment,
-      itemCount: 2,
+      itemCount: 3,
       itemBuilder: (context, index, hPad, topPad) {
         final scrollView = SingleChildScrollView(
-          controller: index == 0
-              ? _skillsScrollController
-              : _mcpScrollController,
+          controller: switch (index) {
+            0 => _skillsScrollController,
+            1 => _mcpScrollController,
+            _ => _localMcpScrollController,
+          },
           padding: EdgeInsets.fromLTRB(
             hPad,
             topPad,
             hPad,
             SettingsPageMetrics.bottomScrollPadding,
           ),
-          child: index == 0
-              ? _buildSkillsSection(context)
-              : _buildMcpSection(context),
+          child: switch (index) {
+            0 => _buildSkillsSection(context),
+            1 => _buildMcpSection(context),
+            _ => _LocalMcpServerSection(viewModel: widget.viewModel),
+          },
         );
         if (index != 0 || !_isDesktop) {
           return scrollView;

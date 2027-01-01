@@ -243,10 +243,11 @@ class AppConfig {
   final List<AgentPreset> presets;
   final String activePresetId;
 
-  // 自定义 Skill 库、自定义 Tool 库与 MCP 服务列表
+  // 自定义 Skill 库、自定义 Tool 库、外部 MCP 服务与本机 MCP Server
   final List<Skill> customSkills;
   final List<CustomAgentTool> customTools;
   final List<McpServerConfig> mcpServers;
+  final LocalMcpServerConfig localMcpServer;
 
   /// 当前可用的 NovelAI API Key 列表（兼容旧单 Key 模式）
   List<NovelAiApiKeyProfile> get effectiveNovelAiKeys {
@@ -428,6 +429,7 @@ class AppConfig {
     this.customSkills = const [],
     this.customTools = const [],
     this.mcpServers = const [],
+    this.localMcpServer = const LocalMcpServerConfig(),
   });
 
   AppConfig copyWith({
@@ -536,6 +538,7 @@ class AppConfig {
     List<Skill>? customSkills,
     List<CustomAgentTool>? customTools,
     List<McpServerConfig>? mcpServers,
+    LocalMcpServerConfig? localMcpServer,
   }) {
     final updatedProviders = llmProviders != null
         ? List<LlmProviderConfig>.unmodifiable(llmProviders)
@@ -726,6 +729,7 @@ class AppConfig {
       mcpServers: mcpServers != null
           ? List<McpServerConfig>.unmodifiable(mcpServers)
           : this.mcpServers,
+      localMcpServer: localMcpServer ?? this.localMcpServer,
     );
   }
 
@@ -858,7 +862,8 @@ class AppConfig {
           activePresetId == other.activePresetId &&
           listEquals(customSkills, other.customSkills) &&
           listEquals(customTools, other.customTools) &&
-          listEquals(mcpServers, other.mcpServers);
+          listEquals(mcpServers, other.mcpServers) &&
+          localMcpServer == other.localMcpServer;
 
   @override
   int get hashCode => Object.hashAll([
@@ -963,5 +968,6 @@ class AppConfig {
     Object.hashAll(customSkills),
     Object.hashAll(customTools),
     Object.hashAll(mcpServers),
+    localMcpServer,
   ]);
 }

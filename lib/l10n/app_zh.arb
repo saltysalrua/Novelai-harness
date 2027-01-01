@@ -2497,6 +2497,7 @@
   "settingsTabExtensions": "技能与 MCP",
   "extensionsSegmentSkills": "技能库",
   "extensionsSegmentMcp": "MCP 服务",
+  "extensionsSegmentLocalMcp": "本机 MCP",
   "skillFilterPackaged": "含资源包",
   "skillBadgeModified": "已修改",
   "skillResetDefault": "恢复默认",
@@ -2612,6 +2613,50 @@
     }
   },
   "mcpValidationError": "请填写完整的服务名称与端点地址（或命令）。",
+  "localMcpEnableTitle": "本机 MCP 服务",
+  "localMcpStatusRunning": "运行中",
+  "localMcpStatusStarting": "启动中",
+  "localMcpStatusStopped": "已停止",
+  "localMcpStatusError": "启动失败",
+  "localMcpPortLabel": "监听端口",
+  "localMcpPortInvalid": "端口需在 1024–65535 之间",
+  "localMcpApplyPort": "应用端口",
+  "localMcpRestart": "重启服务",
+  "localMcpEndpointLabel": "服务端点",
+  "localMcpCopyEndpoint": "复制端点地址",
+  "localMcpEndpointCopied": "已复制端点地址",
+  "localMcpTokenLabel": "Bearer Token",
+  "localMcpTokenShow": "显示 Token",
+  "localMcpTokenHide": "隐藏 Token",
+  "localMcpTokenCopy": "复制 Token",
+  "localMcpTokenCopied": "已复制 Bearer Token",
+  "localMcpTokenRegenerate": "重新生成",
+  "localMcpTokenRegenerateTitle": "重新生成 Bearer Token",
+  "localMcpTokenRegenerateConfirm": "重新生成后旧 Token 会立即失效，已连接的外部 Agent 需要更新配置。",
+  "localMcpTokenRegenerated": "已生成新的 Bearer Token",
+  "localMcpCopyClientJson": "复制客户端 JSON",
+  "localMcpClientJsonCopied": "已复制外部 Agent MCP 配置 JSON",
+  "localMcpPaidPolicyLabel": "需点数操作策略",
+  "localMcpPaidPolicyAsk": "弹窗确认",
+  "localMcpPaidPolicyFreeOnly": "仅限免费",
+  "localMcpPaidPolicyAllowPaid": "自动放行",
+  "localMcpExposedToolsTitle": "对外开放工具",
+  "localMcpRuntimeStats": "已处理 {requests} 次请求",
+  "@localMcpRuntimeStats": {
+    "placeholders": {
+      "requests": {
+        "type": "int"
+      }
+    }
+  },
+  "localMcpLastToolCall": "最近调用：{name}",
+  "@localMcpLastToolCall": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "inpaintToolPan": "抓手漫游 (H / 按住空格 / 中键或右键拖拽)",
   "inpaintToolPanLabel": "抓手漫游",
   "inpaintToolRectTooltip": "框选 (R)",

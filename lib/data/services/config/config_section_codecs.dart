@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
+import 'package:novelai_harness/core/harness/mcp/local_mcp_server_models.dart';
 import 'package:novelai_harness/core/harness/presets/agent_preset.dart';
 import 'package:novelai_harness/core/harness/skills/skills.dart';
 import 'package:novelai_harness/core/harness/tools/agent_tool.dart';
@@ -188,6 +189,35 @@ abstract final class ConfigSectionCodecs {
       semanticJson,
       embeddingApiKey: semanticEmbeddingKey,
       rerankApiKey: semanticRerankKey,
+    );
+  }
+
+  static Future<LocalMcpServerConfig> loadLocalMcpServerConfig(
+    SharedPreferences prefs,
+    ConfigSecretCoordinator secrets,
+  ) async {
+    final authToken = await secrets.readOrMigrateSecret(
+      prefs,
+      ConfigStorageKeys.localMcpServerAuthToken,
+    );
+    Map<String, dynamic>? publicJson;
+    final rawJson = prefs.getString(ConfigStorageKeys.localMcpServerConfig);
+    if (rawJson != null && rawJson.trim().isNotEmpty) {
+      try {
+        final decoded = jsonDecode(rawJson);
+        if (decoded is Map<String, dynamic>) publicJson = decoded;
+      } catch (error, stackTrace) {
+        DiagnosticLogger.logError(
+          scope: 'ConfigService',
+          operation: 'loadLocalMcpServerConfig',
+          error: error,
+          stackTrace: stackTrace,
+        );
+      }
+    }
+    return LocalMcpServerConfig.fromPublicJson(
+      publicJson,
+      authToken: authToken,
     );
   }
 
@@ -426,6 +456,9 @@ abstract final class ConfigSectionCodecs {
       ),
       ConfigStorageKeys.mcpServers: jsonEncode(
         config.mcpServers.map((s) => s.toJson()).toList(),
+      ),
+      ConfigStorageKeys.localMcpServerConfig: jsonEncode(
+        config.localMcpServer.toPublicJson(),
       ),
       ConfigStorageKeys.llmBaseUrl: active.baseUrl,
       ConfigStorageKeys.llmModel: active.activeModel.id,

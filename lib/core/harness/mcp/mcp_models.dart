@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+export 'package:novelai_harness/core/harness/mcp/local_mcp_server_models.dart';
+
 /// MCP 客户端与管理器运行时异常（HTTP 错误、JSON-RPC 错误、Stdio 进程或未连接状态）。
 class McpException implements Exception {
   final String message;

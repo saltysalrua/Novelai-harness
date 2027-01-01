@@ -29,6 +29,8 @@ mixin _StudioCore on SafeChangeNotifierMixin {
   late final ModelsDevCatalog _modelsDevCatalog;
   late final PendingUndoRegistry _pendingUndoRegistry;
   late final McpManager _mcpManager;
+  late final LocalMcpServer _localMcpServer;
+  List<AgentTool> _localMcpTools = const [];
   late final WorkspaceShellExecutor _workspaceShellExecutor;
 
   /// 领域控制器与斜杠宿主回调专用：触发工作台壳层广播刷新 UI。
@@ -416,6 +418,7 @@ mixin _StudioCore on SafeChangeNotifierMixin {
   Future<String> stageClipboardTempPng(Uint8List bytes, {required bool raw}) =>
       _filePickerService.stageClipboardTempPng(bytes, raw: raw);
   final ValueNotifier<int> mcpStateNotifier = ValueNotifier<int>(0);
+  final ValueNotifier<int> localMcpServerStateNotifier = ValueNotifier<int>(0);
   final ValueNotifier<int> notificationNotifier = ValueNotifier<int>(0);
   Future<void> _skillWriteQueue = Future<void>.value();
   final SessionLogService _sessionLog = SessionLogService();

@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 import 'package:novelai_harness/core/harness/agent_harness.dart';
+import 'package:novelai_harness/core/harness/mcp/local_mcp_server_models.dart';
 import 'package:novelai_harness/core/harness/mcp/mcp_manager.dart';
 import 'package:novelai_harness/core/harness/presets/agent_preset.dart';
 import 'package:novelai_harness/core/harness/providers/llm_provider_factory.dart';
@@ -176,6 +177,275 @@ class StudioToolAssembler {
       provider.apiKey.trim().isNotEmpty ||
       OpenAiCompatibleProvider.acceptsEmptyApiKey(provider.fullEndpointUrl);
 
+  /// 构造内部 Agent 与本机 MCP Server 共用的 15 个核心创作/画布/词库/技能工具。
+  /// 双方通过注入不同的多模态判定、参数权限、技能范围与付费审批回调保持严格边界隔离。
+  static ({
+    List<AgentTool> tools,
+    void Function(NaiGeneratedImage image) onExportedToCanvas,
+  })
+  _buildSharedStudioTools(
+    StudioToolAssemblerHost host, {
+    required bool Function() isMultimodal,
+    required bool Function(String key) canModifyParam,
+    required Skill? Function(String name) skillResolver,
+    required List<String> Function() availableSkillIds,
+    required OnConfirmPaidGenerationCallback confirmPaidGeneration,
+    required OnConfirmPaidUpscaleCallback confirmPaidUpscale,
+  }) {
+    // Agent / MCP 生图、修复与编辑共用的进度与落图回调
+    var wasViewingLatest = false;
+    void handleProgress(NaiStreamProgress progress) {
+      if (progress.isFinal) {
+        host.liveProgressController.complete();
+      } else {
+        if (!host.isGenerating) {
+          host.setGenerating(true, followPreview: wasViewingLatest);
+          host.requestGlobalNotify();
+        }
+        host.liveProgressController.updateFrame(
+          previewBytes: progress.previewImage,
+          currentStep: progress.currentStep,
+          totalSteps: progress.totalSteps,
+          progress: progress.progress,
+        );
+      }
+    }
+
+    void handleGenerated(
+      NaiGeneratedImage image, {
+      bool applySeedAfter = false,
+      bool refreshAccount = false,
+    }) {
+      final shouldSelectNew = host.isGenerating
+          ? host.isViewingGeneratingPreview
+          : (wasViewingLatest || host.isViewingLatest);
+      host.setGenerating(false);
+      host.liveProgressController.clear();
+      host.applyGeneratedImage(image, wasViewingLatest: shouldSelectNew);
+      if (applySeedAfter && host.params.seedTiming == NaiSeedTiming.after) {
+        host.applySeedMutationAfter(image.seed);
+      }
+      host.requestGlobalNotify();
+      if (refreshAccount) {
+        unawaited(host.refreshAccountInfo());
+      }
+    }
+
+    final tools = <AgentTool>[
+      NovelAiGenerateTool(
+        repository: host.repository,
+        configService: host.configService,
+        getCurrentParams: () => host.params,
+        onBeforeGenerate: () {
+          wasViewingLatest = host.isViewingLatest;
+          if (host.params.seedTiming == NaiSeedTiming.before) {
+            host.applySeedMutationBefore();
+            host.requestGlobalNotify();
+          }
+        },
+        onProgress: handleProgress,
+        onGenerated: (image) =>
+            handleGenerated(image, applySeedAfter: true, refreshAccount: true),
+        onConfirmPaidGeneration: confirmPaidGeneration,
+        getAccountInfo: () => host.accountInfo,
+        ensureVibesEncoded: host.ensurePendingVibesEncoded,
+      ),
+      NovelAiUpscaleTool(
+        repository: host.repository,
+        configService: host.configService,
+        onUpscaled: (image) {
+          host.recordImageGeneration(image, source: ImageGenSource.upscale);
+          host.setSelectedImage(image);
+          host.requestGlobalNotify();
+        },
+        getAccountInfo: () => host.accountInfo,
+        onConfirmPaidUpscale: confirmPaidUpscale,
+      ),
+      NovelAiInpaintTool(
+        repository: host.repository,
+        configService: host.configService,
+        getCurrentParams: () => host.params,
+        onBeforeGenerate: () => wasViewingLatest = host.isViewingLatest,
+        onProgress: handleProgress,
+        onGenerated: (image) => handleGenerated(image, refreshAccount: true),
+        onConfirmPaidGeneration: confirmPaidGeneration,
+        getAccountInfo: () => host.accountInfo,
+      ),
+      AiEditImageTool(
+        repository: host.repository,
+        configService: host.configService,
+        onBeforeGenerate: () => wasViewingLatest = host.isViewingLatest,
+        onGenerated: handleGenerated,
+      ),
+      DanbooruTagsTool(
+        suggestTool: NovelAiSuggestTagsTool(
+          repository: host.repository,
+          configService: host.configService,
+        ),
+      ),
+      WebResearchTool(apiKeyGetter: () => host.config.anySearchApiKey),
+      NovelAiAccountInfoTool(
+        repository: host.repository,
+        configService: host.configService,
+      ),
+      NovelAiGetStudioParamsTool(
+        getCurrentParams: () => host.params,
+        resolveEffectivePrompts: (params) => resolveStudioEffectivePrompts(
+          params,
+          isComfyUi: host.isComfyUiMode,
+        ),
+        getFavoriteResolutions: () => host.favoriteResolutions,
+        getRecentResolutions: () => host.recentResolutions,
+      ),
+      NovelAiUpdateParamsTool(
+        getCurrentParams: () => host.params,
+        onUpdateParams: host.updateParams,
+        permissionChecker: canModifyParam,
+        getDefaultOpusFreeMode: () => host.config.opusFreeMode,
+        getFavoriteResolutions: () => host.favoriteResolutions,
+        onUpsertFavoriteResolution: host.upsertFavoriteResolution,
+        onRemoveFavoriteResolution: host.removeFavoriteResolution,
+        onRecordRecentResolution: host.recordRecentResolution,
+      ),
+      CharacterPromptsTool(
+        getCharacterPrompts: () => host.params.characterPrompts,
+        updateCharacterPrompts: host.setCharacterPrompts,
+        getAiPosition: () => host.params.characterAiPosition,
+        getCharacterLimit: () => host.params.model.maxCharacterPrompts,
+        sanitizeText: (text) => host.params.textForAgent(text),
+        onCustomPositionUsed: () {
+          if (host.params.characterAiPosition) {
+            host.updateParams(host.params.copyWith(characterAiPosition: false));
+          }
+        },
+      ),
+      ViewCanvasImageTool(
+        getHistory: () => host.repository.history,
+        loadImageBytes: host.repository.loadHistoryImageBytes,
+        isModelMultimodal: isMultimodal,
+        renderOverlay: renderImageWithCharacterOverlay,
+      ),
+      ImageAnnotationsTool(
+        getHistory: () => host.repository.history,
+        loadImageBytes: host.repository.loadHistoryImageBytes,
+        isModelMultimodal: isMultimodal,
+        renderOverlay: renderImageWithAnnotationOverlay,
+        writeAnnotations: host.board.replaceImageAnnotations,
+      ),
+      PromptLibraryTool(
+        getEntries: () => host.library.entries,
+        addEntry: host.library.addEntry,
+        addEntries: host.library.addEntries,
+        updateEntry: host.library.updateEntry,
+        updateEntries: host.library.updateEntries,
+        deleteEntry: host.library.deleteEntry,
+        deleteEntries: host.library.deleteEntries,
+        getInboxItems: () => host.library.inboxItems,
+        deleteInboxItems: host.library.deleteInboxItems,
+        isModelMultimodal: isMultimodal,
+        getHistory: () => host.repository.history,
+        loadImageBytes: host.ensureImageLoaded,
+        savePreviewBytes: host.library.savePreviewFromBytes,
+        downscalePreview: downscalePreviewBytes,
+        copyPreviewFromPath: host.library.savePreviewFromPath,
+        getAllowedImageDirs: () => [host.config.saveDirectory],
+        snapshotWorkspacePrecise:
+            host.library.snapshotWorkspacePreciseReferences,
+        snapshotWorkspaceVibe: host.library.snapshotWorkspaceVibeReferences,
+        applyEntry: host.library.applyComboSelective,
+        hybridSearch: host.library.searchEntriesHybrid,
+      ),
+      ReferenceGuidesTool(
+        getCurrentParams: () => host.params,
+        addPreciseReference: host.addPreciseReferenceFromBytes,
+        updatePreciseReference: host.updatePreciseReference,
+        removePreciseReference: host.removePreciseReference,
+        clearPreciseReferences: host.clearPreciseReferences,
+        importVibeFromBytes: host.importVibeReferencesFromFile,
+        updateVibeReference: host.updateVibeReference,
+        removeVibeReference: host.removeVibeReference,
+        clearVibeReferences: host.clearVibeReferences,
+        setNormalizeVibeStrength: host.setNormalizeVibeStrength,
+        getHistory: () => host.repository.history,
+        loadImageBytes: host.ensureImageLoaded,
+        getLibraryEntries: () => host.library.entries,
+        applyLibraryReferences:
+            (
+              entry, {
+              bool includePrecise = true,
+              bool includeVibe = true,
+              bool replace = false,
+              Set<String>? preciseRefIds,
+              Set<String>? vibeRefIds,
+            }) async {
+              final outcome = await host.library.applyComboSelective(
+                entry,
+                applyPrompt: false,
+                applyPreciseReferences: includePrecise,
+                applyVibeReferences: includeVibe,
+                replaceReferences: replace,
+                selectedPreciseRefIds: preciseRefIds,
+                selectedVibeRefIds: vibeRefIds,
+              );
+              return (
+                appliedPreciseCount: outcome.appliedPreciseCount,
+                appliedVibeCount: outcome.appliedVibeCount,
+              );
+            },
+      ),
+      LoadSkillTool(
+        skillResolver: skillResolver,
+        availableSkillIds: availableSkillIds,
+        readResource: host.skillPackageService.readResource,
+        isModelMultimodal: isMultimodal,
+      ),
+    ];
+
+    return (tools: tools, onExportedToCanvas: handleGenerated);
+  }
+
+  /// 装配面向外部 Agent 的本机 MCP Server 工具集（排除内部聊天、高危终端与外部 MCP 防套娃）。
+  /// 参数修改权限同步遵循当前激活预设的 `allowedModifiableParams` 白名单。
+  static List<AgentTool> assembleLocalMcpTools(
+    StudioToolAssemblerHost host, {
+    required LocalMcpPaidPolicy Function() getPaidPolicy,
+  }) {
+    final shared = _buildSharedStudioTools(
+      host,
+      isMultimodal: () => true,
+      canModifyParam: (key) =>
+          host.harness.currentPreset.isParamModifiable(key),
+      skillResolver: (name) => host.skillRegistry.get(name),
+      availableSkillIds: () =>
+          host.skillRegistry.getAll().map((s) => s.id).toList(),
+      confirmPaidGeneration:
+          ({required NaiGenerationParams params, required int estimatedCost}) =>
+              switch (getPaidPolicy()) {
+                LocalMcpPaidPolicy.ask => host.confirmPaidGeneration(
+                  params: params,
+                  estimatedCost: estimatedCost,
+                ),
+                LocalMcpPaidPolicy.freeOnly => Future<bool>.value(false),
+                LocalMcpPaidPolicy.allowPaid => Future<bool>.value(true),
+              },
+      confirmPaidUpscale:
+          ({
+            required int estimatedCost,
+            required int inputWidth,
+            required int inputHeight,
+          }) => switch (getPaidPolicy()) {
+            LocalMcpPaidPolicy.ask => host.confirmPaidUpscale(
+              estimatedCost: estimatedCost,
+              inputWidth: inputWidth,
+              inputHeight: inputHeight,
+            ),
+            LocalMcpPaidPolicy.freeOnly => Future<bool>.value(false),
+            LocalMcpPaidPolicy.allowPaid => Future<bool>.value(true),
+          },
+    );
+    return List<AgentTool>.unmodifiable(shared.tools);
+  }
+
   static void assemble(StudioToolAssemblerHost host) {
     final config = host.config;
     final harness = host.harness;
@@ -192,102 +462,24 @@ class StudioToolAssembler {
     registry.clear();
     registry.register(ContextMemoryTool(harness));
 
-    // Agent 生图/修复/编辑共用的进度与落图回调，消除三份重复闭包
-    var agentWasViewingLatest = false;
-    void handleAgentProgress(NaiStreamProgress progress) {
-      if (progress.isFinal) {
-        host.liveProgressController.complete();
-      } else {
-        if (!host.isGenerating) {
-          host.setGenerating(true, followPreview: agentWasViewingLatest);
-          host.requestGlobalNotify();
-        }
-        host.liveProgressController.updateFrame(
-          previewBytes: progress.previewImage,
-          currentStep: progress.currentStep,
-          totalSteps: progress.totalSteps,
-          progress: progress.progress,
-        );
-      }
-    }
+    final shared = _buildSharedStudioTools(
+      host,
+      isMultimodal: () =>
+          host.config.activeLlmProvider.activeModel.isMultimodal,
+      canModifyParam: (key) => harness.currentPreset.isParamModifiable(key),
+      skillResolver: (name) {
+        final skill = host.skillRegistry.get(name);
+        if (skill == null) return null;
+        return harness.currentPreset.enabledSkillIds.contains(skill.id)
+            ? skill
+            : null;
+      },
+      availableSkillIds: () => harness.currentPreset.enabledSkillIds.toList(),
+      confirmPaidGeneration: host.confirmPaidGeneration,
+      confirmPaidUpscale: host.confirmPaidUpscale,
+    );
+    registry.registerAll(shared.tools);
 
-    void handleAgentGenerated(
-      NaiGeneratedImage image, {
-      bool applySeedAfter = false,
-      bool refreshAccount = false,
-    }) {
-      final shouldSelectNew = host.isGenerating
-          ? host.isViewingGeneratingPreview
-          : (agentWasViewingLatest || host.isViewingLatest);
-      host.setGenerating(false);
-      host.liveProgressController.clear();
-      host.applyGeneratedImage(image, wasViewingLatest: shouldSelectNew);
-      if (applySeedAfter && host.params.seedTiming == NaiSeedTiming.after) {
-        host.applySeedMutationAfter(image.seed);
-      }
-      host.requestGlobalNotify();
-      if (refreshAccount) {
-        unawaited(host.refreshAccountInfo());
-      }
-    }
-
-    registry.register(
-      NovelAiGenerateTool(
-        repository: host.repository,
-        configService: host.configService,
-        getCurrentParams: () => host.params,
-        onBeforeGenerate: () {
-          agentWasViewingLatest = host.isViewingLatest;
-          if (host.params.seedTiming == NaiSeedTiming.before) {
-            host.applySeedMutationBefore();
-            host.requestGlobalNotify();
-          }
-        },
-        onProgress: handleAgentProgress,
-        onGenerated: (image) => handleAgentGenerated(
-          image,
-          applySeedAfter: true,
-          refreshAccount: true,
-        ),
-        onConfirmPaidGeneration: host.confirmPaidGeneration,
-        getAccountInfo: () => host.accountInfo,
-        ensureVibesEncoded: host.ensurePendingVibesEncoded,
-      ),
-    );
-    registry.register(
-      NovelAiUpscaleTool(
-        repository: host.repository,
-        configService: host.configService,
-        onUpscaled: (image) {
-          host.recordImageGeneration(image, source: ImageGenSource.upscale);
-          host.setSelectedImage(image);
-          host.requestGlobalNotify();
-        },
-        getAccountInfo: () => host.accountInfo,
-        onConfirmPaidUpscale: host.confirmPaidUpscale,
-      ),
-    );
-    registry.register(
-      NovelAiInpaintTool(
-        repository: host.repository,
-        configService: host.configService,
-        getCurrentParams: () => host.params,
-        onBeforeGenerate: () => agentWasViewingLatest = host.isViewingLatest,
-        onProgress: handleAgentProgress,
-        onGenerated: (image) =>
-            handleAgentGenerated(image, refreshAccount: true),
-        onConfirmPaidGeneration: host.confirmPaidGeneration,
-        getAccountInfo: () => host.accountInfo,
-      ),
-    );
-    registry.register(
-      AiEditImageTool(
-        repository: host.repository,
-        configService: host.configService,
-        onBeforeGenerate: () => agentWasViewingLatest = host.isViewingLatest,
-        onGenerated: handleAgentGenerated,
-      ),
-    );
     final rootPin =
         _pinnedRoots[harness] ??
         (_pinnedRoots[harness] = _PinnedWorkspaceRootState());
@@ -344,7 +536,7 @@ class StudioToolAssembler {
         isModelMultimodal: () =>
             host.config.activeLlmProvider.activeModel.isMultimodal,
         resolveWorkspaceRoot: resolveWorkspaceRoot,
-        onExportedToCanvas: handleAgentGenerated,
+        onExportedToCanvas: shared.onExportedToCanvas,
         shellExecutor: host.workspaceShellExecutor,
         getConfig: () => host.config,
         getChatMessages: () => host.harness.messages,
@@ -359,162 +551,7 @@ class StudioToolAssembler {
         getConfig: () => host.config,
       ),
     );
-    registry.register(
-      DanbooruTagsTool(
-        suggestTool: NovelAiSuggestTagsTool(
-          repository: host.repository,
-          configService: host.configService,
-        ),
-      ),
-    );
-    registry.register(
-      WebResearchTool(apiKeyGetter: () => host.config.anySearchApiKey),
-    );
-    registry.register(
-      NovelAiAccountInfoTool(
-        repository: host.repository,
-        configService: host.configService,
-      ),
-    );
     registry.register(AskUserTool(onAsk: host.presentQuestionsToUser));
-    registry.register(
-      NovelAiGetStudioParamsTool(
-        getCurrentParams: () => host.params,
-        resolveEffectivePrompts: (params) => resolveStudioEffectivePrompts(
-          params,
-          isComfyUi: host.isComfyUiMode,
-        ),
-        getFavoriteResolutions: () => host.favoriteResolutions,
-        getRecentResolutions: () => host.recentResolutions,
-      ),
-    );
-    registry.register(
-      NovelAiUpdateParamsTool(
-        getCurrentParams: () => host.params,
-        onUpdateParams: host.updateParams,
-        permissionChecker: (key) =>
-            harness.currentPreset.isParamModifiable(key),
-        getDefaultOpusFreeMode: () => host.config.opusFreeMode,
-        getFavoriteResolutions: () => host.favoriteResolutions,
-        onUpsertFavoriteResolution: host.upsertFavoriteResolution,
-        onRemoveFavoriteResolution: host.removeFavoriteResolution,
-        onRecordRecentResolution: host.recordRecentResolution,
-      ),
-    );
-    registry.register(
-      CharacterPromptsTool(
-        getCharacterPrompts: () => host.params.characterPrompts,
-        updateCharacterPrompts: host.setCharacterPrompts,
-        getAiPosition: () => host.params.characterAiPosition,
-        getCharacterLimit: () => host.params.model.maxCharacterPrompts,
-        sanitizeText: (text) => host.params.textForAgent(text),
-        onCustomPositionUsed: () {
-          if (host.params.characterAiPosition) {
-            host.updateParams(host.params.copyWith(characterAiPosition: false));
-          }
-        },
-      ),
-    );
-    registry.register(
-      ViewCanvasImageTool(
-        getHistory: () => host.repository.history,
-        loadImageBytes: host.repository.loadHistoryImageBytes,
-        isModelMultimodal: () =>
-            host.config.activeLlmProvider.activeModel.isMultimodal,
-        renderOverlay: renderImageWithCharacterOverlay,
-      ),
-    );
-    registry.register(
-      ImageAnnotationsTool(
-        getHistory: () => host.repository.history,
-        loadImageBytes: host.repository.loadHistoryImageBytes,
-        isModelMultimodal: () =>
-            host.config.activeLlmProvider.activeModel.isMultimodal,
-        renderOverlay: renderImageWithAnnotationOverlay,
-        writeAnnotations: host.board.replaceImageAnnotations,
-      ),
-    );
-    registry.register(
-      PromptLibraryTool(
-        getEntries: () => host.library.entries,
-        addEntry: host.library.addEntry,
-        addEntries: host.library.addEntries,
-        updateEntry: host.library.updateEntry,
-        updateEntries: host.library.updateEntries,
-        deleteEntry: host.library.deleteEntry,
-        deleteEntries: host.library.deleteEntries,
-        getInboxItems: () => host.library.inboxItems,
-        deleteInboxItems: host.library.deleteInboxItems,
-        isModelMultimodal: () =>
-            host.config.activeLlmProvider.activeModel.isMultimodal,
-        getHistory: () => host.repository.history,
-        loadImageBytes: host.ensureImageLoaded,
-        savePreviewBytes: host.library.savePreviewFromBytes,
-        downscalePreview: downscalePreviewBytes,
-        copyPreviewFromPath: host.library.savePreviewFromPath,
-        getAllowedImageDirs: () => [host.config.saveDirectory],
-        snapshotWorkspacePrecise:
-            host.library.snapshotWorkspacePreciseReferences,
-        snapshotWorkspaceVibe: host.library.snapshotWorkspaceVibeReferences,
-        applyEntry: host.library.applyComboSelective,
-        hybridSearch: host.library.searchEntriesHybrid,
-      ),
-    );
-    registry.register(
-      ReferenceGuidesTool(
-        getCurrentParams: () => host.params,
-        addPreciseReference: host.addPreciseReferenceFromBytes,
-        updatePreciseReference: host.updatePreciseReference,
-        removePreciseReference: host.removePreciseReference,
-        clearPreciseReferences: host.clearPreciseReferences,
-        importVibeFromBytes: host.importVibeReferencesFromFile,
-        updateVibeReference: host.updateVibeReference,
-        removeVibeReference: host.removeVibeReference,
-        clearVibeReferences: host.clearVibeReferences,
-        setNormalizeVibeStrength: host.setNormalizeVibeStrength,
-        getHistory: () => host.repository.history,
-        loadImageBytes: host.ensureImageLoaded,
-        getLibraryEntries: () => host.library.entries,
-        applyLibraryReferences:
-            (
-              entry, {
-              bool includePrecise = true,
-              bool includeVibe = true,
-              bool replace = false,
-              Set<String>? preciseRefIds,
-              Set<String>? vibeRefIds,
-            }) async {
-              final outcome = await host.library.applyComboSelective(
-                entry,
-                applyPrompt: false,
-                applyPreciseReferences: includePrecise,
-                applyVibeReferences: includeVibe,
-                replaceReferences: replace,
-                selectedPreciseRefIds: preciseRefIds,
-                selectedVibeRefIds: vibeRefIds,
-              );
-              return (
-                appliedPreciseCount: outcome.appliedPreciseCount,
-                appliedVibeCount: outcome.appliedVibeCount,
-              );
-            },
-      ),
-    );
-    registry.register(
-      LoadSkillTool(
-        skillResolver: (name) {
-          final skill = host.skillRegistry.get(name);
-          if (skill == null) return null;
-          return harness.currentPreset.enabledSkillIds.contains(skill.id)
-              ? skill
-              : null;
-        },
-        availableSkillIds: () => harness.currentPreset.enabledSkillIds.toList(),
-        readResource: host.skillPackageService.readResource,
-        isModelMultimodal: () =>
-            host.config.activeLlmProvider.activeModel.isMultimodal,
-      ),
-    );
     registry.register(
       RunPipelineTool(
         registry: registry,

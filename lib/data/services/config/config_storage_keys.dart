@@ -194,6 +194,8 @@ abstract final class ConfigStorageKeys {
   static const String customSkills = 'agent_custom_skills_json';
   static const String customTools = 'agent_custom_tools_json';
   static const String mcpServers = 'agent_mcp_servers_json';
+  static const String localMcpServerConfig = 'local_mcp_server_config_json';
+  static const String localMcpServerAuthToken = 'local_mcp_server_auth_token';
 
   static const String novelAiKeyItemPrefix = 'novelai_api_key_item_';
   static const String llmProviderApiKeyPrefix = 'novelai_llm_provider_api_key_';

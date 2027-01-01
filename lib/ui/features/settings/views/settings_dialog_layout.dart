@@ -373,6 +373,7 @@ extension _SettingsDialogLayout on _SettingsDialogState {
       SettingsDialog.extensionsTabIndex => ListenableBuilder(
         listenable: Listenable.merge([
           widget.viewModel,
+          widget.viewModel.localMcpServerStateNotifier,
           _extensionsSegmentNotifier,
         ]),
         builder: (context, _) {
@@ -380,6 +381,7 @@ extension _SettingsDialogLayout on _SettingsDialogState {
             l10n,
             skillCount: widget.viewModel.availableSkills.length,
             mcpCount: widget.viewModel.mcpServers.length,
+            localMcpRunning: widget.viewModel.isLocalMcpServerRunning,
           );
           final shouldExpand = expandCompact && items.length <= 3;
           return AppSegmentedCardBar<ExtensionsSettingsSegment>(
