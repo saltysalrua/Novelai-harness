@@ -700,18 +700,25 @@ class _DeveloperOverlaysTokensShowcaseState
     extends State<DeveloperOverlaysTokensShowcase> {
   final AppBannerController _bannerController = AppBannerController();
   int _bannerSeq = 0;
+  bool _hasSeededInitialBanner = false;
 
   @override
-  void initState() {
-    super.initState();
-    _pushDemoBanner();
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_hasSeededInitialBanner) {
+      _hasSeededInitialBanner = true;
+      _pushDemoBanner();
+    }
   }
 
   @override
   void didUpdateWidget(covariant DeveloperOverlaysTokensShowcase oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.triggerAllEpoch != oldWidget.triggerAllEpoch) {
-      _pushDemoBanner(stableId: 'dev_board_replay_banner');
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        _pushDemoBanner(stableId: 'dev_board_replay_banner');
+      });
     }
   }
 
