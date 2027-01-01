@@ -192,6 +192,8 @@ abstract class _ConfigServiceCore {
       ),
       onboardingCompleted:
           prefs.getBool(ConfigStorageKeys.onboardingCompleted) ?? false,
+      studioTourCompleted:
+          prefs.getBool(ConfigStorageKeys.studioTourCompleted) ?? false,
       uiZoom: ConfigService.clampUiZoom(
         prefs.getDouble(ConfigStorageKeys.uiZoom) ?? 1.0,
       ),

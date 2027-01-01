@@ -45,6 +45,7 @@ import 'package:novelai_harness/ui/features/studio/widgets/prompt_inbox_organize
 import 'package:novelai_harness/ui/features/studio/widgets/prompt_library_sync_dialog.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/prompt_series_widgets.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/studio_shared.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/tour/studio_tour_anchor.dart';
 
 part 'prompt_library/prompt_library_galleries.dart';
 

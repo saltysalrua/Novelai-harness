@@ -7565,4 +7565,199 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get onboardingReopenTitle => '重新运行首次使用引导';
+
+  @override
+  String get studioTourReopenTitle => '重新观看工作台导览';
+
+  @override
+  String get aboutSectionGuides => '使用引导';
+
+  @override
+  String get studioTourPhaseWorkspace => '工作台导览';
+
+  @override
+  String get studioTourPhaseAssistant => 'AI 助手导览';
+
+  @override
+  String get studioTourSkip => '跳过导览';
+
+  @override
+  String get studioTourBack => '上一步';
+
+  @override
+  String get studioTourNext => '下一步';
+
+  @override
+  String get studioTourFinish => '完成导览';
+
+  @override
+  String studioTourStepCounter(int current, int total) {
+    return '$current / $total';
+  }
+
+  @override
+  String get studioTourPreviewBadge => '仅演示，不会改动你的设置';
+
+  @override
+  String get studioTourAccountTitle => '账号切换、添加与刷新';
+
+  @override
+  String get studioTourAccountDesc =>
+      '点击顶部状态区可实时刷新点数与 V5 体力；点开账号切换面板可在多个 NovelAI 账号间切换、并发刷新余额或添加新 Key。';
+
+  @override
+  String get studioTourEngineTitle => 'NovelAI 与 ComfyUI 切换';
+
+  @override
+  String get studioTourEngineDesc =>
+      '在参数页顶部可随时切换 NovelAI 官方接口或本地 ComfyUI Bridge，下方参数区会自动切换为对应引擎的设置项。';
+
+  @override
+  String get studioTourEnginePreviewNovelAi => '预览 NovelAI';
+
+  @override
+  String get studioTourEnginePreviewComfyUi => '预览 ComfyUI';
+
+  @override
+  String get studioTourModelTitle => '切换绘图模型与算力档';
+
+  @override
+  String get studioTourModelDesc =>
+      '点击模型下拉框可选择 NAI Diffusion V5、V4.5 等模型；V5 模型还支持在「高」与「中」算力档间切换，按需平衡出图质量与速度。';
+
+  @override
+  String get studioTourResolutionPadTitle => '分辨率 · 2D 手写板模式';
+
+  @override
+  String get studioTourResolutionPadDesc =>
+      '在 2D 画板中拖动边框或四角即可直观调整宽高，自动对齐 64 像素步进，并实时标记是否处于 Opus 免费范围。';
+
+  @override
+  String get studioTourResolutionRatioTitle => '分辨率 · 比例与像素模式';
+
+  @override
+  String get studioTourResolutionRatioDesc =>
+      '切到「比例与像素」模式后，可直接点选常用画幅比例、输入自定义宽高比、拖动总像素滑块，或一键锁定 Opus 免费上限。';
+
+  @override
+  String get studioTourSeedTitle => '种子模式与更新时机';
+
+  @override
+  String get studioTourSeedDesc =>
+      '点击种子框右侧图标可展开种子菜单：支持「随机 / 递增 / 固定」三种模式与「生成前 / 生成后」两种更新时机，方便固定构图微调或批量抽卡。';
+
+  @override
+  String get studioTourPresetsTitle => '认识 AI 助手预设';
+
+  @override
+  String get studioTourPresetsDesc =>
+      '点击设置入口进入「设置 → AI 助手 → 预设」，即可管理不同角色的助手预设，自由配置系统提示词、启用技能包、工具权限与可修改的参数范围。';
+
+  @override
+  String get studioTourPresetsPath => '设置 → AI 助手 → 预设';
+
+  @override
+  String get studioTourLibraryTitle => '认识本地词库';
+
+  @override
+  String get studioTourLibraryDesc =>
+      '点击侧栏或顶部的「词库」入口即可进入提示词库，按分类和系列收藏角色、画风与场景词组合，支持一键填入工作台、待整理区自动归类与云同步。';
+
+  @override
+  String get studioTourChatIntroTitle => 'AI 助手协作对话';
+
+  @override
+  String get studioTourChatIntroDesc =>
+      '这里已为你加载一段示例对话。助手不仅能帮你写提示词，还能直接调用工具修改工作台参数、检索词库和查看画布图片（退出导览后示例会自动清除）。';
+
+  @override
+  String get studioTourChatSessionsTitle => '左上角 · 会话管理';
+
+  @override
+  String get studioTourChatSessionsDesc =>
+      '点击左上角菜单按钮可打开会话列表，支持按时间分组浏览、搜索筛选、重命名、批量管理与跨会话切换。';
+
+  @override
+  String get studioTourChatRewindTitle => '右上角 · 历史回溯';
+
+  @override
+  String get studioTourChatRewindDesc =>
+      '点击右上角时钟按钮（或桌面端双击 Esc）可打开多轨分支回溯图，随时回到任意一轮回答或改写之前的提问继续分叉探索。';
+
+  @override
+  String get studioTourToggleEntry => '看入口位置';
+
+  @override
+  String get studioTourToggleOpenPanel => '展开面板';
+
+  @override
+  String get studioTourToggleOpenMenu => '展开菜单';
+
+  @override
+  String get studioTourToggleEnterPage => '点进去看看';
+
+  @override
+  String get studioTourChatNewSessionTitle => '右上角 · 新建对话';
+
+  @override
+  String get studioTourChatNewSessionDesc =>
+      '点击右上角新建按钮即可开启全新空白对话，原有会话会自动保存，随时可在会话管理中找回。';
+
+  @override
+  String get studioTourChatPlusTitle => '输入框 · 加号工具菜单';
+
+  @override
+  String get studioTourChatPlusDesc =>
+      '点击输入框左侧「+」号，可一站式添加图片/视频/文本附件、从词库选择条目引用，或快速插入斜杠指令（/）。';
+
+  @override
+  String get studioTourChatMentionTitle => '输入框 · 用 @ 引用词库';
+
+  @override
+  String get studioTourChatMentionDesc =>
+      '在输入框中输入 @ 即可弹出词库补全列表，按分类或系列快速插入角色与画风卡片，助手会自动读取其完整设定词。';
+
+  @override
+  String get studioTourMentionDemoCharacterTitle => '示例角色 · 银发少女';
+
+  @override
+  String get studioTourMentionDemoStyleTitle => '示例画风 · 雨夜霓虹';
+
+  @override
+  String get studioTourMentionDemoSceneTitle => '示例场景 · 赛博雨巷';
+
+  @override
+  String get studioTourChatModelPickerTitle => '模型、预设与供应商切换';
+
+  @override
+  String get studioTourChatModelPickerDesc =>
+      '点开模型选择器可在同一面板内切换 AI 模型、思考强度、助手预设，以及在不同的 API 供应商之间自由筛选切换。';
+
+  @override
+  String get studioTourChatContextTitle => '上下文与缓存监控';
+
+  @override
+  String get studioTourChatContextDesc =>
+      '环形指示器实时显示当前上下文窗口占用比例；点开可查看各模型 Token 消耗、提示词缓存命中率与自动压缩状态。';
+
+  @override
+  String get studioTourDemoSessionTitle => '示例：雨夜霓虹角色插画';
+
+  @override
+  String get studioTourDemoUser1 => '帮我用 @[示例角色] 画一张雨夜霓虹街头的半身插画，冷暖光影对比强一点。';
+
+  @override
+  String get studioTourDemoThought1 =>
+      '已读取词库角色特征，准备组合雨夜霓虹场景光影与半身构图，并同步设置 3:4 竖图分辨率与 V5 模型参数。';
+
+  @override
+  String get studioTourDemoAssistant1 =>
+      '已为你整理好正向提示词并更新工作台参数：\n\n- **画面氛围**：雨夜霓虹街道、潮湿地面倒影、青蓝与品红冷暖逆光\n- **构图参数**：竖图 3:4（Opus 免费范围内）、步数 28\n\n你可以直接点击生成，或继续告诉我需要微调的细节。';
+
+  @override
+  String get studioTourDemoUser2 => '把镜头改成略微仰视，再增加一点雨滴反光细节。';
+
+  @override
+  String get studioTourDemoAssistant2 =>
+      '已补充 `from below` 仰视镜头与雨滴高光细节，提示词和参数都已同步到左侧工作台。';
 }

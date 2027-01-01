@@ -200,6 +200,9 @@ abstract final class ConfigStorageKeys {
   /// 本机首次使用引导完成状态（设备维度偏好，不纳入云同步）
   static const String onboardingCompleted = 'novelai_onboarding_completed';
 
+  /// 本机工作台功能导览完成状态（设备维度偏好，不纳入云同步）
+  static const String studioTourCompleted = 'novelai_studio_tour_completed';
+
   static const String novelAiKeyItemPrefix = 'novelai_api_key_item_';
   static const String llmProviderApiKeyPrefix = 'novelai_llm_provider_api_key_';
   static const String mcpServerHeadersPrefix = 'novelai_mcp_server_headers_';

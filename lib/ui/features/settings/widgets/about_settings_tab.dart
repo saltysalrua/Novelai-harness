@@ -690,21 +690,49 @@ class _AboutSettingsTabState extends State<AboutSettingsTab> {
                     showChevron: false,
                     onTap: _handleSecretTap,
                   ),
-                  if (AppOnboardingController.instance.hasReopenHandler)
-                    AppGroupedRowTile(
-                      key: const ValueKey('about_reopen_onboarding_row'),
-                      title: l10n.onboardingReopenTitle,
-                      leadingIcon: Icons.waving_hand_outlined,
-                      onTap: () {
-                        AppHaptics.light();
-                        unawaited(
-                          AppOnboardingController.instance.reopenOnboarding(),
-                        );
-                      },
-                    ),
                 ],
               ),
               const SizedBox(height: AppSpacing.lg),
+
+              // 使用引导（独立分组：首次配置引导 / 工作台与助手导览）
+              if (AppOnboardingController.instance.hasReopenHandler ||
+                  AppOnboardingController
+                      .instance
+                      .hasStartStudioTourHandler) ...[
+                AppSettingGroup(
+                  title: l10n.aboutSectionGuides,
+                  padding: const EdgeInsets.all(AppSpacing.xs),
+                  children: [
+                    if (AppOnboardingController.instance.hasReopenHandler)
+                      AppGroupedRowTile(
+                        key: const ValueKey('about_reopen_onboarding_row'),
+                        title: l10n.onboardingReopenTitle,
+                        leadingIcon: Icons.waving_hand_outlined,
+                        onTap: () {
+                          AppHaptics.light();
+                          unawaited(
+                            AppOnboardingController.instance.reopenOnboarding(),
+                          );
+                        },
+                      ),
+                    if (AppOnboardingController
+                        .instance
+                        .hasStartStudioTourHandler)
+                      AppGroupedRowTile(
+                        key: const ValueKey('about_start_studio_tour_row'),
+                        title: l10n.studioTourReopenTitle,
+                        leadingIcon: Icons.explore_outlined,
+                        onTap: () {
+                          AppHaptics.light();
+                          unawaited(
+                            AppOnboardingController.instance.startStudioTour(),
+                          );
+                        },
+                      ),
+                  ],
+                ),
+                const SizedBox(height: AppSpacing.lg),
+              ],
 
               AppSettingGroup(
                 title: l10n.aboutSectionEnvironment,

@@ -49,6 +49,8 @@ import 'package:novelai_harness/ui/developer/stories/studio/studio_rewind_story.
     as story_21;
 import 'package:novelai_harness/ui/developer/stories/studio/studio_session_board_story.dart'
     as story_22;
+import 'package:novelai_harness/ui/developer/stories/studio/studio_tour_story.dart'
+    as story_23;
 
 const List<DevStoryEntry> kGeneratedDevStories = <DevStoryEntry>[
   DevStoryEntry(
@@ -358,5 +360,18 @@ const List<DevStoryEntry> kGeneratedDevStories = <DevStoryEntry>[
     sourcePath:
         'lib/ui/developer/stories/studio/studio_session_board_story.dart',
     builder: story_22.buildStudioSessionBoardStory,
+  ),
+  DevStoryEntry(
+    id: 'studio.tour_coach_card',
+    category: DevStoryCategory.studio,
+    title: 'Studio Tour Coach Card',
+    subtitle: 'studio/widgets/tour/studio_tour_overlay.dart',
+    icon: Icons.explore_outlined,
+    width: 400,
+    estimatedHeight: 360,
+    order: 55,
+    isRealComponent: true,
+    sourcePath: 'lib/ui/developer/stories/studio/studio_tour_story.dart',
+    builder: story_23.buildStudioTourCoachCardStory,
   ),
 ];

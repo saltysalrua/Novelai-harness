@@ -38,9 +38,12 @@ class _MobileStageATopBar extends StatelessWidget {
         children: [
           // 左侧：L1 毛玻璃状态胶囊，免费 V5 优先保留体力。
           Flexible(
-            child: _MobileStatusPill(
-              viewModel: viewModel,
-              onOpenSettings: onOpenSettings,
+            child: StudioTourAnchor(
+              id: StudioTourAnchorId.accountStatus,
+              child: _MobileStatusPill(
+                viewModel: viewModel,
+                onOpenSettings: onOpenSettings,
+              ),
             ),
           ),
           const SizedBox(width: AppSpacing.sm),
@@ -63,20 +66,23 @@ class _MobileStageATopBar extends StatelessWidget {
                         ? 32.0
                         : 0.0;
                     final iconOnly = constraints.maxWidth - historyWidth < 348;
-                    return AppToolChip(
-                      key: const Key('mobile_nav_library'),
-                      icon: Icons.collections_bookmark_outlined,
-                      label: iconOnly ? '' : l10n.tabLibrary,
-                      tooltip: l10n.tabLibrary,
-                      variant: AppToolChipVariant.tinted,
-                      fontSize: 12,
-                      iconSize: 14,
-                      height: 30,
-                      padding: EdgeInsets.symmetric(
-                        horizontal: iconOnly ? AppSpacing.sm : 10,
+                    return StudioTourAnchor(
+                      id: StudioTourAnchorId.libraryNav,
+                      child: AppToolChip(
+                        key: const Key('mobile_nav_library'),
+                        icon: Icons.collections_bookmark_outlined,
+                        label: iconOnly ? '' : l10n.tabLibrary,
+                        tooltip: l10n.tabLibrary,
+                        variant: AppToolChipVariant.tinted,
+                        fontSize: 12,
+                        iconSize: 14,
+                        height: 30,
+                        padding: EdgeInsets.symmetric(
+                          horizontal: iconOnly ? AppSpacing.sm : 10,
+                        ),
+                        radius: AppRadius.pill,
+                        onTap: onOpenLibrary,
                       ),
-                      radius: AppRadius.pill,
-                      onTap: onOpenLibrary,
                     );
                   },
                 ),
@@ -188,15 +194,18 @@ class _MobileStageATopBar extends StatelessWidget {
                 const SizedBox(width: AppSpacing.xxs),
 
                 // 全局设置入口
-                AppIconButton(
-                  key: const Key('mobile_nav_settings'),
-                  icon: Icons.settings_outlined,
-                  variant: AppIconButtonVariant.ghost,
-                  size: 30,
-                  iconSize: 16.5,
-                  radius: AppRadius.pill,
-                  tooltip: l10n.settings,
-                  onPressed: onOpenSettings,
+                StudioTourAnchor(
+                  id: StudioTourAnchorId.settingsEntry,
+                  child: AppIconButton(
+                    key: const Key('mobile_nav_settings'),
+                    icon: Icons.settings_outlined,
+                    variant: AppIconButtonVariant.ghost,
+                    size: 30,
+                    iconSize: 16.5,
+                    radius: AppRadius.pill,
+                    tooltip: l10n.settings,
+                    onPressed: onOpenSettings,
+                  ),
                 ),
 
                 // 历史记录速览入口 (置于最右端，多图时平滑宽缩显现，与展开后的浮岛关闭键完全同心)

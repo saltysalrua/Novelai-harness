@@ -1,5 +1,29 @@
 part of '../agent_chat_input_bar.dart';
 
+/// 只读导览预览：直接复用生产模型 / 预设 / 供应商与思考档位选择器弹层。
+class ChatModelThinkingPickerPreview extends StatelessWidget {
+  final StudioViewModel viewModel;
+  final bool showPresets;
+
+  const ChatModelThinkingPickerPreview({
+    super.key,
+    required this.viewModel,
+    this.showPresets = true,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return ExcludeFocus(
+      child: IgnorePointer(
+        child: _ModelThinkingPickerSheet(
+          viewModel: viewModel,
+          showPresets: showPresets,
+        ),
+      ),
+    );
+  }
+}
+
 /// 合并的预设、模型与思考档位选择弹窗：含实时搜索框、可选预设条、思考强度分段控制与模型列表
 class _ModelThinkingPickerSheet extends StatefulWidget {
   final StudioViewModel viewModel;
@@ -234,7 +258,7 @@ class _ModelThinkingPickerSheetState extends State<_ModelThinkingPickerSheet> {
 
         final LlmProviderConfig? browsingProvider = effectiveProviderId == null
             ? null
-            : providers.firstWhere((p) => p.id == effectiveProviderId);
+            : providers.where((p) => p.id == effectiveProviderId).firstOrNull;
 
         final targetProviders = browsingProvider != null
             ? <LlmProviderConfig>[browsingProvider]

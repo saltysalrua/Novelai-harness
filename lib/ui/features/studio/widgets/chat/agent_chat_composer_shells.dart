@@ -11,88 +11,101 @@ import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
 import 'package:novelai_harness/ui/core/widgets/overlay_anchor.dart';
 import 'package:novelai_harness/ui/core/widgets/stable_edge_selection.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/tour/studio_tour_anchor.dart';
 
 /// 对话输入栏 `+` 三合一工具浮层（桌面/窄屏共用）：收纳图片附件、@词库与 /指令
 Future<String?> showChatToolsPopover(BuildContext anchorContext) {
-  final colors = anchorContext.colors;
-  final l10n = anchorContext.l10n;
-
   return showAnchoredPopover<String>(
     context: anchorContext,
     preferAbove: true,
     maxWidth: 260,
     maxHeight: 240,
-    builder: (popCtx) {
-      Widget tile({
-        required Key key,
-        required IconData icon,
-        required String title,
-        required String value,
-      }) {
-        return AppTactileSurface(
-          key: key,
-          tier: AppTactileTier.row,
-          borderRadius: BorderRadius.circular(AppRadius.md),
-          hoverColor: colors.mutedBackground.withValues(
-            alpha: AppOpacity.mutedHover,
-          ),
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.smMd,
-            vertical: 9,
-          ),
-          semanticLabel: title,
-          semanticButton: true,
-          onTap: () => Navigator.of(popCtx).pop(value),
-          child: Row(
-            children: [
-              Icon(icon, size: 17, color: colors.primary),
-              const SizedBox(width: AppSpacing.smMd),
-              Expanded(
-                child: Text(
-                  title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w500,
-                    color: colors.textPrimary,
-                  ),
+    builder: (popCtx) => ChatToolsPopoverContent(
+      onSelect: (value) => Navigator.of(popCtx).pop(value),
+    ),
+  );
+}
+
+/// `+` 三合一工具浮层内容（生产弹层与导览预览共用同一套视图）。
+class ChatToolsPopoverContent extends StatelessWidget {
+  final ValueChanged<String>? onSelect;
+
+  const ChatToolsPopoverContent({super.key, this.onSelect});
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final l10n = context.l10n;
+
+    Widget tile({
+      required Key key,
+      required IconData icon,
+      required String title,
+      required String value,
+    }) {
+      return AppTactileSurface(
+        key: key,
+        tier: AppTactileTier.row,
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        hoverColor: colors.mutedBackground.withValues(
+          alpha: AppOpacity.mutedHover,
+        ),
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.smMd,
+          vertical: 9,
+        ),
+        semanticLabel: title,
+        semanticButton: true,
+        onTap: onSelect == null ? null : () => onSelect!(value),
+        child: Row(
+          children: [
+            Icon(icon, size: 17, color: colors.primary),
+            const SizedBox(width: AppSpacing.smMd),
+            Expanded(
+              child: Text(
+                title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w500,
+                  color: colors.textPrimary,
                 ),
               ),
-            ],
-          ),
-        );
-      }
-
-      return Padding(
-        padding: const EdgeInsets.all(AppSpacing.sm),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            tile(
-              key: const ValueKey('chat_mobile_tool_attachment'),
-              icon: Icons.attach_file_rounded,
-              title: l10n.chatAddAttachmentTooltip,
-              value: 'attachment',
-            ),
-            tile(
-              key: const ValueKey('chat_mobile_tool_library'),
-              icon: Icons.collections_bookmark_outlined,
-              title: l10n.chatLibraryPickerTooltip,
-              value: 'library',
-            ),
-            tile(
-              key: const ValueKey('chat_mobile_tool_slash'),
-              icon: Icons.terminal_rounded,
-              title: l10n.chatSlashCommandTitle,
-              value: 'slash',
             ),
           ],
         ),
       );
-    },
-  );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.all(AppSpacing.sm),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          tile(
+            key: const ValueKey('chat_mobile_tool_attachment'),
+            icon: Icons.attach_file_rounded,
+            title: l10n.chatAddAttachmentTooltip,
+            value: 'attachment',
+          ),
+          tile(
+            key: const ValueKey('chat_mobile_tool_library'),
+            icon: Icons.collections_bookmark_outlined,
+            title: l10n.chatLibraryPickerTooltip,
+            value: 'library',
+          ),
+          tile(
+            key: const ValueKey('chat_mobile_tool_slash'),
+            icon: Icons.terminal_rounded,
+            title: l10n.chatSlashCommandTitle,
+            value: 'slash',
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 /// 移动端 Stage B 悬浮毛玻璃胶囊输入栏：
@@ -133,53 +146,56 @@ class AgentChatCompactFloatingComposer extends StatelessWidget {
     final colors = context.colors;
     final l10n = context.l10n;
 
-    final Widget plusButton = Builder(
-      builder: (btnCtx) => Stack(
-        clipBehavior: Clip.none,
-        children: [
-          AppAsyncIconButton(
-            key: const ValueKey('chat_mobile_tools_button'),
-            isLoading: processingImage,
-            icon: Icons.add_rounded,
-            size: 36,
-            iconSize: 19,
-            radius: AppRadius.pill,
-            tooltip: l10n.chatAddAttachmentTooltip,
-            variant: AppIconButtonVariant.ghost,
-            backgroundColor: colors.mutedBackground.withValues(alpha: 0.7),
-            onPressed: () => onOpenToolsPopover(btnCtx),
-          ),
-          Positioned(
-            top: 2,
-            right: 2,
-            child: IgnorePointer(
-              child: AnimatedScale(
-                scale: hasPendingAttachments ? 1.0 : 0.0,
-                duration: AppMotion.resolveDuration(
-                  context,
-                  AppMotionDurations.quick,
-                ),
-                curve: AppMotionCurves.smoothOut,
-                child: AnimatedOpacity(
-                  opacity: hasPendingAttachments ? 1.0 : 0.0,
+    final Widget plusButton = StudioTourAnchor(
+      id: StudioTourAnchorId.chatPlusButton,
+      child: Builder(
+        builder: (btnCtx) => Stack(
+          clipBehavior: Clip.none,
+          children: [
+            AppAsyncIconButton(
+              key: const ValueKey('chat_mobile_tools_button'),
+              isLoading: processingImage,
+              icon: Icons.add_rounded,
+              size: 36,
+              iconSize: 19,
+              radius: AppRadius.pill,
+              tooltip: l10n.chatAddAttachmentTooltip,
+              variant: AppIconButtonVariant.ghost,
+              backgroundColor: colors.mutedBackground.withValues(alpha: 0.7),
+              onPressed: () => onOpenToolsPopover(btnCtx),
+            ),
+            Positioned(
+              top: 2,
+              right: 2,
+              child: IgnorePointer(
+                child: AnimatedScale(
+                  scale: hasPendingAttachments ? 1.0 : 0.0,
                   duration: AppMotion.resolveDuration(
                     context,
                     AppMotionDurations.quick,
                   ),
                   curve: AppMotionCurves.smoothOut,
-                  child: Container(
-                    width: 6.5,
-                    height: 6.5,
-                    decoration: BoxDecoration(
-                      color: colors.primary,
-                      shape: BoxShape.circle,
+                  child: AnimatedOpacity(
+                    opacity: hasPendingAttachments ? 1.0 : 0.0,
+                    duration: AppMotion.resolveDuration(
+                      context,
+                      AppMotionDurations.quick,
+                    ),
+                    curve: AppMotionCurves.smoothOut,
+                    child: Container(
+                      width: 6.5,
+                      height: 6.5,
+                      decoration: BoxDecoration(
+                        color: colors.primary,
+                        shape: BoxShape.circle,
+                      ),
                     ),
                   ),
                 ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
 
@@ -361,23 +377,26 @@ class AgentChatDesktopComposer extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.colors;
     final l10n = context.l10n;
-    final plusButton = Builder(
-      builder: (btnCtx) => AppAsyncIconButton(
-        key: const ValueKey('chat_desktop_tools_button'),
-        isLoading: processingImage,
-        icon: Icons.add_rounded,
-        size: 30,
-        iconSize: 18,
-        radius: AppRadius.pill,
-        tooltip: l10n.chatAddAttachmentTooltip,
-        loadingTooltip: l10n.chatAddAttachmentTooltip,
-        variant: libraryPickerOpen
-            ? AppIconButtonVariant.primary
-            : AppIconButtonVariant.ghost,
-        backgroundColor: libraryPickerOpen
-            ? null
-            : colors.mutedBackground.withValues(alpha: 0.7),
-        onPressed: () => onOpenToolsPopover(btnCtx),
+    final plusButton = StudioTourAnchor(
+      id: StudioTourAnchorId.chatPlusButton,
+      child: Builder(
+        builder: (btnCtx) => AppAsyncIconButton(
+          key: const ValueKey('chat_desktop_tools_button'),
+          isLoading: processingImage,
+          icon: Icons.add_rounded,
+          size: 30,
+          iconSize: 18,
+          radius: AppRadius.pill,
+          tooltip: l10n.chatAddAttachmentTooltip,
+          loadingTooltip: l10n.chatAddAttachmentTooltip,
+          variant: libraryPickerOpen
+              ? AppIconButtonVariant.primary
+              : AppIconButtonVariant.ghost,
+          backgroundColor: libraryPickerOpen
+              ? null
+              : colors.mutedBackground.withValues(alpha: 0.7),
+          onPressed: () => onOpenToolsPopover(btnCtx),
+        ),
       ),
     );
     final Widget send = ValueListenableBuilder<bool>(
@@ -455,7 +474,10 @@ class AgentChatDesktopComposer extends StatelessWidget {
                 Expanded(
                   child: Align(
                     alignment: Alignment.centerLeft,
-                    child: modelThinkingTrigger,
+                    child: StudioTourAnchor(
+                      id: StudioTourAnchorId.chatModelPicker,
+                      child: modelThinkingTrigger,
+                    ),
                   ),
                 ),
                 const SizedBox(width: AppSpacing.xs),
@@ -504,63 +526,66 @@ class AgentChatMessageField extends StatelessWidget {
     final isSingleLine = compactSingleLine && !compactExpanded;
     final effectiveFontSize = compactExpanded ? 14.0 : 13.5;
     final effectiveHeight = isSingleLine ? 1.3 : 1.45;
-    return CompositedTransformTarget(
-      link: layerLink,
-      child: Focus(
-        onKeyEvent: onMessageKeyEvent,
-        // 焦点冒泡先处理补全，避免 Enter 被外层发送快捷键抢走。
+    return StudioTourAnchor(
+      id: StudioTourAnchorId.chatMessageInput,
+      child: CompositedTransformTarget(
+        link: layerLink,
         child: Focus(
-          onKeyEvent: onSuggestionKeyEvent,
-          child: StableEdgeSelection(
-            controller: scrollController,
-            child: TextField(
-              key: inputFieldKey,
-              groupId: tapRegionGroupId,
-              controller: controller,
-              focusNode: focusNode,
-              scrollController: scrollController,
-              scrollPadding: EdgeInsets.zero,
-              minLines: compactSingleLine ? 1 : 2,
-              maxLines: 5,
-              textAlignVertical: isSingleLine
-                  ? TextAlignVertical.center
-                  : TextAlignVertical.top,
-              style: TextStyle(
-                fontSize: effectiveFontSize,
-                height: effectiveHeight,
-                leadingDistribution: TextLeadingDistribution.even,
-                color: colors.textPrimary,
-              ),
-              decoration: InputDecoration(
-                hintText: context.l10n.chatInputHint,
-                hintMaxLines: isSingleLine ? 1 : null,
-                hintStyle: TextStyle(
+          onKeyEvent: onMessageKeyEvent,
+          // 焦点冒泡先处理补全，避免 Enter 被外层发送快捷键抢走。
+          child: Focus(
+            onKeyEvent: onSuggestionKeyEvent,
+            child: StableEdgeSelection(
+              controller: scrollController,
+              child: TextField(
+                key: inputFieldKey,
+                groupId: tapRegionGroupId,
+                controller: controller,
+                focusNode: focusNode,
+                scrollController: scrollController,
+                scrollPadding: EdgeInsets.zero,
+                minLines: compactSingleLine ? 1 : 2,
+                maxLines: 5,
+                textAlignVertical: isSingleLine
+                    ? TextAlignVertical.center
+                    : TextAlignVertical.top,
+                style: TextStyle(
                   fontSize: effectiveFontSize,
                   height: effectiveHeight,
                   leadingDistribution: TextLeadingDistribution.even,
-                  color: colors.textMuted,
+                  color: colors.textPrimary,
                 ),
-                isDense: true,
-                filled: false,
-                contentPadding: compactExpanded
-                    ? const EdgeInsets.symmetric(
-                        horizontal: AppSpacing.xxs,
-                        vertical: AppSpacing.xs,
-                      )
-                    : (compactSingleLine
-                          ? const EdgeInsets.symmetric(
-                              horizontal: AppSpacing.xs,
-                              vertical: 7,
-                            )
-                          : const EdgeInsets.fromLTRB(
-                              AppSpacing.lg,
-                              AppSpacing.md,
-                              AppSpacing.lg,
-                              AppSpacing.xs,
-                            )),
-                border: InputBorder.none,
-                enabledBorder: InputBorder.none,
-                focusedBorder: InputBorder.none,
+                decoration: InputDecoration(
+                  hintText: context.l10n.chatInputHint,
+                  hintMaxLines: isSingleLine ? 1 : null,
+                  hintStyle: TextStyle(
+                    fontSize: effectiveFontSize,
+                    height: effectiveHeight,
+                    leadingDistribution: TextLeadingDistribution.even,
+                    color: colors.textMuted,
+                  ),
+                  isDense: true,
+                  filled: false,
+                  contentPadding: compactExpanded
+                      ? const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.xxs,
+                          vertical: AppSpacing.xs,
+                        )
+                      : (compactSingleLine
+                            ? const EdgeInsets.symmetric(
+                                horizontal: AppSpacing.xs,
+                                vertical: 7,
+                              )
+                            : const EdgeInsets.fromLTRB(
+                                AppSpacing.lg,
+                                AppSpacing.md,
+                                AppSpacing.lg,
+                                AppSpacing.xs,
+                              )),
+                  border: InputBorder.none,
+                  enabledBorder: InputBorder.none,
+                  focusedBorder: InputBorder.none,
+                ),
               ),
             ),
           ),

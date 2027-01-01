@@ -12,6 +12,7 @@ import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model
 import 'package:novelai_harness/ui/features/studio/widgets/cloud_sync_popover.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/notification_center_popover.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/studio_shared.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/tour/studio_tour_anchor.dart';
 
 /// 桌面端最左侧悬浮导航窄轨 (Plan C：去壳融入画布底 + 悬浮卡片滑动指示器)
 ///
@@ -247,17 +248,20 @@ class _StudioSidebarState extends State<StudioSidebar>
                       hoverWash: hoverWash,
                     ),
                     const SizedBox(height: AppSpacing.xs),
-                    _buildTabItem(
-                      index: 4,
-                      icon: Icons.collections_bookmark_outlined,
-                      activeIcon: Icons.collections_bookmark_rounded,
-                      label: l10n.tabLibrary,
-                      tooltip: l10n.tabLibrary,
-                      tab: StudioSidebarTab.library,
-                      hasMeasured: hasMeasured,
-                      fallbackActiveBg: indicatorBg,
-                      fallbackActiveBorder: indicatorBorder,
-                      hoverWash: hoverWash,
+                    StudioTourAnchor(
+                      id: StudioTourAnchorId.libraryNav,
+                      child: _buildTabItem(
+                        index: 4,
+                        icon: Icons.collections_bookmark_outlined,
+                        activeIcon: Icons.collections_bookmark_rounded,
+                        label: l10n.tabLibrary,
+                        tooltip: l10n.tabLibrary,
+                        tab: StudioSidebarTab.library,
+                        hasMeasured: hasMeasured,
+                        fallbackActiveBg: indicatorBg,
+                        fallbackActiveBorder: indicatorBorder,
+                        hoverWash: hoverWash,
+                      ),
                     ),
                   ],
                 ),
@@ -331,12 +335,15 @@ class _StudioSidebarState extends State<StudioSidebar>
 
         // 底部全局设置按钮 (弹窗形式打开)
         Center(
-          child: _buildUtilityIcon(
-            key: const Key('sidebar_settings_button'),
-            icon: Icons.settings_outlined,
-            tooltip: l10n.sidebarSettingsTooltip,
-            semanticsLabel: l10n.settings,
-            onPressed: () => SettingsDialog.show(context, widget.viewModel),
+          child: StudioTourAnchor(
+            id: StudioTourAnchorId.settingsEntry,
+            child: _buildUtilityIcon(
+              key: const Key('sidebar_settings_button'),
+              icon: Icons.settings_outlined,
+              tooltip: l10n.sidebarSettingsTooltip,
+              semanticsLabel: l10n.settings,
+              onPressed: () => SettingsDialog.show(context, widget.viewModel),
+            ),
           ),
         ),
       ],

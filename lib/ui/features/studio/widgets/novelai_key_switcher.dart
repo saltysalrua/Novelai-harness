@@ -133,6 +133,32 @@ Future<void> showNovelAiKeySwitcher(
   );
 }
 
+/// 只读导览预览：直接复用生产账号切换面板内容（屏蔽点击，零配置改动）。
+class NovelAiKeySwitcherPreview extends StatelessWidget {
+  final StudioViewModel viewModel;
+  final bool isBottomSheet;
+
+  const NovelAiKeySwitcherPreview({
+    super.key,
+    required this.viewModel,
+    this.isBottomSheet = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return ExcludeFocus(
+      child: IgnorePointer(
+        child: _NovelAiKeySwitcherContent(
+          viewModel: viewModel,
+          isBottomSheet: isBottomSheet,
+          onSelectKey: (_) {},
+          onManageApiKeys: () {},
+        ),
+      ),
+    );
+  }
+}
+
 class _NovelAiKeySwitcherContent extends StatelessWidget {
   final StudioViewModel viewModel;
   final bool isBottomSheet;

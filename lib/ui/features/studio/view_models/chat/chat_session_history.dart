@@ -337,6 +337,10 @@ mixin _ChatSessionHistoryMixin on _ChatSessionCore {
 mixin _ChatSessionBranchMixin on _ChatSessionHistoryMixin {
   /// 当前会话完整的轮次级 Git Graph 拓扑（持久化树优先，纯内存消息自动兜底）。
   SessionTurnGraph get turnGraph {
+    final demoMessages = _tourDemoMessages;
+    if (demoMessages != null) {
+      return SessionTurnGraphBuilder.fromLinearMessages(demoMessages);
+    }
     final graph = _sessionLog.turnGraph();
     if (graph.isEmpty && _harness.messages.isNotEmpty) {
       return SessionTurnGraphBuilder.fromLinearMessages(_harness.messages);

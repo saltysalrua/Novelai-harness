@@ -15,6 +15,7 @@ import 'package:novelai_harness/ui/features/studio/widgets/parameter_card.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/prompt_library_view.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/studio_sidebar.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/studio_status_strip.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/tour/studio_tour_anchor.dart';
 
 /// 桌面端 / 宽屏 (宽度 >= wideLayoutMinWidth)：经典三栏自适应工作台与无边框拖拽标题栏
 class StudioWideLayout extends StatelessWidget {
@@ -50,10 +51,13 @@ class StudioWideLayout extends StatelessWidget {
         // 顶部自定义 Notion 风格标题栏 (支持窗口拖拽、账号/后端状态胶囊与三键控制)
         if (kIsWeb || defaultTargetPlatform != TargetPlatform.macOS)
           CustomTitleBar(
-            trailing: StudioStatusStrip(
-              viewModel: viewModel,
-              variant: StudioStatusStripVariant.titleBar,
-              onOpenApiKeySettings: onOpenApiKeySettings,
+            trailing: StudioTourAnchor(
+              id: StudioTourAnchorId.accountStatus,
+              child: StudioStatusStrip(
+                viewModel: viewModel,
+                variant: StudioStatusStripVariant.titleBar,
+                onOpenApiKeySettings: onOpenApiKeySettings,
+              ),
             ),
             onCloseWindow: viewModel.closeWindow,
           )

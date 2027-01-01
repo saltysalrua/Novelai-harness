@@ -676,6 +676,25 @@ class StudioViewModel extends ChangeNotifier
     );
   }
 
+  /// 标记本机工作台导览已完成并单键落盘（不触发无关模型或工具重建）。
+  Future<void> markStudioTourCompleted() async {
+    if (_config.studioTourCompleted) return;
+    _config = _config.copyWith(studioTourCompleted: true);
+    _configSaveDebounce.cancel();
+    _configDirty = false;
+    _lastConfigSave = _configService.saveConfig(_config);
+    try {
+      await _lastConfigSave;
+    } catch (error, stackTrace) {
+      DiagnosticLogger.logError(
+        scope: 'StudioViewModel',
+        operation: 'markStudioTourCompleted',
+        error: error,
+        stackTrace: stackTrace,
+      );
+    }
+  }
+
   /// 保存全局配置
   @override
   Future<void> updateConfig(AppConfig newConfig) async {

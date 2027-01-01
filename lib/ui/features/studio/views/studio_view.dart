@@ -7,7 +7,12 @@ import 'package:flutter/services.dart';
 import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
 import 'package:novelai_harness/data/models/app_config.dart';
 import 'package:novelai_harness/data/models/comfyui_models.dart';
+import 'package:novelai_harness/data/models/novelai_models.dart';
+import 'package:novelai_harness/data/models/prompt_library_mention.dart';
+import 'package:novelai_harness/data/models/prompt_library_models.dart';
+import 'package:novelai_harness/l10n/app_localizations.dart';
 import 'package:novelai_harness/ui/core/app_developer_debug_controller.dart';
+import 'package:novelai_harness/ui/core/app_onboarding_controller.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/focus_utils.dart';
 import 'package:novelai_harness/ui/core/theme/app_haptics.dart';
@@ -16,6 +21,7 @@ import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/app_ui_zoom_controller.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_banner_stack.dart';
+import 'package:novelai_harness/ui/core/widgets/app_dropdown.dart';
 import 'package:novelai_harness/ui/core/widgets/app_floating_dock.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_morph_visibility.dart';
@@ -29,22 +35,38 @@ import 'package:novelai_harness/ui/features/studio/views/studio_narrow_layout.da
 import 'package:novelai_harness/ui/features/studio/views/studio_pending_prompt_coordinator.dart';
 import 'package:novelai_harness/ui/features/studio/views/studio_wide_secondary_transition.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/agent_chat_card.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/agent_chat_input_bar.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/character_mention_panel.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/chat/agent_chat_composer_shells.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/chat_context_status.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/cloud_sync_popover.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/image_canvas_actions.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/notification_center_popover.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/novelai_key_switcher.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/parameter_card.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/parameters/parameters_seed_settings_overlay.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/tour/studio_tour_anchor.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/tour/studio_tour_overlay.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/tour/studio_tour_steps.dart';
 import 'package:pasteboard/pasteboard.dart';
 import 'package:path/path.dart' as p;
 
 part 'studio_view_mobile_chrome.dart';
 part 'studio_view_shortcuts.dart';
+part 'studio_view_tour.dart';
 
 class StudioView extends StatefulWidget {
-  const StudioView({super.key, this.initialConfig});
+  const StudioView({
+    super.key,
+    this.initialConfig,
+    this.autoStartStudioTour = false,
+  });
 
   /// 由 main() 预加载好的全局配置，透传给 ViewModel 避免冷启动重复反序列化。
   final AppConfig? initialConfig;
+
+  /// 首次启动配置流完成后自动衔接播放工作台与助手引导。
+  final bool autoStartStudioTour;
 
   /// 宽屏三栏工作台的最小可用宽度 (窄屏双层布局与宽屏三栏布局的唯一切换断点)。
   ///
@@ -109,6 +131,26 @@ class _StudioViewState extends State<StudioView> with WidgetsBindingObserver {
   int _cachedOuterBuildSeq = -1;
   bool? _cachedIsNarrow;
   Widget? _cachedLayoutBody;
+
+  /// 工作台功能导览状态（纯内存，不污染真实配置与会话）
+  final StudioTourAnchorRegistry _tourAnchorRegistry =
+      StudioTourAnchorRegistry();
+  final GlobalKey _tourOverlayKey = GlobalKey();
+  bool _isStudioTourActive = false;
+  bool _hasAutoStartedStudioTour = false;
+  StudioTourStep _studioTourStep = StudioTourStep.account;
+  bool _studioTourPreviewOpened = false;
+  Rect? _studioTourTargetRect;
+  _StudioTourSnapshot? _tourSnapshot;
+  Timer? _tourAutoStartTimer;
+  Timer? _tourAutoDemoTimer;
+  Timer? _tourMeasureTimer;
+  int _tourMeasureEpoch = 0;
+
+  void _updateTourState(VoidCallback fn) {
+    if (!mounted) return;
+    setState(fn);
+  }
 
   Object _computeShellSig() {
     return (
@@ -176,8 +218,12 @@ class _StudioViewState extends State<StudioView> with WidgetsBindingObserver {
       beforeDestroy: _handleWindowBeforeDestroy,
     );
     StudioView.testViewModelHook = _viewModel;
+    AppOnboardingController.instance.registerStartStudioTourHandler(
+      _reopenStudioTourFromAnywhere,
+    );
     WidgetsBinding.instance.addObserver(this);
     HardwareKeyboard.instance.addHandler(_handleGlobalKeyEvents);
+    _maybeScheduleAutoStartStudioTour();
   }
 
   void _evictMemoryCaches() {
@@ -201,6 +247,10 @@ class _StudioViewState extends State<StudioView> with WidgetsBindingObserver {
 
   @override
   void dispose() {
+    _tourAutoStartTimer?.cancel();
+    _tourAutoDemoTimer?.cancel();
+    _tourMeasureTimer?.cancel();
+    AppOnboardingController.instance.registerStartStudioTourHandler(null);
     _pendingPromptCoordinator.dispose();
     _viewModel.removeListener(_onViewModelChanged);
     _viewModel.layout.removeListener(_onViewModelChanged);
@@ -240,7 +290,16 @@ class _StudioViewState extends State<StudioView> with WidgetsBindingObserver {
           builder: (context, constraints) {
             final isNarrow =
                 constraints.maxWidth < StudioView.wideLayoutMinWidth;
+            final viewportBreakpointChanged =
+                _cachedIsNarrow != null && _cachedIsNarrow != isNarrow;
             _isNarrowViewport = isNarrow;
+            if (viewportBreakpointChanged && _isStudioTourActive) {
+              _onStudioTourViewportChanged();
+            } else if (_isStudioTourActive &&
+                _cachedLayoutBody != null &&
+                _cachedOuterBuildSeq == _outerBuildSeq) {
+              _scheduleTourTargetMeasure(scrollFirst: false);
+            }
             // 仅在宽窄断点切换或外层 Shell 重建时重新构建三栏/窄屏骨架，
             // 窗口拖动缩放时不于 LAYOUT 阶段同步重建整棵工作台树。
             if (_cachedLayoutBody != null &&
@@ -276,31 +335,42 @@ class _StudioViewState extends State<StudioView> with WidgetsBindingObserver {
               child: Scaffold(
                 // 不在此处读取 context.colors 写死到 _cachedLayoutBody，
                 // 直接沿用 ThemeData.scaffoldBackgroundColor，切换配色时随主题同步刷新。
-                body: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    isNarrow
-                        ? _buildNarrowLayout(
-                            context,
-                            isLibraryTab: isLibraryTab,
-                          )
-                        : _buildWideLayout(context, isLibraryTab: isLibraryTab),
-                    Positioned(
-                      top: bannerTop,
-                      right: 12,
-                      child: SafeArea(
-                        bottom: false,
-                        left: false,
-                        child: AppBannerStack(
-                          key: const Key('studio_floating_banner_stack'),
-                          controller: _viewModel.bannerController,
-                          stackFromTop: true,
-                          width: bannerWidth,
-                          itemExtent: 76.0,
+                body: StudioTourAnchorScope(
+                  registry: _tourAnchorRegistry,
+                  child: Stack(
+                    key: _tourOverlayKey,
+                    fit: StackFit.expand,
+                    children: [
+                      isNarrow
+                          ? _buildNarrowLayout(
+                              context,
+                              isLibraryTab: isLibraryTab,
+                            )
+                          : _buildWideLayout(
+                              context,
+                              isLibraryTab: isLibraryTab,
+                            ),
+                      Positioned(
+                        top: bannerTop,
+                        right: 12,
+                        child: SafeArea(
+                          bottom: false,
+                          left: false,
+                          child: AppBannerStack(
+                            key: const Key('studio_floating_banner_stack'),
+                            controller: _viewModel.bannerController,
+                            stackFromTop: true,
+                            width: bannerWidth,
+                            itemExtent: 76.0,
+                          ),
                         ),
                       ),
-                    ),
-                  ],
+                      if (_isStudioTourActive)
+                        Positioned.fill(
+                          child: _buildStudioTourOverlay(context),
+                        ),
+                    ],
+                  ),
                 ),
               ),
             );
@@ -735,6 +805,7 @@ class _StudioViewState extends State<StudioView> with WidgetsBindingObserver {
 
   /// 系统返回键是否存在可消费的层内动作 (与 [_handleSystemBack] 分支顺序严格一致)
   bool _hasSystemBackAction({required bool isNarrow}) {
+    if (_isStudioTourActive) return true;
     if (_viewModel.layout.activeSidebarTab == StudioSidebarTab.library) {
       return true;
     }
@@ -762,6 +833,10 @@ class _StudioViewState extends State<StudioView> with WidgetsBindingObserver {
   /// 词库覆盖层 → 独立修复页 → 创作页覆盖层 → 对话卡覆盖视图 → 批注/定位编辑模式 → 历史抽屉 → Stage B 回到 Stage A；
   /// 以上均无命中时不动手，由 [PopScope] 的 canPop 交还系统。
   void _handleSystemBack({required bool isNarrow}) {
+    if (_isStudioTourActive) {
+      _finishStudioTour();
+      return;
+    }
     if (_viewModel.layout.activeSidebarTab == StudioSidebarTab.library) {
       _closeMobileLibrary();
       return;

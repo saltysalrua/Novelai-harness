@@ -296,7 +296,11 @@ class LayoutController extends ChangeNotifier with SafeChangeNotifierMixin {
 
   // ------------------------- 页签与开关 -------------------------
 
-  void setActiveSidebarTab(StudioSidebarTab tab, {bool expandSidebar = true}) {
+  void setActiveSidebarTab(
+    StudioSidebarTab tab, {
+    bool expandSidebar = true,
+    bool persist = true,
+  }) {
     final tabChanged = _activeSidebarTab != tab;
     final shouldExpand = expandSidebar && _leftSidebarCollapsed;
     if (!tabChanged && !shouldExpand) return;
@@ -312,11 +316,15 @@ class LayoutController extends ChangeNotifier with SafeChangeNotifierMixin {
         _tabBeforeInpaint = tab;
       }
       _activeSidebarTab = tab;
-      unawaited(_configService.saveSidebarActiveTab(tab.name));
+      if (persist) {
+        unawaited(_configService.saveSidebarActiveTab(tab.name));
+      }
     }
     if (shouldExpand) {
       _leftSidebarCollapsed = false;
-      unawaited(_configService.saveLeftSidebarCollapsed(false));
+      if (persist) {
+        unawaited(_configService.saveLeftSidebarCollapsed(false));
+      }
     }
     _broadcastShell();
   }
@@ -376,20 +384,24 @@ class LayoutController extends ChangeNotifier with SafeChangeNotifierMixin {
     _broadcastLocal();
   }
 
-  void setLeftSidebarCollapsed(bool collapsed) {
+  void setLeftSidebarCollapsed(bool collapsed, {bool persist = true}) {
     if (_leftSidebarCollapsed == collapsed) return;
     _leftSidebarCollapsed = collapsed;
-    unawaited(_configService.saveLeftSidebarCollapsed(collapsed));
+    if (persist) {
+      unawaited(_configService.saveLeftSidebarCollapsed(collapsed));
+    }
     _broadcastShell();
   }
 
   void toggleLeftSidebarCollapsed() =>
       setLeftSidebarCollapsed(!_leftSidebarCollapsed);
 
-  void setResolutionRatioMpMode(bool isRatioMp) {
+  void setResolutionRatioMpMode(bool isRatioMp, {bool persist = true}) {
     if (_resolutionRatioMpMode == isRatioMp) return;
     _resolutionRatioMpMode = isRatioMp;
-    unawaited(_configService.saveResolutionRatioMpMode(isRatioMp));
+    if (persist) {
+      unawaited(_configService.saveResolutionRatioMpMode(isRatioMp));
+    }
     _broadcastLocal();
   }
 

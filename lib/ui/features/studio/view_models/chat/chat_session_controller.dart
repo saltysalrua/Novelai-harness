@@ -141,6 +141,146 @@ mixin _ChatSessionCore on SafeChangeNotifierMixin {
   ChatModelError? _lastModelError;
   final AsyncRequestGuard _sessionNavigationGuard = AsyncRequestGuard();
 
+  // 导览演示会话覆盖层（纯内存只读展示，退出导览即彻底清除，绝不写入磁盘或污染真实会话）
+  List<AgentMessage>? _tourDemoMessages;
+  SessionInfo? _tourDemoSessionInfo;
+  ChatContextUsageSnapshot? _tourDemoContextUsage;
+  Map<String, TokenUsage>? _tourDemoModelUsage;
+
+  bool get isTourDemoActive => _tourDemoMessages != null;
+
+  /// 开启工作台导览预设对话演示（纯内存，不持久化，退出后无痕还原）。
+  void startTourDemoSession(AppLocalizations l10n) {
+    final now = DateTime.now();
+    final activeProvider = _host.config.activeLlmProvider;
+    final activeModel = activeProvider.activeModel;
+    final providerName = activeProvider.name.trim().isNotEmpty
+        ? activeProvider.name.trim()
+        : 'AI';
+    final modelId = activeModel.id.trim().isNotEmpty
+        ? activeModel.id.trim()
+        : 'demo-model';
+    final modelKey = '$providerName/$modelId';
+    const turn1Usage = TokenUsage(
+      input: 4200,
+      output: 380,
+      cacheRead: 7600,
+      cacheReadReported: true,
+    );
+    const turn2Usage = TokenUsage(
+      input: 2100,
+      output: 240,
+      cacheRead: 11800,
+      cacheReadReported: true,
+    );
+
+    final demoMessages = <AgentMessage>[
+      AgentMessage(
+        id: 'tour_demo_user_1',
+        role: AgentRole.user,
+        content: l10n.studioTourDemoUser1,
+        createdAt: now.subtract(const Duration(minutes: 4)),
+      ),
+      AgentMessage(
+        id: 'tour_demo_assistant_1_tool',
+        role: AgentRole.assistant,
+        thoughts: l10n.studioTourDemoThought1,
+        toolCalls: const <ToolCall>[
+          ToolCall(
+            id: 'tour_demo_call_1',
+            name: 'update_studio_parameters',
+            arguments: <String, dynamic>{
+              'width': 832,
+              'height': 1216,
+              'steps': 28,
+            },
+          ),
+        ],
+        provider: providerName,
+        model: modelId,
+        createdAt: now.subtract(const Duration(minutes: 3, seconds: 50)),
+      ),
+      AgentMessage(
+        id: 'tour_demo_tool_1',
+        role: AgentRole.tool,
+        toolCallId: 'tour_demo_call_1',
+        toolName: 'update_studio_parameters',
+        content: '{"ok":true,"width":832,"height":1216,"steps":28}',
+        createdAt: now.subtract(const Duration(minutes: 3, seconds: 48)),
+      ),
+      AgentMessage(
+        id: 'tour_demo_assistant_1_reply',
+        role: AgentRole.assistant,
+        content: l10n.studioTourDemoAssistant1,
+        usage: turn1Usage,
+        provider: providerName,
+        model: modelId,
+        createdAt: now.subtract(const Duration(minutes: 3, seconds: 40)),
+      ),
+      AgentMessage(
+        id: 'tour_demo_user_2',
+        role: AgentRole.user,
+        content: l10n.studioTourDemoUser2,
+        createdAt: now.subtract(const Duration(minutes: 1, seconds: 20)),
+      ),
+      AgentMessage(
+        id: 'tour_demo_assistant_2_reply',
+        role: AgentRole.assistant,
+        content: l10n.studioTourDemoAssistant2,
+        usage: turn2Usage,
+        provider: providerName,
+        model: modelId,
+        createdAt: now.subtract(const Duration(minutes: 1, seconds: 5)),
+      ),
+    ];
+
+    final demoSessionInfo = SessionInfo(
+      id: '__studio_tour_demo__',
+      filePath: '',
+      title: l10n.studioTourDemoSessionTitle,
+      createdAt: now.subtract(const Duration(minutes: 4)),
+      lastModified: now,
+      messageCount: 4,
+      preview: l10n.studioTourDemoUser1,
+      provider: providerName,
+      modelId: modelId,
+      totalTokens: turn1Usage.total + turn2Usage.total,
+      isActive: true,
+    );
+
+    const demoContextUsage = ChatContextUsageSnapshot(
+      tokens: 18400,
+      window: 128000,
+      noteCount: 2,
+      compacting: false,
+    );
+
+    final demoModelUsage = <String, TokenUsage>{
+      modelKey: turn1Usage.add(turn2Usage),
+    };
+
+    _tourDemoMessages = List<AgentMessage>.unmodifiable(demoMessages);
+    _tourDemoSessionInfo = demoSessionInfo;
+    _tourDemoContextUsage = demoContextUsage;
+    _tourDemoModelUsage = Map<String, TokenUsage>.unmodifiable(demoModelUsage);
+    _broadcastLocal();
+  }
+
+  /// 结束工作台导览预设对话演示并无痕还原真实会话视图。
+  void endTourDemoSession() {
+    if (_tourDemoMessages == null &&
+        _tourDemoSessionInfo == null &&
+        _tourDemoContextUsage == null &&
+        _tourDemoModelUsage == null) {
+      return;
+    }
+    _tourDemoMessages = null;
+    _tourDemoSessionInfo = null;
+    _tourDemoContextUsage = null;
+    _tourDemoModelUsage = null;
+    _broadcastLocal();
+  }
+
   // ------------------------- Getters -------------------------
 
   bool get isChatStreaming => _isChatStreaming;
@@ -178,11 +318,13 @@ mixin _ChatSessionCore on SafeChangeNotifierMixin {
   /// 对话卡思考块全局展开开关 (Ctrl+O 切换)
   bool get isThinkingExpanded => _isThinkingExpanded;
 
-  List<AgentMessage> get messages => _harness.messages;
+  List<AgentMessage> get messages => _tourDemoMessages ?? _harness.messages;
   ContextUsage get contextUsage => _harness.contextUsage;
 
   /// 上下文用量展示快照（供 UI 胶囊渲染，隔离 `context_memory.dart`）。
   ChatContextUsageSnapshot get contextUsageSnapshot {
+    final demoUsage = _tourDemoContextUsage;
+    if (demoUsage != null) return demoUsage;
     final u = _harness.contextUsage;
     return ChatContextUsageSnapshot(
       tokens: u.tokens,
@@ -195,7 +337,8 @@ mixin _ChatSessionCore on SafeChangeNotifierMixin {
 
   /// 分析当前会话消息的提示词缓存健康度（供 UI 悬浮提示渲染，隔离 `cache_stats.dart`）。
   SessionCacheHealthSnapshot analyzeSessionCacheHealth() {
-    final health = SessionCacheHealth.analyze(_harness.messages);
+    final source = _tourDemoMessages ?? _harness.messages;
+    final health = SessionCacheHealth.analyze(source);
     return SessionCacheHealthSnapshot(
       activeTurns: health.activeTurns,
       activeHitRate: health.activeHitRate,
@@ -209,14 +352,23 @@ mixin _ChatSessionCore on SafeChangeNotifierMixin {
   AgentPreset get currentPreset => _harness.currentPreset;
 
   /// 已保存的全部会话列表
-  List<SessionInfo> get sessions => _softDeletedSessionIds.isEmpty
-      ? List.unmodifiable(_sessions)
-      : List.unmodifiable(
-          _sessions.where((s) => !_softDeletedSessionIds.contains(s.id)),
-        );
+  List<SessionInfo> get sessions {
+    final base = _softDeletedSessionIds.isEmpty
+        ? _sessions
+        : _sessions.where((s) => !_softDeletedSessionIds.contains(s.id));
+    final demo = _tourDemoSessionInfo;
+    if (demo == null) {
+      return List.unmodifiable(base);
+    }
+    return List.unmodifiable(<SessionInfo>[
+      demo,
+      ...base.where((s) => s.id != demo.id),
+    ]);
+  }
 
   /// 当前活跃会话 ID
-  String? get currentSessionId => _sessionLog.currentSessionId;
+  String? get currentSessionId =>
+      _tourDemoSessionInfo?.id ?? _sessionLog.currentSessionId;
 
   AgentQuestionPrompt? get activeQuestionPrompt => _activeQuestionPrompt;
   ActiveQuestionView? get activeQuestionView => _activeQuestionView;
@@ -284,7 +436,7 @@ mixin _ChatSessionCore on SafeChangeNotifierMixin {
 
   /// 本会话内各模型 (provider/model) 的累计 Token 用量
   Map<String, TokenUsage> get sessionModelUsage =>
-      Map.unmodifiable(_sessionModelUsage);
+      Map.unmodifiable(_tourDemoModelUsage ?? _sessionModelUsage);
 
   /// 当前 Agent 对话草稿输入文本
   String get chatDraft => _chatDraft;

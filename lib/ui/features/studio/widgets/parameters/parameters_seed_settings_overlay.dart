@@ -33,6 +33,20 @@ void showSeedSettingsMenu(
   );
 }
 
+/// 只读导览预览：直接复用生产种子模式与更新时机弹层。
+class SeedSettingsPopoverPreview extends StatelessWidget {
+  final StudioViewModel viewModel;
+
+  const SeedSettingsPopoverPreview({super.key, required this.viewModel});
+
+  @override
+  Widget build(BuildContext context) {
+    return ExcludeFocus(
+      child: IgnorePointer(child: _SeedSettingsOverlay(viewModel: viewModel)),
+    );
+  }
+}
+
 class _SeedSettingsOverlay extends StatelessWidget {
   final StudioViewModel viewModel;
 

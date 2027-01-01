@@ -39,6 +39,7 @@ import 'package:novelai_harness/ui/features/studio/widgets/chat/chat_continuatio
 import 'package:novelai_harness/ui/features/studio/widgets/chat/chat_media_action_scope.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/inline_agent_question_card.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/studio_shared.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/tour/studio_tour_anchor.dart';
 
 part 'chat/agent_chat_card_views.dart';
 
@@ -633,6 +634,11 @@ class AgentChatCardState extends State<AgentChatCard> {
     }
   }
 
+  /// 切换至会话管理视图
+  void openSessionsView() {
+    _switchView(_AgentCardView.sessions);
+  }
+
   /// 切换至历史时刻回溯视图 (流式中则先中断)
   void openRewindView() {
     if (widget.viewModel.chat.isChatStreaming) {
@@ -811,29 +817,32 @@ class AgentChatCardState extends State<AgentChatCard> {
                 ),
         );
 
-        return _AgentCardOverlayStack(
-          overlayView: hasOverlay ? _currentView : null,
-          compact: widget.compact,
-          baseChild: ChatMediaActionScope(
-            onSaveMedia: _handleSaveChatMedia,
-            onPlayVideo: _handlePlayChatVideo,
-            onOpenExternal: _handleOpenChatMediaExternal,
-            child: chatStage,
+        return StudioTourAnchor(
+          id: StudioTourAnchorId.chatStage,
+          child: _AgentCardOverlayStack(
+            overlayView: hasOverlay ? _currentView : null,
+            compact: widget.compact,
+            baseChild: ChatMediaActionScope(
+              onSaveMedia: _handleSaveChatMedia,
+              onPlayVideo: _handlePlayChatVideo,
+              onOpenExternal: _handleOpenChatMediaExternal,
+              child: chatStage,
+            ),
+            overlayBuilder: (view) => switch (view) {
+              _AgentCardView.sessions => AgentSessionListView(
+                controller: widget.viewModel.chat,
+                onBack: () => _switchView(_AgentCardView.chat),
+                compact: widget.compact,
+              ),
+              _AgentCardView.rewind => AgentRewindView(
+                controller: widget.viewModel.chat,
+                onBack: () => _switchView(_AgentCardView.chat),
+                onRewound: _showRewindUndoToast,
+                compact: widget.compact,
+              ),
+              _AgentCardView.chat => const SizedBox.shrink(),
+            },
           ),
-          overlayBuilder: (view) => switch (view) {
-            _AgentCardView.sessions => AgentSessionListView(
-              controller: widget.viewModel.chat,
-              onBack: () => _switchView(_AgentCardView.chat),
-              compact: widget.compact,
-            ),
-            _AgentCardView.rewind => AgentRewindView(
-              controller: widget.viewModel.chat,
-              onBack: () => _switchView(_AgentCardView.chat),
-              onRewound: _showRewindUndoToast,
-              compact: widget.compact,
-            ),
-            _AgentCardView.chat => const SizedBox.shrink(),
-          },
         );
       },
     );

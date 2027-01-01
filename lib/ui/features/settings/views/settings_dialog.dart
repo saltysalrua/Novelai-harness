@@ -80,6 +80,9 @@ class SettingsDialog extends StatefulWidget {
   /// 宽屏进入设置时右侧圆角卡片左缘的起始位置 (对齐主界面工作台卡片左缘)。
   final double startLeftInset;
 
+  /// 只读导览预览模式：禁用返退键拦截与自动抢焦，供工作台导览安全内嵌展示真实设置页。
+  final bool previewMode;
+
   const SettingsDialog({
     super.key,
     required this.viewModel,
@@ -87,6 +90,7 @@ class SettingsDialog extends StatefulWidget {
     this.controller,
     this.transitionAnimation,
     this.startLeftInset = _expandedStudioCardLeftInset,
+    this.previewMode = false,
   });
 
   static Future<void> show(
@@ -961,6 +965,10 @@ class _SettingsDialogState extends State<SettingsDialog> {
         ],
       ),
     );
+
+    if (widget.previewMode) {
+      return ExcludeFocus(child: IgnorePointer(child: scaffold));
+    }
 
     return ListenableBuilder(
       listenable: Listenable.merge([

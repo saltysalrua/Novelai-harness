@@ -758,9 +758,12 @@ class _AppRootShellState extends State<_AppRootShell> {
         onCompleted: _handleOnboardingCompleted,
       );
     }
+    final cfg = _config;
     return StudioView(
       key: ValueKey('studio_$_studioEpoch'),
-      initialConfig: _config,
+      initialConfig: cfg,
+      autoStartStudioTour:
+          cfg != null && cfg.onboardingCompleted && !cfg.studioTourCompleted,
     );
   }
 }

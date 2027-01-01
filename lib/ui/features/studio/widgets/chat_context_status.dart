@@ -19,6 +19,7 @@ import 'package:novelai_harness/ui/core/widgets/app_tooltip.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 import 'package:novelai_harness/ui/core/widgets/overlay_anchor.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/tour/studio_tour_anchor.dart';
 
 /// 请求上下文与会话用量环形胶囊；悬停查看精简摘要，点按弹出分层清晰的轻量浮层。
 /// 仅接收只读展示快照，不持有 ViewModel 或操作会话记忆。
@@ -144,92 +145,136 @@ class ChatContextStatus extends StatelessWidget {
     final progressColor = _progressColor(context);
     final percentText = '${(usage.fraction * 100).round()}%';
 
-    return AppTooltip(
-      triggerMode: TooltipTriggerMode.longPress,
-      message: _tooltipSummary(l10n),
-      child: AppTactileSurface(
-        key: const ValueKey('chat_context_details'),
-        tier: AppTactileTier.micro,
-        onTap: () => _showDetails(context),
-        borderRadius: BorderRadius.circular(AppRadius.sm),
-        hoverColor: colors.mutedBackground.withValues(
-          alpha: AppOpacity.mutedHover,
-        ),
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.xs,
-          vertical: AppSpacing.xs,
-        ),
-        semanticLabel: l10n.chatContextTitle,
-        semanticButton: true,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 20),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              SizedBox(
-                width: 12,
-                height: 12,
-                child: AppIconSwap(
-                  swapKey: usage.compacting,
-                  enableBlur: false,
-                  duration: AppMotionDurations.quick,
-                  child: usage.compacting
-                      ? Center(
-                          key: const ValueKey(true),
-                          child: AppMatrixDotLoader(
-                            variant: AppMatrixDotVariant.orbit,
-                            rounded: true,
-                            dotSize: 1.8,
-                            gap: 1.2,
-                            baseColor: progressColor.withValues(
-                              alpha: AppOpacity.borderSubtle,
-                            ),
-                            activeColor: progressColor,
-                          ),
-                        )
-                      : TweenAnimationBuilder<double>(
-                          key: const ValueKey(false),
-                          tween: Tween<double>(
-                            end: usage.fraction.clamp(0.0, 1.0),
-                          ),
-                          duration: AppMotion.resolveDuration(
-                            context,
-                            AppMotionDurations.fast,
-                          ),
-                          curve: AppMotionCurves.smoothOut,
-                          builder: (context, animatedValue, _) =>
-                              CircularProgressIndicator(
-                                value: animatedValue.clamp(0.0, 1.0),
-                                strokeWidth: 2.0,
-                                strokeCap: StrokeCap.round,
-                                backgroundColor: colors.borderDefault,
-                                color: progressColor,
-                              ),
-                        ),
-                ),
-              ),
-              const SizedBox(width: AppSpacing.xs),
-              AppNumberPopIn(
-                value: percentText,
-                enableBlur: false,
-                distance: AppMotionDistances.micro,
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w500,
-                  fontFeatures: const [FontFeature.tabularFigures()],
-                  color: usage.error != null ? colors.error : colors.textMuted,
-                ),
-              ),
-              if (usage.error != null) ...[
-                const SizedBox(width: AppSpacing.xs),
-                Icon(
-                  Icons.error_outline_rounded,
-                  size: 12,
-                  color: colors.error,
-                ),
-              ],
-            ],
+    return StudioTourAnchor(
+      id: StudioTourAnchorId.chatContextStatus,
+      child: AppTooltip(
+        triggerMode: TooltipTriggerMode.longPress,
+        message: _tooltipSummary(l10n),
+        child: AppTactileSurface(
+          key: const ValueKey('chat_context_details'),
+          tier: AppTactileTier.micro,
+          onTap: () => _showDetails(context),
+          borderRadius: BorderRadius.circular(AppRadius.sm),
+          hoverColor: colors.mutedBackground.withValues(
+            alpha: AppOpacity.mutedHover,
           ),
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.xs,
+            vertical: AppSpacing.xs,
+          ),
+          semanticLabel: l10n.chatContextTitle,
+          semanticButton: true,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 20),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                SizedBox(
+                  width: 12,
+                  height: 12,
+                  child: AppIconSwap(
+                    swapKey: usage.compacting,
+                    enableBlur: false,
+                    duration: AppMotionDurations.quick,
+                    child: usage.compacting
+                        ? Center(
+                            key: const ValueKey(true),
+                            child: AppMatrixDotLoader(
+                              variant: AppMatrixDotVariant.orbit,
+                              rounded: true,
+                              dotSize: 1.8,
+                              gap: 1.2,
+                              baseColor: progressColor.withValues(
+                                alpha: AppOpacity.borderSubtle,
+                              ),
+                              activeColor: progressColor,
+                            ),
+                          )
+                        : TweenAnimationBuilder<double>(
+                            key: const ValueKey(false),
+                            tween: Tween<double>(
+                              end: usage.fraction.clamp(0.0, 1.0),
+                            ),
+                            duration: AppMotion.resolveDuration(
+                              context,
+                              AppMotionDurations.fast,
+                            ),
+                            curve: AppMotionCurves.smoothOut,
+                            builder: (context, animatedValue, _) =>
+                                CircularProgressIndicator(
+                                  value: animatedValue.clamp(0.0, 1.0),
+                                  strokeWidth: 2.0,
+                                  strokeCap: StrokeCap.round,
+                                  backgroundColor: colors.borderDefault,
+                                  color: progressColor,
+                                ),
+                          ),
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.xs),
+                AppNumberPopIn(
+                  value: percentText,
+                  enableBlur: false,
+                  distance: AppMotionDistances.micro,
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w500,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                    color: usage.error != null
+                        ? colors.error
+                        : colors.textMuted,
+                  ),
+                ),
+                if (usage.error != null) ...[
+                  const SizedBox(width: AppSpacing.xs),
+                  Icon(
+                    Icons.error_outline_rounded,
+                    size: 12,
+                    color: colors.error,
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 只读导览预览：直接复用生产上下文占用、会话用量与缓存诊断弹层。
+class ChatContextUsagePopoverPreview extends StatelessWidget {
+  final ChatContextUsageSnapshot usage;
+  final String modelName;
+  final String? activeModelKey;
+  final Map<String, TokenUsage> sessionModelUsage;
+  final SessionCacheHealthSnapshot? cacheHealth;
+  final bool showCacheAffinityHint;
+  final String? fallbackSessionUsage;
+
+  const ChatContextUsagePopoverPreview({
+    super.key,
+    required this.usage,
+    required this.modelName,
+    this.activeModelKey,
+    this.sessionModelUsage = const {},
+    this.cacheHealth,
+    this.showCacheAffinityHint = false,
+    this.fallbackSessionUsage,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return ExcludeFocus(
+      child: IgnorePointer(
+        child: _ContextUsagePopoverBody(
+          usage: usage,
+          modelName: modelName,
+          activeModelKey: activeModelKey,
+          sessionModelUsage: sessionModelUsage,
+          cacheHealth: cacheHealth,
+          showCacheAffinityHint: showCacheAffinityHint,
+          fallbackSessionUsage: fallbackSessionUsage,
         ),
       ),
     );

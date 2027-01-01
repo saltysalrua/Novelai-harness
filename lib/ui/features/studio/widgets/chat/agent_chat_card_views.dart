@@ -104,16 +104,19 @@ extension _AgentChatCardViews on AgentChatCardState {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          AppIconButton(
-            key: const ValueKey('chat_sessions_button'),
-            icon: Icons.menu_rounded,
-            size: 36,
-            iconSize: 18,
-            radius: AppRadius.pill,
-            tooltip: l10n.sessionTitle,
-            variant: AppIconButtonVariant.floating,
-            backgroundColor: colors.elevatedBackground,
-            onPressed: () => _switchView(_AgentCardView.sessions),
+          StudioTourAnchor(
+            id: StudioTourAnchorId.chatSessionsButton,
+            child: AppIconButton(
+              key: const ValueKey('chat_sessions_button'),
+              icon: Icons.menu_rounded,
+              size: 36,
+              iconSize: 18,
+              radius: AppRadius.pill,
+              tooltip: l10n.sessionTitle,
+              variant: AppIconButtonVariant.floating,
+              backgroundColor: colors.elevatedBackground,
+              onPressed: () => _switchView(_AgentCardView.sessions),
+            ),
           ),
           if (center != null) ...[
             const SizedBox(width: AppSpacing.sm),
@@ -131,30 +134,36 @@ extension _AgentChatCardViews on AgentChatCardState {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  AppIconButton(
-                    key: const ValueKey('chat_rewind_button'),
-                    icon: Icons.history_rounded,
-                    size: 32,
-                    iconSize: 17,
-                    radius: AppRadius.pill,
-                    tooltip: rewindTooltip,
-                    variant: AppIconButtonVariant.ghost,
-                    onPressed: openRewindView,
+                  StudioTourAnchor(
+                    id: StudioTourAnchorId.chatRewindButton,
+                    child: AppIconButton(
+                      key: const ValueKey('chat_rewind_button'),
+                      icon: Icons.history_rounded,
+                      size: 32,
+                      iconSize: 17,
+                      radius: AppRadius.pill,
+                      tooltip: rewindTooltip,
+                      variant: AppIconButtonVariant.ghost,
+                      onPressed: openRewindView,
+                    ),
                   ),
-                  AppIconButton(
-                    key: const ValueKey('chat_new_session_button'),
-                    icon: Icons.maps_ugc_rounded,
-                    size: 32,
-                    iconSize: 16,
-                    radius: AppRadius.pill,
-                    tooltip: l10n.sessionNew,
-                    variant: AppIconButtonVariant.ghost,
-                    onPressed: widget.viewModel.chat.isChatStreaming
-                        ? null
-                        : () async {
-                            await widget.viewModel.chat.createNewSession();
-                            if (mounted) _scrollToBottom(animate: false);
-                          },
+                  StudioTourAnchor(
+                    id: StudioTourAnchorId.chatNewSessionButton,
+                    child: AppIconButton(
+                      key: const ValueKey('chat_new_session_button'),
+                      icon: Icons.maps_ugc_rounded,
+                      size: 32,
+                      iconSize: 16,
+                      radius: AppRadius.pill,
+                      tooltip: l10n.sessionNew,
+                      variant: AppIconButtonVariant.ghost,
+                      onPressed: widget.viewModel.chat.isChatStreaming
+                          ? null
+                          : () async {
+                              await widget.viewModel.chat.createNewSession();
+                              if (mounted) _scrollToBottom(animate: false);
+                            },
+                    ),
                   ),
                 ],
               ),
@@ -185,11 +194,14 @@ extension _AgentChatCardViews on AgentChatCardState {
       rewindTooltip: l10n.rewindTitle,
       center: Align(
         alignment: Alignment.centerLeft,
-        child: _MobileModelTriggerButton(
-          viewModel: widget.viewModel,
-          presetName: currentPreset.name,
-          modelName: activeModel.name,
-          effortLabel: effortLabel,
+        child: StudioTourAnchor(
+          id: StudioTourAnchorId.chatModelPicker,
+          child: _MobileModelTriggerButton(
+            viewModel: widget.viewModel,
+            presetName: currentPreset.name,
+            modelName: activeModel.name,
+            effortLabel: effortLabel,
+          ),
         ),
       ),
     );

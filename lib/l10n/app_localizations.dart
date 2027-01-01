@@ -13847,6 +13847,354 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'重新运行首次使用引导'**
   String get onboardingReopenTitle;
+
+  /// No description provided for @studioTourReopenTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'重新观看工作台导览'**
+  String get studioTourReopenTitle;
+
+  /// No description provided for @aboutSectionGuides.
+  ///
+  /// In zh, this message translates to:
+  /// **'使用引导'**
+  String get aboutSectionGuides;
+
+  /// No description provided for @studioTourPhaseWorkspace.
+  ///
+  /// In zh, this message translates to:
+  /// **'工作台导览'**
+  String get studioTourPhaseWorkspace;
+
+  /// No description provided for @studioTourPhaseAssistant.
+  ///
+  /// In zh, this message translates to:
+  /// **'AI 助手导览'**
+  String get studioTourPhaseAssistant;
+
+  /// No description provided for @studioTourSkip.
+  ///
+  /// In zh, this message translates to:
+  /// **'跳过导览'**
+  String get studioTourSkip;
+
+  /// No description provided for @studioTourBack.
+  ///
+  /// In zh, this message translates to:
+  /// **'上一步'**
+  String get studioTourBack;
+
+  /// No description provided for @studioTourNext.
+  ///
+  /// In zh, this message translates to:
+  /// **'下一步'**
+  String get studioTourNext;
+
+  /// No description provided for @studioTourFinish.
+  ///
+  /// In zh, this message translates to:
+  /// **'完成导览'**
+  String get studioTourFinish;
+
+  /// No description provided for @studioTourStepCounter.
+  ///
+  /// In zh, this message translates to:
+  /// **'{current} / {total}'**
+  String studioTourStepCounter(int current, int total);
+
+  /// No description provided for @studioTourPreviewBadge.
+  ///
+  /// In zh, this message translates to:
+  /// **'仅演示，不会改动你的设置'**
+  String get studioTourPreviewBadge;
+
+  /// No description provided for @studioTourAccountTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'账号切换、添加与刷新'**
+  String get studioTourAccountTitle;
+
+  /// No description provided for @studioTourAccountDesc.
+  ///
+  /// In zh, this message translates to:
+  /// **'点击顶部状态区可实时刷新点数与 V5 体力；点开账号切换面板可在多个 NovelAI 账号间切换、并发刷新余额或添加新 Key。'**
+  String get studioTourAccountDesc;
+
+  /// No description provided for @studioTourEngineTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'NovelAI 与 ComfyUI 切换'**
+  String get studioTourEngineTitle;
+
+  /// No description provided for @studioTourEngineDesc.
+  ///
+  /// In zh, this message translates to:
+  /// **'在参数页顶部可随时切换 NovelAI 官方接口或本地 ComfyUI Bridge，下方参数区会自动切换为对应引擎的设置项。'**
+  String get studioTourEngineDesc;
+
+  /// No description provided for @studioTourEnginePreviewNovelAi.
+  ///
+  /// In zh, this message translates to:
+  /// **'预览 NovelAI'**
+  String get studioTourEnginePreviewNovelAi;
+
+  /// No description provided for @studioTourEnginePreviewComfyUi.
+  ///
+  /// In zh, this message translates to:
+  /// **'预览 ComfyUI'**
+  String get studioTourEnginePreviewComfyUi;
+
+  /// No description provided for @studioTourModelTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'切换绘图模型与算力档'**
+  String get studioTourModelTitle;
+
+  /// No description provided for @studioTourModelDesc.
+  ///
+  /// In zh, this message translates to:
+  /// **'点击模型下拉框可选择 NAI Diffusion V5、V4.5 等模型；V5 模型还支持在「高」与「中」算力档间切换，按需平衡出图质量与速度。'**
+  String get studioTourModelDesc;
+
+  /// No description provided for @studioTourResolutionPadTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'分辨率 · 2D 手写板模式'**
+  String get studioTourResolutionPadTitle;
+
+  /// No description provided for @studioTourResolutionPadDesc.
+  ///
+  /// In zh, this message translates to:
+  /// **'在 2D 画板中拖动边框或四角即可直观调整宽高，自动对齐 64 像素步进，并实时标记是否处于 Opus 免费范围。'**
+  String get studioTourResolutionPadDesc;
+
+  /// No description provided for @studioTourResolutionRatioTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'分辨率 · 比例与像素模式'**
+  String get studioTourResolutionRatioTitle;
+
+  /// No description provided for @studioTourResolutionRatioDesc.
+  ///
+  /// In zh, this message translates to:
+  /// **'切到「比例与像素」模式后，可直接点选常用画幅比例、输入自定义宽高比、拖动总像素滑块，或一键锁定 Opus 免费上限。'**
+  String get studioTourResolutionRatioDesc;
+
+  /// No description provided for @studioTourSeedTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'种子模式与更新时机'**
+  String get studioTourSeedTitle;
+
+  /// No description provided for @studioTourSeedDesc.
+  ///
+  /// In zh, this message translates to:
+  /// **'点击种子框右侧图标可展开种子菜单：支持「随机 / 递增 / 固定」三种模式与「生成前 / 生成后」两种更新时机，方便固定构图微调或批量抽卡。'**
+  String get studioTourSeedDesc;
+
+  /// No description provided for @studioTourPresetsTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'认识 AI 助手预设'**
+  String get studioTourPresetsTitle;
+
+  /// No description provided for @studioTourPresetsDesc.
+  ///
+  /// In zh, this message translates to:
+  /// **'点击设置入口进入「设置 → AI 助手 → 预设」，即可管理不同角色的助手预设，自由配置系统提示词、启用技能包、工具权限与可修改的参数范围。'**
+  String get studioTourPresetsDesc;
+
+  /// No description provided for @studioTourPresetsPath.
+  ///
+  /// In zh, this message translates to:
+  /// **'设置 → AI 助手 → 预设'**
+  String get studioTourPresetsPath;
+
+  /// No description provided for @studioTourLibraryTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'认识本地词库'**
+  String get studioTourLibraryTitle;
+
+  /// No description provided for @studioTourLibraryDesc.
+  ///
+  /// In zh, this message translates to:
+  /// **'点击侧栏或顶部的「词库」入口即可进入提示词库，按分类和系列收藏角色、画风与场景词组合，支持一键填入工作台、待整理区自动归类与云同步。'**
+  String get studioTourLibraryDesc;
+
+  /// No description provided for @studioTourChatIntroTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'AI 助手协作对话'**
+  String get studioTourChatIntroTitle;
+
+  /// No description provided for @studioTourChatIntroDesc.
+  ///
+  /// In zh, this message translates to:
+  /// **'这里已为你加载一段示例对话。助手不仅能帮你写提示词，还能直接调用工具修改工作台参数、检索词库和查看画布图片（退出导览后示例会自动清除）。'**
+  String get studioTourChatIntroDesc;
+
+  /// No description provided for @studioTourChatSessionsTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'左上角 · 会话管理'**
+  String get studioTourChatSessionsTitle;
+
+  /// No description provided for @studioTourChatSessionsDesc.
+  ///
+  /// In zh, this message translates to:
+  /// **'点击左上角菜单按钮可打开会话列表，支持按时间分组浏览、搜索筛选、重命名、批量管理与跨会话切换。'**
+  String get studioTourChatSessionsDesc;
+
+  /// No description provided for @studioTourChatRewindTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'右上角 · 历史回溯'**
+  String get studioTourChatRewindTitle;
+
+  /// No description provided for @studioTourChatRewindDesc.
+  ///
+  /// In zh, this message translates to:
+  /// **'点击右上角时钟按钮（或桌面端双击 Esc）可打开多轨分支回溯图，随时回到任意一轮回答或改写之前的提问继续分叉探索。'**
+  String get studioTourChatRewindDesc;
+
+  /// No description provided for @studioTourToggleEntry.
+  ///
+  /// In zh, this message translates to:
+  /// **'看入口位置'**
+  String get studioTourToggleEntry;
+
+  /// No description provided for @studioTourToggleOpenPanel.
+  ///
+  /// In zh, this message translates to:
+  /// **'展开面板'**
+  String get studioTourToggleOpenPanel;
+
+  /// No description provided for @studioTourToggleOpenMenu.
+  ///
+  /// In zh, this message translates to:
+  /// **'展开菜单'**
+  String get studioTourToggleOpenMenu;
+
+  /// No description provided for @studioTourToggleEnterPage.
+  ///
+  /// In zh, this message translates to:
+  /// **'点进去看看'**
+  String get studioTourToggleEnterPage;
+
+  /// No description provided for @studioTourChatNewSessionTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'右上角 · 新建对话'**
+  String get studioTourChatNewSessionTitle;
+
+  /// No description provided for @studioTourChatNewSessionDesc.
+  ///
+  /// In zh, this message translates to:
+  /// **'点击右上角新建按钮即可开启全新空白对话，原有会话会自动保存，随时可在会话管理中找回。'**
+  String get studioTourChatNewSessionDesc;
+
+  /// No description provided for @studioTourChatPlusTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'输入框 · 加号工具菜单'**
+  String get studioTourChatPlusTitle;
+
+  /// No description provided for @studioTourChatPlusDesc.
+  ///
+  /// In zh, this message translates to:
+  /// **'点击输入框左侧「+」号，可一站式添加图片/视频/文本附件、从词库选择条目引用，或快速插入斜杠指令（/）。'**
+  String get studioTourChatPlusDesc;
+
+  /// No description provided for @studioTourChatMentionTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'输入框 · 用 @ 引用词库'**
+  String get studioTourChatMentionTitle;
+
+  /// No description provided for @studioTourChatMentionDesc.
+  ///
+  /// In zh, this message translates to:
+  /// **'在输入框中输入 @ 即可弹出词库补全列表，按分类或系列快速插入角色与画风卡片，助手会自动读取其完整设定词。'**
+  String get studioTourChatMentionDesc;
+
+  /// No description provided for @studioTourMentionDemoCharacterTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'示例角色 · 银发少女'**
+  String get studioTourMentionDemoCharacterTitle;
+
+  /// No description provided for @studioTourMentionDemoStyleTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'示例画风 · 雨夜霓虹'**
+  String get studioTourMentionDemoStyleTitle;
+
+  /// No description provided for @studioTourMentionDemoSceneTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'示例场景 · 赛博雨巷'**
+  String get studioTourMentionDemoSceneTitle;
+
+  /// No description provided for @studioTourChatModelPickerTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'模型、预设与供应商切换'**
+  String get studioTourChatModelPickerTitle;
+
+  /// No description provided for @studioTourChatModelPickerDesc.
+  ///
+  /// In zh, this message translates to:
+  /// **'点开模型选择器可在同一面板内切换 AI 模型、思考强度、助手预设，以及在不同的 API 供应商之间自由筛选切换。'**
+  String get studioTourChatModelPickerDesc;
+
+  /// No description provided for @studioTourChatContextTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'上下文与缓存监控'**
+  String get studioTourChatContextTitle;
+
+  /// No description provided for @studioTourChatContextDesc.
+  ///
+  /// In zh, this message translates to:
+  /// **'环形指示器实时显示当前上下文窗口占用比例；点开可查看各模型 Token 消耗、提示词缓存命中率与自动压缩状态。'**
+  String get studioTourChatContextDesc;
+
+  /// No description provided for @studioTourDemoSessionTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'示例：雨夜霓虹角色插画'**
+  String get studioTourDemoSessionTitle;
+
+  /// No description provided for @studioTourDemoUser1.
+  ///
+  /// In zh, this message translates to:
+  /// **'帮我用 @[示例角色] 画一张雨夜霓虹街头的半身插画，冷暖光影对比强一点。'**
+  String get studioTourDemoUser1;
+
+  /// No description provided for @studioTourDemoThought1.
+  ///
+  /// In zh, this message translates to:
+  /// **'已读取词库角色特征，准备组合雨夜霓虹场景光影与半身构图，并同步设置 3:4 竖图分辨率与 V5 模型参数。'**
+  String get studioTourDemoThought1;
+
+  /// No description provided for @studioTourDemoAssistant1.
+  ///
+  /// In zh, this message translates to:
+  /// **'已为你整理好正向提示词并更新工作台参数：\n\n- **画面氛围**：雨夜霓虹街道、潮湿地面倒影、青蓝与品红冷暖逆光\n- **构图参数**：竖图 3:4（Opus 免费范围内）、步数 28\n\n你可以直接点击生成，或继续告诉我需要微调的细节。'**
+  String get studioTourDemoAssistant1;
+
+  /// No description provided for @studioTourDemoUser2.
+  ///
+  /// In zh, this message translates to:
+  /// **'把镜头改成略微仰视，再增加一点雨滴反光细节。'**
+  String get studioTourDemoUser2;
+
+  /// No description provided for @studioTourDemoAssistant2.
+  ///
+  /// In zh, this message translates to:
+  /// **'已补充 `from below` 仰视镜头与雨滴高光细节，提示词和参数都已同步到左侧工作台。'**
+  String get studioTourDemoAssistant2;
 }
 
 class _AppLocalizationsDelegate

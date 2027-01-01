@@ -931,6 +931,38 @@ class AppDropdownRowTile<T> extends StatelessWidget {
   }
 }
 
+/// 只读导览预览：直接复用生产下拉浮层列表（不抢占焦点、不触发写入）。
+class AppDropdownMenuPreview<T> extends StatelessWidget {
+  final List<AppDropdownItem<T>> items;
+  final T selectedValue;
+  final double fontSize;
+  final bool multilineMenu;
+
+  const AppDropdownMenuPreview({
+    super.key,
+    required this.items,
+    required this.selectedValue,
+    this.fontSize = 13.0,
+    this.multilineMenu = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return ExcludeFocus(
+      child: IgnorePointer(
+        child: _AppDropdownPopoverSheet<T>(
+          items: items,
+          selectedValue: selectedValue,
+          fontSize: fontSize,
+          multilineMenu: multilineMenu,
+          showSearch: false,
+          autofocus: false,
+        ),
+      ),
+    );
+  }
+}
+
 class _AppDropdownPopoverSheet<T> extends StatefulWidget {
   final List<AppDropdownItem<T>> items;
   final T selectedValue;
@@ -938,6 +970,7 @@ class _AppDropdownPopoverSheet<T> extends StatefulWidget {
   final bool multilineMenu;
   final bool showSearch;
   final String? searchHint;
+  final bool autofocus;
 
   const _AppDropdownPopoverSheet({
     required this.items,
@@ -946,6 +979,7 @@ class _AppDropdownPopoverSheet<T> extends StatefulWidget {
     required this.multilineMenu,
     required this.showSearch,
     this.searchHint,
+    this.autofocus = true,
   });
 
   @override
@@ -1180,7 +1214,7 @@ class _AppDropdownPopoverSheetState<T>
 
     return Focus(
       focusNode: _sheetFocusNode,
-      autofocus: !(widget.showSearch && isDesktop),
+      autofocus: widget.autofocus && !(widget.showSearch && isDesktop),
       child: Padding(
         padding: const EdgeInsets.all(AppSpacing.xsSm),
         child: Column(

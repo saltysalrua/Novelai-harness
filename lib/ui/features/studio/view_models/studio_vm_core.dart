@@ -566,8 +566,19 @@ mixin _StudioCore on SafeChangeNotifierMixin {
       ? _harness.compactionProvider as OpenAiCompatibleProvider
       : null;
 
+  /// 导览演示用临时 ComfyUI 模式覆盖（仅内存生效，不落盘、不发网络请求）
+  bool? _tourComfyUiModeOverride;
+
   /// ComfyUI 模式开关
-  bool get isComfyUiMode => _config.comfyUiEnabled;
+  bool get isComfyUiMode => _tourComfyUiModeOverride ?? _config.comfyUiEnabled;
+
+  /// 导览期间临时切换 NovelAI / ComfyUI 视觉预览；传 null 立即恢复真实配置。
+  void setTourComfyUiPreview(bool? enabled) {
+    if (_tourComfyUiModeOverride == enabled) return;
+    _tourComfyUiModeOverride = enabled;
+    comfyUi.notifyConfigChanged();
+    notifyListeners();
+  }
 
   /// 当前工作台参数的预计 Anlas 消耗；ComfyUI 模式下恒为 0
   int get estimatedGenerationCost => isComfyUiMode

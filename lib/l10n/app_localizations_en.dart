@@ -7973,4 +7973,206 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get onboardingReopenTitle => 'Re-run Setup Guide';
+
+  @override
+  String get studioTourReopenTitle => 'Replay Workspace Tour';
+
+  @override
+  String get aboutSectionGuides => 'Guides';
+
+  @override
+  String get studioTourPhaseWorkspace => 'Workspace Tour';
+
+  @override
+  String get studioTourPhaseAssistant => 'Assistant Tour';
+
+  @override
+  String get studioTourSkip => 'Skip Tour';
+
+  @override
+  String get studioTourBack => 'Back';
+
+  @override
+  String get studioTourNext => 'Next';
+
+  @override
+  String get studioTourFinish => 'Finish';
+
+  @override
+  String studioTourStepCounter(int current, int total) {
+    return '$current / $total';
+  }
+
+  @override
+  String get studioTourPreviewBadge =>
+      'Demo only — your settings stay unchanged';
+
+  @override
+  String get studioTourAccountTitle => 'Accounts, Switching & Refresh';
+
+  @override
+  String get studioTourAccountDesc =>
+      'Tap the top status bar to refresh Anlas and V5 stamina. Open the account switcher to switch between NovelAI keys, refresh all balances, or add new keys.';
+
+  @override
+  String get studioTourEngineTitle => 'NovelAI / ComfyUI Switch';
+
+  @override
+  String get studioTourEngineDesc =>
+      'Switch between NovelAI official API and local ComfyUI Bridge at the top of Parameters. Controls below automatically adapt to the selected engine.';
+
+  @override
+  String get studioTourEnginePreviewNovelAi => 'Preview NovelAI';
+
+  @override
+  String get studioTourEnginePreviewComfyUi => 'Preview ComfyUI';
+
+  @override
+  String get studioTourModelTitle => 'Model & Effort Selection';
+
+  @override
+  String get studioTourModelDesc =>
+      'Open the model dropdown to choose NAI Diffusion V5, V4.5, and more. V5 models also let you toggle High and Medium effort to balance quality and speed.';
+
+  @override
+  String get studioTourResolutionPadTitle => 'Resolution · 2D Pad Mode';
+
+  @override
+  String get studioTourResolutionPadDesc =>
+      'Drag the edges or corner of the 2D pad to resize smoothly in 64px steps, with a live indicator showing whether it stays Opus Free.';
+
+  @override
+  String get studioTourResolutionRatioTitle => 'Resolution · Ratio & MP Mode';
+
+  @override
+  String get studioTourResolutionRatioDesc =>
+      'Switch to Ratio & MP mode to pick preset aspect ratios, enter a custom ratio, slide total megapixels, or lock the Opus Free limit.';
+
+  @override
+  String get studioTourSeedTitle => 'Seed Mode & Update Timing';
+
+  @override
+  String get studioTourSeedDesc =>
+      'Tap the icon inside the seed field to open the seed menu: choose Random, Increase, or Fixed mode and Before/After generation timing.';
+
+  @override
+  String get studioTourPresetsTitle => 'Meet AI Assistant Presets';
+
+  @override
+  String get studioTourPresetsDesc =>
+      'Tap Settings and go to Settings → AI Assistant → Presets to manage assistant personas, system prompts, enabled skills, tool access, and studio parameter permissions.';
+
+  @override
+  String get studioTourPresetsPath => 'Settings → AI Assistant → Presets';
+
+  @override
+  String get studioTourLibraryTitle => 'Meet Prompt Library';
+
+  @override
+  String get studioTourLibraryDesc =>
+      'Tap the Library button in the sidebar or top bar to open your Prompt Library, organize character/style/scene combos by category or series, apply them in one tap, and sync across devices.';
+
+  @override
+  String get studioTourChatIntroTitle => 'AI Assistant Collaboration';
+
+  @override
+  String get studioTourChatIntroDesc =>
+      'A sample conversation is loaded here. The assistant can write prompts, update studio parameters, search your library, and inspect canvas images (this sample is cleared automatically when the tour ends).';
+
+  @override
+  String get studioTourChatSessionsTitle => 'Top-Left · Session Manager';
+
+  @override
+  String get studioTourChatSessionsDesc =>
+      'Tap the top-left menu button to browse sessions grouped by date, search and filter conversations, rename, or batch manage history.';
+
+  @override
+  String get studioTourChatRewindTitle => 'Top-Right · Branch Rewind';
+
+  @override
+  String get studioTourChatRewindDesc =>
+      'Tap the top-right clock button (or press Esc twice on desktop) to open the multi-branch timeline, jump to any turn, or edit an earlier prompt to fork.';
+
+  @override
+  String get studioTourToggleEntry => 'Show Entry';
+
+  @override
+  String get studioTourToggleOpenPanel => 'Open Panel';
+
+  @override
+  String get studioTourToggleOpenMenu => 'Open Menu';
+
+  @override
+  String get studioTourToggleEnterPage => 'Open Page';
+
+  @override
+  String get studioTourChatNewSessionTitle => 'Top-Right · New Chat';
+
+  @override
+  String get studioTourChatNewSessionDesc =>
+      'Tap the top-right compose button to start a fresh conversation anytime. Previous chats stay saved in Session Manager.';
+
+  @override
+  String get studioTourChatPlusTitle => 'Composer · Plus (+) Menu';
+
+  @override
+  String get studioTourChatPlusDesc =>
+      'Tap + on the left of the input bar to attach images, videos, or text files, pick entries from your Prompt Library, or insert slash commands (/).';
+
+  @override
+  String get studioTourChatMentionTitle =>
+      'Composer · Reference Library with @';
+
+  @override
+  String get studioTourChatMentionDesc =>
+      'Type @ in the input bar to trigger Prompt Library autocomplete by category or series. Inserted chips automatically supply full tags to the assistant.';
+
+  @override
+  String get studioTourMentionDemoCharacterTitle =>
+      'Sample Character · Silver-haired Girl';
+
+  @override
+  String get studioTourMentionDemoStyleTitle => 'Sample Style · Rainy Neon';
+
+  @override
+  String get studioTourMentionDemoSceneTitle => 'Sample Scene · Cyber Alley';
+
+  @override
+  String get studioTourChatModelPickerTitle =>
+      'Model, Preset & Provider Picker';
+
+  @override
+  String get studioTourChatModelPickerDesc =>
+      'Open the model picker to switch LLM models, adjust thinking effort, change Assistant Presets, and filter across multiple API providers in one place.';
+
+  @override
+  String get studioTourChatContextTitle => 'Context & Cache Monitor';
+
+  @override
+  String get studioTourChatContextDesc =>
+      'The ring indicator shows live context window usage. Open it to inspect per-model token usage, prompt cache hit rate, and auto-compaction status.';
+
+  @override
+  String get studioTourDemoSessionTitle =>
+      'Sample: Rainy Neon Character Illustration';
+
+  @override
+  String get studioTourDemoUser1 =>
+      'Draw a half-body rainy neon street illustration using @[Sample Character] with strong warm/cool lighting contrast.';
+
+  @override
+  String get studioTourDemoThought1 =>
+      'Loaded character traits from the library. Combining rainy neon reflections with a 3:4 portrait layout and V5 parameters.';
+
+  @override
+  String get studioTourDemoAssistant1 =>
+      'I have prepared the prompt and updated the studio parameters:\n\n- **Atmosphere**: Rainy neon street, wet reflections, cyan & magenta rim lighting\n- **Layout**: 3:4 portrait (Opus Free), 28 steps\n\nYou can generate right away or tell me any tweaks you want.';
+
+  @override
+  String get studioTourDemoUser2 =>
+      'Make it a slightly low-angle shot and add finer raindrop specular highlights.';
+
+  @override
+  String get studioTourDemoAssistant2 =>
+      'Added `from below` framing and raindrop specular highlights, synced directly to the workbench on the left.';
 }

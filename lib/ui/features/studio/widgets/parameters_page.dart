@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';
@@ -14,6 +15,7 @@ import 'package:novelai_harness/ui/features/studio/widgets/parameters/parameters
 import 'package:novelai_harness/ui/features/studio/widgets/parameters/parameters_seed_and_sampler_row.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/resolution_pad_picker.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/studio_shared.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/tour/studio_tour_anchor.dart';
 
 typedef _ParametersSnapshot = ({
   bool isComfyUi,
@@ -232,36 +234,38 @@ class _ParametersPageState extends State<ParametersPage> {
     Listenable gate(Listenable source) =>
         _listening ? source : _emptyListenable;
 
-    final resolutionPicker = ListenableBuilder(
-      listenable: gate(_resolutionNotifier),
-      builder: (context, _) {
-        final params = viewModel.params;
-        return ResolutionPadPicker(
-          width: params.width,
-          height: params.height,
-          isOpusFree: params.isOpusFree,
-          showCostBadge: !viewModel.isComfyUiMode,
-          defaultOpusFreeLock: viewModel.config.opusFreeMode,
-          isRatioMpMode: viewModel.layout.resolutionRatioMpMode,
-          onRatioMpModeChanged: viewModel.layout.setResolutionRatioMpMode,
-          opusFreeLocked: viewModel.layout.resolutionOpusFreeLocked,
-          onOpusFreeLockedChanged: viewModel.layout.setResolutionOpusFreeLocked,
-          favoriteResolutions: viewModel.workbench.favoriteResolutions,
-          recentResolutions: viewModel.workbench.recentResolutions,
-          onChanged: (dims) =>
-              viewModel.workbench.applyResolution(dims.width, dims.height),
-          onToggleFavorite: () => viewModel.workbench.toggleFavoriteResolution(
-            params.width,
-            params.height,
-          ),
-          onToggleFavoriteEntry: (w, h) =>
-              viewModel.workbench.toggleFavoriteResolution(w, h),
-          onRenameFavoriteEntry: (w, h, label) =>
-              viewModel.workbench.renameFavoriteResolution(w, h, label),
-          onRemoveRecentEntry: (w, h) =>
-              viewModel.workbench.removeRecentResolution(w, h),
-        );
-      },
+    final resolutionPicker = StudioTourAnchor(
+      id: StudioTourAnchorId.resolutionPicker,
+      child: ListenableBuilder(
+        listenable: gate(_resolutionNotifier),
+        builder: (context, _) {
+          final params = viewModel.params;
+          return ResolutionPadPicker(
+            width: params.width,
+            height: params.height,
+            isOpusFree: params.isOpusFree,
+            showCostBadge: !viewModel.isComfyUiMode,
+            defaultOpusFreeLock: viewModel.config.opusFreeMode,
+            isRatioMpMode: viewModel.layout.resolutionRatioMpMode,
+            onRatioMpModeChanged: viewModel.layout.setResolutionRatioMpMode,
+            opusFreeLocked: viewModel.layout.resolutionOpusFreeLocked,
+            onOpusFreeLockedChanged:
+                viewModel.layout.setResolutionOpusFreeLocked,
+            favoriteResolutions: viewModel.workbench.favoriteResolutions,
+            recentResolutions: viewModel.workbench.recentResolutions,
+            onChanged: (dims) =>
+                viewModel.workbench.applyResolution(dims.width, dims.height),
+            onToggleFavorite: () => viewModel.workbench
+                .toggleFavoriteResolution(params.width, params.height),
+            onToggleFavoriteEntry: (w, h) =>
+                viewModel.workbench.toggleFavoriteResolution(w, h),
+            onRenameFavoriteEntry: (w, h, label) =>
+                viewModel.workbench.renameFavoriteResolution(w, h, label),
+            onRemoveRecentEntry: (w, h) =>
+                viewModel.workbench.removeRecentResolution(w, h),
+          );
+        },
+      ),
     );
 
     return ListenableBuilder(
@@ -272,26 +276,31 @@ class _ParametersPageState extends State<ParametersPage> {
         final isComfyUi = viewModel.isComfyUiMode;
 
         return ListView(
+          scrollCacheExtent: const ScrollCacheExtent.pixels(1500),
           padding: const EdgeInsets.all(
             AppSpacing.lg,
           ).copyWith(top: AppSpacing.lg + widget.topContentInset),
           children: [
             PageHeader(title: l10n.tabParameters),
             const SizedBox(height: AppSpacing.lg),
-            AppSegmentedCardBar<String>(
-              items: [
-                AppSegmentedItem(
-                  value: 'novelai',
-                  label: l10n.comfyBackendNovelAI,
-                ),
-                AppSegmentedItem(
-                  value: 'comfyui',
-                  label: l10n.comfyBackendComfyUI,
-                ),
-              ],
-              selectedValue: isComfyUi ? 'comfyui' : 'novelai',
-              expand: true,
-              onValueChanged: (v) => viewModel.comfyUi.setMode(v == 'comfyui'),
+            StudioTourAnchor(
+              id: StudioTourAnchorId.engineSwitcher,
+              child: AppSegmentedCardBar<String>(
+                items: [
+                  AppSegmentedItem(
+                    value: 'novelai',
+                    label: l10n.comfyBackendNovelAI,
+                  ),
+                  AppSegmentedItem(
+                    value: 'comfyui',
+                    label: l10n.comfyBackendComfyUI,
+                  ),
+                ],
+                selectedValue: isComfyUi ? 'comfyui' : 'novelai',
+                expand: true,
+                onValueChanged: (v) =>
+                    viewModel.comfyUi.setMode(v == 'comfyui'),
+              ),
             ),
             const SizedBox(height: AppSpacing.lg),
             AppPanelReveal(
@@ -312,7 +321,10 @@ class _ParametersPageState extends State<ParametersPage> {
               closeDuration: AppMotionDurations.quick,
               slideOffset: AppMotionDistances.base,
               enableBlur: false,
-              child: ParametersModelSection(viewModel: viewModel),
+              child: StudioTourAnchor(
+                id: StudioTourAnchorId.modelSection,
+                child: ParametersModelSection(viewModel: viewModel),
+              ),
             ),
             const SizedBox(height: AppSpacing.lg),
             ?cachedResolutionPicker,
@@ -335,10 +347,13 @@ class _ParametersPageState extends State<ParametersPage> {
               onChanged: viewModel.workbench.setScale,
             ),
             const SizedBox(height: 18),
-            ParametersSeedAndSamplerRow(
-              viewModel: viewModel,
-              seedController: _seedController,
-              showSampler: !isComfyUi,
+            StudioTourAnchor(
+              id: StudioTourAnchorId.seedSection,
+              child: ParametersSeedAndSamplerRow(
+                viewModel: viewModel,
+                seedController: _seedController,
+                showSampler: !isComfyUi,
+              ),
             ),
             const SizedBox(height: AppSpacing.mdLg),
             AppPanelReveal(

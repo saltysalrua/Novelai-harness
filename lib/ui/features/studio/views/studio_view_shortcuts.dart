@@ -47,6 +47,16 @@ extension _StudioViewShortcuts on _StudioViewState {
     // 以下工作台专属快捷键仅在主路由位于顶层时生效，避免穿透设置页或其他弹窗
     if (!(ModalRoute.of(context)?.isCurrent ?? true)) return false;
 
+    // 导览进行中：Esc 直接退出导览，屏蔽其他全局快捷键以免误操作底层画布
+    if (_isStudioTourActive) {
+      if (event.logicalKey == LogicalKeyboardKey.escape) {
+        if (event is KeyRepeatEvent) return true;
+        _finishStudioTour();
+        return true;
+      }
+      return false;
+    }
+
     // 输出期间 Esc 不依赖输入框/补全菜单的焦点冒泡，优先停止 Agent。
     if (event.logicalKey == LogicalKeyboardKey.escape) {
       if (event is KeyRepeatEvent) return true;

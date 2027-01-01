@@ -6,93 +6,17 @@ extension _PromptLibraryToolbar on _PromptLibraryViewState {
     final colors = context.colors;
     final l10n = context.l10n;
 
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final isNarrow = constraints.maxWidth < 820;
+    return StudioTourAnchor(
+      id: StudioTourAnchorId.libraryHeader,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final isNarrow = constraints.maxWidth < 820;
 
-        final title = Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (widget.onExpandSidebar != null) ...[
-              AppIconButton(
-                key: const Key('library_expand_sidebar_button'),
-                icon: Icons.keyboard_double_arrow_right_rounded,
-                size: 30,
-                iconSize: 17,
-                variant: AppIconButtonVariant.ghost,
-                tooltip: l10n.sidebarExpandTooltip,
-                onPressed: widget.onExpandSidebar,
-              ),
-              const SizedBox(width: AppSpacing.xxs),
-            ],
-            if (widget.onClose != null) ...[
-              _buildCloseButton(context, compact: isNarrow),
-              const SizedBox(width: AppSpacing.xs),
-            ],
-            Icon(
-              Icons.collections_bookmark_outlined,
-              size: 18,
-              color: colors.primary,
-            ),
-            const SizedBox(width: AppSpacing.sm),
-            Flexible(
-              child: Text(
-                l10n.tabLibrary,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 17,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: -0.2,
-                  color: colors.textPrimary,
-                ),
-              ),
-            ),
-            const SizedBox(width: AppSpacing.sm),
-            Text(
-              '$totalCount',
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w500,
-                color: colors.textMuted,
-              ),
-            ),
-          ],
-        );
-
-        final searchField = AppSearchField(
-          controller: _searchController,
-          hintText: l10n.librarySearchHint,
-          debounceDuration: const Duration(milliseconds: 150),
-          onChanged: _applySearchQuery,
-          onClear: () => _applySearchQuery(''),
-        );
-
-        // 移动端紧凑模式：返回键、药丸搜索框与操作入口融合进单行，紧接分类胶囊栏，彻底释放纵向空间。
-        if (widget.compact) {
-          final isCompactNarrow = constraints.maxWidth < 520;
-          final compactSearchField = AppSearchField(
-            controller: _searchController,
-            hintText: l10n.librarySearchHint,
-            height: 36,
-            radius: AppRadius.pill,
-            debounceDuration: const Duration(milliseconds: 150),
-            onChanged: _applySearchQuery,
-            onClear: () => _applySearchQuery(''),
-          );
-          final leadingAction = widget.onClose != null
-              ? AppIconButton(
-                  key: const Key('mobile_library_back_button'),
-                  icon: Icons.arrow_back_rounded,
-                  size: 36,
-                  iconSize: 18,
-                  radius: AppRadius.pill,
-                  variant: AppIconButtonVariant.floating,
-                  tooltip: l10n.close,
-                  onPressed: widget.onClose,
-                )
-              : widget.onExpandSidebar != null
-              ? AppIconButton(
+          final title = Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (widget.onExpandSidebar != null) ...[
+                AppIconButton(
                   key: const Key('library_expand_sidebar_button'),
                   icon: Icons.keyboard_double_arrow_right_rounded,
                   size: 30,
@@ -100,10 +24,112 @@ extension _PromptLibraryToolbar on _PromptLibraryViewState {
                   variant: AppIconButtonVariant.ghost,
                   tooltip: l10n.sidebarExpandTooltip,
                   onPressed: widget.onExpandSidebar,
-                )
-              : null;
+                ),
+                const SizedBox(width: AppSpacing.xxs),
+              ],
+              if (widget.onClose != null) ...[
+                _buildCloseButton(context, compact: isNarrow),
+                const SizedBox(width: AppSpacing.xs),
+              ],
+              Icon(
+                Icons.collections_bookmark_outlined,
+                size: 18,
+                color: colors.primary,
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              Flexible(
+                child: Text(
+                  l10n.tabLibrary,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: -0.2,
+                    color: colors.textPrimary,
+                  ),
+                ),
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              Text(
+                '$totalCount',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w500,
+                  color: colors.textMuted,
+                ),
+              ),
+            ],
+          );
 
-          if (isCompactNarrow) {
+          final searchField = AppSearchField(
+            controller: _searchController,
+            hintText: l10n.librarySearchHint,
+            debounceDuration: const Duration(milliseconds: 150),
+            onChanged: _applySearchQuery,
+            onClear: () => _applySearchQuery(''),
+          );
+
+          // 移动端紧凑模式：返回键、药丸搜索框与操作入口融合进单行，紧接分类胶囊栏，彻底释放纵向空间。
+          if (widget.compact) {
+            final isCompactNarrow = constraints.maxWidth < 520;
+            final compactSearchField = AppSearchField(
+              controller: _searchController,
+              hintText: l10n.librarySearchHint,
+              height: 36,
+              radius: AppRadius.pill,
+              debounceDuration: const Duration(milliseconds: 150),
+              onChanged: _applySearchQuery,
+              onClear: () => _applySearchQuery(''),
+            );
+            final leadingAction = widget.onClose != null
+                ? AppIconButton(
+                    key: const Key('mobile_library_back_button'),
+                    icon: Icons.arrow_back_rounded,
+                    size: 36,
+                    iconSize: 18,
+                    radius: AppRadius.pill,
+                    variant: AppIconButtonVariant.floating,
+                    tooltip: l10n.close,
+                    onPressed: widget.onClose,
+                  )
+                : widget.onExpandSidebar != null
+                ? AppIconButton(
+                    key: const Key('library_expand_sidebar_button'),
+                    icon: Icons.keyboard_double_arrow_right_rounded,
+                    size: 30,
+                    iconSize: 17,
+                    variant: AppIconButtonVariant.ghost,
+                    tooltip: l10n.sidebarExpandTooltip,
+                    onPressed: widget.onExpandSidebar,
+                  )
+                : null;
+
+            if (isCompactNarrow) {
+              return Padding(
+                key: const ValueKey('mobile_library_header'),
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.smMd,
+                  AppSpacing.xsSm,
+                  AppSpacing.smMd,
+                  AppSpacing.xsSm,
+                ),
+                child: Row(
+                  children: [
+                    if (leadingAction != null) ...[
+                      leadingAction,
+                      const SizedBox(width: AppSpacing.sm),
+                    ],
+                    Expanded(child: compactSearchField),
+                    const SizedBox(width: AppSpacing.sm),
+                    _buildCompactToolsButton(context),
+                    const SizedBox(width: AppSpacing.xsSm),
+                    _buildNewComboButton(context, compact: true, pill: true),
+                  ],
+                ),
+              );
+            }
+
             return Padding(
               key: const ValueKey('mobile_library_header'),
               padding: const EdgeInsets.fromLTRB(
@@ -120,7 +146,12 @@ extension _PromptLibraryToolbar on _PromptLibraryViewState {
                   ],
                   Expanded(child: compactSearchField),
                   const SizedBox(width: AppSpacing.sm),
-                  _buildCompactToolsButton(context),
+                  _buildSortControl(context, compact: true),
+                  _buildGroupSeriesToggleButton(context, compact: true),
+                  _buildOrganizerLogToggleButton(context, compact: true),
+                  _buildSyncButton(context, compact: true),
+                  const SizedBox(width: AppSpacing.xsSm),
+                  _buildManageMenu(context, compact: true),
                   const SizedBox(width: AppSpacing.xsSm),
                   _buildNewComboButton(context, compact: true, pill: true),
                 ],
@@ -128,103 +159,75 @@ extension _PromptLibraryToolbar on _PromptLibraryViewState {
             );
           }
 
+          if (isNarrow) {
+            final isVeryNarrow = constraints.maxWidth < 520;
+            return Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.smMd,
+                AppSpacing.smMd,
+                AppSpacing.smMd,
+                AppSpacing.xsSm,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(child: title),
+                      if (isVeryNarrow) ...[
+                        _buildCompactToolsButton(context),
+                        const SizedBox(width: AppSpacing.xsSm),
+                        _buildNewComboButton(context, compact: true),
+                      ] else ...[
+                        _buildSortControl(context, compact: true),
+                        _buildGroupSeriesToggleButton(context, compact: true),
+                        _buildOrganizerLogToggleButton(context, compact: true),
+                        _buildSyncButton(context, compact: true),
+                        const SizedBox(width: AppSpacing.xsSm),
+                        _buildManageMenu(context, compact: true),
+                        const SizedBox(width: AppSpacing.xsSm),
+                        _buildNewComboButton(context, compact: true),
+                      ],
+                    ],
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  SizedBox(height: 34, child: searchField),
+                ],
+              ),
+            );
+          }
+
           return Padding(
-            key: const ValueKey('mobile_library_header'),
-            padding: const EdgeInsets.fromLTRB(
-              AppSpacing.smMd,
-              AppSpacing.xsSm,
-              AppSpacing.smMd,
-              AppSpacing.xsSm,
+            padding: EdgeInsets.fromLTRB(
+              widget.onExpandSidebar != null ? 12 : AppSpacing.xl,
+              AppSpacing.mdLg,
+              AppSpacing.xl,
+              AppSpacing.sm,
             ),
             child: Row(
               children: [
-                if (leadingAction != null) ...[
-                  leadingAction,
-                  const SizedBox(width: AppSpacing.sm),
-                ],
-                Expanded(child: compactSearchField),
+                Expanded(child: title),
+                const SizedBox(width: AppSpacing.lg),
+                Expanded(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 280),
+                    child: SizedBox(height: 34, child: searchField),
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.smMd),
+                _buildSortControl(context, compact: false),
+                _buildGroupSeriesToggleButton(context, compact: false),
+                _buildOrganizerLogToggleButton(context, compact: false),
+                _buildSyncButton(context, compact: false),
                 const SizedBox(width: AppSpacing.sm),
-                _buildSortControl(context, compact: true),
-                _buildGroupSeriesToggleButton(context, compact: true),
-                _buildOrganizerLogToggleButton(context, compact: true),
-                _buildSyncButton(context, compact: true),
-                const SizedBox(width: AppSpacing.xsSm),
-                _buildManageMenu(context, compact: true),
-                const SizedBox(width: AppSpacing.xsSm),
-                _buildNewComboButton(context, compact: true, pill: true),
+                _buildManageMenu(context, compact: false),
+                const SizedBox(width: AppSpacing.sm),
+                _buildNewComboButton(context, compact: false),
               ],
             ),
           );
-        }
-
-        if (isNarrow) {
-          final isVeryNarrow = constraints.maxWidth < 520;
-          return Padding(
-            padding: const EdgeInsets.fromLTRB(
-              AppSpacing.smMd,
-              AppSpacing.smMd,
-              AppSpacing.smMd,
-              AppSpacing.xsSm,
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
-                  children: [
-                    Expanded(child: title),
-                    if (isVeryNarrow) ...[
-                      _buildCompactToolsButton(context),
-                      const SizedBox(width: AppSpacing.xsSm),
-                      _buildNewComboButton(context, compact: true),
-                    ] else ...[
-                      _buildSortControl(context, compact: true),
-                      _buildGroupSeriesToggleButton(context, compact: true),
-                      _buildOrganizerLogToggleButton(context, compact: true),
-                      _buildSyncButton(context, compact: true),
-                      const SizedBox(width: AppSpacing.xsSm),
-                      _buildManageMenu(context, compact: true),
-                      const SizedBox(width: AppSpacing.xsSm),
-                      _buildNewComboButton(context, compact: true),
-                    ],
-                  ],
-                ),
-                const SizedBox(height: AppSpacing.sm),
-                SizedBox(height: 34, child: searchField),
-              ],
-            ),
-          );
-        }
-
-        return Padding(
-          padding: EdgeInsets.fromLTRB(
-            widget.onExpandSidebar != null ? 12 : AppSpacing.xl,
-            AppSpacing.mdLg,
-            AppSpacing.xl,
-            AppSpacing.sm,
-          ),
-          child: Row(
-            children: [
-              Expanded(child: title),
-              const SizedBox(width: AppSpacing.lg),
-              Expanded(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 280),
-                  child: SizedBox(height: 34, child: searchField),
-                ),
-              ),
-              const SizedBox(width: AppSpacing.smMd),
-              _buildSortControl(context, compact: false),
-              _buildGroupSeriesToggleButton(context, compact: false),
-              _buildOrganizerLogToggleButton(context, compact: false),
-              _buildSyncButton(context, compact: false),
-              const SizedBox(width: AppSpacing.sm),
-              _buildManageMenu(context, compact: false),
-              const SizedBox(width: AppSpacing.sm),
-              _buildNewComboButton(context, compact: false),
-            ],
-          ),
-        );
-      },
+        },
+      ),
     );
   }
 
