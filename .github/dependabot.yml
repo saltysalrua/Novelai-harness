@@ -25,9 +25,9 @@ updates:
         update-types:
           - "minor"
           - "patch"
-    # window_manager >= 0.6.0 requires Dart >= 3.13.0 (0.7.x requires Dart >= 3.14.0 / Flutter >= 3.50.0),
-    # while pubspec.yaml pins Dart ^3.12.0 and CI (_verify.yml / _build-artifacts.yml) pins Flutter 3.47.4.
-    # Remove this ignore rule once the repository upgrades to Dart 3.13.0+ and a matching Flutter release.
+    # 0.6 changes the desktop API used by this app; 0.7 also needs Dart 3.14+
+    # (CI Flutter 3.47.4 ships Dart 3.13.3). See f7b170dd. Revisit after
+    # migrating the desktop integration and checking the pinned SDK.
     ignore:
       - dependency-name: "window_manager"
         versions: [">= 0.6.0"]

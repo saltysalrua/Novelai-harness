@@ -1293,6 +1293,7 @@ Future<bool> runPrePushGate({String? remoteName}) async {
     if (hasRemoteCommit) {
       final diffRes = _runGitSync([
         'diff',
+        '--no-renames',
         '--name-only',
         update.remoteSha,
         localCommit,
