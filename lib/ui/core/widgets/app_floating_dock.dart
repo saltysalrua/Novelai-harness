@@ -1,11 +1,26 @@
 import 'dart:async' show Timer;
 import 'dart:math' as math;
 import 'dart:ui' as ui;
-import 'package:flutter/foundation.dart' show ValueListenable;
+import 'package:flutter/foundation.dart' show ValueListenable, listEquals;
 import 'package:flutter/material.dart';
 import 'package:novelai_harness/ui/core/safe_change_notifier_mixin.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
+
+/// 按 0.5 步长量化缓存高斯模糊滤镜，避免每帧动画重复分配 [ui.ImageFilter]，
+/// 同时确保同组 `BackdropFilter.grouped` 严格命中同一份硬件模糊贴图。
+final Map<int, ui.ImageFilter> _blurFilterCache = <int, ui.ImageFilter>{};
+
+ui.ImageFilter _cachedBlurFilter(int halfSigmaSteps) {
+  return _blurFilterCache.putIfAbsent(halfSigmaSteps, () {
+    final sigma = halfSigmaSteps * 0.5;
+    return ui.ImageFilter.blur(
+      sigmaX: sigma,
+      sigmaY: sigma,
+      tileMode: ui.TileMode.clamp,
+    );
+  });
+}
 
 /// 轻量级悬浮毛玻璃动态暂停控制器 (仅驱动局部 ValueListenableBuilder，零全局重建)。
 ///
@@ -28,7 +43,7 @@ class AppFloatingDockMotionController extends ValueNotifier<bool>
     _activeHoldCount++;
     _settleTimer?.cancel();
     _settleTimer = null;
-    if (!value) {
+    if (hasListeners && !value) {
       value = true;
     }
   }
@@ -40,13 +55,17 @@ class AppFloatingDockMotionController extends ValueNotifier<bool>
       _activeHoldCount--;
     }
     if (_activeHoldCount == 0 && value) {
-      _scheduleRestore();
+      if (!hasListeners) {
+        value = false;
+      } else {
+        _scheduleRestore();
+      }
     }
   }
 
   /// 脉冲式暂停实时模糊 (适用于滚轮缩放、列表滚动等离散帧事件)
   void pulseMotion() {
-    if (isDisposed) return;
+    if (isDisposed || !hasListeners) return;
     if (!value) {
       value = true;
     }
@@ -180,8 +199,9 @@ class AppFloatingDock extends StatelessWidget {
   /// 避免在 [BackdropFilter] 外层包裹 `Opacity`/`FadeTransition` 触发 `saveLayer` 隔断背景采样。
   final double glassStrength;
 
-  /// 可选玻璃显现动画；在开启实时模糊时直接由内部硬件合成层驱动外阴影、底色、高光与内容淡入，
-  /// 保持 `BackdropFilter` 模糊半径恒定且零逐帧重建/重绘，消除移动端展开掉帧与结束闪烁。
+  /// 可选玻璃显现动画；在开启实时模糊时由内部合成层驱动外阴影与前景整体淡入，
+  /// 并同步以量化步长衰减 `BackdropFilter` 模糊半径与启停状态，
+  /// 兼顾零动画结束闪烁、零阴影/内容逐帧重绘，以及收起时毛玻璃同步消融无滞留。
   final Animation<double>? revealOpacity;
 
   const AppFloatingDock({
@@ -342,45 +362,24 @@ class AppFloatingDock extends StatelessWidget {
                       )));
     final borderRadius = BorderRadius.circular(radius);
 
-    Widget content = Container(
-      padding: padding,
-      decoration: BoxDecoration(
-        color: effectiveBg,
-        borderRadius: borderRadius,
-        border: !useTonalChrome && effectiveBorder != null
-            ? Border.all(color: effectiveBorder)
-            : null,
-        boxShadow: useGlass ? null : effectiveShadows,
-      ),
-      foregroundDecoration: useTonalChrome && effectiveBorder != null
-          ? BoxDecoration(
-              borderRadius: borderRadius,
-              border: Border.all(color: effectiveBorder),
-            )
-          : null,
-      child: dockChild,
-    );
-
+    Widget content;
     if (useGlass && revealOpacity != null) {
       final reveal = revealOpacity!;
-      final filter = ui.ImageFilter.blur(
-        sigmaX: effectiveSigma,
-        sigmaY: effectiveSigma,
-        tileMode: ui.TileMode.clamp,
-      );
       final border = !useTonalChrome && rawBorder != null
           ? Border.all(color: rawBorder)
           : null;
       final effectivePadding = border != null
           ? padding.add(border.dimensions)
           : padding;
-      final glassBody = Stack(
-        fit: StackFit.passthrough,
-        children: [
-          Positioned.fill(
-            child: IgnorePointer(
-              child: FadeTransition(
-                opacity: reveal,
+      // 前景（底色、内容、光学倒角高光）位于 BackdropFilter 内侧并由单个 FadeTransition
+      // 统一在合成层渐显：不隔断背景采样（动画结束零闪烁），同时减少离屏层数并消除多层半透明叠灰。
+      final fadedGlassInterior = FadeTransition(
+        opacity: reveal,
+        child: Stack(
+          fit: StackFit.passthrough,
+          children: [
+            Positioned.fill(
+              child: IgnorePointer(
                 child: DecoratedBox(
                   decoration: BoxDecoration(
                     color: rawBg,
@@ -390,42 +389,35 @@ class AppFloatingDock extends StatelessWidget {
                 ),
               ),
             ),
-          ),
-          FadeTransition(
-            opacity: reveal,
-            child: RepaintBoundary(
+            RepaintBoundary(
               child: Padding(padding: effectivePadding, child: dockChild),
             ),
-          ),
-          Positioned.fill(
-            child: IgnorePointer(
-              child: FadeTransition(
-                opacity: reveal,
-                child: RepaintBoundary(
-                  child: CustomPaint(
-                    painter: _GlassRimPainter(
-                      radius: radius,
-                      brightness: brightness,
-                      strength: 1.0,
-                    ),
+            Positioned.fill(
+              child: IgnorePointer(
+                child: CustomPaint(
+                  painter: _GlassRimPainter(
+                    radius: radius,
+                    brightness: brightness,
+                    strength: 1.0,
                   ),
                 ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       );
-      final Widget blurred = backdropKey != null
-          ? BackdropFilter(
-              filter: filter,
-              backdropGroupKey: backdropKey,
-              child: glassBody,
-            )
-          : (groupedBackdrop
-                ? BackdropFilter.grouped(filter: filter, child: glassBody)
-                : BackdropFilter(filter: filter, child: glassBody));
-      // 外阴影与光学高光各缓存于独立 RepaintBoundary，由 FadeTransition 在合成层渐显：
-      // 整个展开/收起动画期间阴影与高光仅光栅化 1 次，且不包裹 BackdropFilter 隔断背景采样。
+      // 仅由局部 AnimatedBuilder 驱动量化后的模糊半径与启停开关：
+      // 收起时模糊同步衰减并在低阈值提前关闭模糊 Pass，彻底消除“卡片缩起但毛玻璃留在原地”；
+      // fadedGlassInterior 作为 cachedChild 传入，动画期间零内容重建、零阴影重绘。
+      final blurred = AnimatedBuilder(
+        animation: reveal,
+        child: fadedGlassInterior,
+        builder: (context, cachedInterior) {
+          final t = reveal.value.clamp(0.0, 1.0);
+          final animatedSigma = effectiveSigma * t * (0.35 + 0.65 * t);
+          return _buildBackdrop(sigma: animatedSigma, child: cachedInterior!);
+        },
+      );
       content = Stack(
         fit: StackFit.passthrough,
         clipBehavior: Clip.none,
@@ -451,52 +443,86 @@ class AppFloatingDock extends StatelessWidget {
       );
     } else if (useGlass) {
       final animatedSigma = (effectiveSigma * clampedStrength).clamp(0.0, 48.0);
-      final filter = ui.ImageFilter.blur(
-        sigmaX: animatedSigma,
-        sigmaY: animatedSigma,
-        tileMode: ui.TileMode.clamp,
+      final border = !useTonalChrome && effectiveBorder != null
+          ? Border.all(color: effectiveBorder)
+          : null;
+      final effectivePadding = border != null
+          ? padding.add(border.dimensions)
+          : padding;
+      final glassInterior = Stack(
+        fit: StackFit.passthrough,
+        children: [
+          Positioned.fill(
+            child: IgnorePointer(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: effectiveBg,
+                  borderRadius: borderRadius,
+                  border: border,
+                ),
+              ),
+            ),
+          ),
+          Padding(padding: effectivePadding, child: dockChild),
+          if (clampedStrength > 0.01)
+            Positioned.fill(
+              child: IgnorePointer(
+                child: CustomPaint(
+                  painter: _GlassRimPainter(
+                    radius: radius,
+                    brightness: brightness,
+                    strength: clampedStrength,
+                  ),
+                ),
+              ),
+            ),
+        ],
       );
-      final rimmedContent = CustomPaint(
-        foregroundPainter: clampedStrength > 0.01
-            ? _GlassRimPainter(
-                radius: radius,
-                brightness: brightness,
-                strength: clampedStrength,
+      final blurred = _buildBackdrop(
+        sigma: animatedSigma,
+        child: glassInterior,
+      );
+      // 玻璃表面必须使用挖空内部的外阴影绘制器，并隔离在独立 RepaintBoundary 中：
+      // 1. Flutter 默认 BoxShadow 会填满圆角矩形内部导致 BackdropFilter 采进自身黑阴影变脏灰；
+      // 2. 独立缓存后，胶囊内部加载动画、按钮悬停或滚动期间外阴影零重绘。
+      content = Stack(
+        fit: StackFit.passthrough,
+        clipBehavior: Clip.none,
+        children: [
+          if (effectiveShadows.isNotEmpty)
+            Positioned.fill(
+              child: IgnorePointer(
+                child: RepaintBoundary(
+                  child: CustomPaint(
+                    painter: _HollowGlassShadowPainter(
+                      radius: radius,
+                      shadows: effectiveShadows,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ClipRRect(borderRadius: borderRadius, child: blurred),
+        ],
+      );
+    } else {
+      content = Container(
+        padding: padding,
+        decoration: BoxDecoration(
+          color: effectiveBg,
+          borderRadius: borderRadius,
+          border: !useTonalChrome && effectiveBorder != null
+              ? Border.all(color: effectiveBorder)
+              : null,
+          boxShadow: effectiveShadows,
+        ),
+        foregroundDecoration: useTonalChrome && effectiveBorder != null
+            ? BoxDecoration(
+                borderRadius: borderRadius,
+                border: Border.all(color: effectiveBorder),
               )
             : null,
-        child: content,
-      );
-      final Widget blurred = backdropKey != null
-          ? BackdropFilter(
-              filter: filter,
-              backdropGroupKey: backdropKey,
-              enabled: animatedSigma > 0.05,
-              child: rimmedContent,
-            )
-          : (groupedBackdrop
-                ? BackdropFilter.grouped(
-                    filter: filter,
-                    enabled: animatedSigma > 0.05,
-                    child: rimmedContent,
-                  )
-                : BackdropFilter(
-                    filter: filter,
-                    enabled: animatedSigma > 0.05,
-                    child: rimmedContent,
-                  ));
-      // 玻璃表面必须使用挖空内部的外阴影绘制器：
-      // Flutter 默认 BoxShadow 会填满整个圆角矩形内部，导致 BackdropFilter 把自己的黑阴影
-      // 采进玻璃里变脏灰发黑；挖空后阴影只落在胶囊外部，玻璃内部保持纯净通透。
-      content = RepaintBoundary(
-        child: CustomPaint(
-          painter: effectiveShadows.isNotEmpty
-              ? _HollowGlassShadowPainter(
-                  radius: radius,
-                  shadows: effectiveShadows,
-                )
-              : null,
-          child: ClipRRect(borderRadius: borderRadius, child: blurred),
-        ),
+        child: dockChild,
       );
     }
 
@@ -505,6 +531,28 @@ class AppFloatingDock extends StatelessWidget {
     }
 
     return content;
+  }
+
+  Widget _buildBackdrop({required double sigma, required Widget child}) {
+    final halfSteps = (sigma.clamp(0.0, 48.0) * 2.0).round();
+    final enabled = halfSteps > 0;
+    final filter = _cachedBlurFilter(enabled ? halfSteps : 0);
+    if (backdropKey != null) {
+      return BackdropFilter(
+        filter: filter,
+        backdropGroupKey: backdropKey,
+        enabled: enabled,
+        child: child,
+      );
+    }
+    if (groupedBackdrop) {
+      return BackdropFilter.grouped(
+        filter: filter,
+        enabled: enabled,
+        child: child,
+      );
+    }
+    return BackdropFilter(filter: filter, enabled: enabled, child: child);
   }
 }
 
@@ -554,12 +602,12 @@ class _HollowGlassShadowPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _HollowGlassShadowPainter oldDelegate) =>
-      oldDelegate.radius != radius || oldDelegate.shadows != shadows;
+      oldDelegate.radius != radius || !listEquals(oldDelegate.shadows, shadows);
 }
 
-/// 玻璃表面多层光学倒角高光绘制器（内聚于 AppFloatingDock）：
+/// 玻璃表面多层光学倒角高光绘制器（内聚于 AppFloatingDock，零 MaskFilter.blur / 零 clipPath）：
 /// 1. 35° 斜向体表曲面透光光泽；
-/// 2. 柔焦内倒角折射宽带（中段归零断开，非生硬白框）；
+/// 2. 双层渐变内倒角折射宽带（纯解析 drawRRect 替代离屏路径模糊，中段归零断开）；
 /// 3. 极克制底侧暗切面建立明暗厚度感；
 /// 4. 0.75px 局域化镜面掠射弧（仅在左上/右下转角微亮，暗色模式零彩色外发光）。
 class _GlassRimPainter extends CustomPainter {
@@ -591,10 +639,10 @@ class _GlassRimPainter extends CustomPainter {
       insetRect,
       Radius.circular(math.max(0.0, clampedRadius - 0.55)),
     );
-    final outlinePath = Path()..addRRect(rrect);
 
     canvas.save();
-    canvas.clipPath(outlinePath);
+    // 使用硬件解析 clipRRect 替代通用 clipPath，避免 Stencil Buffer 开销
+    canvas.clipRRect(rrect);
 
     // 1. 35° 斜向曲面体表光泽
     final topSheenAlpha = (opticalGain * (isDark ? 0.075 : 0.20)).clamp(
@@ -621,43 +669,59 @@ class _GlassRimPainter extends CustomPainter {
       );
     canvas.drawRect(bounds, sheenPaint);
 
-    // 2. 柔焦内倒角折射宽带
+    // 2. 双层纯渐变内倒角折射宽带（由 clipRRect 向内自然裁切形成柔和渐弱厚度，零 MaskFilter.blur）
     final bevelWidth = (bounds.shortestSide * 0.11).clamp(3.2, 6.5);
-    final bevelBlur = (bevelWidth * 0.62).clamp(2.0, 4.2);
     final bevelAlpha = (opticalGain * (isDark ? 0.14 : 0.30)).clamp(
       0.0,
       isDark ? 0.18 : 0.34,
     );
     final bevelMidAlpha = (bevelAlpha * rimFloor * 0.28).clamp(0.0, 0.04);
-    final innerBevelPaint = Paint()
+    final wideBevelPaint = Paint()
       ..style = PaintingStyle.stroke
-      ..strokeWidth = bevelWidth
-      ..maskFilter = ui.MaskFilter.blur(ui.BlurStyle.normal, bevelBlur)
+      ..strokeWidth = bevelWidth * 1.45
       ..shader = ui.Gradient.linear(
         bounds.topLeft,
         bounds.bottomRight,
         <Color>[
-          specularColor.withValues(alpha: bevelAlpha),
-          specularColor.withValues(alpha: bevelAlpha * 0.38),
-          specularColor.withValues(alpha: bevelMidAlpha),
+          specularColor.withValues(alpha: bevelAlpha * 0.36),
+          specularColor.withValues(alpha: bevelAlpha * 0.14),
+          specularColor.withValues(alpha: bevelMidAlpha * 0.5),
           specularColor.withValues(alpha: 0.0),
-          specularColor.withValues(alpha: bevelMidAlpha),
-          specularColor.withValues(alpha: bevelAlpha * 0.32),
-          specularColor.withValues(alpha: bevelAlpha * 0.78),
+          specularColor.withValues(alpha: bevelMidAlpha * 0.5),
+          specularColor.withValues(alpha: bevelAlpha * 0.12),
+          specularColor.withValues(alpha: bevelAlpha * 0.28),
         ],
         const <double>[0.0, 0.14, 0.30, 0.50, 0.70, 0.86, 1.0],
       );
-    canvas.drawPath(outlinePath, innerBevelPaint);
+    canvas.drawRRect(rrect, wideBevelPaint);
 
-    // 3. 极微暗色物理切面折射沟
-    final edgeDepthAlpha = (opticalGain * (isDark ? 0.18 : 0.065)).clamp(
+    final innerBevelPaint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = bevelWidth * 0.58
+      ..shader = ui.Gradient.linear(
+        bounds.topLeft,
+        bounds.bottomRight,
+        <Color>[
+          specularColor.withValues(alpha: bevelAlpha * 0.56),
+          specularColor.withValues(alpha: bevelAlpha * 0.22),
+          specularColor.withValues(alpha: bevelMidAlpha),
+          specularColor.withValues(alpha: 0.0),
+          specularColor.withValues(alpha: bevelMidAlpha),
+          specularColor.withValues(alpha: bevelAlpha * 0.18),
+          specularColor.withValues(alpha: bevelAlpha * 0.44),
+        ],
+        const <double>[0.0, 0.14, 0.30, 0.50, 0.70, 0.86, 1.0],
+      );
+    canvas.drawRRect(rrect, innerBevelPaint);
+
+    // 3. 极微暗色物理切面折射沟（零 MaskFilter.blur）
+    final edgeDepthAlpha = (opticalGain * (isDark ? 0.16 : 0.055)).clamp(
       0.0,
-      isDark ? 0.22 : 0.08,
+      isDark ? 0.20 : 0.075,
     );
     final edgeDepthPaint = Paint()
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.6
-      ..maskFilter = const ui.MaskFilter.blur(ui.BlurStyle.normal, 1.2)
+      ..strokeWidth = 2.0
       ..shader = ui.Gradient.linear(
         bounds.topCenter,
         bounds.bottomCenter,
@@ -668,7 +732,7 @@ class _GlassRimPainter extends CustomPainter {
         ],
         const <double>[0.0, 0.55, 1.0],
       );
-    canvas.drawPath(outlinePath, edgeDepthPaint);
+    canvas.drawRRect(rrect, edgeDepthPaint);
 
     // 4. 局域化极细镜面掠射弧（0.75px）
     final glintPeakAlpha = (opticalGain * (isDark ? 0.32 : 0.54)).clamp(
@@ -691,7 +755,7 @@ class _GlassRimPainter extends CustomPainter {
         ],
         const <double>[0.0, 0.11, 0.24, 0.76, 0.89, 1.0],
       );
-    canvas.drawPath(outlinePath, glintPaint);
+    canvas.drawRRect(rrect, glintPaint);
 
     canvas.restore();
   }

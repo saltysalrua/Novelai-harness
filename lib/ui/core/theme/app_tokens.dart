@@ -140,11 +140,16 @@ abstract final class AppGlass {
   /// 次级悬浮药丸胶囊的毛玻璃模糊半径
   static const double pillBlurSigma = 12.0;
 
-  /// 主悬浮操作坞的毛玻璃模糊半径
-  static const double dockBlurSigma = 15.0;
+  /// 主悬浮操作坞的毛玻璃模糊半径（与 [pillBlurSigma] 对齐以命中同屏 BackdropGroup 共享模糊缓存）
+  static const double dockBlurSigma = 12.0;
 
   /// 兼容卡片浮层启用毛玻璃时的背景不透明度
   static const double cardBlurAlpha = 0.72;
+
+  static final Map<(Brightness, int), List<BoxShadow>> _pillShadowCache =
+      <(Brightness, int), List<BoxShadow>>{};
+  static final Map<(Brightness, int), List<BoxShadow>> _dockShadowCache =
+      <(Brightness, int), List<BoxShadow>>{};
 
   /// 次级悬浮毛玻璃胶囊的背景不透明度（配合挖空外阴影，清透不发灰）
   static double pillAlpha(Brightness brightness) => switch (brightness) {
@@ -166,44 +171,56 @@ abstract final class AppGlass {
   static List<BoxShadow> pillShadows(
     Brightness brightness, {
     double scale = 1.0,
-  }) => AppShadows._scaleLayers(
-    switch (brightness) {
-      Brightness.light => const [
-        (alpha: 0.085, blur: 1.5, dy: 0.0),
-        (alpha: 0.055, blur: 5.0, dy: 2.0),
-        (alpha: 0.048, blur: 12.0, dy: 4.0),
-      ],
-      Brightness.dark => const [
-        (alpha: 0.44, blur: 2.0, dy: 0.0),
-        (alpha: 0.30, blur: 8.0, dy: 2.5),
-        (alpha: 0.22, blur: 16.0, dy: 5.0),
-      ],
-    },
-    shadowColor: Colors.black,
-    brightness: brightness,
-    scale: scale,
-  );
+  }) {
+    final scaleKey = (scale * 100.0).round();
+    return _pillShadowCache.putIfAbsent(
+      (brightness, scaleKey),
+      () => List<BoxShadow>.unmodifiable(
+        AppShadows._scaleLayers(
+          switch (brightness) {
+            Brightness.light => const [
+              (alpha: 0.09, blur: 2.0, dy: 0.0),
+              (alpha: 0.068, blur: 10.0, dy: 3.5),
+            ],
+            Brightness.dark => const [
+              (alpha: 0.46, blur: 2.5, dy: 0.0),
+              (alpha: 0.30, blur: 14.0, dy: 4.5),
+            ],
+          },
+          shadowColor: Colors.black,
+          brightness: brightness,
+          scale: scaleKey / 100.0,
+        ),
+      ),
+    );
+  }
 
   static List<BoxShadow> dockShadows(
     Brightness brightness, {
     double scale = 1.0,
-  }) => AppShadows._scaleLayers(
-    switch (brightness) {
-      Brightness.light => const [
-        (alpha: 0.09, blur: 2.0, dy: 0.0),
-        (alpha: 0.065, blur: 8.0, dy: 3.0),
-        (alpha: 0.060, blur: 18.0, dy: 6.0),
-      ],
-      Brightness.dark => const [
-        (alpha: 0.48, blur: 2.5, dy: 0.0),
-        (alpha: 0.34, blur: 10.0, dy: 3.5),
-        (alpha: 0.28, blur: 22.0, dy: 7.0),
-      ],
-    },
-    shadowColor: Colors.black,
-    brightness: brightness,
-    scale: scale,
-  );
+  }) {
+    final scaleKey = (scale * 100.0).round();
+    return _dockShadowCache.putIfAbsent(
+      (brightness, scaleKey),
+      () => List<BoxShadow>.unmodifiable(
+        AppShadows._scaleLayers(
+          switch (brightness) {
+            Brightness.light => const [
+              (alpha: 0.095, blur: 2.5, dy: 0.0),
+              (alpha: 0.082, blur: 16.0, dy: 5.5),
+            ],
+            Brightness.dark => const [
+              (alpha: 0.50, blur: 3.0, dy: 0.0),
+              (alpha: 0.36, blur: 20.0, dy: 6.5),
+            ],
+          },
+          shadowColor: Colors.black,
+          brightness: brightness,
+          scale: scaleKey / 100.0,
+        ),
+      ),
+    );
+  }
 }
 
 /// 统一阴影层级 (亮暗自适应三层光学阴影)

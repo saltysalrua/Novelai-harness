@@ -171,7 +171,7 @@ class CanvasHistoryTrayOverlay extends StatelessWidget {
           forwardCurve: AppMotionCurves.segmentSnap,
           exitCurve: AppMotionCurves.closeEaseReverse,
         );
-        final startScale = isClosing ? 0.95 : 0.92;
+        final startScale = isClosing ? 0.90 : 0.88;
         final scale = startScale + (1.0 - startScale) * geoT;
         final scaledChild = Transform.scale(
           scale: scale,
@@ -182,7 +182,7 @@ class CanvasHistoryTrayOverlay extends StatelessWidget {
         // 开启玻璃效果时禁止在 BackdropFilter 外层套 FadeTransition/Opacity：
         // 动画期 OpacityLayer 会建立离屏 saveLayer 隔断画布背景采样，
         // 到达 1.0 撤销 saveLayer 时背景色会突然切回画布而闪烁；
-        // 玻璃模式改为由 CanvasHistorySidebar 内部连续渐显玻璃强度与前景内容。
+        // 玻璃模式改为由 AppFloatingDock(revealOpacity) 内部同步淡显前景/阴影并衰减模糊半径。
         return IgnorePointer(
           ignoring: !targetShowSidebar,
           child: context.isGlassEffectEnabled
@@ -193,7 +193,9 @@ class CanvasHistoryTrayOverlay extends StatelessWidget {
                 ),
         );
       },
-      child: RepaintBoundary(child: sidebarChild),
+      // 不在 BackdropFilter 外层额外套 RepaintBoundary，避免 Transform.scale 期间为无法缓存
+      // 背景采样的模糊子树增加冗余 OffsetLayer；内容与外阴影由 AppFloatingDock 内部精准缓存。
+      child: sidebarChild,
     );
   }
 }
