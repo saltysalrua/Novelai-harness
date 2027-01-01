@@ -215,36 +215,58 @@ class _CloudSyncMaintenanceSection extends StatelessWidget {
                           ),
                         ),
                       ),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              pendingOverwriteMode ==
-                                      PromptLibrarySyncMode.forcePush
-                                  ? l10n.librarySyncForcePushConfirmMessage
-                                  : l10n.librarySyncForcePullConfirmMessage,
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: colors.textPrimary,
-                              ),
+                      child: LayoutBuilder(
+                        builder: (context, constraints) {
+                          final isNarrow = constraints.maxWidth < 420;
+                          final messageWidget = Text(
+                            pendingOverwriteMode ==
+                                    PromptLibrarySyncMode.forcePush
+                                ? l10n.librarySyncForcePushConfirmMessage
+                                : l10n.librarySyncForcePullConfirmMessage,
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: colors.textPrimary,
                             ),
-                          ),
-                          const SizedBox(width: AppSpacing.sm),
-                          AppActionButton(
+                          );
+                          final cancelButton = AppActionButton(
                             label: l10n.cancel,
                             variant: AppActionButtonVariant.ghost,
                             onPressed: () => onPendingOverwriteChanged(null),
-                          ),
-                          const SizedBox(width: AppSpacing.xsSm),
-                          AppActionButton(
+                          );
+                          final confirmButton = AppActionButton(
                             label: l10n.librarySyncOverwriteConfirmButton,
                             variant: AppActionButtonVariant.danger,
                             onPressed: () {
                               final mode = pendingOverwriteMode;
                               if (mode != null) onConfirmOverwrite(mode);
                             },
-                          ),
-                        ],
+                          );
+                          if (isNarrow) {
+                            return Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                messageWidget,
+                                const SizedBox(height: AppSpacing.sm),
+                                Wrap(
+                                  alignment: WrapAlignment.end,
+                                  spacing: AppSpacing.xsSm,
+                                  runSpacing: AppSpacing.xs,
+                                  children: [cancelButton, confirmButton],
+                                ),
+                              ],
+                            );
+                          }
+                          return Row(
+                            children: [
+                              Expanded(child: messageWidget),
+                              const SizedBox(width: AppSpacing.sm),
+                              cancelButton,
+                              const SizedBox(width: AppSpacing.xsSm),
+                              confirmButton,
+                            ],
+                          );
+                        },
                       ),
                     ),
                   ),
