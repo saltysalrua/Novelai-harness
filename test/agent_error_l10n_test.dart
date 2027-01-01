@@ -218,4 +218,158 @@ void main() {
       );
     },
   );
+
+  test(
+    'ChatSessionController surfaces errors on queued follow-up turn after initial turn succeeds',
+    () async {
+      SharedPreferences.setMockInitialValues({});
+      late AgentHarness harness;
+      var turnIndex = 0;
+      final provider = _CallbackStreamProvider((messages) async* {
+        final idx = turnIndex++;
+        if (idx == 0) {
+          harness.enqueueFollowUp('queued follow-up');
+          yield ContentDeltaEvent('第一轮成功');
+        } else if (idx == 1) {
+          yield const ErrorEvent('HTTP 429 rate limited', transient: true);
+        } else {
+          yield const ErrorEvent('HTTP 500 upstream failure', transient: false);
+        }
+      });
+      harness = AgentHarness(
+        tools: ToolRegistry(),
+        provider: provider,
+        providerLabel: 'MockProvider',
+        maxRetryAttempts: 3,
+        retryBaseDelay: Duration.zero,
+      );
+      final host = _StubChatHost(lookupAppLocalizations(const Locale('zh')));
+      final controller = ChatSessionController(
+        host: host,
+        harness: harness,
+        sessionLog: SessionLogService(),
+        usageLedger: UsageLedgerService(),
+        configService: ConfigService.forTesting(),
+      );
+      addTearDown(() {
+        controller.dispose();
+        harness.dispose();
+      });
+
+      await controller.sendChatMessage('首轮消息');
+
+      final err = controller.lastModelError;
+      expect(err, isNotNull);
+      expect(err!.message, contains('HTTP 500 upstream failure'));
+      expect(err.attemptReasons, ['#1: HTTP 429 rate limited']);
+      expect(host.reportedErrors, isNotEmpty);
+      expect(host.reportedErrors.last, contains('HTTP 500 upstream failure'));
+    },
+  );
+
+  test(
+    'ChatSessionController surfaces errors on queued steering turn and preserves its retry reasons',
+    () async {
+      SharedPreferences.setMockInitialValues({});
+      late AgentHarness harness;
+      var turnIndex = 0;
+      final provider = _CallbackStreamProvider((messages) async* {
+        final idx = turnIndex++;
+        if (idx == 0) {
+          harness.enqueueSteering('请改一下方向');
+          yield ContentDeltaEvent('首轮回答');
+        } else if (idx == 1) {
+          yield const ErrorEvent('HTTP 502 bad gateway', transient: true);
+        } else {
+          yield const ErrorEvent('HTTP 400 bad request', transient: false);
+        }
+      });
+      harness = AgentHarness(
+        tools: ToolRegistry(),
+        provider: provider,
+        providerLabel: 'MockProvider',
+        maxRetryAttempts: 3,
+        retryBaseDelay: Duration.zero,
+      );
+      final host = _StubChatHost(lookupAppLocalizations(const Locale('zh')));
+      final controller = ChatSessionController(
+        host: host,
+        harness: harness,
+        sessionLog: SessionLogService(),
+        usageLedger: UsageLedgerService(),
+        configService: ConfigService.forTesting(),
+      );
+      addTearDown(() {
+        controller.dispose();
+        harness.dispose();
+      });
+
+      await controller.sendChatMessage('初始请求');
+
+      final err = controller.lastModelError;
+      expect(err, isNotNull);
+      expect(err!.message, contains('HTTP 400 bad request'));
+      expect(err.attemptReasons, ['#1: HTTP 502 bad gateway']);
+      expect(host.reportedErrors, isNotEmpty);
+    },
+  );
+
+  test(
+    'ChatSessionController surfaces pre-turn ErrorEvent even after an earlier TurnEndEvent',
+    () async {
+      SharedPreferences.setMockInitialValues({});
+      final provider = _ScriptedErrorProvider([
+        [
+          ContentDeltaEvent('第一轮成功'),
+          TurnEndEvent(
+            AgentMessage(id: 'm1', role: AgentRole.assistant, content: '第一轮成功'),
+          ),
+          const ErrorEvent('pre-turn compaction failed', transient: false),
+        ],
+      ]);
+      final harness = AgentHarness(
+        tools: ToolRegistry(),
+        provider: provider,
+        providerLabel: 'MockProvider',
+      );
+      final host = _StubChatHost(lookupAppLocalizations(const Locale('zh')));
+      final controller = ChatSessionController(
+        host: host,
+        harness: harness,
+        sessionLog: SessionLogService(),
+        usageLedger: UsageLedgerService(),
+        configService: ConfigService.forTesting(),
+      );
+      addTearDown(() {
+        controller.dispose();
+        harness.dispose();
+      });
+
+      await controller.sendChatMessage('测试前序错误');
+
+      expect(controller.lastModelError, isNotNull);
+      expect(
+        controller.lastModelError!.message,
+        contains('pre-turn compaction failed'),
+      );
+      expect(host.reportedErrors, isNotEmpty);
+    },
+  );
+}
+
+class _CallbackStreamProvider extends LlmProvider {
+  _CallbackStreamProvider(this._handler);
+
+  final Stream<HarnessEvent> Function(List<AgentMessage> messages) _handler;
+
+  @override
+  String get modelId => 'mock-model';
+
+  @override
+  Stream<HarnessEvent> streamChat({
+    required List<AgentMessage> messages,
+    List<AgentTool> tools = const [],
+    double temperature = 0.7,
+    String? promptCacheKey,
+  }) => _handler(messages);
 }

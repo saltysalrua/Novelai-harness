@@ -150,6 +150,30 @@ class AgentMessageImage {
     this.sendImageToLlm,
   });
 
+  AgentMessageImage copyWith({
+    String? base64,
+    String? mimeType,
+    String? filePath,
+    String? fileName,
+    String? caption,
+    String? mediaKind,
+    String? sourceFilePath,
+    bool? displayInChat,
+    bool? sendImageToLlm,
+  }) {
+    return AgentMessageImage(
+      base64: base64 ?? _base64,
+      mimeType: mimeType ?? this.mimeType,
+      filePath: filePath ?? this.filePath,
+      fileName: fileName ?? this.fileName,
+      caption: caption ?? this.caption,
+      mediaKind: mediaKind ?? this.mediaKind,
+      sourceFilePath: sourceFilePath ?? this.sourceFilePath,
+      displayInChat: displayInChat ?? this.displayInChat,
+      sendImageToLlm: sendImageToLlm ?? this.sendImageToLlm,
+    );
+  }
+
   bool get isGif =>
       mediaKind == 'gif' ||
       mimeType.trim().toLowerCase() == 'image/gif' ||

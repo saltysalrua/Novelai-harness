@@ -63,6 +63,7 @@ class AgentHarness {
   void Function()? onContextChanged;
   void Function()? onMessagesUpdated;
   void Function()? onRunStarted;
+  void Function()? onRunAborted;
   void Function()? onRunEnded;
   void Function(TokenUsage usage, String model)? onCompactionUsage;
   Future<CompactionEvent?>? _pendingCompaction;
@@ -95,7 +96,12 @@ class AgentHarness {
   _HarnessRun? _activeRun;
 
   /// 中断等待中的模型流、退避和工具结果；已发出的外部副作用不能撤回。
-  void abort() => _activeRun?.cancel();
+  void abort() {
+    final run = _activeRun;
+    if (run == null || run.isCancelled) return;
+    run.cancel();
+    onRunAborted?.call();
+  }
 
   final HarnessInputQueue _inputQueue = HarnessInputQueue();
 
@@ -363,30 +369,13 @@ class AgentHarness {
     if (existing.role == AgentRole.user &&
         externalized.userImagePaths.isNotEmpty &&
         existing.images.isNotEmpty) {
-      final updatedImages = List<AgentMessageImage>.of(existing.images);
-      for (final entry in externalized.userImagePaths.entries) {
-        final imgIdx = entry.key;
-        final path = entry.value;
-        if (imgIdx < 0 || imgIdx >= updatedImages.length || path.isEmpty) {
-          continue;
-        }
-        final current = updatedImages[imgIdx];
-        if (!current.hasInlineBase64 && current.filePath == path) continue;
-        current.evictCachedBytes();
-        updatedImages[imgIdx] = AgentMessageImage(
-          base64: '',
-          mimeType: current.mimeType,
-          filePath: path,
-          fileName: current.fileName,
-          caption: current.caption,
-          mediaKind: current.mediaKind,
-          displayInChat: current.displayInChat,
-          sendImageToLlm: current.sendImageToLlm,
-        );
+      final externalizedImages = _externalizeImageList(
+        existing.images,
+        externalized.userImagePaths,
+      );
+      if (externalizedImages != null) {
+        _messages[idx] = existing.copyWith(images: externalizedImages);
         replaced = true;
-      }
-      if (replaced) {
-        _messages[idx] = existing.copyWith(images: updatedImages);
       }
     } else if (existing.role == AgentRole.tool) {
       var updated = existing;
@@ -402,31 +391,12 @@ class AgentHarness {
         replaced = true;
       }
       if (externalized.userImagePaths.isNotEmpty && updated.images.isNotEmpty) {
-        final updatedImages = List<AgentMessageImage>.of(updated.images);
-        var imagesChanged = false;
-        for (final entry in externalized.userImagePaths.entries) {
-          final imgIdx = entry.key;
-          final path = entry.value;
-          if (imgIdx < 0 || imgIdx >= updatedImages.length || path.isEmpty) {
-            continue;
-          }
-          final current = updatedImages[imgIdx];
-          if (!current.hasInlineBase64 && current.filePath == path) continue;
-          current.evictCachedBytes();
-          updatedImages[imgIdx] = AgentMessageImage(
-            base64: '',
-            mimeType: current.mimeType,
-            filePath: path,
-            fileName: current.fileName,
-            caption: current.caption,
-            mediaKind: current.mediaKind,
-            displayInChat: current.displayInChat,
-            sendImageToLlm: current.sendImageToLlm,
-          );
-          imagesChanged = true;
-        }
-        if (imagesChanged) {
-          updated = updated.copyWith(images: updatedImages);
+        final externalizedImages = _externalizeImageList(
+          updated.images,
+          externalized.userImagePaths,
+        );
+        if (externalizedImages != null) {
+          updated = updated.copyWith(images: externalizedImages);
           replaced = true;
         }
       }
@@ -438,6 +408,27 @@ class AgentHarness {
     if (replaced) {
       onMessagesUpdated?.call();
     }
+  }
+
+  List<AgentMessageImage>? _externalizeImageList(
+    List<AgentMessageImage> images,
+    Map<int, String> externalizedPaths,
+  ) {
+    final updatedImages = List<AgentMessageImage>.of(images);
+    var changed = false;
+    for (final entry in externalizedPaths.entries) {
+      final imgIdx = entry.key;
+      final path = entry.value;
+      if (imgIdx < 0 || imgIdx >= updatedImages.length || path.isEmpty) {
+        continue;
+      }
+      final current = updatedImages[imgIdx];
+      if (!current.hasInlineBase64 && current.filePath == path) continue;
+      current.evictCachedBytes();
+      updatedImages[imgIdx] = current.copyWith(base64: '', filePath: path);
+      changed = true;
+    }
+    return changed ? updatedImages : null;
   }
 
   String _appendUserMessage(
@@ -552,7 +543,11 @@ class AgentHarness {
       final allowedToolNames = enabledTools.map((tool) => tool.name).toSet();
       _activeAllowedToolNames = allowedToolNames;
 
-      void reanchorForUserBoundary(String userMsgId) {
+      var overflowRecoveryAttempted = false;
+      var completedToolTurns = 0;
+      var wrapUpMode = false;
+
+      void resetForUserBoundary(String userMsgId) {
         final refreshed = _anchor.resolveTurnAnchor(
           userMsgId: userMsgId,
           liveSystemPrompt: buildSystemPrompt(currentPreset),
@@ -562,11 +557,9 @@ class AgentHarness {
         );
         systemPrompt = refreshed.systemPrompt;
         activeTools = refreshed.activeTools;
+        completedToolTurns = 0;
+        wrapUpMode = false;
       }
-
-      var overflowRecoveryAttempted = false;
-      var completedToolTurns = 0;
-      var wrapUpMode = false;
 
       while (!run.isCancelled) {
         while (!run.isCancelled) {
@@ -644,7 +637,7 @@ class AgentHarness {
             if (_inputQueue.hasSteering) {
               final drainedUserId = _drainSteeringQueue();
               if (drainedUserId != null) {
-                reanchorForUserBoundary(drainedUserId);
+                resetForUserBoundary(drainedUserId);
               }
               onContextChanged?.call();
               continue;
@@ -670,10 +663,12 @@ class AgentHarness {
           if (run.isCancelled) return;
 
           completedToolTurns++;
+          var steeredAfterBatch = false;
           if (_inputQueue.hasSteering) {
             final drainedUserId = _drainSteeringQueue();
             if (drainedUserId != null) {
-              reanchorForUserBoundary(drainedUserId);
+              resetForUserBoundary(drainedUserId);
+              steeredAfterBatch = true;
             }
             onContextChanged?.call();
           } else if (_anchor.mountedSecondaryToolNames.length !=
@@ -684,7 +679,7 @@ class AgentHarness {
             );
           }
 
-          if (completedToolTurns >= maxTurns) {
+          if (!steeredAfterBatch && completedToolTurns >= maxTurns) {
             final nudgeMsg = AgentMessage(
               id: 'limit_${DateTime.now().millisecondsSinceEpoch}',
               role: AgentRole.user,
@@ -708,9 +703,7 @@ class AgentHarness {
             files: nextFollowUp.files,
             llmContext: nextFollowUp.llmContext,
           );
-          reanchorForUserBoundary(followUpMsgId);
-          completedToolTurns = 0;
-          wrapUpMode = false;
+          resetForUserBoundary(followUpMsgId);
           onContextChanged?.call();
           continue;
         }

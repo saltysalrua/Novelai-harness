@@ -22,6 +22,8 @@ import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.locks.ReentrantReadWriteLock
 import java.util.zip.GZIPInputStream
 import javax.net.ssl.HttpsURLConnection
 
@@ -37,7 +39,15 @@ import javax.net.ssl.HttpsURLConnection
 class ProotSandboxManager(private val context: Context) {
     private val mainHandler = Handler(Looper.getMainLooper())
     private val ioExecutor = Executors.newCachedThreadPool()
-    private val activeProcesses = ConcurrentHashMap<String, Process>()
+    private val activeExecs = ConcurrentHashMap<String, ExecHandle>()
+    private val distroLocks = ConcurrentHashMap<String, ReentrantReadWriteLock>()
+    private val distroBusyFlags = ConcurrentHashMap<String, AtomicBoolean>()
+
+    private class ExecHandle(
+        val distro: String,
+        val cancelled: AtomicBoolean = AtomicBoolean(false),
+        @Volatile var process: Process? = null,
+    )
 
     private data class DownloadSpec(
         val url: String,
@@ -57,7 +67,8 @@ class ProotSandboxManager(private val context: Context) {
                 val toWrite = minOf(length, remaining)
                 out.write(buf, offset, toWrite)
                 total += toWrite
-            } else if (!truncated) {
+            }
+            if (length > remaining && !truncated) {
                 truncated = true
                 out.write("\n...[输出已截断]...\n".toByteArray(StandardCharsets.UTF_8))
             }
@@ -112,26 +123,41 @@ class ProotSandboxManager(private val context: Context) {
                 val distro = normalizeDistro(call.argument<String>("distro"))
                 val customUrl = call.argument<String>("customUrl")?.trim().orEmpty()
                 val expectedSha256 = call.argument<String>("expectedSha256")?.trim().orEmpty()
+                val busyFlag = busyFlagForDistro(distro)
+                if (!busyFlag.compareAndSet(false, true)) {
+                    result.error("DISTRO_BUSY", "微型 Linux 环境 ($distro) 正在初始化或重置中，请稍候。", null)
+                    return
+                }
                 ioExecutor.execute {
                     try {
                         setupRootfsSync(distro, customUrl, expectedSha256)
+                        busyFlag.set(false)
                         postSuccess(result, buildStatusMap(distro))
                     } catch (e: Exception) {
+                        busyFlag.set(false)
                         postError(result, "SETUP_FAILED", e.message ?: "初始化微型 Linux 环境失败")
+                    } finally {
+                        busyFlag.set(false)
                     }
                 }
             }
             "resetRootfs" -> {
                 val distro = normalizeDistro(call.argument<String>("distro"))
+                val busyFlag = busyFlagForDistro(distro)
+                if (!busyFlag.compareAndSet(false, true)) {
+                    result.error("DISTRO_BUSY", "微型 Linux 环境 ($distro) 正在初始化或重置中，请稍候。", null)
+                    return
+                }
                 ioExecutor.execute {
                     try {
-                        val rootfsDir = rootfsDirFor(distro)
-                        if (rootfsDir.exists()) {
-                            deleteRecursivelySafe(rootfsDir)
-                        }
+                        resetRootfsSync(distro)
+                        busyFlag.set(false)
                         postSuccess(result, buildStatusMap(distro))
                     } catch (e: Exception) {
+                        busyFlag.set(false)
                         postError(result, "RESET_FAILED", e.message ?: "清理微型 Linux 环境失败")
+                    } finally {
+                        busyFlag.set(false)
                     }
                 }
             }
@@ -148,6 +174,8 @@ class ProotSandboxManager(private val context: Context) {
                     result.error("INVALID_ARGS", "command 不能为空", null)
                     return
                 }
+                val handle = ExecHandle(distro)
+                activeExecs[execId] = handle
                 ioExecutor.execute {
                     try {
                         val execResult = execSync(
@@ -157,10 +185,13 @@ class ProotSandboxManager(private val context: Context) {
                             workspaceDirOverride = workspaceDirPath,
                             timeoutMs = timeoutMs,
                             execId = execId,
+                            handle = handle,
                         )
                         postSuccess(result, execResult)
                     } catch (e: Exception) {
                         postError(result, "EXEC_FAILED", e.message ?: "执行 Linux 命令失败")
+                    } finally {
+                        activeExecs.remove(execId, handle)
                     }
                 }
             }
@@ -177,19 +208,49 @@ class ProotSandboxManager(private val context: Context) {
         }
     }
 
+    private fun lockForDistro(distro: String): ReentrantReadWriteLock {
+        val existing = distroLocks[distro]
+        if (existing != null) return existing
+        val created = ReentrantReadWriteLock(true)
+        return distroLocks.putIfAbsent(distro, created) ?: created
+    }
+
+    private fun busyFlagForDistro(distro: String): AtomicBoolean {
+        val existing = distroBusyFlags[distro]
+        if (existing != null) return existing
+        val created = AtomicBoolean(false)
+        return distroBusyFlags.putIfAbsent(distro, created) ?: created
+    }
+
+    private fun isDistroBusy(distro: String): Boolean = busyFlagForDistro(distro).get()
+
+    private fun cancelExecsForDistro(distro: String) {
+        val keys = activeExecs.keys.toList()
+        for (key in keys) {
+            val handle = activeExecs[key] ?: continue
+            if (handle.distro != distro) continue
+            if (activeExecs.remove(key, handle)) {
+                handle.cancelled.set(true)
+                handle.process?.let { destroyProcessCompat(it) }
+            }
+        }
+    }
+
     fun cancelExec(execId: String): Boolean {
         if (execId.isEmpty()) return false
-        val process = activeProcesses.remove(execId) ?: return false
-        destroyProcessCompat(process)
+        val handle = activeExecs.remove(execId) ?: return false
+        handle.cancelled.set(true)
+        handle.process?.let { destroyProcessCompat(it) }
         return true
     }
 
     fun cancelAll(): Int {
         var count = 0
-        val keys = activeProcesses.keys.toList()
+        val keys = activeExecs.keys.toList()
         for (key in keys) {
-            val process = activeProcesses.remove(key) ?: continue
-            destroyProcessCompat(process)
+            val handle = activeExecs.remove(key) ?: continue
+            handle.cancelled.set(true)
+            handle.process?.let { destroyProcessCompat(it) }
             count++
         }
         return count
@@ -289,7 +350,8 @@ class ProotSandboxManager(private val context: Context) {
     private fun buildStatusMap(distro: String): Map<String, Any?> {
         val abi = detectSupportedAbi()
         val hasBinaries = prootExecFile().isFile && prootLoaderFile().isFile
-        val installed = isInstalled(distro)
+        val busy = isDistroBusy(distro)
+        val installed = !busy && isInstalled(distro)
         val rootfsDir = rootfsDirFor(distro)
         val workspaceDir = defaultWorkspaceDir()
         val sizeBytes = if (installed) computeDirectorySize(rootfsDir) else 0L
@@ -299,6 +361,7 @@ class ProotSandboxManager(private val context: Context) {
             "hasProotBinaries" to hasBinaries,
             "distro" to distro,
             "installed" to installed,
+            "busy" to busy,
             "rootfsDir" to rootfsDir.absolutePath,
             "workspaceDir" to workspaceDir.absolutePath,
             "rootfsSizeBytes" to sizeBytes,
@@ -334,6 +397,20 @@ class ProotSandboxManager(private val context: Context) {
         }
     }
 
+    private fun resetRootfsSync(distro: String) {
+        cancelExecsForDistro(distro)
+        val writeLock = lockForDistro(distro).writeLock()
+        writeLock.lock()
+        try {
+            val rootfsDir = rootfsDirFor(distro)
+            if (rootfsDir.exists()) {
+                deleteRecursivelySafe(rootfsDir)
+            }
+        } finally {
+            writeLock.unlock()
+        }
+    }
+
     private fun setupRootfsSync(distro: String, customUrl: String, expectedSha256: String) {
         val abi = detectSupportedAbi()
             ?: throw IllegalStateException("当前设备架构不受支持（仅支持 arm64-v8a / x86_64）。")
@@ -342,8 +419,9 @@ class ProotSandboxManager(private val context: Context) {
         }
 
         val spec = resolveDownloadSpec(distro, abi, customUrl, expectedSha256)
-        val tmpArchive = File(context.cacheDir, "rootfs_${distro}_${System.currentTimeMillis()}.tar.gz")
-        val stagingDir = File(rootfsBaseDir(), "${distro}_staging_${System.currentTimeMillis()}")
+        val uniqueSuffix = UUID.randomUUID().toString()
+        val tmpArchive = File(context.cacheDir, "rootfs_${distro}_$uniqueSuffix.tar.gz")
+        val stagingDir = File(rootfsBaseDir(), "${distro}_staging_$uniqueSuffix")
         val finalDir = rootfsDirFor(distro)
 
         try {
@@ -353,12 +431,19 @@ class ProotSandboxManager(private val context: Context) {
             configureRootfs(stagingDir, distro)
             File(stagingDir, READY_MARKER).writeText("distro=$distro\nabi=$abi\n")
 
-            if (finalDir.exists()) {
-                deleteRecursivelySafe(finalDir)
-            }
-            finalDir.parentFile?.mkdirs()
-            if (!stagingDir.renameTo(finalDir)) {
-                throw IllegalStateException("无法激活已解压的 Linux rootfs 目录")
+            cancelExecsForDistro(distro)
+            val writeLock = lockForDistro(distro).writeLock()
+            writeLock.lock()
+            try {
+                if (finalDir.exists()) {
+                    deleteRecursivelySafe(finalDir)
+                }
+                finalDir.parentFile?.mkdirs()
+                if (!stagingDir.renameTo(finalDir)) {
+                    throw IllegalStateException("无法激活已解压的 Linux rootfs 目录")
+                }
+            } finally {
+                writeLock.unlock()
             }
         } catch (e: Exception) {
             if (stagingDir.exists()) {
@@ -404,6 +489,111 @@ class ProotSandboxManager(private val context: Context) {
         }
     }
 
+    private fun walkAndEnsureContainedDir(
+        canonicalRootFile: File,
+        segments: List<String>,
+        label: String,
+    ): File {
+        val canonicalRoot = canonicalRootFile.canonicalPath
+        var current = canonicalRootFile
+        for (segment in segments) {
+            current = File(current, segment)
+            val typeBits = lstatTypeBits(current)
+            when (typeBits) {
+                S_IFLNK -> {
+                    val resolved =
+                        try {
+                            current.canonicalFile
+                        } catch (_: IOException) {
+                            throw SecurityException("$label 包含断裂或不可解析的符号链接: $segment")
+                        }
+                    if (!isWithinCanonicalRoot(canonicalRoot, resolved.path) || !resolved.isDirectory) {
+                        throw SecurityException("$label 包含越界或非目录符号链接: $segment")
+                    }
+                }
+                S_IFDIR -> {
+                    val resolved = current.canonicalPath
+                    if (!isWithinCanonicalRoot(canonicalRoot, resolved)) {
+                        throw SecurityException("$label 越出工作区根目录边界: $segment")
+                    }
+                }
+                null -> {
+                    if (!current.mkdir() && lstatTypeBits(current) != S_IFDIR) {
+                        throw IOException("无法创建 $label 目录: ${current.absolutePath}")
+                    }
+                    val resolved = current.canonicalPath
+                    if (!isWithinCanonicalRoot(canonicalRoot, resolved)) {
+                        throw SecurityException("$label 越出工作区根目录边界: $segment")
+                    }
+                }
+                else -> {
+                    throw SecurityException("$label 路径包含非目录项: $segment")
+                }
+            }
+        }
+        return current.canonicalFile
+    }
+
+    private fun resolveContainedWorkspaceDir(workspaceDirOverride: String): File {
+        val defaultDir = defaultWorkspaceDir()
+        val canonicalBase = defaultDir.canonicalFile
+        if (workspaceDirOverride.isBlank()) {
+            return canonicalBase
+        }
+        if (workspaceDirOverride.indexOf('\u0000') >= 0) {
+            throw SecurityException("workspaceDir 包含非法 NUL 字节")
+        }
+        val rawCandidate = workspaceDirOverride.trim().replace('\\', '/')
+        val candidateFile = File(rawCandidate)
+        val candidateAbs = candidateFile.absolutePath.trimEnd(File.separatorChar)
+        val canonicalBasePath = canonicalBase.path.trimEnd(File.separatorChar)
+        val rawBasePath = defaultDir.absolutePath.trimEnd(File.separatorChar)
+
+        val relSuffix = when {
+            candidateAbs == canonicalBasePath || candidateAbs == rawBasePath -> ""
+            candidateAbs.startsWith("$canonicalBasePath${File.separator}") ->
+                candidateAbs.substring(canonicalBasePath.length + 1)
+            candidateAbs.startsWith("$rawBasePath${File.separator}") ->
+                candidateAbs.substring(rawBasePath.length + 1)
+            else -> throw SecurityException("workspaceDir 越出默认工作区根目录: $workspaceDirOverride")
+        }
+        if (relSuffix.isEmpty()) {
+            return canonicalBase
+        }
+        val rawSegments = relSuffix.split(File.separatorChar, '/').filter { it.isNotEmpty() }
+        if (rawSegments.any { it == ".." }) {
+            throw SecurityException("workspaceDir 包含非法路径穿越片段 (..): $workspaceDirOverride")
+        }
+        val segments = rawSegments.filter { it != "." }
+        return walkAndEnsureContainedDir(canonicalBase, segments, "workspaceDir")
+    }
+
+    private fun resolveContainedWorkingDir(
+        workspaceDir: File,
+        relativeWorkingDir: String,
+    ): String {
+        if (relativeWorkingDir.indexOf('\u0000') >= 0) {
+            throw SecurityException("workingDir 包含非法 NUL 字节")
+        }
+        val normalized = relativeWorkingDir.trim().replace('\\', '/')
+        if (normalized.isEmpty() || normalized == ".") {
+            return ""
+        }
+        if (normalized.startsWith("/")) {
+            throw SecurityException("workingDir 必须为工作区内的相对路径: $relativeWorkingDir")
+        }
+        val rawSegments = normalized.split('/').filter { it.isNotEmpty() }
+        if (rawSegments.any { it == ".." }) {
+            throw SecurityException("workingDir 包含非法路径穿越片段 (..): $relativeWorkingDir")
+        }
+        val segments = rawSegments.filter { it != "." }
+        if (segments.isEmpty()) {
+            return ""
+        }
+        walkAndEnsureContainedDir(workspaceDir, segments, "workingDir")
+        return segments.joinToString("/")
+    }
+
     private fun execSync(
         distro: String,
         command: String,
@@ -411,124 +601,190 @@ class ProotSandboxManager(private val context: Context) {
         workspaceDirOverride: String,
         timeoutMs: Long,
         execId: String,
+        handle: ExecHandle,
     ): Map<String, Any?> {
-        val prootExec = prootExecFile()
-        val prootLoader = prootLoaderFile()
-        if (!prootExec.isFile || !prootLoader.isFile) {
-            throw IllegalStateException("缺少 PRoot 原生运行组件，请重新安装包含 arm64-v8a/x86_64 原生库的 APK。")
-        }
-        val rootfsDir = rootfsDirFor(distro)
-        if (!isInstalled(distro)) {
-            throw IllegalStateException(
-                "安卓微型 Linux 环境（$distro）尚未初始化，请先在「设置 → 助手 → 运行与上下文」中点击初始化。",
-            )
-        }
-
-        val workspaceDir = if (workspaceDirOverride.isNotBlank()) {
-            File(workspaceDirOverride).apply { mkdirs() }
-        } else {
-            defaultWorkspaceDir()
-        }
-
-        val cleanRelDir = relativeWorkingDir
-            .replace('\\', '/')
-            .trim('/')
-            .split('/')
-            .filter { it.isNotEmpty() && it != "." && it != ".." }
-            .joinToString("/")
-        val containerWorkDir = if (cleanRelDir.isEmpty()) "/workspace" else "/workspace/$cleanRelDir"
-        if (cleanRelDir.isNotEmpty()) {
-            File(workspaceDir, cleanRelDir).mkdirs()
-        }
-
-        val safeRunDirName = execId.replace(Regex("[^A-Za-z0-9_.-]"), "_").take(48)
-        val runTmpDir = File(prootTmpDir(), "run_${safeRunDirName}_${System.nanoTime()}").apply {
-            mkdirs()
-        }
-
-        val args = mutableListOf(
-            prootExec.absolutePath,
-            "--kill-on-exit",
-            "--link2symlink",
-            "-0",
-            "-r",
-            rootfsDir.absolutePath,
-            "-b",
-            "/dev",
-            "-b",
-            "/proc",
-            "-b",
-            "/sys",
-            "-b",
-            "${workspaceDir.absolutePath}:/workspace",
-            "-w",
-            containerWorkDir,
-            "/usr/bin/env",
-            "-i",
-            "HOME=/root",
-            "USER=root",
-            "TERM=xterm-256color",
-            "LANG=C.UTF-8",
-            "LC_ALL=C.UTF-8",
-            "DEBIAN_FRONTEND=noninteractive",
-            "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
-            "/bin/sh",
-            "-c",
-            command,
-        )
-
-        val pb = ProcessBuilder(args)
-        pb.directory(workspaceDir)
-        val env = pb.environment()
-        env["PROOT_LOADER"] = prootLoader.absolutePath
-        env["PROOT_TMP_DIR"] = runTmpDir.absolutePath
-        env["PROOT_NO_SECCOMP"] = "1"
-        env["LD_LIBRARY_PATH"] = context.applicationInfo.nativeLibraryDir
-
-        val startMs = System.currentTimeMillis()
-        val process = pb.start()
-        activeProcesses[execId] = process
-
-        // 立即关闭子进程 stdin，避免等待交互输入导致命令卡死至超时
-        try {
-            process.outputStream.close()
-        } catch (_: Exception) {
-        }
-
-        val stdoutBuffer = BoundedOutputBuffer(MAX_OUTPUT_BYTES)
-        val stderrBuffer = BoundedOutputBuffer(MAX_OUTPUT_BYTES)
-
-        val stdoutThread = Thread { readStreamBounded(process.inputStream, stdoutBuffer) }
-        val stderrThread = Thread { readStreamBounded(process.errorStream, stderrBuffer) }
-        stdoutThread.start()
-        stderrThread.start()
-
-        try {
-            val finished = waitForProcessCompat(process, timeoutMs, TimeUnit.MILLISECONDS)
-            if (!finished) {
-                destroyProcessCompat(process)
-                waitForProcessCompat(process, 2, TimeUnit.SECONDS)
-            }
-            stdoutThread.join(2_000)
-            stderrThread.join(2_000)
-
-            val durationMs = System.currentTimeMillis() - startMs
-            val exitCode = if (finished) process.exitValue() else -1
+        if (handle.cancelled.get()) {
             return mapOf(
-                "exitCode" to exitCode,
-                "stdout" to stdoutBuffer.toUtf8String(),
-                "stderr" to stderrBuffer.toUtf8String(),
-                "timedOut" to !finished,
-                "durationMs" to durationMs,
+                "exitCode" to -1,
+                "stdout" to "",
+                "stderr" to "",
+                "timedOut" to false,
+                "cancelled" to true,
+                "durationMs" to 0L,
             )
-        } finally {
-            activeProcesses.remove(execId, process)
-            if (isProcessAliveCompat(process)) {
+        }
+        if (isDistroBusy(distro)) {
+            throw IllegalStateException("微型 Linux 环境 ($distro) 正在初始化或重置中，请稍候。")
+        }
+
+        val readLock = lockForDistro(distro).readLock()
+        readLock.lock()
+        try {
+            if (handle.cancelled.get()) {
+                return mapOf(
+                    "exitCode" to -1,
+                    "stdout" to "",
+                    "stderr" to "",
+                    "timedOut" to false,
+                    "cancelled" to true,
+                    "durationMs" to 0L,
+                )
+            }
+            if (isDistroBusy(distro)) {
+                throw IllegalStateException("微型 Linux 环境 ($distro) 正在初始化或重置中，请稍候。")
+            }
+
+            val prootExec = prootExecFile()
+            val prootLoader = prootLoaderFile()
+            if (!prootExec.isFile || !prootLoader.isFile) {
+                throw IllegalStateException("缺少 PRoot 原生运行组件，请重新安装包含 arm64-v8a/x86_64 原生库的 APK。")
+            }
+            val rootfsDir = rootfsDirFor(distro)
+            if (!isInstalled(distro)) {
+                throw IllegalStateException(
+                    "安卓微型 Linux 环境（$distro）尚未初始化，请先在「设置 → 助手 → 运行与上下文」中点击初始化。",
+                )
+            }
+
+            val workspaceDir = resolveContainedWorkspaceDir(workspaceDirOverride)
+            val canonicalWorkspacePath = workspaceDir.canonicalPath
+            if (canonicalWorkspacePath.indexOf(':') >= 0 || canonicalWorkspacePath.indexOf('\u0000') >= 0) {
+                throw IllegalArgumentException("工作区路径包含 PRoot 挂载非法字符: $canonicalWorkspacePath")
+            }
+
+            val cleanRelDir = resolveContainedWorkingDir(workspaceDir, relativeWorkingDir)
+            val containerWorkDir = if (cleanRelDir.isEmpty()) "/workspace" else "/workspace/$cleanRelDir"
+
+            val safeRunDirName = execId.replace(Regex("[^A-Za-z0-9_.-]"), "_").take(48)
+            val runTmpDir = File(prootTmpDir(), "run_${safeRunDirName}_${System.nanoTime()}").apply {
+                mkdirs()
+            }
+
+            val args = mutableListOf(
+                prootExec.absolutePath,
+                "--kill-on-exit",
+                "--link2symlink",
+                "-0",
+                "-r",
+                rootfsDir.absolutePath,
+                "-b",
+                "/dev",
+                "-b",
+                "/proc",
+                "-b",
+                "/sys",
+                "-b",
+                "$canonicalWorkspacePath:/workspace",
+                "-w",
+                containerWorkDir,
+                "/usr/bin/env",
+                "-i",
+                "HOME=/root",
+                "USER=root",
+                "TERM=xterm-256color",
+                "LANG=C.UTF-8",
+                "LC_ALL=C.UTF-8",
+                "DEBIAN_FRONTEND=noninteractive",
+                "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+                "/bin/sh",
+                "-c",
+                command,
+            )
+
+            val pb = ProcessBuilder(args)
+            pb.directory(workspaceDir)
+            val env = pb.environment()
+            env["PROOT_LOADER"] = prootLoader.absolutePath
+            env["PROOT_TMP_DIR"] = runTmpDir.absolutePath
+            env["PROOT_NO_SECCOMP"] = "1"
+            env["LD_LIBRARY_PATH"] = context.applicationInfo.nativeLibraryDir
+
+            val startMs = System.currentTimeMillis()
+            if (handle.cancelled.get()) {
+                if (runTmpDir.exists()) {
+                    deleteRecursivelySafe(runTmpDir)
+                }
+                return mapOf(
+                    "exitCode" to -1,
+                    "stdout" to "",
+                    "stderr" to "",
+                    "timedOut" to false,
+                    "cancelled" to true,
+                    "durationMs" to 0L,
+                )
+            }
+
+            val process = pb.start()
+            handle.process = process
+            if (handle.cancelled.get() || isDistroBusy(distro)) {
+                handle.cancelled.set(true)
                 destroyProcessCompat(process)
             }
-            if (runTmpDir.exists()) {
-                deleteRecursivelySafe(runTmpDir)
+
+            // 立即关闭子进程 stdin，避免等待交互输入导致命令卡死至超时
+            try {
+                process.outputStream.close()
+            } catch (_: Exception) {
             }
+
+            val stdoutBuffer = BoundedOutputBuffer(MAX_OUTPUT_BYTES)
+            val stderrBuffer = BoundedOutputBuffer(MAX_OUTPUT_BYTES)
+
+            val stdoutThread = Thread { readStreamBounded(process.inputStream, stdoutBuffer) }
+            val stderrThread = Thread { readStreamBounded(process.errorStream, stderrBuffer) }
+            stdoutThread.start()
+            stderrThread.start()
+
+            try {
+                val finished = waitForProcessCompat(process, timeoutMs, TimeUnit.MILLISECONDS)
+                if (!finished) {
+                    destroyProcessCompat(process)
+                    waitForProcessCompat(process, 2, TimeUnit.SECONDS)
+                }
+                stdoutThread.join(2_000)
+                stderrThread.join(2_000)
+
+                val durationMs = System.currentTimeMillis() - startMs
+                val wasCancelled = handle.cancelled.get()
+                val timedOut = !finished && !wasCancelled
+                val exitCode = when {
+                    wasCancelled -> -1
+                    finished -> process.exitValue()
+                    else -> -1
+                }
+                return mapOf(
+                    "exitCode" to exitCode,
+                    "stdout" to stdoutBuffer.toUtf8String(),
+                    "stderr" to stderrBuffer.toUtf8String(),
+                    "timedOut" to timedOut,
+                    "cancelled" to wasCancelled,
+                    "durationMs" to durationMs,
+                )
+            } finally {
+                activeExecs.remove(execId, handle)
+                if (isProcessAliveCompat(process)) {
+                    destroyProcessCompat(process)
+                }
+                try {
+                    process.inputStream.close()
+                } catch (_: Exception) {
+                }
+                try {
+                    process.errorStream.close()
+                } catch (_: Exception) {
+                }
+                if (stdoutThread.isAlive) {
+                    stdoutThread.interrupt()
+                }
+                if (stderrThread.isAlive) {
+                    stderrThread.interrupt()
+                }
+                if (runTmpDir.exists()) {
+                    deleteRecursivelySafe(runTmpDir)
+                }
+            }
+        } finally {
+            readLock.unlock()
         }
     }
 

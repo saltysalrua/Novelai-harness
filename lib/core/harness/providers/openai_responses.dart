@@ -138,12 +138,12 @@ class OpenAiResponses {
             if (message.content.isNotEmpty)
               {'type': 'input_text', 'text': message.content},
           ];
-          for (final image in message.images) {
-            final b64 = preloadedBase64?[image] ?? image.base64;
-            if (b64.isEmpty) continue;
+          for (final image in message.userImagePayloads(
+            preloadedBase64: preloadedBase64,
+          )) {
             content.add({
               'type': 'input_image',
-              'image_url': 'data:${image.mimeType};base64,$b64',
+              'image_url': 'data:${image.mimeType};base64,${image.base64}',
             });
           }
           if (content.isNotEmpty) {

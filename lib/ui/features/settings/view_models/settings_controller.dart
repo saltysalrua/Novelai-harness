@@ -440,6 +440,9 @@ class SettingsController {
         directoryPath,
       );
 
+  bool isAndroidLinuxBusy(AndroidLinuxDistro distro) =>
+      _androidProotService.isDistroBusy(distro);
+
   Future<AndroidLinuxStatus> getAndroidLinuxStatus(AndroidLinuxDistro distro) =>
       _androidProotService.getStatus(distro);
 

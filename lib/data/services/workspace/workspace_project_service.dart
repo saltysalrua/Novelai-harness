@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
 import 'package:novelai_harness/data/models/workspace_models.dart';
@@ -16,6 +17,7 @@ class WorkspaceProjectService {
   static const WorkspaceProjectService instance = WorkspaceProjectService();
 
   static const String defaultProjectName = 'default';
+  static const int defaultMaxStatScanEntries = 10000;
 
   static final RegExp _invalidProjectChars = RegExp(
     r'[<>:"/\\|?*\x00-\x1f\x7f]',
@@ -90,6 +92,7 @@ class WorkspaceProjectService {
     required String workspaceDirectory,
     required String activeProject,
     bool createIfMissing = false,
+    int maxScanEntries = defaultMaxStatScanEntries,
   }) async {
     final baseRoot = await WorkspacePathGuard.resolveWorkspaceRoot(
       configuredDirectory: workspaceDirectory,
@@ -112,31 +115,31 @@ class WorkspaceProjectService {
     }
 
     final baseDir = Directory(baseRoot);
-    final projects = <WorkspaceProjectInfo>[];
-
+    final candidates = <({String name, String path})>[];
     await for (final entity in baseDir.list(followLinks: false)) {
       if (entity is! Directory) continue;
       final name = p.basename(entity.path);
       if (name.startsWith('.') || !isValidProjectName(name)) continue;
-      final stats = await _scanDirectoryStats(entity);
-      projects.add(
-        WorkspaceProjectInfo(
-          name: name,
-          path: entity.path,
-          isActive: name == safeActive,
-          fileCount: stats.fileCount,
-          totalBytes: stats.totalBytes,
-          tempBytes: stats.tempBytes,
-          modifiedAt: stats.latestModified,
-        ),
+      candidates.add((name: name, path: entity.path));
+    }
+    if (candidates.isEmpty) return const [];
+
+    final cap = maxScanEntries < 1 ? 1 : maxScanEntries;
+    final scanResult = await Isolate.run(
+      () => _scanProjectsInIsolate(
+        candidates: candidates,
+        activeProject: safeActive,
+        maxEntriesPerProject: cap,
+      ),
+    );
+    for (final warning in scanResult.errors) {
+      DiagnosticLogger.logError(
+        scope: 'WorkspaceProjectService',
+        operation: 'scanDirectoryStats',
+        error: warning,
       );
     }
-
-    projects.sort((a, b) {
-      if (a.isActive != b.isActive) return a.isActive ? -1 : 1;
-      return b.modifiedAt.compareTo(a.modifiedAt);
-    });
-    return projects;
+    return scanResult.projects;
   }
 
   /// 创建新项目目录（若已存在则直接返回路径）
@@ -276,6 +279,7 @@ class WorkspaceProjectService {
     required String workspaceDirectory,
     required String projectName,
     String relativeDir = '.',
+    int maxScanEntries = defaultMaxStatScanEntries,
   }) async {
     final projectRoot = await _resolveExistingProjectRoot(
       workspaceDirectory: workspaceDirectory,
@@ -292,33 +296,14 @@ class WorkspaceProjectService {
     final dir = Directory(targetPath);
     if (!await dir.exists()) return const [];
 
-    final result = <WorkspaceEntryInfo>[];
-    await for (final entity in dir.list(followLinks: false)) {
-      final isDir = entity is Directory;
-      final size = await _computeEntityBytes(entity);
-      final stat = await entity.stat();
-      final rel = WorkspacePathGuard.toRelativeDisplayPath(
-        projectRoot,
-        entity.path,
-      );
-      result.add(
-        WorkspaceEntryInfo(
-          relativePath: rel,
-          name: p.basename(entity.path),
-          isDirectory: isDir,
-          sizeBytes: size,
-          modifiedAt: stat.modified,
-        ),
-      );
-    }
-
-    result.sort((a, b) {
-      if (a.isDirectory != b.isDirectory) return a.isDirectory ? -1 : 1;
-      final sizeCmp = b.sizeBytes.compareTo(a.sizeBytes);
-      if (sizeCmp != 0) return sizeCmp;
-      return a.name.toLowerCase().compareTo(b.name.toLowerCase());
-    });
-    return result;
+    final cap = maxScanEntries < 1 ? 1 : maxScanEntries;
+    return Isolate.run(
+      () => _listProjectEntriesInIsolate(
+        projectRoot: projectRoot,
+        targetPath: targetPath,
+        maxEntriesPerDir: cap,
+      ),
+    );
   }
 
   /// 安全解析项目内某个已存在普通文件的绝对路径（越界或不存在返回 null）
@@ -414,51 +399,163 @@ class WorkspaceProjectService {
     return false;
   }
 
-  Future<
-    ({int fileCount, int totalBytes, int tempBytes, DateTime latestModified})
-  >
-  _scanDirectoryStats(Directory root) async {
+  static ({List<WorkspaceProjectInfo> projects, List<String> errors})
+  _scanProjectsInIsolate({
+    required List<({String name, String path})> candidates,
+    required String activeProject,
+    required int maxEntriesPerProject,
+  }) {
+    final projects = <WorkspaceProjectInfo>[];
+    final errors = <String>[];
+    for (final candidate in candidates) {
+      final stats = _scanDirectoryStatsSync(
+        Directory(candidate.path),
+        maxEntries: maxEntriesPerProject,
+        errors: errors,
+      );
+      projects.add(
+        WorkspaceProjectInfo(
+          name: candidate.name,
+          path: candidate.path,
+          isActive: candidate.name == activeProject,
+          fileCount: stats.fileCount,
+          totalBytes: stats.totalBytes,
+          tempBytes: stats.tempBytes,
+          modifiedAt: stats.latestModified,
+        ),
+      );
+    }
+    projects.sort((a, b) {
+      if (a.isActive != b.isActive) return a.isActive ? -1 : 1;
+      return b.modifiedAt.compareTo(a.modifiedAt);
+    });
+    return (projects: projects, errors: errors);
+  }
+
+  static ({
+    int fileCount,
+    int totalBytes,
+    int tempBytes,
+    DateTime latestModified,
+  })
+  _scanDirectoryStatsSync(
+    Directory root, {
+    required int maxEntries,
+    required List<String> errors,
+  }) {
     var fileCount = 0;
     var totalBytes = 0;
     var tempBytes = 0;
-    var latestModified = (await root.stat()).modified;
+    var visited = 0;
+    var latestModified = root.statSync().modified;
 
-    Future<void> walk(Directory current, {required bool insideTemp}) async {
-      await for (final entity in current.list(followLinks: false)) {
-        final name = p.basename(entity.path);
-        if (entity is Directory) {
-          final nextTemp = insideTemp || _isTempDirName(name);
-          await walk(entity, insideTemp: nextTemp);
-        } else if (entity is File) {
-          final stat = await entity.stat();
-          fileCount++;
-          totalBytes += stat.size;
-          if (insideTemp || _isTempFileName(name)) {
-            tempBytes += stat.size;
-          }
-          if (stat.modified.isAfter(latestModified)) {
-            latestModified = stat.modified;
+    final stack = <({Directory dir, bool insideTemp})>[
+      (dir: root, insideTemp: false),
+    ];
+
+    try {
+      while (stack.isNotEmpty && visited < maxEntries) {
+        final frame = stack.removeLast();
+        final children = frame.dir.listSync(followLinks: false);
+        for (final entity in children) {
+          if (visited >= maxEntries) break;
+          visited++;
+          final name = p.basename(entity.path);
+          if (entity is Directory) {
+            final nextTemp = frame.insideTemp || _isTempDirName(name);
+            stack.add((dir: entity, insideTemp: nextTemp));
+          } else if (entity is File) {
+            final stat = entity.statSync();
+            fileCount++;
+            totalBytes += stat.size;
+            if (frame.insideTemp || _isTempFileName(name)) {
+              tempBytes += stat.size;
+            }
+            if (stat.modified.isAfter(latestModified)) {
+              latestModified = stat.modified;
+            }
           }
         }
       }
+    } catch (error) {
+      errors.add('${root.path}: $error');
     }
 
-    try {
-      await walk(root, insideTemp: false);
-    } catch (error, stackTrace) {
-      DiagnosticLogger.logError(
-        scope: 'WorkspaceProjectService',
-        operation: 'scanDirectoryStats',
-        error: error,
-        stackTrace: stackTrace,
-      );
-    }
     return (
       fileCount: fileCount,
       totalBytes: totalBytes,
       tempBytes: tempBytes,
       latestModified: latestModified,
     );
+  }
+
+  static List<WorkspaceEntryInfo> _listProjectEntriesInIsolate({
+    required String projectRoot,
+    required String targetPath,
+    required int maxEntriesPerDir,
+  }) {
+    final dir = Directory(targetPath);
+    if (!dir.existsSync()) return const [];
+    final result = <WorkspaceEntryInfo>[];
+    final children = dir.listSync(followLinks: false);
+    for (final entity in children) {
+      final isDir = entity is Directory;
+      final size = _computeEntityBytesSync(
+        entity,
+        maxEntries: maxEntriesPerDir,
+      );
+      final stat = entity.statSync();
+      final rel = WorkspacePathGuard.toRelativeDisplayPath(
+        projectRoot,
+        entity.path,
+      );
+      result.add(
+        WorkspaceEntryInfo(
+          relativePath: rel,
+          name: p.basename(entity.path),
+          isDirectory: isDir,
+          sizeBytes: size,
+          modifiedAt: stat.modified,
+        ),
+      );
+    }
+
+    result.sort((a, b) {
+      if (a.isDirectory != b.isDirectory) return a.isDirectory ? -1 : 1;
+      final sizeCmp = b.sizeBytes.compareTo(a.sizeBytes);
+      if (sizeCmp != 0) return sizeCmp;
+      return a.name.toLowerCase().compareTo(b.name.toLowerCase());
+    });
+    return result;
+  }
+
+  static int _computeEntityBytesSync(
+    FileSystemEntity entity, {
+    required int maxEntries,
+  }) {
+    if (entity is File) {
+      return entity.statSync().size;
+    }
+    if (entity is Directory) {
+      var total = 0;
+      var visited = 0;
+      final stack = <Directory>[entity];
+      while (stack.isNotEmpty && visited < maxEntries) {
+        final current = stack.removeLast();
+        final children = current.listSync(followLinks: false);
+        for (final child in children) {
+          if (visited >= maxEntries) break;
+          visited++;
+          if (child is Directory) {
+            stack.add(child);
+          } else if (child is File) {
+            total += child.statSync().size;
+          }
+        }
+      }
+      return total;
+    }
+    return 0;
   }
 
   Future<WorkspaceCleanupResult> _cleanTempJunkInDir(Directory root) async {
@@ -497,16 +594,23 @@ class WorkspaceProjectService {
     );
   }
 
-  Future<int> _computeEntityBytes(FileSystemEntity entity) async {
+  Future<int> _computeEntityBytes(
+    FileSystemEntity entity, {
+    int maxEntries = defaultMaxStatScanEntries,
+  }) async {
     if (entity is File) {
       return (await entity.stat()).size;
     }
     if (entity is Directory) {
       var total = 0;
+      var visited = 0;
+      final cap = maxEntries < 1 ? 1 : maxEntries;
       await for (final child in entity.list(
         recursive: true,
         followLinks: false,
       )) {
+        if (visited >= cap) break;
+        visited++;
         if (child is File) {
           total += (await child.stat()).size;
         }

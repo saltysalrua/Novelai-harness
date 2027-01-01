@@ -126,4 +126,43 @@ void main() {
     await Future<void>.delayed(const Duration(milliseconds: 60));
     expect(calls, 1);
   });
+
+  test('abort() 同步触发一次 onRunAborted，空闲或重复中断时不重复触发', () async {
+    final blocked = Completer<void>();
+    final started = Completer<void>();
+    var abortHookCalls = 0;
+
+    final harness =
+        AgentHarness(
+            tools: ToolRegistry(),
+            provider: _Provider(() async* {
+              started.complete();
+              await blocked.future;
+            }),
+          )
+          ..onRunAborted = () {
+            abortHookCalls++;
+          };
+
+    // Idle abort does not trigger hook.
+    harness.abort();
+    expect(abortHookCalls, 0);
+
+    final finished = harness.send('hello').drain<void>();
+    await started.future.timeout(const Duration(seconds: 1));
+
+    // Active abort triggers hook synchronously before awaiting stream completion.
+    harness.abort();
+    expect(abortHookCalls, 1);
+
+    // Repeated abort on the same aborted run does not re-trigger hook.
+    harness.abort();
+    expect(abortHookCalls, 1);
+
+    await finished.timeout(const Duration(seconds: 1));
+
+    // Idle again after completion.
+    harness.abort();
+    expect(abortHookCalls, 1);
+  });
 }

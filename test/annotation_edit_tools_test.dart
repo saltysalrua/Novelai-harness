@@ -536,5 +536,139 @@ void main() {
         expect(history.first.annotations, isEmpty);
       },
     );
+
+    test(
+      'joint coordinate resolution avoids double-scaling rect/point and preserves small percentages',
+      () async {
+        var history = [_makeImage()];
+        final unifiedTool = ImageAnnotationsTool(
+          getHistory: () => history,
+          loadImageBytes: (img) async => img.bytes,
+          isModelMultimodal: () => false,
+          writeAnnotations: (_, anns) async {
+            history = [history.first.copyWith(annotations: anns)];
+            return true;
+          },
+        );
+
+        // 1) rect [ymin, xmin, ymax, xmax] with sub-1% coords must NOT double-scale
+        final rawArgs = <String, dynamic>{
+          'action': 'add',
+          'annotations': [
+            {
+              'type': 'rect',
+              'rect': [0.005, 0.01, 0.505, 0.51],
+              'note': 'near-edge rect',
+            },
+            {
+              'type': 'rect',
+              'rect': [0.002, 0.002, 0.01, 0.01],
+              'note': 'tiny rect',
+            },
+            {
+              'type': 'point',
+              'point': [0.8, 0.005],
+              'note': 'near-left point',
+            },
+          ],
+        };
+        final res = await unifiedTool.execute('c_scale_1', rawArgs);
+        expect(res.isError, isFalse, reason: res.content);
+
+        // Input map must not be mutated with internal marker keys
+        final itemsList = rawArgs['annotations'] as List;
+        for (final item in itemsList) {
+          expect((item as Map).containsKey('__pre_scaled_percent'), isFalse);
+        }
+
+        final added = history.first.annotations.skip(2).toList();
+        expect(added, hasLength(3));
+
+        // Near-edge rect: xmin=0.01, ymin=0.005, w=0.5, h=0.5
+        expect(added[0].rect!.left, closeTo(0.01, 1e-6));
+        expect(added[0].rect!.top, closeTo(0.005, 1e-6));
+        expect(added[0].rect!.width, closeTo(0.5, 1e-6));
+        expect(added[0].rect!.height, closeTo(0.5, 1e-6));
+
+        // Tiny rect: xmin=0.002, ymin=0.002, w=0.008, h=0.008
+        expect(added[1].rect!.left, closeTo(0.002, 1e-6));
+        expect(added[1].rect!.top, closeTo(0.002, 1e-6));
+        expect(added[1].rect!.width, closeTo(0.008, 1e-6));
+        expect(added[1].rect!.height, closeTo(0.008, 1e-6));
+
+        // Near-left point: [y=0.8, x=0.005] -> dx=0.005, dy=0.8
+        expect(added[2].point!.dx, closeTo(0.005, 1e-6));
+        expect(added[2].point!.dy, closeTo(0.8, 1e-6));
+
+        // 2) Legacy AddImageAnnotationTool with percentage x=1, y=1, w=30, h=30
+        final legacyAdd = AddImageAnnotationTool(
+          getHistory: () => history,
+          writeAnnotations: (_, anns) async {
+            history = [history.first.copyWith(annotations: anns)];
+            return true;
+          },
+        );
+        final legacyPctRes = await legacyAdd.execute('c_scale_2', {
+          'type': 'rect',
+          'x': 1,
+          'y': 1,
+          'w': 30,
+          'h': 30,
+          'note': '1% margin rect',
+        });
+        expect(legacyPctRes.isError, isFalse);
+        final pctRect = history.first.annotations.last.rect!;
+        expect(pctRect.left, closeTo(0.01, 1e-6));
+        expect(pctRect.top, closeTo(0.01, 1e-6));
+        expect(pctRect.width, closeTo(0.30, 1e-6));
+        expect(pctRect.height, closeTo(0.30, 1e-6));
+
+        // 3) Legacy normalized point: all coords in [0, 1] -> scaled to 0..100 -> 0.5, 0.75
+        final legacyNormRes = await legacyAdd.execute('c_scale_3', {
+          'type': 'point',
+          'x': 0.5,
+          'y': 0.75,
+          'note': 'normalized point',
+        });
+        expect(legacyNormRes.isError, isFalse);
+        final normPt = history.first.annotations.last.point!;
+        expect(normPt.dx, closeTo(0.5, 1e-6));
+        expect(normPt.dy, closeTo(0.75, 1e-6));
+
+        // 4) Single-field update: {x: 1} stays 1% (0.01), while {x: 0.25} scales to 25% (0.25)
+        final legacyUpdate = UpdateImageAnnotationTool(
+          getHistory: () => history,
+          writeAnnotations: (_, anns) async {
+            history = [history.first.copyWith(annotations: anns)];
+            return true;
+          },
+        );
+        final upd1 = await legacyUpdate.execute('c_scale_4', {
+          'annotation_id': 'ann-A',
+          'x': 1,
+        });
+        expect(upd1.isError, isFalse, reason: upd1.content);
+        expect(
+          history.first.annotations
+              .firstWhere((a) => a.id == 'ann-A')
+              .rect!
+              .left,
+          closeTo(0.01, 1e-6),
+        );
+
+        final upd2 = await legacyUpdate.execute('c_scale_5', {
+          'annotation_id': 'ann-A',
+          'x': 0.25,
+        });
+        expect(upd2.isError, isFalse, reason: upd2.content);
+        expect(
+          history.first.annotations
+              .firstWhere((a) => a.id == 'ann-A')
+              .rect!
+              .left,
+          closeTo(0.25, 1e-6),
+        );
+      },
+    );
   });
 }

@@ -22,6 +22,7 @@ import 'package:novelai_harness/data/services/config_service.dart';
 import 'package:novelai_harness/data/services/skia_image_codec.dart';
 import 'package:novelai_harness/data/services/skill_package_service.dart';
 import 'package:novelai_harness/data/services/usage_ledger_service.dart';
+import 'package:novelai_harness/data/services/workspace/managed_subprocess_runner.dart';
 import 'package:novelai_harness/data/services/workspace/workspace_command_policy.dart';
 import 'package:novelai_harness/data/services/workspace/workspace_project_service.dart';
 import 'package:novelai_harness/data/services/workspace/workspace_shell_service.dart';
@@ -150,6 +151,7 @@ abstract interface class StudioToolAssemblerHost {
 class _PinnedWorkspaceRootState {
   ({String workspaceDirectory, String activeProject})? pinnedConfig;
   Future<String>? pinnedRootFuture;
+  ManagedSubprocessCancellationToken? activeCancellationToken;
 
   void pin(String workspaceDirectory, String activeProject) {
     pinnedConfig = (
@@ -157,11 +159,19 @@ class _PinnedWorkspaceRootState {
       activeProject: activeProject,
     );
     pinnedRootFuture = null;
+    activeCancellationToken?.cancel();
+    activeCancellationToken = ManagedSubprocessCancellationToken();
+  }
+
+  void abortRun() {
+    activeCancellationToken?.cancel();
   }
 
   void clear() {
     pinnedConfig = null;
     pinnedRootFuture = null;
+    activeCancellationToken?.cancel();
+    activeCancellationToken = null;
   }
 }
 
@@ -489,6 +499,7 @@ class StudioToolAssembler {
         host.config.workspaceActiveProject,
       );
     };
+    harness.onRunAborted = rootPin.abortRun;
     harness.onRunEnded = rootPin.clear;
     if (!harness.isRunning) {
       rootPin.clear();
@@ -526,6 +537,7 @@ class StudioToolAssembler {
         resolveWorkspaceRoot: resolveWorkspaceRoot,
         onConfirmCommand: host.confirmWorkspaceCommand,
         onRememberCommands: host.rememberWorkspaceCommands,
+        getCancellationToken: () => rootPin.activeCancellationToken,
       ),
     );
     registry.register(

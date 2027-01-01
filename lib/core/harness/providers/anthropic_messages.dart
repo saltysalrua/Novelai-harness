@@ -324,12 +324,16 @@ class AnthropicMessages {
     final blocks = <Map<String, dynamic>>[
       if (message.content.isNotEmpty) {'type': 'text', 'text': message.content},
     ];
-    for (final image in message.images) {
-      final b64 = preloadedBase64?[image] ?? image.base64;
-      if (b64.isEmpty) continue;
+    for (final image in message.userImagePayloads(
+      preloadedBase64: preloadedBase64,
+    )) {
       blocks.add({
         'type': 'image',
-        'source': {'type': 'base64', 'media_type': image.mimeType, 'data': b64},
+        'source': {
+          'type': 'base64',
+          'media_type': image.mimeType,
+          'data': image.base64,
+        },
       });
     }
     return blocks;

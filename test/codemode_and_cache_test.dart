@@ -1250,6 +1250,86 @@ void main() {
       expect(stopRes.displayInChat, isTrue);
       expect(stopRes.sendImageToLlm, isFalse);
     });
+
+    test('聚合图片附件时保留 sourceFilePath 等所有元数据', () async {
+      final registry = ToolRegistry()
+        ..register(
+          _PipelineMediaTestTool(
+            name: 'emit_media',
+            onExec: (id, args) async => ToolResult(
+              toolCallId: id,
+              content: 'ok',
+              displayInChat: true,
+              sendImageToLlm: false,
+              images: const [
+                AgentMessageImage(
+                  base64: 'cHJpb3I=',
+                  mimeType: 'image/png',
+                  fileName: 'frame.png',
+                  caption: 'demo',
+                  mediaKind: 'image',
+                  sourceFilePath: '/workspace/output/demo.gif',
+                ),
+              ],
+            ),
+          ),
+        );
+      final pipeline = RunPipelineTool(registry: registry);
+      final res = await pipeline.execute('p_media_path', {
+        'steps': [
+          {'id': 's1', 'tool': 'emit_media', 'args': <String, dynamic>{}},
+        ],
+      });
+      expect(res.isError, isFalse);
+      expect(res.images, hasLength(1));
+      expect(res.images.single.sourceFilePath, '/workspace/output/demo.gif');
+      expect(res.images.single.fileName, 'frame.png');
+    });
+
+    test('未定义的 {{...}} 与 NovelAI 强调语法 {{{...}}} 原样保留，已定义变量正常插值', () async {
+      Map<String, dynamic>? capturedArgs;
+      final registry = ToolRegistry()
+        ..register(
+          _PipelineMediaTestTool(
+            name: 'search_step',
+            onExec: (id, args) async =>
+                ToolResult(toolCallId: id, content: '1girl, silver hair'),
+          ),
+        )
+        ..register(
+          _PipelineMediaTestTool(
+            name: 'sink',
+            onExec: (id, args) async {
+              capturedArgs = Map<String, dynamic>.from(args);
+              return ToolResult(toolCallId: id, content: 'ok');
+            },
+          ),
+        );
+      final pipeline = RunPipelineTool(registry: registry);
+      final res = await pipeline.execute('p_interp', {
+        'vars': {'subject': 'cyberpunk_girl'},
+        'steps': [
+          {'id': 'search', 'tool': 'search_step', 'args': <String, dynamic>{}},
+          {
+            'id': 's2',
+            'tool': 'sink',
+            'args': {
+              'prompt':
+                  '{{masterpiece}}, {{{best_quality}}}, {{{subject}}}, {{subject}}, {{vars.subject}}, {{search.tags}}, {{name}}, {{item.id}}, {{ unknown }}',
+              'rawRef': '@unknown',
+            },
+          },
+        ],
+      });
+
+      expect(res.isError, isFalse);
+      expect(capturedArgs, isNotNull);
+      expect(
+        capturedArgs!['prompt'],
+        '{{masterpiece}}, {{{best_quality}}}, {{{subject}}}, cyberpunk_girl, cyberpunk_girl, 1girl, silver hair, {{name}}, {{item.id}}, {{ unknown }}',
+      );
+      expect(capturedArgs!['rawRef'], '@unknown');
+    });
   });
 }
 

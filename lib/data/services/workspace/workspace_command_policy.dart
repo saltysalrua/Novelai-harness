@@ -82,7 +82,69 @@ abstract final class WorkspaceCommandPolicy {
     'icm',
     'start-process',
     'saps',
+    // 未解包的命令启动器与提权/隔离包装器
+    'watch',
+    'strace',
+    'flock',
+    'chroot',
+    'proot',
+    'doas',
+    'pkexec',
+    'runuser',
+    'unshare',
+    'nsenter',
   };
+
+  static const Set<String> _posixControlFlowKeywords = {
+    'if',
+    'then',
+    'elif',
+    'else',
+    'fi',
+    'for',
+    'while',
+    'until',
+    'do',
+    'done',
+    'case',
+    'in',
+    'esac',
+    'select',
+    'coproc',
+    'function',
+  };
+
+  static const Set<String> _leadingPrefixKeywords = {
+    'if',
+    'then',
+    'elif',
+    'else',
+    'while',
+    'until',
+    'do',
+    '!',
+    'builtin',
+  };
+
+  static const Set<String> _wrapperExecutables = {
+    'env',
+    'command',
+    'time',
+    'nohup',
+    'timeout',
+    'nice',
+    'ionice',
+    'setsid',
+    'stdbuf',
+    'busybox',
+  };
+
+  static bool _isAllowedForApproval(String normalized) =>
+      normalized.isNotEmpty &&
+      !_highRiskExecutables.contains(normalized) &&
+      !_posixControlFlowKeywords.contains(normalized) &&
+      !_leadingPrefixKeywords.contains(normalized) &&
+      !_wrapperExecutables.contains(normalized);
 
   static final RegExp _envAssignmentPattern = RegExp(
     r'^[A-Za-z_][A-Za-z0-9_]*=',
@@ -183,7 +245,9 @@ abstract final class WorkspaceCommandPolicy {
       return true;
     }
     final approvedSet = {
-      for (final item in approvedCommands) item.trim().toLowerCase(),
+      for (final item in approvedCommands)
+        if (_isAllowedForApproval(item.trim().toLowerCase()))
+          item.trim().toLowerCase(),
     };
     return !analysis.executables.every(approvedSet.contains);
   }
@@ -195,10 +259,10 @@ abstract final class WorkspaceCommandPolicy {
   ) {
     final merged = <String>{
       for (final item in existing)
-        if (item.trim().isNotEmpty) item.trim().toLowerCase(),
+        if (_isAllowedForApproval(item.trim().toLowerCase()))
+          item.trim().toLowerCase(),
       for (final item in newlyApproved)
-        if (item.trim().isNotEmpty &&
-            !_highRiskExecutables.contains(item.trim().toLowerCase()))
+        if (_isAllowedForApproval(item.trim().toLowerCase()))
           item.trim().toLowerCase(),
     };
     final sorted = merged.toList()..sort();
@@ -232,9 +296,35 @@ abstract final class WorkspaceCommandPolicy {
 
     skipLeadingEnvAndRedirects();
 
-    // 跳过 env / command / time / nohup 等常见包装前缀及其合法参数
+    // 解包 POSIX Shell 控制流关键字与常见包装命令（env/command/time/nohup/timeout/nice/ionice/setsid/stdbuf/busybox）
     while (idx < tokens.length) {
       final normalized = _normalizeExecutable(tokens[idx]);
+
+      if (_posixControlFlowKeywords.contains(normalized)) {
+        highRiskReason ??= '包含 Shell 控制流关键字 "$normalized"';
+        if (_leadingPrefixKeywords.contains(normalized)) {
+          idx++;
+          skipLeadingEnvAndRedirects();
+          continue;
+        }
+        return (executable: null, highRiskReason: highRiskReason);
+      }
+
+      if (normalized == '!') {
+        idx++;
+        skipLeadingEnvAndRedirects();
+        continue;
+      }
+
+      if (normalized == 'builtin') {
+        idx++;
+        if (idx < tokens.length && tokens[idx] == '--') {
+          idx++;
+        }
+        skipLeadingEnvAndRedirects();
+        continue;
+      }
+
       if (normalized == 'env') {
         idx++;
         while (idx < tokens.length) {
@@ -273,6 +363,9 @@ abstract final class WorkspaceCommandPolicy {
           idx++;
         }
         skipLeadingEnvAndRedirects();
+        if (idx >= tokens.length) {
+          highRiskReason ??= '包装命令缺少目标可执行程序 (env)';
+        }
         continue;
       }
 
@@ -293,6 +386,9 @@ abstract final class WorkspaceCommandPolicy {
           idx++;
         }
         skipLeadingEnvAndRedirects();
+        if (idx >= tokens.length) {
+          highRiskReason ??= '包装命令缺少目标可执行程序 (command)';
+        }
         continue;
       }
 
@@ -324,6 +420,9 @@ abstract final class WorkspaceCommandPolicy {
           idx++;
         }
         skipLeadingEnvAndRedirects();
+        if (idx >= tokens.length) {
+          highRiskReason ??= '包装命令缺少目标可执行程序 (time)';
+        }
         continue;
       }
 
@@ -340,6 +439,199 @@ abstract final class WorkspaceCommandPolicy {
           idx++;
         }
         skipLeadingEnvAndRedirects();
+        if (idx >= tokens.length) {
+          highRiskReason ??= '包装命令缺少目标可执行程序 (nohup)';
+        }
+        continue;
+      }
+
+      if (normalized == 'timeout') {
+        idx++;
+        while (idx < tokens.length) {
+          final tok = tokens[idx];
+          if (tok == '--') {
+            idx++;
+            break;
+          }
+          if (!tok.startsWith('-') || tok == '-') break;
+          if (tok == '--preserve-status' ||
+              tok == '--foreground' ||
+              tok == '-v' ||
+              tok == '--verbose') {
+            idx++;
+            continue;
+          }
+          if (tok == '-k' ||
+              tok == '--kill-after' ||
+              tok == '-s' ||
+              tok == '--signal') {
+            idx += (idx + 1 < tokens.length) ? 2 : 1;
+            continue;
+          }
+          if (tok.startsWith('--kill-after=') || tok.startsWith('--signal=')) {
+            idx++;
+            continue;
+          }
+          highRiskReason ??= '包含未受支持的包装命令参数 (timeout $tok)';
+          idx++;
+        }
+        // timeout 必须跟一个时长参数，随后才是目标命令
+        if (idx < tokens.length) {
+          idx++;
+        } else {
+          highRiskReason ??= '包装命令缺少持续时间与目标程序 (timeout)';
+        }
+        skipLeadingEnvAndRedirects();
+        if (idx >= tokens.length) {
+          highRiskReason ??= '包装命令缺少目标可执行程序 (timeout)';
+        }
+        continue;
+      }
+
+      if (normalized == 'nice') {
+        idx++;
+        while (idx < tokens.length) {
+          final tok = tokens[idx];
+          if (tok == '--') {
+            idx++;
+            break;
+          }
+          if (!tok.startsWith('-') || tok == '-') break;
+          if (tok == '-n' || tok == '--adjustment') {
+            idx += (idx + 1 < tokens.length) ? 2 : 1;
+            continue;
+          }
+          if (tok.startsWith('--adjustment=') ||
+              RegExp(r'^-n-?\d+$').hasMatch(tok) ||
+              RegExp(r'^-\d+$').hasMatch(tok)) {
+            idx++;
+            continue;
+          }
+          highRiskReason ??= '包含未受支持的包装命令参数 (nice $tok)';
+          idx++;
+        }
+        skipLeadingEnvAndRedirects();
+        if (idx >= tokens.length) {
+          highRiskReason ??= '包装命令缺少目标可执行程序 (nice)';
+        }
+        continue;
+      }
+
+      if (normalized == 'ionice') {
+        idx++;
+        while (idx < tokens.length) {
+          final tok = tokens[idx];
+          if (tok == '--') {
+            idx++;
+            break;
+          }
+          if (!tok.startsWith('-') || tok == '-') break;
+          if (tok == '-t' || tok == '--ignore') {
+            idx++;
+            continue;
+          }
+          if (tok == '-c' ||
+              tok == '--class' ||
+              tok == '-n' ||
+              tok == '--classdata') {
+            idx += (idx + 1 < tokens.length) ? 2 : 1;
+            continue;
+          }
+          if (tok.startsWith('--class=') ||
+              tok.startsWith('--classdata=') ||
+              RegExp(r'^-[cn]\d+$').hasMatch(tok)) {
+            idx++;
+            continue;
+          }
+          highRiskReason ??= '包含未受支持的包装命令参数 (ionice $tok)';
+          idx++;
+        }
+        skipLeadingEnvAndRedirects();
+        if (idx >= tokens.length) {
+          highRiskReason ??= '包装命令缺少目标可执行程序 (ionice)';
+        }
+        continue;
+      }
+
+      if (normalized == 'setsid') {
+        idx++;
+        while (idx < tokens.length) {
+          final tok = tokens[idx];
+          if (tok == '--') {
+            idx++;
+            break;
+          }
+          if (!tok.startsWith('-') || tok == '-') break;
+          if (tok == '-c' ||
+              tok == '--ctty' ||
+              tok == '-f' ||
+              tok == '--fork' ||
+              tok == '-w' ||
+              tok == '--wait') {
+            idx++;
+            continue;
+          }
+          highRiskReason ??= '包含未受支持的包装命令参数 (setsid $tok)';
+          idx++;
+        }
+        skipLeadingEnvAndRedirects();
+        if (idx >= tokens.length) {
+          highRiskReason ??= '包装命令缺少目标可执行程序 (setsid)';
+        }
+        continue;
+      }
+
+      if (normalized == 'stdbuf') {
+        idx++;
+        while (idx < tokens.length) {
+          final tok = tokens[idx];
+          if (tok == '--') {
+            idx++;
+            break;
+          }
+          if (!tok.startsWith('-') || tok == '-') break;
+          if (tok == '-i' ||
+              tok == '--input' ||
+              tok == '-o' ||
+              tok == '--output' ||
+              tok == '-e' ||
+              tok == '--error') {
+            idx += (idx + 1 < tokens.length) ? 2 : 1;
+            continue;
+          }
+          if (tok.startsWith('--input=') ||
+              tok.startsWith('--output=') ||
+              tok.startsWith('--error=') ||
+              RegExp(r'^-[ioe](?:L|\d+[KMGTPEZY]?B?)$').hasMatch(tok)) {
+            idx++;
+            continue;
+          }
+          highRiskReason ??= '包含未受支持的包装命令参数 (stdbuf $tok)';
+          idx++;
+        }
+        skipLeadingEnvAndRedirects();
+        if (idx >= tokens.length) {
+          highRiskReason ??= '包装命令缺少目标可执行程序 (stdbuf)';
+        }
+        continue;
+      }
+
+      if (normalized == 'busybox') {
+        idx++;
+        while (idx < tokens.length) {
+          final tok = tokens[idx];
+          if (tok == '--') {
+            idx++;
+            break;
+          }
+          if (!tok.startsWith('-') || tok == '-') break;
+          highRiskReason ??= '包含未受支持的包装命令参数 (busybox $tok)';
+          idx++;
+        }
+        skipLeadingEnvAndRedirects();
+        if (idx >= tokens.length) {
+          highRiskReason ??= '包装命令缺少目标可执行程序 (busybox)';
+        }
         continue;
       }
 
