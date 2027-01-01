@@ -3995,20 +3995,6 @@
   "devBoardZoomOut": "缩小",
   "devBoardZoomIn": "放大",
   "devBoardReduceMotionPreview": "减弱动效",
-  "devBoardGroupButtons": "按钮与触感",
-  "devBoardGroupBadges": "徽章与状态",
-  "devBoardGroupForms": "表单与输入",
-  "devBoardGroupNavigation": "分段与切页",
-  "devBoardGroupContainers": "容器与数据",
-  "devBoardGroupMotionBasic": "动效实验室 · 状态",
-  "devBoardGroupMotionReveal": "动效实验室 · 揭示",
-  "devBoardGroupOverlays": "浮层与令牌",
-  "devBoardGroupLayoutChrome": "布局与分栏装饰",
-  "devBoardGroupMediaDialogs": "媒体、表面与弹窗",
-  "devBoardGroupMotionCurves": "动效曲线与时序",
-  "devBoardGroupBusinessShared": "业务镜像 · 共享同步",
-  "devBoardGroupBusinessSettings": "业务镜像 · 设置域",
-  "devBoardGroupBusinessStudio": "业务镜像 · 工作台",
   "devBoardActionReplay": "重播",
   "devBoardActionTrigger": "触发",
   "devBoardActionToggle": "切换",
@@ -4260,70 +4246,9 @@
   "aboutLogsFilteredEmpty": "没有符合当前筛选条件的日志",
   "aboutLogsResetFilters": "重置筛选",
   "aboutLicensesCopyFailed": "复制许可证正文失败",
-  "devBoardGroupSurfaceDropdowns": "表面层级与下拉",
-  "devBoardGroupPanGestures": "拖拽手势区域",
-  "devBoardGroupBusinessStudioControls": "业务镜像 · 控件与词库",
-  "devBoardMirrorResolutionWatermarkTitle": "分辨率与水印二维控制板（镜像）",
-  "devBoardMirrorResolutionPadLabel": "分辨率",
-  "devBoardMirrorWatermarkPadLabel": "水印 ({x}%, {y}%)",
-  "@devBoardMirrorWatermarkPadLabel": {
-    "placeholders": {
-      "x": {
-        "type": "int"
-      },
-      "y": {
-        "type": "int"
-      }
-    }
-  },
-  "devBoardMirrorWatermarkOpacity": "水印不透明度",
-  "devBoardMirrorPromptComboTitle": "提示词组合卡片（镜像）",
-  "devBoardMirrorPromptComboSampleName": "黄金时刻轮廓光",
-  "devBoardMirrorCategoryAll": "全部分类",
-  "devBoardMirrorCategoryStyle": "画风",
-  "devBoardMirrorCategoryCharacter": "角色",
-  "devBoardMirrorApplied": "已应用",
-  "devBoardMirrorApplyCombo": "应用组合",
-  "devBoardMirrorLibraryToolbarTitle": "移动端词库工具栏与收件箱（镜像）",
-  "devBoardMirrorInboxCount": "收件箱 {count}",
-  "@devBoardMirrorInboxCount": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "devBoardMirrorSearchHint": "搜索预设与标签…",
-  "devBoardMirrorOrganizeInbox": "整理收件箱",
-  "devBoardMirrorSortAsc": "按名称升序",
-  "devBoardMirrorSortDesc": "按名称降序",
-  "devBoardMirrorNewEntry": "新增条目",
-  "devBoardMirrorEntryCounter": "自定义预设 #{index}",
-  "@devBoardMirrorEntryCounter": {
-    "placeholders": {
-      "index": {
-        "type": "int"
-      }
-    }
-  },
-  "devBoardMirrorSampleEntrySunset": "日落天台",
-  "devBoardMirrorSampleEntryPortrait": "棚拍人像",
-  "devBoardMirrorSampleEntryRimLight": "轮廓光练习",
-  "devBoardMirrorEmptyMatches": "没有匹配的演示条目",
   "aboutLogsStorageDirCodingWorkspace": "编程工作区",
   "aboutLogsStorageDirAndroidProotRootfs": "Android PRoot 根目录",
   "diagnosticsStorageLoadFailed": "存储快照加载失败",
-  "devBoardMirrorFilesCount": "{count} 个文件",
-  "@devBoardMirrorFilesCount": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "devBoardGroupBusinessWorkspaceProot": "业务镜像 · 工作区与 PRoot",
-  "devBoardGroupBusinessStudioChatMedia": "业务镜像 · 对话、媒体与画风",
-  "devBoardGroupViewportHud": "视口与渲染 HUD",
   "hudCycleCorner": "切换角落",
   "hudCollapse": "折叠 HUD",
   "hudExpand": "展开 HUD",
@@ -4514,10 +4439,13 @@
   "tokenInspectorBordersOn": "描边开",
   "tokenInspectorBordersOff": "描边关",
   "devBoardJumpMenu": "快速跳转",
+  "devBoardCategoryAll": "全部故事",
   "devBoardCategoryCore": "核心组件",
   "devBoardCategoryMotion": "动效实验室",
   "devBoardCategoryLayout": "布局与浮层",
-  "devBoardCategoryBusiness": "业务镜像",
+  "devBoardCategoryShared": "共享业务组件",
+  "devBoardCategorySettings": "设置域组件",
+  "devBoardCategoryStudio": "工作台组件",
   "devBoardToggleGlass": "毛玻璃",
   "devBoardToggleBorders": "描边",
   "devBoardToggleShadow": "阴影",
@@ -4619,16 +4547,5 @@
   "devBoardWorkerStatusUnknown": "未知",
   "devBoardWorkerStatusUpToDate": "最新",
   "devBoardWorkerStatusUpdateAvailable": "有更新",
-  "devBoardWorkerStatusRemoteNewer": "远端更新",
-  "devBoardMirrorProxyTitle": "网络代理配置（镜像）",
-  "devBoardMirrorProxyHostHint": "127.0.0.1:7890",
-  "devBoardMirrorProxyTest": "测试连接",
-  "devBoardMirrorProxyConnected": "代理连通 · 38ms",
-  "devBoardMirrorMobileDockTitle": "MobileDockSettingsSection（镜像）",
-  "devBoardMirrorRewindGraphTitle": "回溯时间线图（镜像）",
-  "devBoardMirrorRewindCurrent": "当前",
-  "devBoardMirrorRewindBranch": "分支",
-  "devBoardMirrorRewindCheckpoint1": "初始黄昏天台提示词",
-  "devBoardMirrorRewindCheckpoint2": "调整光影与轮廓反差",
-  "devBoardMirrorRewindCheckpoint3": "备选雨夜分支方案"
+  "devBoardWorkerStatusRemoteNewer": "远端更新"
 }

@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'dev_story_codegen.dart';
 import 'gate_utils.dart';
 import 'static_gates.dart';
 
@@ -1517,6 +1518,95 @@ abstract final class CloudflareWorkerBundle {
         ),
         'worker-sync-gate-drift-fails',
         'expected drifted worker asset file to fail',
+      );
+    } finally {
+      tempDir.deleteSync(recursive: true);
+    }
+  }
+
+  // 25. Dev story auto-registry codegen & sync gate + ui/developer unidirectional boundary.
+  {
+    final tempDir = Directory.systemTemp.createTempSync('gates_dev_stories_');
+    try {
+      final storiesDir = Directory('${tempDir.path}/$kDevStoriesDirRelPath')
+        ..createSync(recursive: true);
+      final storyFile = File('${storiesDir.path}/demo_story.dart');
+      storyFile.writeAsStringSync(
+        "import 'package:flutter/material.dart';\n"
+        "import 'package:novelai_harness/ui/developer/dev_story.dart';\n"
+        '@DevStory(\n'
+        "  id: 'core.demo',\n"
+        '  category: DevStoryCategory.core,\n'
+        "  title: 'Demo Story',\n"
+        '  icon: Icons.star_rounded,\n'
+        ')\n'
+        'Widget buildDemoStory(BuildContext context, DevStoryContext ctx) =>\n'
+        '    const SizedBox.shrink();\n',
+      );
+      final generated = generateDevStoryRegistry(rootDir: tempDir.path);
+      expect(
+        generated.ok && generated.stories.length == 1,
+        'dev-story-codegen-parses',
+        'expected 1 parsed story, errors=${generated.errors}',
+      );
+      final regFile = File('${tempDir.path}/$kDevStoryRegistryRelPath')
+        ..writeAsStringSync(generated.generatedSource);
+      expect(
+        runDevStoryRegistrySyncGate(
+          'self-check-dev-story-sync-ok',
+          scriptStart,
+          rootDir: tempDir.path,
+          emitOutput: false,
+        ),
+        'dev-story-sync-gate-passes',
+        'expected freshly generated story registry to pass',
+      );
+      regFile.writeAsStringSync('// stale\n');
+      expect(
+        !runDevStoryRegistrySyncGate(
+          'self-check-dev-story-sync-stale',
+          scriptStart,
+          rootDir: tempDir.path,
+          emitOutput: false,
+        ),
+        'dev-story-sync-gate-stale-fails',
+        'expected stale story registry to fail',
+      );
+
+      final vmFile = File(
+        '${tempDir.path}/lib/ui/features/studio/view_models/mock_vm.dart',
+      )..createSync(recursive: true);
+      vmFile.writeAsStringSync('class MockVm {}\n');
+      final badDevFile = File('${tempDir.path}/lib/ui/developer/bad_dev.dart')
+        ..createSync(recursive: true);
+      badDevFile.writeAsStringSync(
+        "import 'package:novelai_harness/ui/features/studio/view_models/mock_vm.dart';\n",
+      );
+      final badFeatureFile = File(
+        '${tempDir.path}/lib/ui/features/settings/widgets/bad_settings.dart',
+      )..createSync(recursive: true);
+      badFeatureFile.writeAsStringSync(
+        "import 'package:novelai_harness/ui/developer/bad_dev.dart';\n",
+      );
+      final boundaryViolations = <String>[];
+      final okBoundary = runLayerBoundaryGate(
+        'self-check-dev-boundary',
+        scriptStart,
+        rootDir: tempDir.path,
+        emitOutput: false,
+        dataToFlutterUiBaseline: const <String, int>{},
+        uiToCoreHarnessBaseline: const <String, int>{},
+        settingsStudioCrossFeatureBaseline: const <String, int>{},
+        violationsOut: boundaryViolations,
+      );
+      expect(
+        !okBoundary &&
+            boundaryViolations.any((v) => v.contains('[ui_developer->vm]')) &&
+            boundaryViolations.any(
+              (v) => v.contains('[non_dev->ui_developer]'),
+            ),
+        'dev-boundary-gate-blocks-vm-and-reverse-import',
+        'expected [ui_developer->vm] and [non_dev->ui_developer], got: $boundaryViolations',
       );
     } finally {
       tempDir.deleteSync(recursive: true);

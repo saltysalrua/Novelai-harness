@@ -14,7 +14,8 @@ commands:
   l10n: flutter gen-l10n      # 修改 lib/l10n/app_zh.arb 或 app_en.arb 后重新生成 AppLocalizations
   format: dart format lib test tool # 格式化 Dart 代码 (Worker 代码在 cloudflare/prompt-library-sync 执行 npm run format)
   format_check: dart run tool/gates.dart format # 格式与 lint 门禁 (dart format + cloudflare worker npm run check，含 Biome 与 tsc -p jsconfig.json；首次需先在 cloudflare/prompt-library-sync 执行 npm ci)
-  analyze: dart run tool/gates.dart analyze # 17 合 1 静态门禁 (gates self-check 词法与配置自检 + dart analyze 0 阻断诊断 + empty catch 基线棘轮 + MVVM 分层/零循环依赖门禁 + AppRadius / AppSpacing / AppOpacity / monospace / l10n / debugPrint / 裸 Color / UI shadow & brightness / UI haptics & tooltip / 裸集合强转 / lib/data/ 数值强转 / About 版本号同步 / Cloudflare Worker 资产同步门禁)
+  analyze: dart run tool/gates.dart analyze # 18 合 1 静态门禁 (gates self-check 词法与配置自检 + dart analyze 0 阻断诊断 + empty catch 基线棘轮 + MVVM 分层/零循环依赖门禁 + AppRadius / AppSpacing / AppOpacity / monospace / l10n / debugPrint / 裸 Color / UI shadow & brightness / UI haptics & tooltip / 裸集合强转 / lib/data/ 数值强转 / About 版本号同步 / Cloudflare Worker 资产同步 / 开发者画板 @DevStory 注册表同步门禁)
+  dev_stories: dart run tool/gen_dev_stories.dart # 扫描 lib/ui/developer/stories/ 下的 @DevStory 注解并生成 lib/ui/developer/generated_story_registry.g.dart (满足 Gate 18/18 同步门禁)
   self_check: dart run tool/gates.dart self-check # 单独运行 tool/gates/ 词法器、规则与 .gitleaks.toml 配置自检 (已内嵌于 analyze / pre-commit / CI)
   test_target: dart run tool/gates.dart test test/<target_test>.dart # 跑改动相关的单测 (隔绝本机凭据可加 --dart-define=HARNESS_AUTO_IMPORT_CREDENTIALS=false；复现 CI 分片可传 --total-shards=4 --shard-index=0)
   test_all: dart run tool/gates.dart test # 全量 Flutter 测试 (仅核心架构改动或发布前跑；支持 --total-shards=<N> --shard-index=<I>)
@@ -37,7 +38,7 @@ when_to_do:
     - 查既有组件与令牌: 动笔写 UI 前先查 lib/ui/core/widgets/、lib/ui/shared/widgets/、lib/ui/core/theme/ (AppTokens / AppMotion / AppHaptics)、studio_shared.dart、settings_shared.dart，优先复用
   during_coding:
     - 分层实现: View 纯写布局和事件传递；业务状态收敛在 StudioViewModel / Scoped 领域控制器 / SettingsController；底层计算与数据收敛在 lib/data/ Service 与 Repository
-    - 遵守架构硬边界: lib/core/ 零容忍不依赖 data/、ui/、package:flutter/ 与 dart:ui；view_models/ 不依赖 widgets/；非控制器 lib/ui/ 不直接依赖 data/services/ 或 data/repositories/；lib/ui/core/ 不依赖 lib/ui/shared/ 或 lib/ui/features/；lib/ui/shared/ 不依赖 lib/ui/features/；不新增跨层或 settings <-> studio 跨特性依赖，保持零循环依赖
+    - 遵守架构硬边界: lib/core/ 零容忍不依赖 data/、ui/、package:flutter/ 与 dart:ui；view_models/ 不依赖 widgets/；非控制器 lib/ui/ 不直接依赖 data/services/ 或 data/repositories/；lib/ui/core/ 不依赖 lib/ui/shared/ 或 lib/ui/features/；lib/ui/shared/ 不依赖 lib/ui/features/；lib/ui/developer/ 作为顶层只读聚合宿主仅可单向导入纯展示组件（禁止导入 view_models/、data/services/、data/repositories/ 与 dart:io），且除 lib/main.dart 外任何业务模块禁止反向导入 lib/ui/developer/；不新增跨层或 settings <-> studio 跨特性依赖，保持零循环依赖
     - 核心业务调用单一服务:
         点数与免费判定: AnlasCalculator
         局部修复与几何回贴: InpaintService
@@ -47,11 +48,11 @@ when_to_do:
         配置串行写与密钥边界: ConfigService + SecretStore
     - 高频交互优化: 分割线拖拽、画布漫游、大画布节点拖拽 (BoardLiveOverrides)、修复画笔 (inpaint.previewNotifier) 与微调必须用 ValueNotifier 或图层隔离，不逐帧触发 notifyListeners()
     - 拆分大组件: 提炼为无状态、参数驱动的原子组件放 lib/ui/core/widgets/，不要按行数硬切，不复制代码
-    - 同步开发者画板: 新增原子组件、动效或组件外的独立业务 UI 时，同步在开发者画板 (lib/ui/features/settings/widgets/developer/) 放入一份组装完整、可交互演示实际效果的副本（不要放散开的零碎部件），便于快速复现与排查 UI 问题
+    - 开发者画板真实复用 (禁止山寨镜像): 开发者画板位于顶层 lib/ui/developer/，通过 lib/ui/developer/stories/ 下的 @DevStory 注解与 dart run tool/gen_dev_stories.dart 自动发现注册；新增原子组件、动效或需要隔离调试的纯展示业务组件时，按需在对应子域新增小而独立的 Story 文件并直接挂载真实生产 Widget，**严禁用基础原语手工仿画业务 UI 镜像**
     - 界面文案与本地化: 一律用官方大白话 (生成图片、开始修复、Opus 免费、需点数)，不加营销修饰后缀；**非必要不加说明性文字** (自解释标题/开关/控件不附加引导副标题或内部机制科普，仅保留必要动态状态、计费提示与破坏性确认)；新增用户可见文案须同步更新 lib/l10n/app_zh.arb 与 app_en.arb、执行 flutter gen-l10n，通过 context.l10n (原子件容错用 context.maybeL10n) 读取
   after_coding:
     - 格式检查: 执行 dart format lib test tool (改了 Worker 同步在 cloudflare/prompt-library-sync 执行 npm run format)，并运行 dart run tool/gates.dart format 确保格式门禁通过
-    - 静态与架构门禁: 执行 dart run tool/gates.dart analyze，必须 17 项全绿 (0 自检失败、0 阻断诊断、0 空 catch 违规/陈旧基线、0 分层与循环依赖违规、0 裸数字圆角违规、0 AppSpacing 标尺/存量基线违规、0 AppOpacity 标尺/存量基线违规、0 裸 monospace 字面量违规、0 l10n 键对称与未使用违规、0 未受控 debugPrint 违规、0 裸 Color 字面量违规、0 UI 阴影与亮度硬编码违规、0 UI 触感与 Tooltip 违规、0 裸集合强转违规、0 lib/data/ 内联 as num 强转违规、0 About 版本号同步违规、0 Cloudflare Worker 资产同步违规)
+    - 静态与架构门禁: 执行 dart run tool/gates.dart analyze，必须 18 项全绿 (0 自检失败、0 阻断诊断、0 空 catch 违规/陈旧基线、0 分层与循环依赖违规、0 裸数字圆角违规、0 AppSpacing 标尺/存量基线违规、0 AppOpacity 标尺/存量基线违规、0 裸 monospace 字面量违规、0 l10n 键对称与未使用违规、0 未受控 debugPrint 违规、0 裸 Color 字面量违规、0 UI 阴影与亮度硬编码违规、0 UI 触感与 Tooltip 违规、0 裸集合强转违规、0 lib/data/ 内联 as num 强转违规、0 About 版本号同步违规、0 Cloudflare Worker 资产同步违规、0 开发者画板 @DevStory 注册表同步违规)
     - 针对性验证: 若改动涉及既有测试或 Cloudflare Worker，跑对应的门禁确保绿灯即可，不强求每次全量跑
 
 ## 怎么做 (How)
@@ -69,7 +70,7 @@ how_to_do:
     - 统一样式与交互控件: 按钮、输入框、滑块、分组标题、胶囊选择器一律使用既有原子组件；模态浮窗复用 AppDialogScaffold(minimalChrome: true) + AppActionButton；底部弹层复用 showAppBottomSheet；二维/捏合手势复用 AppPanGestureRegion / AppScaleGestureRegion
     - 图标与文字视觉对齐: 单行「图标 + 文字」优先使用 AppIconLabel (底层通过 TextPainter 实测字体 PlaceholderAlignment.middle 中轴偏移并保留独立 Text 节点)，按字体真实光学中轴原生对齐，严禁用魔法数字 Transform.translate 偏移凑居中
     - 深色模式与切页动效: 深色模式卡片与缩略图禁止叠加彩色外发光或 spreadRadius 扩散阴影；多视图/双模式切换优先使用 AppPageStack 单向入场，避免 AnimatedSwitcher 交叉淡入淡出导致文字叠影残留
-    - 开发者画板镜像演示: 同步到 lib/ui/features/settings/widgets/developer/ 的组件或组件外 UI 须保持真实组装形态与完整可触发交互/动效（并接入全局重播），不得直接破坏 settings <-> studio 分层边界（涉及跨特性业务 UI 时以本地演示状态镜像组装）
+    - 开发者画板故事规范: lib/ui/developer/stories/ 下的每个 Story 保持单一子域与小文件体积，直接挂载真实生产组件（必要时先将耦合 ViewModel 的业务组件拆为纯展示 Widget + 薄绑定壳）并响应 DevStoryContext.triggerAllEpoch 全局重播；改动 Story 注解后运行 dart run tool/gen_dev_stories.dart 同步生成注册表
 
 ## 测试策略 (Testing)
 testing:

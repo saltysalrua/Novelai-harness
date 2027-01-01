@@ -6359,48 +6359,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get devBoardReduceMotionPreview => '减弱动效';
 
   @override
-  String get devBoardGroupButtons => '按钮与触感';
-
-  @override
-  String get devBoardGroupBadges => '徽章与状态';
-
-  @override
-  String get devBoardGroupForms => '表单与输入';
-
-  @override
-  String get devBoardGroupNavigation => '分段与切页';
-
-  @override
-  String get devBoardGroupContainers => '容器与数据';
-
-  @override
-  String get devBoardGroupMotionBasic => '动效实验室 · 状态';
-
-  @override
-  String get devBoardGroupMotionReveal => '动效实验室 · 揭示';
-
-  @override
-  String get devBoardGroupOverlays => '浮层与令牌';
-
-  @override
-  String get devBoardGroupLayoutChrome => '布局与分栏装饰';
-
-  @override
-  String get devBoardGroupMediaDialogs => '媒体、表面与弹窗';
-
-  @override
-  String get devBoardGroupMotionCurves => '动效曲线与时序';
-
-  @override
-  String get devBoardGroupBusinessShared => '业务镜像 · 共享同步';
-
-  @override
-  String get devBoardGroupBusinessSettings => '业务镜像 · 设置域';
-
-  @override
-  String get devBoardGroupBusinessStudio => '业务镜像 · 工作台';
-
-  @override
   String get devBoardActionReplay => '重播';
 
   @override
@@ -6774,90 +6732,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get aboutLicensesCopyFailed => '复制许可证正文失败';
 
   @override
-  String get devBoardGroupSurfaceDropdowns => '表面层级与下拉';
-
-  @override
-  String get devBoardGroupPanGestures => '拖拽手势区域';
-
-  @override
-  String get devBoardGroupBusinessStudioControls => '业务镜像 · 控件与词库';
-
-  @override
-  String get devBoardMirrorResolutionWatermarkTitle => '分辨率与水印二维控制板（镜像）';
-
-  @override
-  String get devBoardMirrorResolutionPadLabel => '分辨率';
-
-  @override
-  String devBoardMirrorWatermarkPadLabel(int x, int y) {
-    return '水印 ($x%, $y%)';
-  }
-
-  @override
-  String get devBoardMirrorWatermarkOpacity => '水印不透明度';
-
-  @override
-  String get devBoardMirrorPromptComboTitle => '提示词组合卡片（镜像）';
-
-  @override
-  String get devBoardMirrorPromptComboSampleName => '黄金时刻轮廓光';
-
-  @override
-  String get devBoardMirrorCategoryAll => '全部分类';
-
-  @override
-  String get devBoardMirrorCategoryStyle => '画风';
-
-  @override
-  String get devBoardMirrorCategoryCharacter => '角色';
-
-  @override
-  String get devBoardMirrorApplied => '已应用';
-
-  @override
-  String get devBoardMirrorApplyCombo => '应用组合';
-
-  @override
-  String get devBoardMirrorLibraryToolbarTitle => '移动端词库工具栏与收件箱（镜像）';
-
-  @override
-  String devBoardMirrorInboxCount(int count) {
-    return '收件箱 $count';
-  }
-
-  @override
-  String get devBoardMirrorSearchHint => '搜索预设与标签…';
-
-  @override
-  String get devBoardMirrorOrganizeInbox => '整理收件箱';
-
-  @override
-  String get devBoardMirrorSortAsc => '按名称升序';
-
-  @override
-  String get devBoardMirrorSortDesc => '按名称降序';
-
-  @override
-  String get devBoardMirrorNewEntry => '新增条目';
-
-  @override
-  String devBoardMirrorEntryCounter(int index) {
-    return '自定义预设 #$index';
-  }
-
-  @override
-  String get devBoardMirrorSampleEntrySunset => '日落天台';
-
-  @override
-  String get devBoardMirrorSampleEntryPortrait => '棚拍人像';
-
-  @override
-  String get devBoardMirrorSampleEntryRimLight => '轮廓光练习';
-
-  @override
-  String get devBoardMirrorEmptyMatches => '没有匹配的演示条目';
-
-  @override
   String get aboutLogsStorageDirCodingWorkspace => '编程工作区';
 
   @override
@@ -6865,20 +6739,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get diagnosticsStorageLoadFailed => '存储快照加载失败';
-
-  @override
-  String devBoardMirrorFilesCount(int count) {
-    return '$count 个文件';
-  }
-
-  @override
-  String get devBoardGroupBusinessWorkspaceProot => '业务镜像 · 工作区与 PRoot';
-
-  @override
-  String get devBoardGroupBusinessStudioChatMedia => '业务镜像 · 对话、媒体与画风';
-
-  @override
-  String get devBoardGroupViewportHud => '视口与渲染 HUD';
 
   @override
   String get hudCycleCorner => '切换角落';
@@ -7210,6 +7070,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get devBoardJumpMenu => '快速跳转';
 
   @override
+  String get devBoardCategoryAll => '全部故事';
+
+  @override
   String get devBoardCategoryCore => '核心组件';
 
   @override
@@ -7219,7 +7082,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get devBoardCategoryLayout => '布局与浮层';
 
   @override
-  String get devBoardCategoryBusiness => '业务镜像';
+  String get devBoardCategoryShared => '共享业务组件';
+
+  @override
+  String get devBoardCategorySettings => '设置域组件';
+
+  @override
+  String get devBoardCategoryStudio => '工作台组件';
 
   @override
   String get devBoardToggleGlass => '毛玻璃';
@@ -7469,37 +7338,4 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get devBoardWorkerStatusRemoteNewer => '远端更新';
-
-  @override
-  String get devBoardMirrorProxyTitle => '网络代理配置（镜像）';
-
-  @override
-  String get devBoardMirrorProxyHostHint => '127.0.0.1:7890';
-
-  @override
-  String get devBoardMirrorProxyTest => '测试连接';
-
-  @override
-  String get devBoardMirrorProxyConnected => '代理连通 · 38ms';
-
-  @override
-  String get devBoardMirrorMobileDockTitle => 'MobileDockSettingsSection（镜像）';
-
-  @override
-  String get devBoardMirrorRewindGraphTitle => '回溯时间线图（镜像）';
-
-  @override
-  String get devBoardMirrorRewindCurrent => '当前';
-
-  @override
-  String get devBoardMirrorRewindBranch => '分支';
-
-  @override
-  String get devBoardMirrorRewindCheckpoint1 => '初始黄昏天台提示词';
-
-  @override
-  String get devBoardMirrorRewindCheckpoint2 => '调整光影与轮廓反差';
-
-  @override
-  String get devBoardMirrorRewindCheckpoint3 => '备选雨夜分支方案';
 }

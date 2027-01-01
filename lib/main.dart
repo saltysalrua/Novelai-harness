@@ -26,6 +26,8 @@ import 'package:novelai_harness/ui/core/theme/app_ui_zoom_controller.dart';
 import 'package:novelai_harness/ui/core/widgets/app_title_bar_trailing_controller.dart';
 import 'package:novelai_harness/ui/core/widgets/app_viewport_hud.dart';
 import 'package:novelai_harness/ui/core/widgets/custom_title_bar.dart';
+import 'package:novelai_harness/ui/developer/developer_showcase_board_page.dart';
+import 'package:novelai_harness/ui/developer/token_inspector/design_token_inspector_page.dart';
 import 'package:novelai_harness/ui/features/studio/views/studio_view.dart';
 import 'package:window_manager/window_manager.dart';
 
@@ -103,6 +105,10 @@ void _registerBundledThirdPartyLicenses() {
 Future<void> main() async {
   AppWidgetsFlutterBinding.ensureInitialized();
   AppNetworkProxyController.instance.installHttpOverrides();
+  AppDeveloperDebugController.instance.registerDeveloperPages(
+    openShowcaseBoard: DeveloperShowcaseBoardPage.show,
+    openDesignTokenInspector: DesignTokenInspectorPage.show,
+  );
   _registerBundledThirdPartyLicenses();
   DiagnosticLogger.setSink((
     message, {

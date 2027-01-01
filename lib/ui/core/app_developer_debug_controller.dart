@@ -1,8 +1,14 @@
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart' show Locale, ThemeMode;
+import 'package:flutter/material.dart' show BuildContext, Locale, ThemeMode;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:novelai_harness/ui/core/theme/app_ui_zoom_controller.dart';
+
+typedef DeveloperPageLauncher =
+    Future<void> Function(
+      BuildContext context, {
+      Future<void> Function()? onCloseWindow,
+    });
 
 /// Corner anchor options for the floating developer [AppViewportHud].
 enum AppViewportHudCorner {
@@ -76,6 +82,37 @@ class AppDeveloperDebugController {
   // HardwareKeyboard 会调用所有处理器，画板打开时由画板独占缩放键。
   int _activeBoards = 0;
   int _boardSessionEpoch = 0;
+  DeveloperPageLauncher? _showcaseBoardLauncher;
+  DeveloperPageLauncher? _designTokenInspectorLauncher;
+
+  /// 由应用根入口（`lib/main.dart`）注入顶层开发者工具页面启动器，
+  /// 使 `settings` 特性零依赖 `lib/ui/developer/`。
+  void registerDeveloperPages({
+    required DeveloperPageLauncher openShowcaseBoard,
+    required DeveloperPageLauncher openDesignTokenInspector,
+  }) {
+    _showcaseBoardLauncher = openShowcaseBoard;
+    _designTokenInspectorLauncher = openDesignTokenInspector;
+  }
+
+  Future<void> openShowcaseBoard(
+    BuildContext context, {
+    Future<void> Function()? onCloseWindow,
+  }) {
+    final launcher = _showcaseBoardLauncher;
+    if (launcher == null) return Future<void>.value();
+    return launcher(context, onCloseWindow: onCloseWindow);
+  }
+
+  Future<void> openDesignTokenInspector(
+    BuildContext context, {
+    Future<void> Function()? onCloseWindow,
+  }) {
+    final launcher = _designTokenInspectorLauncher;
+    if (launcher == null) return Future<void>.value();
+    return launcher(context, onCloseWindow: onCloseWindow);
+  }
+
   bool get boardHandlesZoom => _activeBoards > 0;
   void enterBoard() {
     _activeBoards++;

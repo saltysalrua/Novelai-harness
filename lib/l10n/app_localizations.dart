@@ -11632,90 +11632,6 @@ abstract class AppLocalizations {
   /// **'减弱动效'**
   String get devBoardReduceMotionPreview;
 
-  /// No description provided for @devBoardGroupButtons.
-  ///
-  /// In zh, this message translates to:
-  /// **'按钮与触感'**
-  String get devBoardGroupButtons;
-
-  /// No description provided for @devBoardGroupBadges.
-  ///
-  /// In zh, this message translates to:
-  /// **'徽章与状态'**
-  String get devBoardGroupBadges;
-
-  /// No description provided for @devBoardGroupForms.
-  ///
-  /// In zh, this message translates to:
-  /// **'表单与输入'**
-  String get devBoardGroupForms;
-
-  /// No description provided for @devBoardGroupNavigation.
-  ///
-  /// In zh, this message translates to:
-  /// **'分段与切页'**
-  String get devBoardGroupNavigation;
-
-  /// No description provided for @devBoardGroupContainers.
-  ///
-  /// In zh, this message translates to:
-  /// **'容器与数据'**
-  String get devBoardGroupContainers;
-
-  /// No description provided for @devBoardGroupMotionBasic.
-  ///
-  /// In zh, this message translates to:
-  /// **'动效实验室 · 状态'**
-  String get devBoardGroupMotionBasic;
-
-  /// No description provided for @devBoardGroupMotionReveal.
-  ///
-  /// In zh, this message translates to:
-  /// **'动效实验室 · 揭示'**
-  String get devBoardGroupMotionReveal;
-
-  /// No description provided for @devBoardGroupOverlays.
-  ///
-  /// In zh, this message translates to:
-  /// **'浮层与令牌'**
-  String get devBoardGroupOverlays;
-
-  /// No description provided for @devBoardGroupLayoutChrome.
-  ///
-  /// In zh, this message translates to:
-  /// **'布局与分栏装饰'**
-  String get devBoardGroupLayoutChrome;
-
-  /// No description provided for @devBoardGroupMediaDialogs.
-  ///
-  /// In zh, this message translates to:
-  /// **'媒体、表面与弹窗'**
-  String get devBoardGroupMediaDialogs;
-
-  /// No description provided for @devBoardGroupMotionCurves.
-  ///
-  /// In zh, this message translates to:
-  /// **'动效曲线与时序'**
-  String get devBoardGroupMotionCurves;
-
-  /// No description provided for @devBoardGroupBusinessShared.
-  ///
-  /// In zh, this message translates to:
-  /// **'业务镜像 · 共享同步'**
-  String get devBoardGroupBusinessShared;
-
-  /// No description provided for @devBoardGroupBusinessSettings.
-  ///
-  /// In zh, this message translates to:
-  /// **'业务镜像 · 设置域'**
-  String get devBoardGroupBusinessSettings;
-
-  /// No description provided for @devBoardGroupBusinessStudio.
-  ///
-  /// In zh, this message translates to:
-  /// **'业务镜像 · 工作台'**
-  String get devBoardGroupBusinessStudio;
-
   /// No description provided for @devBoardActionReplay.
   ///
   /// In zh, this message translates to:
@@ -12380,162 +12296,6 @@ abstract class AppLocalizations {
   /// **'复制许可证正文失败'**
   String get aboutLicensesCopyFailed;
 
-  /// No description provided for @devBoardGroupSurfaceDropdowns.
-  ///
-  /// In zh, this message translates to:
-  /// **'表面层级与下拉'**
-  String get devBoardGroupSurfaceDropdowns;
-
-  /// No description provided for @devBoardGroupPanGestures.
-  ///
-  /// In zh, this message translates to:
-  /// **'拖拽手势区域'**
-  String get devBoardGroupPanGestures;
-
-  /// No description provided for @devBoardGroupBusinessStudioControls.
-  ///
-  /// In zh, this message translates to:
-  /// **'业务镜像 · 控件与词库'**
-  String get devBoardGroupBusinessStudioControls;
-
-  /// No description provided for @devBoardMirrorResolutionWatermarkTitle.
-  ///
-  /// In zh, this message translates to:
-  /// **'分辨率与水印二维控制板（镜像）'**
-  String get devBoardMirrorResolutionWatermarkTitle;
-
-  /// No description provided for @devBoardMirrorResolutionPadLabel.
-  ///
-  /// In zh, this message translates to:
-  /// **'分辨率'**
-  String get devBoardMirrorResolutionPadLabel;
-
-  /// No description provided for @devBoardMirrorWatermarkPadLabel.
-  ///
-  /// In zh, this message translates to:
-  /// **'水印 ({x}%, {y}%)'**
-  String devBoardMirrorWatermarkPadLabel(int x, int y);
-
-  /// No description provided for @devBoardMirrorWatermarkOpacity.
-  ///
-  /// In zh, this message translates to:
-  /// **'水印不透明度'**
-  String get devBoardMirrorWatermarkOpacity;
-
-  /// No description provided for @devBoardMirrorPromptComboTitle.
-  ///
-  /// In zh, this message translates to:
-  /// **'提示词组合卡片（镜像）'**
-  String get devBoardMirrorPromptComboTitle;
-
-  /// No description provided for @devBoardMirrorPromptComboSampleName.
-  ///
-  /// In zh, this message translates to:
-  /// **'黄金时刻轮廓光'**
-  String get devBoardMirrorPromptComboSampleName;
-
-  /// No description provided for @devBoardMirrorCategoryAll.
-  ///
-  /// In zh, this message translates to:
-  /// **'全部分类'**
-  String get devBoardMirrorCategoryAll;
-
-  /// No description provided for @devBoardMirrorCategoryStyle.
-  ///
-  /// In zh, this message translates to:
-  /// **'画风'**
-  String get devBoardMirrorCategoryStyle;
-
-  /// No description provided for @devBoardMirrorCategoryCharacter.
-  ///
-  /// In zh, this message translates to:
-  /// **'角色'**
-  String get devBoardMirrorCategoryCharacter;
-
-  /// No description provided for @devBoardMirrorApplied.
-  ///
-  /// In zh, this message translates to:
-  /// **'已应用'**
-  String get devBoardMirrorApplied;
-
-  /// No description provided for @devBoardMirrorApplyCombo.
-  ///
-  /// In zh, this message translates to:
-  /// **'应用组合'**
-  String get devBoardMirrorApplyCombo;
-
-  /// No description provided for @devBoardMirrorLibraryToolbarTitle.
-  ///
-  /// In zh, this message translates to:
-  /// **'移动端词库工具栏与收件箱（镜像）'**
-  String get devBoardMirrorLibraryToolbarTitle;
-
-  /// No description provided for @devBoardMirrorInboxCount.
-  ///
-  /// In zh, this message translates to:
-  /// **'收件箱 {count}'**
-  String devBoardMirrorInboxCount(int count);
-
-  /// No description provided for @devBoardMirrorSearchHint.
-  ///
-  /// In zh, this message translates to:
-  /// **'搜索预设与标签…'**
-  String get devBoardMirrorSearchHint;
-
-  /// No description provided for @devBoardMirrorOrganizeInbox.
-  ///
-  /// In zh, this message translates to:
-  /// **'整理收件箱'**
-  String get devBoardMirrorOrganizeInbox;
-
-  /// No description provided for @devBoardMirrorSortAsc.
-  ///
-  /// In zh, this message translates to:
-  /// **'按名称升序'**
-  String get devBoardMirrorSortAsc;
-
-  /// No description provided for @devBoardMirrorSortDesc.
-  ///
-  /// In zh, this message translates to:
-  /// **'按名称降序'**
-  String get devBoardMirrorSortDesc;
-
-  /// No description provided for @devBoardMirrorNewEntry.
-  ///
-  /// In zh, this message translates to:
-  /// **'新增条目'**
-  String get devBoardMirrorNewEntry;
-
-  /// No description provided for @devBoardMirrorEntryCounter.
-  ///
-  /// In zh, this message translates to:
-  /// **'自定义预设 #{index}'**
-  String devBoardMirrorEntryCounter(int index);
-
-  /// No description provided for @devBoardMirrorSampleEntrySunset.
-  ///
-  /// In zh, this message translates to:
-  /// **'日落天台'**
-  String get devBoardMirrorSampleEntrySunset;
-
-  /// No description provided for @devBoardMirrorSampleEntryPortrait.
-  ///
-  /// In zh, this message translates to:
-  /// **'棚拍人像'**
-  String get devBoardMirrorSampleEntryPortrait;
-
-  /// No description provided for @devBoardMirrorSampleEntryRimLight.
-  ///
-  /// In zh, this message translates to:
-  /// **'轮廓光练习'**
-  String get devBoardMirrorSampleEntryRimLight;
-
-  /// No description provided for @devBoardMirrorEmptyMatches.
-  ///
-  /// In zh, this message translates to:
-  /// **'没有匹配的演示条目'**
-  String get devBoardMirrorEmptyMatches;
-
   /// No description provided for @aboutLogsStorageDirCodingWorkspace.
   ///
   /// In zh, this message translates to:
@@ -12553,30 +12313,6 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'存储快照加载失败'**
   String get diagnosticsStorageLoadFailed;
-
-  /// No description provided for @devBoardMirrorFilesCount.
-  ///
-  /// In zh, this message translates to:
-  /// **'{count} 个文件'**
-  String devBoardMirrorFilesCount(int count);
-
-  /// No description provided for @devBoardGroupBusinessWorkspaceProot.
-  ///
-  /// In zh, this message translates to:
-  /// **'业务镜像 · 工作区与 PRoot'**
-  String get devBoardGroupBusinessWorkspaceProot;
-
-  /// No description provided for @devBoardGroupBusinessStudioChatMedia.
-  ///
-  /// In zh, this message translates to:
-  /// **'业务镜像 · 对话、媒体与画风'**
-  String get devBoardGroupBusinessStudioChatMedia;
-
-  /// No description provided for @devBoardGroupViewportHud.
-  ///
-  /// In zh, this message translates to:
-  /// **'视口与渲染 HUD'**
-  String get devBoardGroupViewportHud;
 
   /// No description provided for @hudCycleCorner.
   ///
@@ -13178,6 +12914,12 @@ abstract class AppLocalizations {
   /// **'快速跳转'**
   String get devBoardJumpMenu;
 
+  /// No description provided for @devBoardCategoryAll.
+  ///
+  /// In zh, this message translates to:
+  /// **'全部故事'**
+  String get devBoardCategoryAll;
+
   /// No description provided for @devBoardCategoryCore.
   ///
   /// In zh, this message translates to:
@@ -13196,11 +12938,23 @@ abstract class AppLocalizations {
   /// **'布局与浮层'**
   String get devBoardCategoryLayout;
 
-  /// No description provided for @devBoardCategoryBusiness.
+  /// No description provided for @devBoardCategoryShared.
   ///
   /// In zh, this message translates to:
-  /// **'业务镜像'**
-  String get devBoardCategoryBusiness;
+  /// **'共享业务组件'**
+  String get devBoardCategoryShared;
+
+  /// No description provided for @devBoardCategorySettings.
+  ///
+  /// In zh, this message translates to:
+  /// **'设置域组件'**
+  String get devBoardCategorySettings;
+
+  /// No description provided for @devBoardCategoryStudio.
+  ///
+  /// In zh, this message translates to:
+  /// **'工作台组件'**
+  String get devBoardCategoryStudio;
 
   /// No description provided for @devBoardToggleGlass.
   ///
@@ -13687,72 +13441,6 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'远端更新'**
   String get devBoardWorkerStatusRemoteNewer;
-
-  /// No description provided for @devBoardMirrorProxyTitle.
-  ///
-  /// In zh, this message translates to:
-  /// **'网络代理配置（镜像）'**
-  String get devBoardMirrorProxyTitle;
-
-  /// No description provided for @devBoardMirrorProxyHostHint.
-  ///
-  /// In zh, this message translates to:
-  /// **'127.0.0.1:7890'**
-  String get devBoardMirrorProxyHostHint;
-
-  /// No description provided for @devBoardMirrorProxyTest.
-  ///
-  /// In zh, this message translates to:
-  /// **'测试连接'**
-  String get devBoardMirrorProxyTest;
-
-  /// No description provided for @devBoardMirrorProxyConnected.
-  ///
-  /// In zh, this message translates to:
-  /// **'代理连通 · 38ms'**
-  String get devBoardMirrorProxyConnected;
-
-  /// No description provided for @devBoardMirrorMobileDockTitle.
-  ///
-  /// In zh, this message translates to:
-  /// **'MobileDockSettingsSection（镜像）'**
-  String get devBoardMirrorMobileDockTitle;
-
-  /// No description provided for @devBoardMirrorRewindGraphTitle.
-  ///
-  /// In zh, this message translates to:
-  /// **'回溯时间线图（镜像）'**
-  String get devBoardMirrorRewindGraphTitle;
-
-  /// No description provided for @devBoardMirrorRewindCurrent.
-  ///
-  /// In zh, this message translates to:
-  /// **'当前'**
-  String get devBoardMirrorRewindCurrent;
-
-  /// No description provided for @devBoardMirrorRewindBranch.
-  ///
-  /// In zh, this message translates to:
-  /// **'分支'**
-  String get devBoardMirrorRewindBranch;
-
-  /// No description provided for @devBoardMirrorRewindCheckpoint1.
-  ///
-  /// In zh, this message translates to:
-  /// **'初始黄昏天台提示词'**
-  String get devBoardMirrorRewindCheckpoint1;
-
-  /// No description provided for @devBoardMirrorRewindCheckpoint2.
-  ///
-  /// In zh, this message translates to:
-  /// **'调整光影与轮廓反差'**
-  String get devBoardMirrorRewindCheckpoint2;
-
-  /// No description provided for @devBoardMirrorRewindCheckpoint3.
-  ///
-  /// In zh, this message translates to:
-  /// **'备选雨夜分支方案'**
-  String get devBoardMirrorRewindCheckpoint3;
 }
 
 class _AppLocalizationsDelegate

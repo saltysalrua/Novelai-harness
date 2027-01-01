@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:crypto/crypto.dart';
 
 import 'baselines.dart';
+import 'dev_story_codegen.dart';
 import 'gate_utils.dart';
 
 final RegExp _emptyCatchPattern = RegExp(
@@ -775,6 +776,23 @@ bool runLayerBoundaryGate(
         if (relPath.startsWith('lib/ui/features/') && uri == 'dart:io') {
           hardViolations.add('[ui_features->dart_io] $loc');
         }
+        if (relPath.startsWith('lib/ui/developer/') && uri == 'dart:io') {
+          hardViolations.add('[ui_developer->dart_io] $loc');
+        }
+      }
+
+      if (relPath.startsWith('lib/ui/developer/') &&
+          target != null &&
+          (target.contains('/view_models/') ||
+              target.contains('/controllers/'))) {
+        hardViolations.add('[ui_developer->vm] $loc');
+      }
+
+      if (target != null &&
+          target.startsWith('lib/ui/developer/') &&
+          relPath != 'lib/main.dart' &&
+          !relPath.startsWith('lib/ui/developer/')) {
+        hardViolations.add('[non_dev->ui_developer] $loc');
       }
 
       if (relPath.startsWith('lib/ui/core/') && target != null) {
@@ -2223,6 +2241,55 @@ bool runCloudflareWorkerSyncGate(
 
   reporter.info(
     '[gates] Cloudflare Worker 内置资产与版本指纹一致 (v${versionMatch!.group(1)} · ${hashMatch!.group(1)} · ${srcNames.length} 个模块)。',
+  );
+  return reporter.pass();
+}
+
+/// 开发者画板 `@DevStory` 注册表同步门禁：
+/// 校验 `lib/ui/developer/generated_story_registry.g.dart` 与
+/// `lib/ui/developer/stories/` 下的 `@DevStory` 注解保持完全一致。
+bool runDevStoryRegistrySyncGate(
+  String title,
+  DateTime scriptStart, {
+  String rootDir = '.',
+  bool emitOutput = true,
+}) {
+  final reporter = GateReporter(title, scriptStart, emitOutput: emitOutput);
+  final normalizedRoot = normalizeRelPath(
+    rootDir,
+  ).replaceAll(RegExp(r'/+$'), '');
+  final registryPath = normalizedRoot == '.'
+      ? kDevStoryRegistryRelPath
+      : '$normalizedRoot/$kDevStoryRegistryRelPath';
+
+  final codegen = generateDevStoryRegistry(rootDir: rootDir);
+  if (!codegen.ok) {
+    reporter.error('[gates] 开发者故事注解解析失败：');
+    for (final error in codegen.errors) {
+      reporter.error('  - $error');
+    }
+    return reporter.fail('${codegen.errors.length} 处解析错误');
+  }
+
+  final registryFile = File(registryPath);
+  if (!registryFile.existsSync()) {
+    reporter.error(
+      '[gates] 缺少 $kDevStoryRegistryRelPath，请运行：dart run tool/gen_dev_stories.dart',
+    );
+    return reporter.fail('注册表缺失');
+  }
+
+  final existing = registryFile.readAsStringSync().replaceAll('\r\n', '\n');
+  if (normalizeGeneratedRegistryForComparison(existing) !=
+      normalizeGeneratedRegistryForComparison(codegen.generatedSource)) {
+    reporter.error(
+      '[gates] $kDevStoryRegistryRelPath 与 $kDevStoriesDirRelPath 注解不一致，请运行：dart run tool/gen_dev_stories.dart',
+    );
+    return reporter.fail('注册表过期');
+  }
+
+  reporter.info(
+    '[gates] 开发者画板自动注册表同步一致（共 ${codegen.stories.length} 个 @DevStory 节点）。',
   );
   return reporter.pass();
 }

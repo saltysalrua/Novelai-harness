@@ -23,8 +23,6 @@ import 'package:novelai_harness/ui/core/widgets/app_toast.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 import 'package:novelai_harness/ui/core/widgets/smooth_wheel_scroll_controller.dart';
 import 'package:novelai_harness/ui/features/settings/view_models/settings_controller.dart';
-import 'package:novelai_harness/ui/features/settings/widgets/developer/design_token_inspector_page.dart';
-import 'package:novelai_harness/ui/features/settings/widgets/developer/developer_showcase_board_page.dart';
 import 'package:novelai_harness/ui/features/settings/widgets/diagnostic_log_viewer_page.dart';
 import 'package:novelai_harness/ui/features/settings/widgets/open_source_licenses_page.dart';
 import 'package:novelai_harness/ui/features/settings/widgets/settings_shared.dart';
@@ -167,7 +165,7 @@ class _AboutSettingsTabState extends State<AboutSettingsTab> {
   }
 
   Future<void> _openDeveloperBoard() {
-    return DeveloperShowcaseBoardPage.show(
+    return AppDeveloperDebugController.instance.openShowcaseBoard(
       context,
       onCloseWindow: widget.onCloseWindow,
     );
@@ -175,7 +173,7 @@ class _AboutSettingsTabState extends State<AboutSettingsTab> {
 
   Future<void> _openDesignTokenInspector() {
     AppHaptics.light();
-    return DesignTokenInspectorPage.show(
+    return AppDeveloperDebugController.instance.openDesignTokenInspector(
       context,
       onCloseWindow: widget.onCloseWindow,
     );

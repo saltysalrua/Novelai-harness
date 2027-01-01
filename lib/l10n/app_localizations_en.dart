@@ -6715,48 +6715,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get devBoardReduceMotionPreview => 'Reduce Motion';
 
   @override
-  String get devBoardGroupButtons => 'Buttons & Tactile';
-
-  @override
-  String get devBoardGroupBadges => 'Badges & Status';
-
-  @override
-  String get devBoardGroupForms => 'Forms & Inputs';
-
-  @override
-  String get devBoardGroupNavigation => 'Segments & Stack';
-
-  @override
-  String get devBoardGroupContainers => 'Containers & Data';
-
-  @override
-  String get devBoardGroupMotionBasic => 'Motion Lab · States';
-
-  @override
-  String get devBoardGroupMotionReveal => 'Motion Lab · Reveal';
-
-  @override
-  String get devBoardGroupOverlays => 'Overlays & Tokens';
-
-  @override
-  String get devBoardGroupLayoutChrome => 'Layout & Split Chrome';
-
-  @override
-  String get devBoardGroupMediaDialogs => 'Media, Surfaces & Dialogs';
-
-  @override
-  String get devBoardGroupMotionCurves => 'Motion Curves & Timing';
-
-  @override
-  String get devBoardGroupBusinessShared => 'Business · Shared Sync';
-
-  @override
-  String get devBoardGroupBusinessSettings => 'Business · Settings';
-
-  @override
-  String get devBoardGroupBusinessStudio => 'Business · Studio Mirror';
-
-  @override
   String get devBoardActionReplay => 'Replay';
 
   @override
@@ -7149,93 +7107,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get aboutLicensesCopyFailed => 'Failed to copy license text';
 
   @override
-  String get devBoardGroupSurfaceDropdowns => 'Surfaces & Dropdowns';
-
-  @override
-  String get devBoardGroupPanGestures => 'Pan Gestures';
-
-  @override
-  String get devBoardGroupBusinessStudioControls =>
-      'Business · Studio Controls';
-
-  @override
-  String get devBoardMirrorResolutionWatermarkTitle =>
-      'Resolution & Watermark Pads (Mirror)';
-
-  @override
-  String get devBoardMirrorResolutionPadLabel => 'Resolution';
-
-  @override
-  String devBoardMirrorWatermarkPadLabel(int x, int y) {
-    return 'Watermark ($x%, $y%)';
-  }
-
-  @override
-  String get devBoardMirrorWatermarkOpacity => 'Watermark Opacity';
-
-  @override
-  String get devBoardMirrorPromptComboTitle => 'Prompt Combo Card (Mirror)';
-
-  @override
-  String get devBoardMirrorPromptComboSampleName => 'Golden Hour Rim Lighting';
-
-  @override
-  String get devBoardMirrorCategoryAll => 'All Categories';
-
-  @override
-  String get devBoardMirrorCategoryStyle => 'Style';
-
-  @override
-  String get devBoardMirrorCategoryCharacter => 'Character';
-
-  @override
-  String get devBoardMirrorApplied => 'Applied';
-
-  @override
-  String get devBoardMirrorApplyCombo => 'Apply Combo';
-
-  @override
-  String get devBoardMirrorLibraryToolbarTitle =>
-      'Compact Mobile Library Toolbar & Inbox (Mirror)';
-
-  @override
-  String devBoardMirrorInboxCount(int count) {
-    return 'Inbox $count';
-  }
-
-  @override
-  String get devBoardMirrorSearchHint => 'Search presets & tags…';
-
-  @override
-  String get devBoardMirrorOrganizeInbox => 'Organize inbox';
-
-  @override
-  String get devBoardMirrorSortAsc => 'Sort A → Z';
-
-  @override
-  String get devBoardMirrorSortDesc => 'Sort Z → A';
-
-  @override
-  String get devBoardMirrorNewEntry => 'New entry';
-
-  @override
-  String devBoardMirrorEntryCounter(int index) {
-    return 'Custom Preset #$index';
-  }
-
-  @override
-  String get devBoardMirrorSampleEntrySunset => 'Sunset Rooftop';
-
-  @override
-  String get devBoardMirrorSampleEntryPortrait => 'Studio Portrait';
-
-  @override
-  String get devBoardMirrorSampleEntryRimLight => 'Rim Light Study';
-
-  @override
-  String get devBoardMirrorEmptyMatches => 'No matching demo entries';
-
-  @override
   String get aboutLogsStorageDirCodingWorkspace => 'Coding Workspace';
 
   @override
@@ -7243,22 +7114,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get diagnosticsStorageLoadFailed => 'Failed to load storage snapshot';
-
-  @override
-  String devBoardMirrorFilesCount(int count) {
-    return '$count files';
-  }
-
-  @override
-  String get devBoardGroupBusinessWorkspaceProot =>
-      'Business · Workspace & PRoot';
-
-  @override
-  String get devBoardGroupBusinessStudioChatMedia =>
-      'Business · Chat, Media & Style';
-
-  @override
-  String get devBoardGroupViewportHud => 'Viewport & Render HUD';
 
   @override
   String get hudCycleCorner => 'Move corner';
@@ -7603,6 +7458,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get devBoardJumpMenu => 'Jump to Card';
 
   @override
+  String get devBoardCategoryAll => 'All Stories';
+
+  @override
   String get devBoardCategoryCore => 'Core Components';
 
   @override
@@ -7612,7 +7470,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get devBoardCategoryLayout => 'Layout & Overlays';
 
   @override
-  String get devBoardCategoryBusiness => 'Business Mirrors';
+  String get devBoardCategoryShared => 'Shared Components';
+
+  @override
+  String get devBoardCategorySettings => 'Settings Components';
+
+  @override
+  String get devBoardCategoryStudio => 'Studio Components';
 
   @override
   String get devBoardToggleGlass => 'Glass';
@@ -7874,39 +7738,4 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get devBoardWorkerStatusRemoteNewer => 'Remote Newer';
-
-  @override
-  String get devBoardMirrorProxyTitle => 'Network Proxy (Mirror)';
-
-  @override
-  String get devBoardMirrorProxyHostHint => '127.0.0.1:7890';
-
-  @override
-  String get devBoardMirrorProxyTest => 'Test Connection';
-
-  @override
-  String get devBoardMirrorProxyConnected => 'Proxy reachable · 38ms';
-
-  @override
-  String get devBoardMirrorMobileDockTitle =>
-      'MobileDockSettingsSection (Mirror)';
-
-  @override
-  String get devBoardMirrorRewindGraphTitle => 'Rewind Graph Timeline (Mirror)';
-
-  @override
-  String get devBoardMirrorRewindCurrent => 'Current';
-
-  @override
-  String get devBoardMirrorRewindBranch => 'Branch';
-
-  @override
-  String get devBoardMirrorRewindCheckpoint1 => 'Initial sunset rooftop prompt';
-
-  @override
-  String get devBoardMirrorRewindCheckpoint2 =>
-      'Adjusted lighting & rim contrast';
-
-  @override
-  String get devBoardMirrorRewindCheckpoint3 => 'Alternative night rain branch';
 }

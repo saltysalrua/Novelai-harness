@@ -5,6 +5,7 @@ import 'package:novelai_harness/ui/core/theme/app_haptics.dart';
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tooltip.dart';
 
 /// 开发者自由画板尺寸与缩放边界（与批注画板保持同一交互手感）
 const double kDevBoardCanvasSize = 6000.0;
@@ -19,6 +20,8 @@ const double kDevBoardMaxScale = 2.4;
 class DeveloperBoardCard extends StatefulWidget {
   final String nodeId;
   final String title;
+  final String? subtitle;
+  final String? sourcePath;
   final IconData icon;
   final double width;
   final Color? accentColor;
@@ -33,6 +36,8 @@ class DeveloperBoardCard extends StatefulWidget {
     super.key,
     required this.nodeId,
     required this.title,
+    this.subtitle,
+    this.sourcePath,
     required this.icon,
     required this.width,
     this.accentColor,
@@ -103,6 +108,30 @@ class _DeveloperBoardCardState extends State<DeveloperBoardCard> {
   Widget build(BuildContext context) {
     final colors = context.colors;
     final accent = widget.accentColor ?? colors.primary;
+    final headerTitle = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          widget.title,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            fontSize: 13.5,
+            fontWeight: FontWeight.w700,
+            color: colors.textPrimary,
+            letterSpacing: -0.2,
+          ),
+        ),
+        if (widget.subtitle case final sub? when sub.isNotEmpty)
+          Text(
+            sub,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(fontSize: 10.5, color: colors.textMuted),
+          ),
+      ],
+    );
 
     return _BoardCardSizeReporter(
       onSizeChanged: (size) => widget.onSizeChanged?.call(widget.nodeId, size),
@@ -194,17 +223,12 @@ class _DeveloperBoardCardState extends State<DeveloperBoardCard> {
                             ),
                             const SizedBox(width: AppSpacing.sm),
                             Expanded(
-                              child: Text(
-                                widget.title,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: 13.5,
-                                  fontWeight: FontWeight.w700,
-                                  color: colors.textPrimary,
-                                  letterSpacing: -0.2,
-                                ),
-                              ),
+                              child: widget.sourcePath != null
+                                  ? AppTooltip(
+                                      message: widget.sourcePath!,
+                                      child: headerTitle,
+                                    )
+                                  : headerTitle,
                             ),
                             if (widget.headerTrailing != null) ...[
                               const SizedBox(width: AppSpacing.sm),
