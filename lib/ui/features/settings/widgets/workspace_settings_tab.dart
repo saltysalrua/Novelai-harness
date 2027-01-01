@@ -105,6 +105,8 @@ class _WorkspaceSettingsTabState extends State<WorkspaceSettingsTab>
   bool _busy = false;
   String? _statusError;
   Timer? _dirDebounceTimer;
+  Timer? _androidStatusRetry;
+  int _androidStatusGeneration = 0;
 
   bool get _isAndroidLinuxBusy =>
       _busy ||
@@ -119,7 +121,6 @@ class _WorkspaceSettingsTabState extends State<WorkspaceSettingsTab>
     unawaited(_loadDefaultDirectory());
     unawaited(_coordinator.refresh());
     if (_isAndroid) {
-      _busy = widget.controller.isAndroidLinuxBusy(_draft.androidLinuxDistro);
       unawaited(_refreshAndroidStatus());
     }
   }
@@ -137,6 +138,7 @@ class _WorkspaceSettingsTabState extends State<WorkspaceSettingsTab>
       _coordinator = _createCoordinator();
       _draft.workspaceDirController.addListener(_onWorkspaceDirChanged);
       unawaited(_coordinator.refresh());
+      if (_isAndroid) unawaited(_refreshAndroidStatus());
     }
   }
 
@@ -166,6 +168,7 @@ class _WorkspaceSettingsTabState extends State<WorkspaceSettingsTab>
   @override
   void dispose() {
     _dirDebounceTimer?.cancel();
+    _androidStatusRetry?.cancel();
     _draft.workspaceDirController.removeListener(_onWorkspaceDirChanged);
     _coordinator.dispose();
     _projectBusyVersion.dispose();
@@ -408,50 +411,17 @@ class _WorkspaceSettingsTabState extends State<WorkspaceSettingsTab>
     }
   }
 
-  Future<void> _refreshAndroidStatus() async {
-    final distro = _draft.androidLinuxDistro;
-    final status = await widget.controller.getAndroidLinuxStatus(distro);
-    if (!mounted || distro != _draft.androidLinuxDistro) return;
-    setState(() {
-      _androidStatus = status;
-      _busy = status.busy || widget.controller.isAndroidLinuxBusy(distro);
-      _statusError = null;
-    });
-  }
+  Future<void> _refreshAndroidStatus() => _loadAndroidStatus(
+    widget.controller.getAndroidLinuxStatus,
+    refresh: true,
+  );
 
-  Future<void> _runSetup() async {
-    if (_isAndroidLinuxBusy) return;
-    final distro = _draft.androidLinuxDistro;
-    setState(() {
-      _busy = true;
-      _statusError = null;
-    });
-    try {
-      final status = await widget.controller.setupAndroidLinuxRootfs(distro);
-      if (!mounted) return;
-      if (distro != _draft.androidLinuxDistro) {
-        setState(() {
-          _busy = widget.controller.isAndroidLinuxBusy(
-            _draft.androidLinuxDistro,
-          );
-        });
-        return;
-      }
-      setState(() {
-        _androidStatus = status;
-        _busy = status.busy || widget.controller.isAndroidLinuxBusy(distro);
-      });
-    } catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _busy = widget.controller.isAndroidLinuxBusy(_draft.androidLinuxDistro);
-        _statusError = '$e';
-      });
-    }
-  }
+  Future<void> _runSetup() =>
+      _loadAndroidStatus(widget.controller.setupAndroidLinuxRootfs);
 
   Future<void> _runReset() async {
     if (_isAndroidLinuxBusy) return;
+    final distro = _draft.androidLinuxDistro;
     final l10n = context.l10n;
     final confirmed = await showAppConfirmDialog(
       context,
@@ -460,32 +430,59 @@ class _WorkspaceSettingsTabState extends State<WorkspaceSettingsTab>
       confirmLabel: l10n.settingsWorkspaceResetAction,
       isDestructive: true,
     );
-    if (confirmed != true || !mounted || _isAndroidLinuxBusy) return;
+    if (confirmed != true || !mounted || distro != _draft.androidLinuxDistro) {
+      return;
+    }
+    await _loadAndroidStatus(widget.controller.resetAndroidLinuxRootfs);
+  }
+
+  Future<void> _loadAndroidStatus(
+    Future<AndroidLinuxStatus> Function(AndroidLinuxDistro) load, {
+    bool refresh = false,
+  }) async {
+    if (!refresh && _isAndroidLinuxBusy) return;
     final distro = _draft.androidLinuxDistro;
+    final generation = ++_androidStatusGeneration;
+    _androidStatusRetry?.cancel();
     setState(() {
-      _busy = true;
+      if (_androidStatus?.distro != distro) _androidStatus = null;
+      _busy = !refresh || widget.controller.isAndroidLinuxBusy(distro);
       _statusError = null;
     });
     try {
-      final status = await widget.controller.resetAndroidLinuxRootfs(distro);
-      if (!mounted) return;
-      if (distro != _draft.androidLinuxDistro) {
-        setState(() {
-          _busy = widget.controller.isAndroidLinuxBusy(
-            _draft.androidLinuxDistro,
-          );
-        });
+      final status = await load(distro);
+      if (!mounted ||
+          generation != _androidStatusGeneration ||
+          distro != _draft.androidLinuxDistro) {
         return;
       }
       setState(() {
         _androidStatus = status;
         _busy = status.busy || widget.controller.isAndroidLinuxBusy(distro);
       });
-    } catch (e) {
-      if (!mounted) return;
+    } catch (error, stackTrace) {
+      DiagnosticLogger.logError(
+        scope: 'WorkspaceSettingsTab',
+        operation: 'loadAndroidStatus',
+        error: error,
+        stackTrace: stackTrace,
+      );
+      if (!mounted ||
+          generation != _androidStatusGeneration ||
+          distro != _draft.androidLinuxDistro) {
+        return;
+      }
       setState(() {
-        _busy = widget.controller.isAndroidLinuxBusy(_draft.androidLinuxDistro);
-        _statusError = '$e';
+        _busy = widget.controller.isAndroidLinuxBusy(distro);
+        _statusError = '$error';
+      });
+    }
+    // 重进页面或切回发行版时，操作可能由已销毁的页面发起，只在忙碌期间复查。
+    if (_isAndroidLinuxBusy) {
+      _androidStatusRetry = Timer(const Duration(seconds: 1), () {
+        if (mounted && generation == _androidStatusGeneration) {
+          unawaited(_refreshAndroidStatus());
+        }
       });
     }
   }
@@ -508,6 +505,7 @@ class _WorkspaceSettingsTabState extends State<WorkspaceSettingsTab>
 
     final statusLabel = switch (status) {
       null => l10n.settingsWorkspaceWorking,
+      _ when _isAndroidLinuxBusy => l10n.settingsWorkspaceWorking,
       final s when !s.supported => l10n.settingsWorkspaceStatusUnsupported,
       final s when s.installed => l10n.settingsWorkspaceStatusReady(
         _formatSize(s.rootfsSizeBytes),
@@ -694,9 +692,6 @@ class _WorkspaceSettingsTabState extends State<WorkspaceSettingsTab>
                     onChanged: (distro) {
                       mutateDraft(() => _draft.androidLinuxDistro = distro);
                       if (_isAndroid) {
-                        setState(() {
-                          _busy = widget.controller.isAndroidLinuxBusy(distro);
-                        });
                         unawaited(_refreshAndroidStatus());
                       }
                     },
