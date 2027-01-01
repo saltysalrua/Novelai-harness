@@ -19,6 +19,7 @@ import 'package:novelai_harness/ui/core/widgets/app_dropdown.dart';
 import 'package:novelai_harness/ui/core/widgets/app_floating_dock.dart';
 import 'package:novelai_harness/ui/core/widgets/app_floating_header_scrim.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
+import 'package:novelai_harness/ui/core/widgets/app_number_slider.dart';
 import 'package:novelai_harness/ui/core/widgets/app_numeric_input_frame.dart';
 import 'package:novelai_harness/ui/core/widgets/app_overlay_transition_shell.dart';
 import 'package:novelai_harness/ui/core/widgets/app_pan_gesture_region.dart';
@@ -32,10 +33,13 @@ import 'package:novelai_harness/ui/core/widgets/app_surface_tone_scope.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
 import 'package:novelai_harness/ui/core/widgets/app_thumbnail_card.dart';
+import 'package:novelai_harness/ui/core/widgets/app_toast.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_viewport_hud.dart';
+import 'package:novelai_harness/ui/core/widgets/overlay_anchor.dart';
 import 'package:novelai_harness/ui/core/widgets/resizable_three_split_view.dart';
 import 'package:novelai_harness/ui/core/widgets/stable_scrollbar.dart';
+import 'package:novelai_harness/ui/core/widgets/zoom_safe_scrollable_selection.dart';
 import 'package:novelai_harness/ui/features/settings/widgets/developer/developer_board_canvas.dart';
 
 /// 1x1 像素演示用 PNG（纯内存字节，无磁盘或网络依赖）
@@ -70,6 +74,8 @@ class _DeveloperLayoutChromeShowcaseState
   final ScrollController _stableScrollController = ScrollController();
   bool _leftCollapsed = false;
   double _resizeTrackWidth = 140;
+  double _dockGlassStrength = 1.0;
+  double _dockRevealOpacity = 1.0;
 
   @override
   void didUpdateWidget(covariant DeveloperLayoutChromeShowcase oldWidget) {
@@ -106,7 +112,7 @@ class _DeveloperLayoutChromeShowcaseState
           decoration: BoxDecoration(
             color: colors.elevatedBackground,
             borderRadius: BorderRadius.circular(AppRadius.md),
-            border: Border.all(color: colors.borderSubtle),
+            border: context.surfaceBorder,
           ),
           clipBehavior: Clip.antiAlias,
           child: ResizableThreeSplitView(
@@ -135,7 +141,7 @@ class _DeveloperLayoutChromeShowcaseState
           decoration: BoxDecoration(
             color: colors.elevatedBackground,
             borderRadius: BorderRadius.circular(AppRadius.md),
-            border: Border.all(color: colors.borderSubtle),
+            border: context.surfaceBorder,
           ),
           child: Row(
             children: [
@@ -182,7 +188,7 @@ class _DeveloperLayoutChromeShowcaseState
           decoration: BoxDecoration(
             color: colors.cardBackground,
             borderRadius: BorderRadius.circular(AppRadius.md),
-            border: Border.all(color: colors.borderSubtle),
+            border: context.surfaceBorder,
           ),
           clipBehavior: Clip.antiAlias,
           child: Stack(
@@ -254,26 +260,75 @@ class _DeveloperLayoutChromeShowcaseState
         const DeveloperSectionLabel(
           title: 'AppFloatingDockSurface (5 presets)',
         ),
-        Wrap(
-          spacing: AppSpacing.sm,
-          runSpacing: AppSpacing.sm,
-          children: [
-            for (final surface in AppFloatingDockSurface.values)
-              AppFloatingDock(
-                surface: surface,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.smMd,
-                  vertical: AppSpacing.xsSm,
-                ),
-                child: Text(
-                  surface.name,
-                  style: AppTheme.monoStyle(
-                    fontSize: 11,
-                    color: colors.textPrimary,
+        AppNumberSlider(
+          title: context.l10n.devBoardDockGlassStrength,
+          value: _dockGlassStrength,
+          min: 0.0,
+          max: 1.0,
+          step: 0.05,
+          fractionDigits: 2,
+          onChanged: (v) => setState(() => _dockGlassStrength = v),
+        ),
+        const SizedBox(height: AppSpacing.xs),
+        AppNumberSlider(
+          title: context.l10n.devBoardDockRevealOpacity,
+          value: _dockRevealOpacity,
+          min: 0.0,
+          max: 1.0,
+          step: 0.05,
+          fractionDigits: 2,
+          onChanged: (v) => setState(() => _dockRevealOpacity = v),
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(AppRadius.md),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(AppRadius.md),
+              border: context.surfaceBorder,
+            ),
+            child: Stack(
+              children: [
+                Positioned.fill(
+                  child: CustomPaint(
+                    painter: _DockBackdropPainter(
+                      accentColor: colors.accent,
+                      tintColor: colors.primaryTint,
+                      surfaceColor: colors.elevatedBackground,
+                    ),
                   ),
                 ),
-              ),
-          ],
+                Padding(
+                  padding: const EdgeInsets.all(AppSpacing.md),
+                  child: Wrap(
+                    spacing: AppSpacing.sm,
+                    runSpacing: AppSpacing.sm,
+                    children: [
+                      for (final surface in AppFloatingDockSurface.values)
+                        AppFloatingDock(
+                          surface: surface,
+                          glassStrength: _dockGlassStrength,
+                          revealOpacity: AlwaysStoppedAnimation<double>(
+                            _dockRevealOpacity,
+                          ),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppSpacing.smMd,
+                            vertical: AppSpacing.xsSm,
+                          ),
+                          child: Text(
+                            surface.name,
+                            style: AppTheme.monoStyle(
+                              fontSize: 11,
+                              color: colors.textPrimary,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
         ),
       ],
     );
@@ -453,7 +508,7 @@ class _DeveloperMediaDialogsShowcaseState
               decoration: BoxDecoration(
                 color: colors.elevatedBackground,
                 borderRadius: BorderRadius.circular(AppRadius.md),
-                border: Border.all(color: colors.borderSubtle),
+                border: context.surfaceBorder,
               ),
               clipBehavior: Clip.antiAlias,
               child: Stack(
@@ -496,7 +551,7 @@ class _DeveloperMediaDialogsShowcaseState
                   decoration: BoxDecoration(
                     color: colors.elevatedBackground,
                     borderRadius: BorderRadius.circular(AppRadius.md),
-                    border: Border.all(color: colors.borderSubtle),
+                    border: context.surfaceBorder,
                   ),
                   clipBehavior: Clip.antiAlias,
                   child: Stack(
@@ -591,7 +646,7 @@ class _DeveloperMediaDialogsShowcaseState
                 tier: AppTactileTier.row,
                 borderRadius: BorderRadius.circular(AppRadius.md),
                 backgroundColor: colors.elevatedBackground,
-                borderColor: colors.borderSubtle,
+                borderColor: context.surfaceBorderColor,
                 padding: const EdgeInsets.symmetric(
                   horizontal: AppSpacing.smMd,
                   vertical: AppSpacing.sm,
@@ -801,7 +856,7 @@ class _CurveTrackRow extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: colors.elevatedBackground,
                   borderRadius: BorderRadius.circular(AppRadius.pill),
-                  border: Border.all(color: colors.borderSubtle),
+                  border: context.surfaceBorder,
                 ),
                 alignment: Alignment.centerLeft,
                 child: Transform.translate(
@@ -897,6 +952,90 @@ class _DeveloperSurfaceDropdownsShowcaseState
     super.dispose();
   }
 
+  Future<void> _openAnchoredPopoverDemo(BuildContext anchorContext) async {
+    final l10n = context.l10n;
+    final options = <({IconData icon, String label})>[
+      (
+        icon: Icons.analytics_outlined,
+        label: l10n.devBoardAnchoredPopoverOptionInspect,
+      ),
+      (
+        icon: Icons.copy_all_rounded,
+        label: l10n.devBoardAnchoredPopoverOptionDuplicate,
+      ),
+      (
+        icon: Icons.restart_alt_rounded,
+        label: l10n.devBoardAnchoredPopoverOptionReset,
+      ),
+    ];
+    final picked = await showAnchoredPopover<String>(
+      context: anchorContext,
+      preferAbove: false,
+      minWidth: 210,
+      maxWidth: 256,
+      maxHeight: 220,
+      builder: (popoverCtx) {
+        final popoverColors = popoverCtx.colors;
+        return Padding(
+          padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.md,
+                  AppSpacing.xs,
+                  AppSpacing.md,
+                  AppSpacing.xs,
+                ),
+                child: Text(
+                  l10n.devBoardAnchoredPopoverHeader,
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: popoverColors.textMuted,
+                  ),
+                ),
+              ),
+              for (final opt in options)
+                InkWell(
+                  onTap: () => Navigator.of(popoverCtx).pop(opt.label),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.md,
+                      vertical: AppSpacing.xsSm,
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          opt.icon,
+                          size: 14,
+                          color: popoverColors.textSecondary,
+                        ),
+                        const SizedBox(width: AppSpacing.sm),
+                        Expanded(
+                          child: Text(
+                            opt.label,
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: popoverColors.textPrimary,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        );
+      },
+    );
+    if (!mounted || picked == null) return;
+    showAppToast(context, message: picked, tone: AppToastTone.info);
+  }
+
   Widget _buildToneColumn({
     required BuildContext context,
     required AppSurfaceTone tone,
@@ -916,7 +1055,7 @@ class _DeveloperSurfaceDropdownsShowcaseState
                 ? colors.elevatedBackground
                 : colors.cardBackground,
             borderRadius: BorderRadius.circular(AppRadius.md),
-            border: Border.all(color: colors.borderSubtle),
+            border: context.surfaceBorder,
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1052,7 +1191,7 @@ class _DeveloperSurfaceDropdownsShowcaseState
           decoration: BoxDecoration(
             color: colors.elevatedBackground,
             borderRadius: BorderRadius.circular(AppRadius.md),
-            border: Border.all(color: colors.borderSubtle),
+            border: context.surfaceBorder,
           ),
           clipBehavior: Clip.antiAlias,
           child: AppPopoverListView(
@@ -1087,6 +1226,18 @@ class _DeveloperSurfaceDropdownsShowcaseState
                   ),
                 ],
               ),
+            ),
+          ),
+        ),
+        const SizedBox(height: AppSpacing.md),
+        DeveloperSectionLabel(
+          title: context.l10n.devBoardAnchoredPopoverDemo,
+          trailing: Builder(
+            builder: (anchorCtx) => AppActionButton(
+              label: context.l10n.devBoardAnchoredPopoverTrigger,
+              icon: Icons.open_in_new_rounded,
+              variant: AppActionButtonVariant.outlined,
+              onPressed: () => unawaited(_openAnchoredPopoverDemo(anchorCtx)),
             ),
           ),
         ),
@@ -1205,7 +1356,7 @@ class _DeveloperPanGesturesShowcaseState
                 decoration: BoxDecoration(
                   color: colors.elevatedBackground,
                   borderRadius: BorderRadius.circular(AppRadius.md),
-                  border: Border.all(color: colors.borderDefault),
+                  border: context.surfaceBorder,
                 ),
                 clipBehavior: Clip.antiAlias,
                 child:
@@ -1297,9 +1448,16 @@ class DeveloperViewportHudShowcase extends StatefulWidget {
 
 class _DeveloperViewportHudShowcaseState
     extends State<DeveloperViewportHudShowcase> {
+  final ScrollController _zoomSelectionScrollController = ScrollController();
   AppViewportHudCorner _corner = AppViewportHudCorner.bottomLeft;
   bool _collapsed = false;
   double _zoom = 1.0;
+
+  @override
+  void dispose() {
+    _zoomSelectionScrollController.dispose();
+    super.dispose();
+  }
 
   void _cycleCorner() {
     const values = AppViewportHudCorner.values;
@@ -1375,7 +1533,7 @@ class _DeveloperViewportHudShowcaseState
           decoration: BoxDecoration(
             color: colors.canvasBackground,
             borderRadius: BorderRadius.circular(AppRadius.md),
-            border: Border.all(color: colors.borderSubtle),
+            border: context.surfaceBorder,
           ),
           clipBehavior: Clip.antiAlias,
           child: AppViewportHud(
@@ -1389,7 +1547,88 @@ class _DeveloperViewportHudShowcaseState
             onClose: () => setState(() => _collapsed = true),
           ),
         ),
+        const SizedBox(height: AppSpacing.md),
+        DeveloperSectionLabel(title: l10n.devBoardZoomSelectionDemo),
+        Container(
+          height: 84,
+          decoration: BoxDecoration(
+            color: colors.elevatedBackground,
+            borderRadius: BorderRadius.circular(AppRadius.md),
+            border: context.surfaceBorder,
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: ZoomSafeScrollableSelection(
+            controller: _zoomSelectionScrollController,
+            child: ListView(
+              controller: _zoomSelectionScrollController,
+              padding: const EdgeInsets.all(AppSpacing.smMd),
+              children: [
+                ZoomSafeSelectableItem(
+                  child: Text(
+                    l10n.devBoardZoomSelectionSample1,
+                    style: TextStyle(fontSize: 11.5, color: colors.textPrimary),
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.xs),
+                ZoomSafeSelectableItem(
+                  child: Text(
+                    l10n.devBoardZoomSelectionSample2,
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      color: colors.textSecondary,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
       ],
     );
   }
+}
+
+class _DockBackdropPainter extends CustomPainter {
+  final Color accentColor;
+  final Color tintColor;
+  final Color surfaceColor;
+
+  const _DockBackdropPainter({
+    required this.accentColor,
+    required this.tintColor,
+    required this.surfaceColor,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.drawRect(Offset.zero & size, Paint()..color = surfaceColor);
+    final stripePaint = Paint()
+      ..color = accentColor.withValues(alpha: AppOpacity.tintStrong)
+      ..strokeWidth = 10;
+    for (double x = -size.height; x < size.width + size.height; x += 22) {
+      canvas.drawLine(
+        Offset(x, 0),
+        Offset(x + size.height, size.height),
+        stripePaint,
+      );
+    }
+    final orbPaint = Paint()
+      ..color = tintColor.withValues(alpha: AppOpacity.mutedHoverStrong);
+    canvas.drawCircle(
+      Offset(size.width * 0.2, size.height * 0.4),
+      22,
+      orbPaint,
+    );
+    canvas.drawCircle(
+      Offset(size.width * 0.8, size.height * 0.65),
+      26,
+      orbPaint,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _DockBackdropPainter oldDelegate) =>
+      oldDelegate.accentColor != accentColor ||
+      oldDelegate.tintColor != tintColor ||
+      oldDelegate.surfaceColor != surfaceColor;
 }

@@ -7155,4 +7155,339 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String get settingsProxyErrorInvalidFormat =>
       '代理地址格式无效，例如 http://127.0.0.1:7897';
+
+  @override
+  String get hudShadowScale => '阴影强度';
+
+  @override
+  String get hudSurfaceBorders => '表面描边';
+
+  @override
+  String get hudGlassEffect => '毛玻璃效果';
+
+  @override
+  String get hudTextScale => '文字缩放';
+
+  @override
+  String get hudReduceMotion => '减弱动态';
+
+  @override
+  String get tokenInspectorCurveStandardTag => '标准';
+
+  @override
+  String tokenInspectorSectionMotionSprings(int count) {
+    return 'AppExpressiveSprings ($count)';
+  }
+
+  @override
+  String get tokenInspectorSectionSurfaceMatrix => '毛玻璃与表面描边矩阵';
+
+  @override
+  String get tokenInspectorGlassOn => '毛玻璃开';
+
+  @override
+  String get tokenInspectorGlassOff => '毛玻璃关';
+
+  @override
+  String get tokenInspectorBordersOn => '描边开';
+
+  @override
+  String get tokenInspectorBordersOff => '描边关';
+
+  @override
+  String get devBoardJumpMenu => '快速跳转';
+
+  @override
+  String get devBoardCategoryCore => '核心组件';
+
+  @override
+  String get devBoardCategoryMotion => '动效实验室';
+
+  @override
+  String get devBoardCategoryLayout => '布局与浮层';
+
+  @override
+  String get devBoardCategoryBusiness => '业务镜像';
+
+  @override
+  String get devBoardToggleGlass => '毛玻璃';
+
+  @override
+  String get devBoardToggleBorders => '描边';
+
+  @override
+  String get devBoardToggleShadow => '阴影';
+
+  @override
+  String get devBoardOpticalAlignLabel => '光学中轴原生对齐';
+
+  @override
+  String get devBoardTooltipSample => 'AppTooltip · 悬浮平滑弹出提示';
+
+  @override
+  String get devBoardBannerConnected => '连接正常 · 24ms';
+
+  @override
+  String get devBoardBannerAuthFailed => '鉴权失败 · 请检查密钥';
+
+  @override
+  String get devBoardChipDrawParams => '绘图参数';
+
+  @override
+  String get devBoardChipAppearance => '外观与主题';
+
+  @override
+  String get devBoardSearchClearHint => '输入文本后点击右侧清空看溶散动效';
+
+  @override
+  String get devBoardSegmentSystem => '跟随系统';
+
+  @override
+  String get devBoardSegmentLight => '浅色';
+
+  @override
+  String get devBoardSegmentDark => '深色';
+
+  @override
+  String get devBoardPrevPage => '上一页';
+
+  @override
+  String get devBoardNextPage => '下一页';
+
+  @override
+  String devBoardDirectionalSlideItem(int index) {
+    return '方向感知单向入场滑移 #$index';
+  }
+
+  @override
+  String get devBoardCollapsibleTitle => '高级参数折叠区';
+
+  @override
+  String get devBoardGroupedSettingTitle => '分组设置行';
+
+  @override
+  String get devBoardEmptyStateTitle => '暂无记录';
+
+  @override
+  String get devBoardSwapIdle => '待命';
+
+  @override
+  String get devBoardSwapQueued => '排队中…';
+
+  @override
+  String get devBoardSwapRendered => '渲染完成';
+
+  @override
+  String get devBoardSwapSaved => '已保存到本地';
+
+  @override
+  String get devBoardThinkingComposition => '分析画面构图与景深…';
+
+  @override
+  String get devBoardThinkingTags => '检索 Danbooru 角色标签…';
+
+  @override
+  String get devBoardThinkingLighting => '优化光影与色彩权重…';
+
+  @override
+  String get devBoardThinkingEngine => '调度生成引擎…';
+
+  @override
+  String get devBoardErrorApiKeyInvalid => 'API Key 校验未通过';
+
+  @override
+  String get devBoardShimmerText => 'ShaderMask 持续流光扫掠…';
+
+  @override
+  String get devBoardCardExpandedTitle => '展开态容器（300ms smoothOut）';
+
+  @override
+  String get devBoardCardCompactTitle => '紧凑态容器';
+
+  @override
+  String get devBoardCardExpandedDesc => '自动测量新旧高度并平滑过渡，适配动态详情卡片与状态栏展开。';
+
+  @override
+  String get devBoardPanelRevealBody => '高度裁剪 + 位移 + 可选模糊同步揭示';
+
+  @override
+  String get devBoardPanelRevealBlurToggle => '模糊';
+
+  @override
+  String get devBoardPanelRevealAlignTopLeft => '左上对齐';
+
+  @override
+  String get devBoardPanelRevealAlignTopCenter => '居中对齐';
+
+  @override
+  String get devBoardSkeletonReadyTitle => '真实数据已就绪';
+
+  @override
+  String get devBoardSkeletonReadyDesc => '交叉溶解 + 轻模糊过渡完成并释放骨架 Ticker';
+
+  @override
+  String get devBoardProgressDecrease => '减少进度';
+
+  @override
+  String get devBoardProgressIncrease => '增加进度';
+
+  @override
+  String get devBoardBannerStackHint => '32-banner-stacking · 悬停可展开队列';
+
+  @override
+  String get devBoardConfirmDestructiveTitle => '破坏性操作确认';
+
+  @override
+  String get devBoardConfirmStandardTitle => '标准确认弹窗';
+
+  @override
+  String get devBoardConfirmMessage => '演示 AppConfirmDialog 与 06-modal 缩放淡入动效。';
+
+  @override
+  String get devBoardConfirmDelete => '确认删除';
+
+  @override
+  String get devBoardConfirmOk => '确定';
+
+  @override
+  String get devBoardToastConfirmed => '已点击确认';
+
+  @override
+  String get devBoardToastCancelled => '已取消';
+
+  @override
+  String get devBoardInputDialogTitle => '单行输入弹窗';
+
+  @override
+  String get devBoardInputDialogHint => '留空提交可触发错误晃动';
+
+  @override
+  String devBoardToastInputValue(String value) {
+    return '输入值: $value';
+  }
+
+  @override
+  String get devBoardBottomSheetDesc => '自适应高度底部弹层，顶部 AppRadius.xl 圆角与平滑面板曲线。';
+
+  @override
+  String get devBoardBottomSheetClose => '关闭弹层';
+
+  @override
+  String devBoardToastColorPicked(String hex) {
+    return '已选颜色 #$hex';
+  }
+
+  @override
+  String get devBoardMenuCopyItem => '复制项目';
+
+  @override
+  String get devBoardToastCopyTriggered => '触发复制';
+
+  @override
+  String get devBoardMenuRunAction => '执行操作';
+
+  @override
+  String get devBoardToastActionDone => '操作已完成';
+
+  @override
+  String get devBoardMenuDeleteSample => '删除示例';
+
+  @override
+  String get devBoardToastDangerTriggered => '触发危险动作';
+
+  @override
+  String get devBoardToastInfoSample => 'Info Toast · 信息提示';
+
+  @override
+  String get devBoardToastSuccessSample => 'Success Toast · 操作成功';
+
+  @override
+  String get devBoardToastWarningSample => 'Warning Toast · 注意检查';
+
+  @override
+  String get devBoardToastErrorSample => 'Error Toast · 请求失败';
+
+  @override
+  String get devBoardToastRemovedSample => '已移除示例项目';
+
+  @override
+  String get devBoardToastUndoDelete => '已撤回删除';
+
+  @override
+  String get devBoardDockGlassStrength => 'glassStrength';
+
+  @override
+  String get devBoardDockRevealOpacity => 'revealOpacity';
+
+  @override
+  String get devBoardAnchoredPopoverDemo => 'showAnchoredPopover';
+
+  @override
+  String get devBoardAnchoredPopoverTrigger => '打开浮层';
+
+  @override
+  String get devBoardAnchoredPopoverHeader => '锚定浮层菜单';
+
+  @override
+  String get devBoardAnchoredPopoverOptionInspect => '检查布局指标';
+
+  @override
+  String get devBoardAnchoredPopoverOptionDuplicate => '复制示例节点';
+
+  @override
+  String get devBoardAnchoredPopoverOptionReset => '重置预览状态';
+
+  @override
+  String get devBoardZoomSelectionDemo => 'ZoomSafeScrollableSelection';
+
+  @override
+  String get devBoardZoomSelectionSample1 => '第 1 行 · 跨行拖拽验证缩放安全的文本选择。';
+
+  @override
+  String get devBoardZoomSelectionSample2 => '第 2 行 · 视口缩放下仍保持准确选区手柄与复制。';
+
+  @override
+  String get devBoardWorkerStatusUnknown => '未知';
+
+  @override
+  String get devBoardWorkerStatusUpToDate => '最新';
+
+  @override
+  String get devBoardWorkerStatusUpdateAvailable => '有更新';
+
+  @override
+  String get devBoardWorkerStatusRemoteNewer => '远端更新';
+
+  @override
+  String get devBoardMirrorProxyTitle => '网络代理配置（镜像）';
+
+  @override
+  String get devBoardMirrorProxyHostHint => '127.0.0.1:7890';
+
+  @override
+  String get devBoardMirrorProxyTest => '测试连接';
+
+  @override
+  String get devBoardMirrorProxyConnected => '代理连通 · 38ms';
+
+  @override
+  String get devBoardMirrorMobileDockTitle => 'MobileDockSettingsSection（镜像）';
+
+  @override
+  String get devBoardMirrorRewindGraphTitle => '回溯时间线图（镜像）';
+
+  @override
+  String get devBoardMirrorRewindCurrent => '当前';
+
+  @override
+  String get devBoardMirrorRewindBranch => '分支';
+
+  @override
+  String get devBoardMirrorRewindCheckpoint1 => '初始黄昏天台提示词';
+
+  @override
+  String get devBoardMirrorRewindCheckpoint2 => '调整光影与轮廓反差';
+
+  @override
+  String get devBoardMirrorRewindCheckpoint3 => '备选雨夜分支方案';
 }

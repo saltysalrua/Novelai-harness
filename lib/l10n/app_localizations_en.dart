@@ -7545,4 +7545,354 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get settingsProxyErrorInvalidFormat =>
       'Invalid proxy format, e.g. http://127.0.0.1:7897';
+
+  @override
+  String get hudShadowScale => 'Shadow scale';
+
+  @override
+  String get hudSurfaceBorders => 'Surface borders';
+
+  @override
+  String get hudGlassEffect => 'Glass effect';
+
+  @override
+  String get hudTextScale => 'Text scale';
+
+  @override
+  String get hudReduceMotion => 'Reduce motion';
+
+  @override
+  String get tokenInspectorCurveStandardTag => 'Standard';
+
+  @override
+  String tokenInspectorSectionMotionSprings(int count) {
+    return 'AppExpressiveSprings ($count)';
+  }
+
+  @override
+  String get tokenInspectorSectionSurfaceMatrix =>
+      'Glass & Surface Border Matrix';
+
+  @override
+  String get tokenInspectorGlassOn => 'Glass On';
+
+  @override
+  String get tokenInspectorGlassOff => 'Glass Off';
+
+  @override
+  String get tokenInspectorBordersOn => 'Borders On';
+
+  @override
+  String get tokenInspectorBordersOff => 'Borders Off';
+
+  @override
+  String get devBoardJumpMenu => 'Jump to Card';
+
+  @override
+  String get devBoardCategoryCore => 'Core Components';
+
+  @override
+  String get devBoardCategoryMotion => 'Motion Lab';
+
+  @override
+  String get devBoardCategoryLayout => 'Layout & Overlays';
+
+  @override
+  String get devBoardCategoryBusiness => 'Business Mirrors';
+
+  @override
+  String get devBoardToggleGlass => 'Glass';
+
+  @override
+  String get devBoardToggleBorders => 'Borders';
+
+  @override
+  String get devBoardToggleShadow => 'Shadow';
+
+  @override
+  String get devBoardOpticalAlignLabel => 'Optical baseline alignment';
+
+  @override
+  String get devBoardTooltipSample => 'AppTooltip · Smooth floating hover hint';
+
+  @override
+  String get devBoardBannerConnected => 'Connected · 24ms';
+
+  @override
+  String get devBoardBannerAuthFailed => 'Auth failed · Check API key';
+
+  @override
+  String get devBoardChipDrawParams => 'Generation Params';
+
+  @override
+  String get devBoardChipAppearance => 'Appearance & Theme';
+
+  @override
+  String get devBoardSearchClearHint =>
+      'Type text then tap clear for dissolve motion';
+
+  @override
+  String get devBoardSegmentSystem => 'System';
+
+  @override
+  String get devBoardSegmentLight => 'Light';
+
+  @override
+  String get devBoardSegmentDark => 'Dark';
+
+  @override
+  String get devBoardPrevPage => 'Previous page';
+
+  @override
+  String get devBoardNextPage => 'Next page';
+
+  @override
+  String devBoardDirectionalSlideItem(int index) {
+    return 'Directional single-axis slide #$index';
+  }
+
+  @override
+  String get devBoardCollapsibleTitle => 'Advanced parameters section';
+
+  @override
+  String get devBoardGroupedSettingTitle => 'Grouped setting row';
+
+  @override
+  String get devBoardEmptyStateTitle => 'No records yet';
+
+  @override
+  String get devBoardSwapIdle => 'Idle';
+
+  @override
+  String get devBoardSwapQueued => 'Queued…';
+
+  @override
+  String get devBoardSwapRendered => 'Rendered';
+
+  @override
+  String get devBoardSwapSaved => 'Saved locally';
+
+  @override
+  String get devBoardThinkingComposition => 'Analyzing composition & depth…';
+
+  @override
+  String get devBoardThinkingTags => 'Searching Danbooru character tags…';
+
+  @override
+  String get devBoardThinkingLighting => 'Balancing lighting & color weights…';
+
+  @override
+  String get devBoardThinkingEngine => 'Dispatching generation engine…';
+
+  @override
+  String get devBoardErrorApiKeyInvalid => 'API Key validation failed';
+
+  @override
+  String get devBoardShimmerText => 'ShaderMask continuous shimmer sweep…';
+
+  @override
+  String get devBoardCardExpandedTitle =>
+      'Expanded container (300ms smoothOut)';
+
+  @override
+  String get devBoardCardCompactTitle => 'Compact container';
+
+  @override
+  String get devBoardCardExpandedDesc =>
+      'Measures old and new heights automatically for smooth card and status expansion.';
+
+  @override
+  String get devBoardPanelRevealBody =>
+      'Height clip + slide + optional blur synchronized reveal';
+
+  @override
+  String get devBoardPanelRevealBlurToggle => 'Blur';
+
+  @override
+  String get devBoardPanelRevealAlignTopLeft => 'Top-Left';
+
+  @override
+  String get devBoardPanelRevealAlignTopCenter => 'Top-Center';
+
+  @override
+  String get devBoardSkeletonReadyTitle => 'Live data ready';
+
+  @override
+  String get devBoardSkeletonReadyDesc =>
+      'Cross-fade + soft blur completed and skeleton ticker released';
+
+  @override
+  String get devBoardProgressDecrease => 'Decrease progress';
+
+  @override
+  String get devBoardProgressIncrease => 'Increase progress';
+
+  @override
+  String get devBoardBannerStackHint =>
+      '32-banner-stacking · Hover to expand queue';
+
+  @override
+  String get devBoardConfirmDestructiveTitle => 'Confirm destructive action';
+
+  @override
+  String get devBoardConfirmStandardTitle => 'Standard confirmation';
+
+  @override
+  String get devBoardConfirmMessage =>
+      'Demonstrates AppConfirmDialog and 06-modal scale-fade motion.';
+
+  @override
+  String get devBoardConfirmDelete => 'Confirm Delete';
+
+  @override
+  String get devBoardConfirmOk => 'Confirm';
+
+  @override
+  String get devBoardToastConfirmed => 'Confirmed';
+
+  @override
+  String get devBoardToastCancelled => 'Cancelled';
+
+  @override
+  String get devBoardInputDialogTitle => 'Single-line input dialog';
+
+  @override
+  String get devBoardInputDialogHint =>
+      'Submit empty to trigger shake feedback';
+
+  @override
+  String devBoardToastInputValue(String value) {
+    return 'Input value: $value';
+  }
+
+  @override
+  String get devBoardBottomSheetDesc =>
+      'Auto-sized bottom sheet with AppRadius.xl top corners and smooth panel curve.';
+
+  @override
+  String get devBoardBottomSheetClose => 'Close Sheet';
+
+  @override
+  String devBoardToastColorPicked(String hex) {
+    return 'Picked color #$hex';
+  }
+
+  @override
+  String get devBoardMenuCopyItem => 'Copy item';
+
+  @override
+  String get devBoardToastCopyTriggered => 'Copy triggered';
+
+  @override
+  String get devBoardMenuRunAction => 'Run action';
+
+  @override
+  String get devBoardToastActionDone => 'Action completed';
+
+  @override
+  String get devBoardMenuDeleteSample => 'Delete sample';
+
+  @override
+  String get devBoardToastDangerTriggered => 'Destructive action triggered';
+
+  @override
+  String get devBoardToastInfoSample => 'Info Toast · Informational notice';
+
+  @override
+  String get devBoardToastSuccessSample =>
+      'Success Toast · Operation succeeded';
+
+  @override
+  String get devBoardToastWarningSample => 'Warning Toast · Please review';
+
+  @override
+  String get devBoardToastErrorSample => 'Error Toast · Request failed';
+
+  @override
+  String get devBoardToastRemovedSample => 'Removed sample item';
+
+  @override
+  String get devBoardToastUndoDelete => 'Deletion undone';
+
+  @override
+  String get devBoardDockGlassStrength => 'glassStrength';
+
+  @override
+  String get devBoardDockRevealOpacity => 'revealOpacity';
+
+  @override
+  String get devBoardAnchoredPopoverDemo => 'showAnchoredPopover';
+
+  @override
+  String get devBoardAnchoredPopoverTrigger => 'Open Popover';
+
+  @override
+  String get devBoardAnchoredPopoverHeader => 'Anchored Popover';
+
+  @override
+  String get devBoardAnchoredPopoverOptionInspect => 'Inspect layout metrics';
+
+  @override
+  String get devBoardAnchoredPopoverOptionDuplicate => 'Duplicate sample node';
+
+  @override
+  String get devBoardAnchoredPopoverOptionReset => 'Reset preview state';
+
+  @override
+  String get devBoardZoomSelectionDemo => 'ZoomSafeScrollableSelection';
+
+  @override
+  String get devBoardZoomSelectionSample1 =>
+      'Line 1 · Drag across lines to verify zoom-safe multi-item selection.';
+
+  @override
+  String get devBoardZoomSelectionSample2 =>
+      'Line 2 · Viewport scaling preserves accurate selection handles & copy.';
+
+  @override
+  String get devBoardWorkerStatusUnknown => 'Unknown';
+
+  @override
+  String get devBoardWorkerStatusUpToDate => 'Up to Date';
+
+  @override
+  String get devBoardWorkerStatusUpdateAvailable => 'Update Avail';
+
+  @override
+  String get devBoardWorkerStatusRemoteNewer => 'Remote Newer';
+
+  @override
+  String get devBoardMirrorProxyTitle => 'Network Proxy (Mirror)';
+
+  @override
+  String get devBoardMirrorProxyHostHint => '127.0.0.1:7890';
+
+  @override
+  String get devBoardMirrorProxyTest => 'Test Connection';
+
+  @override
+  String get devBoardMirrorProxyConnected => 'Proxy reachable · 38ms';
+
+  @override
+  String get devBoardMirrorMobileDockTitle =>
+      'MobileDockSettingsSection (Mirror)';
+
+  @override
+  String get devBoardMirrorRewindGraphTitle => 'Rewind Graph Timeline (Mirror)';
+
+  @override
+  String get devBoardMirrorRewindCurrent => 'Current';
+
+  @override
+  String get devBoardMirrorRewindBranch => 'Branch';
+
+  @override
+  String get devBoardMirrorRewindCheckpoint1 => 'Initial sunset rooftop prompt';
+
+  @override
+  String get devBoardMirrorRewindCheckpoint2 =>
+      'Adjusted lighting & rim contrast';
+
+  @override
+  String get devBoardMirrorRewindCheckpoint3 => 'Alternative night rain branch';
 }

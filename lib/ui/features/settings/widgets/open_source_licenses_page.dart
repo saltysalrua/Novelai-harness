@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -104,7 +105,15 @@ class OpenSourceLicensesPage extends StatefulWidget {
 
 class _OpenSourceLicensesPageState extends State<OpenSourceLicensesPage> {
   static const double _sidebarWidth = 264.0;
-  static const double _packageItemExtent = 40.0;
+  static const double _minPackageItemExtent = 40.0;
+
+  double _packageItemExtentFor(BuildContext context) {
+    final scaledTextHeight =
+        MediaQuery.textScalerOf(context).scale(13.0) * 1.45;
+    final computed =
+        scaledTextHeight.ceilToDouble() + AppSpacing.sm * 2 + AppSpacing.xxs;
+    return math.max(_minPackageItemExtent, computed);
+  }
 
   late final SmoothWheelScrollController _listScrollController =
       SmoothWheelScrollController();
@@ -245,13 +254,20 @@ class _OpenSourceLicensesPageState extends State<OpenSourceLicensesPage> {
         : _allGroups
               .where((g) => g.packageName.toLowerCase().contains(normalized))
               .toList(growable: false);
+    final previousSelected = _selectedPackage;
+    String? nextSelected = _selectedPackage;
+    if (filtered.isNotEmpty &&
+        !filtered.any((g) => g.packageName == _selectedPackage)) {
+      nextSelected = filtered.first.packageName;
+    }
+    if (nextSelected != previousSelected &&
+        _detailScrollController.hasClients) {
+      _detailScrollController.jumpTo(0);
+    }
     setState(() {
       _query = normalized;
       _filteredGroups = filtered;
-      if (filtered.isNotEmpty &&
-          !filtered.any((g) => g.packageName == _selectedPackage)) {
-        _selectedPackage = filtered.first.packageName;
-      }
+      _selectedPackage = nextSelected;
     });
   }
 
@@ -292,9 +308,10 @@ class _OpenSourceLicensesPageState extends State<OpenSourceLicensesPage> {
     if (nextIndex == currentIndex) return;
     _selectGroup(_filteredGroups[nextIndex]);
     if (_listScrollController.hasClients) {
+      final itemExtent = _packageItemExtentFor(context);
       final position = _listScrollController.position;
-      final itemTop = AppSpacing.xs + nextIndex * _packageItemExtent;
-      final itemBottom = itemTop + _packageItemExtent;
+      final itemTop = AppSpacing.xs + nextIndex * itemExtent;
+      final itemBottom = itemTop + itemExtent;
       final viewTop = position.pixels;
       final viewBottom = viewTop + position.viewportDimension;
       double? targetOffset;
@@ -706,7 +723,7 @@ class _OpenSourceLicensesPageState extends State<OpenSourceLicensesPage> {
       children: [
         ListView.builder(
           controller: _listScrollController,
-          itemExtent: _packageItemExtent,
+          itemExtent: _packageItemExtentFor(context),
           padding: const EdgeInsets.fromLTRB(
             AppSpacing.smMd,
             AppSpacing.xs,

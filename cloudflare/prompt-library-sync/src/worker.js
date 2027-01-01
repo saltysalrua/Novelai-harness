@@ -1,5 +1,5 @@
 /**
- * NovelAI Harness 全域云同步 Cloudflare Worker (Free Tier + D1, Protocol v2)
+ * SaltToast 全域云同步 Cloudflare Worker (Free Tier + D1, Protocol v2)
  *
  * 特性：
  * - 零绑卡免费方案：仅依赖 Cloudflare Workers (100k req/天) + D1 SQLite (5GB 免费空间)

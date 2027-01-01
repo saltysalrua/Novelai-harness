@@ -13075,6 +13075,660 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'代理地址格式无效，例如 http://127.0.0.1:7897'**
   String get settingsProxyErrorInvalidFormat;
+
+  /// No description provided for @hudShadowScale.
+  ///
+  /// In zh, this message translates to:
+  /// **'阴影强度'**
+  String get hudShadowScale;
+
+  /// No description provided for @hudSurfaceBorders.
+  ///
+  /// In zh, this message translates to:
+  /// **'表面描边'**
+  String get hudSurfaceBorders;
+
+  /// No description provided for @hudGlassEffect.
+  ///
+  /// In zh, this message translates to:
+  /// **'毛玻璃效果'**
+  String get hudGlassEffect;
+
+  /// No description provided for @hudTextScale.
+  ///
+  /// In zh, this message translates to:
+  /// **'文字缩放'**
+  String get hudTextScale;
+
+  /// No description provided for @hudReduceMotion.
+  ///
+  /// In zh, this message translates to:
+  /// **'减弱动态'**
+  String get hudReduceMotion;
+
+  /// No description provided for @tokenInspectorCurveStandardTag.
+  ///
+  /// In zh, this message translates to:
+  /// **'标准'**
+  String get tokenInspectorCurveStandardTag;
+
+  /// No description provided for @tokenInspectorSectionMotionSprings.
+  ///
+  /// In zh, this message translates to:
+  /// **'AppExpressiveSprings ({count})'**
+  String tokenInspectorSectionMotionSprings(int count);
+
+  /// No description provided for @tokenInspectorSectionSurfaceMatrix.
+  ///
+  /// In zh, this message translates to:
+  /// **'毛玻璃与表面描边矩阵'**
+  String get tokenInspectorSectionSurfaceMatrix;
+
+  /// No description provided for @tokenInspectorGlassOn.
+  ///
+  /// In zh, this message translates to:
+  /// **'毛玻璃开'**
+  String get tokenInspectorGlassOn;
+
+  /// No description provided for @tokenInspectorGlassOff.
+  ///
+  /// In zh, this message translates to:
+  /// **'毛玻璃关'**
+  String get tokenInspectorGlassOff;
+
+  /// No description provided for @tokenInspectorBordersOn.
+  ///
+  /// In zh, this message translates to:
+  /// **'描边开'**
+  String get tokenInspectorBordersOn;
+
+  /// No description provided for @tokenInspectorBordersOff.
+  ///
+  /// In zh, this message translates to:
+  /// **'描边关'**
+  String get tokenInspectorBordersOff;
+
+  /// No description provided for @devBoardJumpMenu.
+  ///
+  /// In zh, this message translates to:
+  /// **'快速跳转'**
+  String get devBoardJumpMenu;
+
+  /// No description provided for @devBoardCategoryCore.
+  ///
+  /// In zh, this message translates to:
+  /// **'核心组件'**
+  String get devBoardCategoryCore;
+
+  /// No description provided for @devBoardCategoryMotion.
+  ///
+  /// In zh, this message translates to:
+  /// **'动效实验室'**
+  String get devBoardCategoryMotion;
+
+  /// No description provided for @devBoardCategoryLayout.
+  ///
+  /// In zh, this message translates to:
+  /// **'布局与浮层'**
+  String get devBoardCategoryLayout;
+
+  /// No description provided for @devBoardCategoryBusiness.
+  ///
+  /// In zh, this message translates to:
+  /// **'业务镜像'**
+  String get devBoardCategoryBusiness;
+
+  /// No description provided for @devBoardToggleGlass.
+  ///
+  /// In zh, this message translates to:
+  /// **'毛玻璃'**
+  String get devBoardToggleGlass;
+
+  /// No description provided for @devBoardToggleBorders.
+  ///
+  /// In zh, this message translates to:
+  /// **'描边'**
+  String get devBoardToggleBorders;
+
+  /// No description provided for @devBoardToggleShadow.
+  ///
+  /// In zh, this message translates to:
+  /// **'阴影'**
+  String get devBoardToggleShadow;
+
+  /// No description provided for @devBoardOpticalAlignLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'光学中轴原生对齐'**
+  String get devBoardOpticalAlignLabel;
+
+  /// No description provided for @devBoardTooltipSample.
+  ///
+  /// In zh, this message translates to:
+  /// **'AppTooltip · 悬浮平滑弹出提示'**
+  String get devBoardTooltipSample;
+
+  /// No description provided for @devBoardBannerConnected.
+  ///
+  /// In zh, this message translates to:
+  /// **'连接正常 · 24ms'**
+  String get devBoardBannerConnected;
+
+  /// No description provided for @devBoardBannerAuthFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'鉴权失败 · 请检查密钥'**
+  String get devBoardBannerAuthFailed;
+
+  /// No description provided for @devBoardChipDrawParams.
+  ///
+  /// In zh, this message translates to:
+  /// **'绘图参数'**
+  String get devBoardChipDrawParams;
+
+  /// No description provided for @devBoardChipAppearance.
+  ///
+  /// In zh, this message translates to:
+  /// **'外观与主题'**
+  String get devBoardChipAppearance;
+
+  /// No description provided for @devBoardSearchClearHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'输入文本后点击右侧清空看溶散动效'**
+  String get devBoardSearchClearHint;
+
+  /// No description provided for @devBoardSegmentSystem.
+  ///
+  /// In zh, this message translates to:
+  /// **'跟随系统'**
+  String get devBoardSegmentSystem;
+
+  /// No description provided for @devBoardSegmentLight.
+  ///
+  /// In zh, this message translates to:
+  /// **'浅色'**
+  String get devBoardSegmentLight;
+
+  /// No description provided for @devBoardSegmentDark.
+  ///
+  /// In zh, this message translates to:
+  /// **'深色'**
+  String get devBoardSegmentDark;
+
+  /// No description provided for @devBoardPrevPage.
+  ///
+  /// In zh, this message translates to:
+  /// **'上一页'**
+  String get devBoardPrevPage;
+
+  /// No description provided for @devBoardNextPage.
+  ///
+  /// In zh, this message translates to:
+  /// **'下一页'**
+  String get devBoardNextPage;
+
+  /// No description provided for @devBoardDirectionalSlideItem.
+  ///
+  /// In zh, this message translates to:
+  /// **'方向感知单向入场滑移 #{index}'**
+  String devBoardDirectionalSlideItem(int index);
+
+  /// No description provided for @devBoardCollapsibleTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'高级参数折叠区'**
+  String get devBoardCollapsibleTitle;
+
+  /// No description provided for @devBoardGroupedSettingTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'分组设置行'**
+  String get devBoardGroupedSettingTitle;
+
+  /// No description provided for @devBoardEmptyStateTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'暂无记录'**
+  String get devBoardEmptyStateTitle;
+
+  /// No description provided for @devBoardSwapIdle.
+  ///
+  /// In zh, this message translates to:
+  /// **'待命'**
+  String get devBoardSwapIdle;
+
+  /// No description provided for @devBoardSwapQueued.
+  ///
+  /// In zh, this message translates to:
+  /// **'排队中…'**
+  String get devBoardSwapQueued;
+
+  /// No description provided for @devBoardSwapRendered.
+  ///
+  /// In zh, this message translates to:
+  /// **'渲染完成'**
+  String get devBoardSwapRendered;
+
+  /// No description provided for @devBoardSwapSaved.
+  ///
+  /// In zh, this message translates to:
+  /// **'已保存到本地'**
+  String get devBoardSwapSaved;
+
+  /// No description provided for @devBoardThinkingComposition.
+  ///
+  /// In zh, this message translates to:
+  /// **'分析画面构图与景深…'**
+  String get devBoardThinkingComposition;
+
+  /// No description provided for @devBoardThinkingTags.
+  ///
+  /// In zh, this message translates to:
+  /// **'检索 Danbooru 角色标签…'**
+  String get devBoardThinkingTags;
+
+  /// No description provided for @devBoardThinkingLighting.
+  ///
+  /// In zh, this message translates to:
+  /// **'优化光影与色彩权重…'**
+  String get devBoardThinkingLighting;
+
+  /// No description provided for @devBoardThinkingEngine.
+  ///
+  /// In zh, this message translates to:
+  /// **'调度生成引擎…'**
+  String get devBoardThinkingEngine;
+
+  /// No description provided for @devBoardErrorApiKeyInvalid.
+  ///
+  /// In zh, this message translates to:
+  /// **'API Key 校验未通过'**
+  String get devBoardErrorApiKeyInvalid;
+
+  /// No description provided for @devBoardShimmerText.
+  ///
+  /// In zh, this message translates to:
+  /// **'ShaderMask 持续流光扫掠…'**
+  String get devBoardShimmerText;
+
+  /// No description provided for @devBoardCardExpandedTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'展开态容器（300ms smoothOut）'**
+  String get devBoardCardExpandedTitle;
+
+  /// No description provided for @devBoardCardCompactTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'紧凑态容器'**
+  String get devBoardCardCompactTitle;
+
+  /// No description provided for @devBoardCardExpandedDesc.
+  ///
+  /// In zh, this message translates to:
+  /// **'自动测量新旧高度并平滑过渡，适配动态详情卡片与状态栏展开。'**
+  String get devBoardCardExpandedDesc;
+
+  /// No description provided for @devBoardPanelRevealBody.
+  ///
+  /// In zh, this message translates to:
+  /// **'高度裁剪 + 位移 + 可选模糊同步揭示'**
+  String get devBoardPanelRevealBody;
+
+  /// No description provided for @devBoardPanelRevealBlurToggle.
+  ///
+  /// In zh, this message translates to:
+  /// **'模糊'**
+  String get devBoardPanelRevealBlurToggle;
+
+  /// No description provided for @devBoardPanelRevealAlignTopLeft.
+  ///
+  /// In zh, this message translates to:
+  /// **'左上对齐'**
+  String get devBoardPanelRevealAlignTopLeft;
+
+  /// No description provided for @devBoardPanelRevealAlignTopCenter.
+  ///
+  /// In zh, this message translates to:
+  /// **'居中对齐'**
+  String get devBoardPanelRevealAlignTopCenter;
+
+  /// No description provided for @devBoardSkeletonReadyTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'真实数据已就绪'**
+  String get devBoardSkeletonReadyTitle;
+
+  /// No description provided for @devBoardSkeletonReadyDesc.
+  ///
+  /// In zh, this message translates to:
+  /// **'交叉溶解 + 轻模糊过渡完成并释放骨架 Ticker'**
+  String get devBoardSkeletonReadyDesc;
+
+  /// No description provided for @devBoardProgressDecrease.
+  ///
+  /// In zh, this message translates to:
+  /// **'减少进度'**
+  String get devBoardProgressDecrease;
+
+  /// No description provided for @devBoardProgressIncrease.
+  ///
+  /// In zh, this message translates to:
+  /// **'增加进度'**
+  String get devBoardProgressIncrease;
+
+  /// No description provided for @devBoardBannerStackHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'32-banner-stacking · 悬停可展开队列'**
+  String get devBoardBannerStackHint;
+
+  /// No description provided for @devBoardConfirmDestructiveTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'破坏性操作确认'**
+  String get devBoardConfirmDestructiveTitle;
+
+  /// No description provided for @devBoardConfirmStandardTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'标准确认弹窗'**
+  String get devBoardConfirmStandardTitle;
+
+  /// No description provided for @devBoardConfirmMessage.
+  ///
+  /// In zh, this message translates to:
+  /// **'演示 AppConfirmDialog 与 06-modal 缩放淡入动效。'**
+  String get devBoardConfirmMessage;
+
+  /// No description provided for @devBoardConfirmDelete.
+  ///
+  /// In zh, this message translates to:
+  /// **'确认删除'**
+  String get devBoardConfirmDelete;
+
+  /// No description provided for @devBoardConfirmOk.
+  ///
+  /// In zh, this message translates to:
+  /// **'确定'**
+  String get devBoardConfirmOk;
+
+  /// No description provided for @devBoardToastConfirmed.
+  ///
+  /// In zh, this message translates to:
+  /// **'已点击确认'**
+  String get devBoardToastConfirmed;
+
+  /// No description provided for @devBoardToastCancelled.
+  ///
+  /// In zh, this message translates to:
+  /// **'已取消'**
+  String get devBoardToastCancelled;
+
+  /// No description provided for @devBoardInputDialogTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'单行输入弹窗'**
+  String get devBoardInputDialogTitle;
+
+  /// No description provided for @devBoardInputDialogHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'留空提交可触发错误晃动'**
+  String get devBoardInputDialogHint;
+
+  /// No description provided for @devBoardToastInputValue.
+  ///
+  /// In zh, this message translates to:
+  /// **'输入值: {value}'**
+  String devBoardToastInputValue(String value);
+
+  /// No description provided for @devBoardBottomSheetDesc.
+  ///
+  /// In zh, this message translates to:
+  /// **'自适应高度底部弹层，顶部 AppRadius.xl 圆角与平滑面板曲线。'**
+  String get devBoardBottomSheetDesc;
+
+  /// No description provided for @devBoardBottomSheetClose.
+  ///
+  /// In zh, this message translates to:
+  /// **'关闭弹层'**
+  String get devBoardBottomSheetClose;
+
+  /// No description provided for @devBoardToastColorPicked.
+  ///
+  /// In zh, this message translates to:
+  /// **'已选颜色 #{hex}'**
+  String devBoardToastColorPicked(String hex);
+
+  /// No description provided for @devBoardMenuCopyItem.
+  ///
+  /// In zh, this message translates to:
+  /// **'复制项目'**
+  String get devBoardMenuCopyItem;
+
+  /// No description provided for @devBoardToastCopyTriggered.
+  ///
+  /// In zh, this message translates to:
+  /// **'触发复制'**
+  String get devBoardToastCopyTriggered;
+
+  /// No description provided for @devBoardMenuRunAction.
+  ///
+  /// In zh, this message translates to:
+  /// **'执行操作'**
+  String get devBoardMenuRunAction;
+
+  /// No description provided for @devBoardToastActionDone.
+  ///
+  /// In zh, this message translates to:
+  /// **'操作已完成'**
+  String get devBoardToastActionDone;
+
+  /// No description provided for @devBoardMenuDeleteSample.
+  ///
+  /// In zh, this message translates to:
+  /// **'删除示例'**
+  String get devBoardMenuDeleteSample;
+
+  /// No description provided for @devBoardToastDangerTriggered.
+  ///
+  /// In zh, this message translates to:
+  /// **'触发危险动作'**
+  String get devBoardToastDangerTriggered;
+
+  /// No description provided for @devBoardToastInfoSample.
+  ///
+  /// In zh, this message translates to:
+  /// **'Info Toast · 信息提示'**
+  String get devBoardToastInfoSample;
+
+  /// No description provided for @devBoardToastSuccessSample.
+  ///
+  /// In zh, this message translates to:
+  /// **'Success Toast · 操作成功'**
+  String get devBoardToastSuccessSample;
+
+  /// No description provided for @devBoardToastWarningSample.
+  ///
+  /// In zh, this message translates to:
+  /// **'Warning Toast · 注意检查'**
+  String get devBoardToastWarningSample;
+
+  /// No description provided for @devBoardToastErrorSample.
+  ///
+  /// In zh, this message translates to:
+  /// **'Error Toast · 请求失败'**
+  String get devBoardToastErrorSample;
+
+  /// No description provided for @devBoardToastRemovedSample.
+  ///
+  /// In zh, this message translates to:
+  /// **'已移除示例项目'**
+  String get devBoardToastRemovedSample;
+
+  /// No description provided for @devBoardToastUndoDelete.
+  ///
+  /// In zh, this message translates to:
+  /// **'已撤回删除'**
+  String get devBoardToastUndoDelete;
+
+  /// No description provided for @devBoardDockGlassStrength.
+  ///
+  /// In zh, this message translates to:
+  /// **'glassStrength'**
+  String get devBoardDockGlassStrength;
+
+  /// No description provided for @devBoardDockRevealOpacity.
+  ///
+  /// In zh, this message translates to:
+  /// **'revealOpacity'**
+  String get devBoardDockRevealOpacity;
+
+  /// No description provided for @devBoardAnchoredPopoverDemo.
+  ///
+  /// In zh, this message translates to:
+  /// **'showAnchoredPopover'**
+  String get devBoardAnchoredPopoverDemo;
+
+  /// No description provided for @devBoardAnchoredPopoverTrigger.
+  ///
+  /// In zh, this message translates to:
+  /// **'打开浮层'**
+  String get devBoardAnchoredPopoverTrigger;
+
+  /// No description provided for @devBoardAnchoredPopoverHeader.
+  ///
+  /// In zh, this message translates to:
+  /// **'锚定浮层菜单'**
+  String get devBoardAnchoredPopoverHeader;
+
+  /// No description provided for @devBoardAnchoredPopoverOptionInspect.
+  ///
+  /// In zh, this message translates to:
+  /// **'检查布局指标'**
+  String get devBoardAnchoredPopoverOptionInspect;
+
+  /// No description provided for @devBoardAnchoredPopoverOptionDuplicate.
+  ///
+  /// In zh, this message translates to:
+  /// **'复制示例节点'**
+  String get devBoardAnchoredPopoverOptionDuplicate;
+
+  /// No description provided for @devBoardAnchoredPopoverOptionReset.
+  ///
+  /// In zh, this message translates to:
+  /// **'重置预览状态'**
+  String get devBoardAnchoredPopoverOptionReset;
+
+  /// No description provided for @devBoardZoomSelectionDemo.
+  ///
+  /// In zh, this message translates to:
+  /// **'ZoomSafeScrollableSelection'**
+  String get devBoardZoomSelectionDemo;
+
+  /// No description provided for @devBoardZoomSelectionSample1.
+  ///
+  /// In zh, this message translates to:
+  /// **'第 1 行 · 跨行拖拽验证缩放安全的文本选择。'**
+  String get devBoardZoomSelectionSample1;
+
+  /// No description provided for @devBoardZoomSelectionSample2.
+  ///
+  /// In zh, this message translates to:
+  /// **'第 2 行 · 视口缩放下仍保持准确选区手柄与复制。'**
+  String get devBoardZoomSelectionSample2;
+
+  /// No description provided for @devBoardWorkerStatusUnknown.
+  ///
+  /// In zh, this message translates to:
+  /// **'未知'**
+  String get devBoardWorkerStatusUnknown;
+
+  /// No description provided for @devBoardWorkerStatusUpToDate.
+  ///
+  /// In zh, this message translates to:
+  /// **'最新'**
+  String get devBoardWorkerStatusUpToDate;
+
+  /// No description provided for @devBoardWorkerStatusUpdateAvailable.
+  ///
+  /// In zh, this message translates to:
+  /// **'有更新'**
+  String get devBoardWorkerStatusUpdateAvailable;
+
+  /// No description provided for @devBoardWorkerStatusRemoteNewer.
+  ///
+  /// In zh, this message translates to:
+  /// **'远端更新'**
+  String get devBoardWorkerStatusRemoteNewer;
+
+  /// No description provided for @devBoardMirrorProxyTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'网络代理配置（镜像）'**
+  String get devBoardMirrorProxyTitle;
+
+  /// No description provided for @devBoardMirrorProxyHostHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'127.0.0.1:7890'**
+  String get devBoardMirrorProxyHostHint;
+
+  /// No description provided for @devBoardMirrorProxyTest.
+  ///
+  /// In zh, this message translates to:
+  /// **'测试连接'**
+  String get devBoardMirrorProxyTest;
+
+  /// No description provided for @devBoardMirrorProxyConnected.
+  ///
+  /// In zh, this message translates to:
+  /// **'代理连通 · 38ms'**
+  String get devBoardMirrorProxyConnected;
+
+  /// No description provided for @devBoardMirrorMobileDockTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'MobileDockSettingsSection（镜像）'**
+  String get devBoardMirrorMobileDockTitle;
+
+  /// No description provided for @devBoardMirrorRewindGraphTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'回溯时间线图（镜像）'**
+  String get devBoardMirrorRewindGraphTitle;
+
+  /// No description provided for @devBoardMirrorRewindCurrent.
+  ///
+  /// In zh, this message translates to:
+  /// **'当前'**
+  String get devBoardMirrorRewindCurrent;
+
+  /// No description provided for @devBoardMirrorRewindBranch.
+  ///
+  /// In zh, this message translates to:
+  /// **'分支'**
+  String get devBoardMirrorRewindBranch;
+
+  /// No description provided for @devBoardMirrorRewindCheckpoint1.
+  ///
+  /// In zh, this message translates to:
+  /// **'初始黄昏天台提示词'**
+  String get devBoardMirrorRewindCheckpoint1;
+
+  /// No description provided for @devBoardMirrorRewindCheckpoint2.
+  ///
+  /// In zh, this message translates to:
+  /// **'调整光影与轮廓反差'**
+  String get devBoardMirrorRewindCheckpoint2;
+
+  /// No description provided for @devBoardMirrorRewindCheckpoint3.
+  ///
+  /// In zh, this message translates to:
+  /// **'备选雨夜分支方案'**
+  String get devBoardMirrorRewindCheckpoint3;
 }
 
 class _AppLocalizationsDelegate

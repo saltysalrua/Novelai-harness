@@ -29,6 +29,15 @@ final class DiagnosticLogEntry {
     return '[$ts] [$tag] [$scope] $operation: $message';
   }
 
+  String get redactedFormattedLine {
+    final ts = timestamp.toIso8601String();
+    final tag = level == DiagnosticLogLevel.error ? 'ERROR' : 'INFO';
+    final safeScope = DiagnosticLogger.sanitize(scope);
+    final safeOp = DiagnosticLogger.sanitize(operation);
+    final safeMsg = DiagnosticLogger.sanitize(message);
+    return '[$ts] [$tag] [$safeScope] $safeOp: $safeMsg';
+  }
+
   Map<String, Object?> toJson() => {
     'timestamp': timestamp.toIso8601String(),
     'level': level.name,
@@ -88,7 +97,7 @@ abstract final class DiagnosticLogger {
   );
 
   static final RegExp _urlUserInfoPattern = RegExp(
-    r'([A-Za-z][A-Za-z0-9+.-]*://)([^/\s@:]+:[^/\s@]+@)',
+    r'([A-Za-z][A-Za-z0-9+.-]*://)([^/\s@]+@)',
   );
 
   static final RegExp _queryKeyPattern = RegExp(

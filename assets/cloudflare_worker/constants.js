@@ -9,7 +9,7 @@ export const PROTOCOL_VERSION = 2;
 export const WORKER_VERSION = '2.1.0';
 
 /** @type {string} */
-export const WORKER_BUILD_HASH = '0f466269b5ab';
+export const WORKER_BUILD_HASH = '1d24a4e55cff';
 
 /** @type {number} */
 export const MAX_BLOB_BYTES = 8 * 1024 * 1024; // 8 MiB

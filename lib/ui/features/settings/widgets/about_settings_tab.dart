@@ -4,9 +4,11 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
-import 'package:novelai_harness/data/models/workspace_models.dart';
+import 'package:novelai_harness/data/models/app_config.dart';
+import 'package:novelai_harness/data/models/app_diagnostics_models.dart';
 import 'package:novelai_harness/ui/core/app_developer_debug_controller.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
+import 'package:novelai_harness/ui/core/network/app_network_proxy_controller.dart';
 import 'package:novelai_harness/ui/core/theme/app_haptics.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
@@ -179,6 +181,42 @@ class _AboutSettingsTabState extends State<AboutSettingsTab> {
     );
   }
 
+  static String _formatProxyMetadata(DiagnosticProxySummary summary) {
+    final parts = <String>[summary.mode];
+    if (summary.displayAddress case final addr? when addr.isNotEmpty) {
+      parts.add(addr);
+    }
+    if (summary.hasOnlySocksProxy) {
+      parts.add('socks-only');
+    }
+    return parts.join(' · ');
+  }
+
+  static String? _formatActiveDebugOverrides() {
+    final debug = AppDeveloperDebugController.instance;
+    if (!debug.hasAnyOverride) return null;
+    final flags = <String>[
+      if (debug.showPerformanceOverlay.value) 'perfOverlay',
+      if (debug.showViewportHud.value) 'viewportHud',
+      if (debug.debugRepaintRainbow.value) 'repaintRainbow',
+      if (debug.debugPaintSize.value) 'paintSize',
+      if (debug.reduceMotionOverride.value case final v?) 'reduceMotion=$v',
+      if (debug.boardReduceMotionPreview.value) 'boardReduceMotion',
+      if (debug.shadowScaleOverride.value case final v?)
+        'shadowScale=${v.toStringAsFixed(2)}',
+      if (debug.surfaceBordersOverride.value case final v?) 'surfaceBorders=$v',
+      if (debug.glassEffectOverride.value case final v?) 'glassEffect=$v',
+      if (debug.uiZoomOverride.value case final v?)
+        'uiZoom=${(v * 100).round()}%',
+      if (debug.themeModeOverride.value case final v?) 'themeMode=${v.name}',
+      if (debug.localeOverride.value case final v?)
+        'locale=${v.toLanguageTag()}',
+      if (debug.textScaleOverride.value case final v?)
+        'textScale=${v.toStringAsFixed(2)}x',
+    ];
+    return flags.isEmpty ? null : flags.join(', ');
+  }
+
   Map<String, String> _buildRuntimeMetadata(BuildContext context) {
     final zoomPercent =
         (AppDeveloperDebugController.instance.effectiveUiZoom * 100).round();
@@ -187,12 +225,17 @@ class _AboutSettingsTabState extends State<AboutSettingsTab> {
     final viewport =
         '${mediaQuery.size.width.round()}x${mediaQuery.size.height.round()} '
         '@${mediaQuery.devicePixelRatio.toStringAsFixed(2)}x';
+    final proxySummary =
+        AppNetworkProxyController.instance.status.value.diagnosticSummary;
+    final debugOverrides = _formatActiveDebugOverrides();
     return <String, String>{
       'App': '${AboutSettingsTab.appName} v$_versionText',
       'Platform': '$_platformLabel ($_buildModeLabel)',
       'Theme': themeLabel,
       'UI Zoom': '$zoomPercent%',
       'Viewport': viewport,
+      'Proxy': _formatProxyMetadata(proxySummary),
+      'Debug Overrides': ?debugOverrides,
     };
   }
 
@@ -221,6 +264,8 @@ class _AboutSettingsTabState extends State<AboutSettingsTab> {
           configuredImageDir: widget.configuredImageDir,
           configuredWorkspaceDir: widget.configuredWorkspaceDir,
           androidLinuxDistro: widget.androidLinuxDistro,
+          proxySummary:
+              AppNetworkProxyController.instance.status.value.diagnosticSummary,
         );
         payload = controller.formatDiagnosticsText(
           runtimeMetadata: runtimeMetadata,
@@ -235,8 +280,7 @@ class _AboutSettingsTabState extends State<AboutSettingsTab> {
           for (final entry in runtimeMetadata.entries)
             '${entry.key}: ${DiagnosticLogger.sanitize(entry.value)}',
           'Buffered Logs: ${allLogs.length}',
-          for (final entry in recentLogs)
-            DiagnosticLogger.sanitize(entry.formattedLine),
+          for (final entry in recentLogs) entry.redactedFormattedLine,
         ];
         payload = lines.join('\n');
       }

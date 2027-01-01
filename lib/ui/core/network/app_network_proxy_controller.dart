@@ -1,8 +1,10 @@
 import 'dart:async';
 
 import 'package:flutter/widgets.dart';
+import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
 import 'package:novelai_harness/core/network/http_proxy_resolver.dart';
 import 'package:novelai_harness/data/models/app_config.dart';
+import 'package:novelai_harness/data/models/app_diagnostics_models.dart';
 import 'package:novelai_harness/ui/core/network/http_overrides_installer.dart';
 import 'package:novelai_harness/ui/core/network/system_proxy_channel.dart';
 
@@ -36,6 +38,33 @@ class NetworkProxyStatus {
   /// 仅 SOCKS 场景下用于提示用户的 SOCKS 代理地址。
   String? get socksOnlyAddress =>
       systemSnapshot.socksProxy ?? envSnapshot.socksProxy;
+
+  /// 诊断导出只使用不含身份信息的展示地址，保留 IPv6 主机的方括号。
+  DiagnosticProxySummary get diagnosticSummary {
+    switch (mode) {
+      case AppProxyMode.direct:
+        return const DiagnosticProxySummary(mode: 'direct');
+      case AppProxyMode.system:
+        final address = activeSystemAddress;
+        return DiagnosticProxySummary(
+          mode: 'system',
+          displayAddress: address == null
+              ? null
+              : DiagnosticLogger.sanitize(address),
+          hasOnlySocksProxy: hasOnlySocksProxy,
+        );
+      case AppProxyMode.custom:
+        final endpoint = parseHttpProxyEndpoint(customProxyUrl).endpoint;
+        return DiagnosticProxySummary(
+          mode: 'custom',
+          displayAddress: endpoint == null
+              ? (customProxyUrl.trim().isEmpty ? null : '(invalid)')
+              : DiagnosticLogger.sanitize(
+                  '${endpoint.scheme}://${endpoint.displayAddress}',
+                ),
+        );
+    }
+  }
 
   NetworkProxyStatus copyWith({
     AppProxyMode? mode,

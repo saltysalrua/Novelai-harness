@@ -2,6 +2,7 @@ import 'dart:async' show unawaited;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
 import 'package:novelai_harness/data/services/config_service.dart';
@@ -34,22 +35,37 @@ void _registerBundledThirdPartyLicenses() {
   if (_bundledThirdPartyLicensesRegistered) return;
   _bundledThirdPartyLicensesRegistered = true;
   LicenseRegistry.addLicense(() async* {
-    yield const LicenseEntryWithLineBreaks(
-      <String>['PRoot'],
-      'PRoot Subprocess Binaries Notice\n'
-      '================================\n\n'
-      'Files:\n'
-      '- arm64-v8a/libproot_exec.so, arm64-v8a/libproot_loader.so\n'
-      '- x86_64/libproot_exec.so, x86_64/libproot_loader.so\n\n'
-      'These standalone executable binaries are packaged in jniLibs so Android 10+\n'
-      'extracts them into the application\'s executable nativeLibraryDir. They are\n'
-      'invoked exclusively as isolated child processes (via ProcessBuilder) to provide\n'
-      'a rootless user-space Linux workspace (Ubuntu Base / Alpine Linux).\n\n'
-      'PRoot is licensed under the GNU General Public License v2.0 (GPL-2.0).\n'
-      'Upstream source: https://github.com/proot-me/proot (with Android/Termux\n'
-      'patches as maintained by https://github.com/termux/proot and packaged for\n'
-      'Android by https://github.com/rikkahub/rikkahub).',
-    );
+    const prootHeader =
+        'PRoot Subprocess Binaries Notice\n'
+        '================================\n\n'
+        'Files:\n'
+        '- arm64-v8a/libproot_exec.so, arm64-v8a/libproot_loader.so\n'
+        '- x86_64/libproot_exec.so, x86_64/libproot_loader.so\n\n'
+        'These standalone executable binaries are packaged in jniLibs so Android 10+\n'
+        'extracts them into the application\'s executable nativeLibraryDir. They are\n'
+        'invoked exclusively as isolated child processes (via ProcessBuilder) to provide\n'
+        'a rootless user-space Linux workspace (Ubuntu Base / Alpine Linux).\n\n'
+        'PRoot is licensed under the GNU General Public License v2.0 (GPL-2.0).\n'
+        'Upstream source: https://github.com/proot-me/proot (with Android/Termux\n'
+        'patches as maintained by https://github.com/termux/proot and packaged for\n'
+        'Android by https://github.com/rikkahub/rikkahub).';
+    String prootBody = prootHeader;
+    try {
+      final gplText = await rootBundle.loadString(
+        'assets/licenses/GPL-2.0.txt',
+      );
+      if (gplText.trim().isNotEmpty) {
+        prootBody = '$prootHeader\n\n---\n\n${gplText.trim()}';
+      }
+    } catch (error, stackTrace) {
+      DiagnosticLogger.logError(
+        scope: 'LicenseRegistry',
+        operation: 'loadGpl2Text',
+        error: error,
+        stackTrace: stackTrace,
+      );
+    }
+    yield LicenseEntryWithLineBreaks(<String>['PRoot'], prootBody);
     yield const LicenseEntryWithLineBreaks(
       <String>['MiSans'],
       'MiSans Font Notice\n'
@@ -60,6 +76,26 @@ void _registerBundledThirdPartyLicenses() {
       '(free for commercial use, embedding, and distribution within software; '
       'standalone resale of font files is prohibited).\n'
       'Homepage: https://hyperos.mi.com/font/zh/',
+    );
+    yield const LicenseEntryWithLineBreaks(
+      <String>['Danbooru Tag Dataset'],
+      'Danbooru Tag Dataset Notice\n'
+      '===========================\n\n'
+      'File: assets/danbooru.tsv.gz\n'
+      'Sources:\n'
+      '- https://github.com/ffdkj/Danbooru_Tag-Chinese-English-Translation-Table\n'
+      '- Danbooru official tag aliases API (https://danbooru.donmai.us/tag_aliases.json)\n\n'
+      'Used offline for bilingual tag search and autocomplete.\n'
+      'Data remains the property of its respective upstream communities and contributors.',
+    );
+    yield const LicenseEntryWithLineBreaks(
+      <String>['T5 / Qwen3.5 Tokenizers'],
+      'Bundled Offline Tokenizer Vocabularies Notice\n'
+      '=============================================\n\n'
+      'Files:\n'
+      '- assets/tokenizers/t5_spiece.model (T5 SentencePiece vocabulary, Apache-2.0)\n'
+      '- assets/tokenizers/qwen35_bpe.txt.gz (Qwen BPE vocabulary, Apache-2.0)\n\n'
+      'Used locally to estimate NovelAI prompt token counts offline.',
     );
   });
 }
@@ -403,8 +439,8 @@ class NovelAiHarnessApp extends StatelessWidget {
 
   final AppConfig? initialConfig;
 
-  static ThemeData _applyDebugThemeOverrides(
-    ThemeData base, {
+  static AccentThemeState _resolveEffectiveAccent(
+    AccentThemeState base, {
     double? shadowScaleOverride,
     bool? surfaceBordersOverride,
     bool? glassEffectOverride,
@@ -414,16 +450,33 @@ class NovelAiHarnessApp extends StatelessWidget {
         glassEffectOverride == null) {
       return base;
     }
-    final colors = base.extension<AppColorsExtension>();
-    if (colors == null) return base;
+    final AppShadowIntensity? shadowIntensityOverride =
+        shadowScaleOverride == null
+        ? null
+        : (shadowScaleOverride <= 0.0
+              ? AppShadowIntensity.off
+              : (shadowScaleOverride >= 1.5
+                    ? AppShadowIntensity.elevated
+                    : AppShadowIntensity.subtle));
     return base.copyWith(
-      extensions: [
-        colors.copyWith(
-          shadowScale: shadowScaleOverride,
-          showSurfaceBorders: surfaceBordersOverride,
-          enableGlassEffect: glassEffectOverride,
-        ),
-      ],
+      shadowIntensity: shadowIntensityOverride,
+      showSurfaceBorders: surfaceBordersOverride,
+      enableGlassEffect: glassEffectOverride,
+    );
+  }
+
+  static ThemeData _applyCustomShadowScaleIfNeeded(
+    ThemeData theme,
+    double? shadowScaleOverride,
+  ) {
+    if (shadowScaleOverride == null) return theme;
+    final colors = theme.extension<AppColorsExtension>();
+    if (colors == null ||
+        (colors.shadowScale - shadowScaleOverride).abs() < 0.001) {
+      return theme;
+    }
+    return theme.copyWith(
+      extensions: [colors.copyWith(shadowScale: shadowScaleOverride)],
     );
   }
 
@@ -464,17 +517,19 @@ class NovelAiHarnessApp extends StatelessWidget {
                             debugController.surfaceBordersOverride.value;
                         final glassEffectOverride =
                             debugController.glassEffectOverride.value;
-                        final lightTheme = _applyDebugThemeOverrides(
-                          AppTheme.lightThemeFor(accent),
+                        final effectiveAccent = _resolveEffectiveAccent(
+                          accent,
                           shadowScaleOverride: shadowScaleOverride,
                           surfaceBordersOverride: surfaceBordersOverride,
                           glassEffectOverride: glassEffectOverride,
                         );
-                        final darkTheme = _applyDebugThemeOverrides(
-                          AppTheme.darkThemeFor(accent),
-                          shadowScaleOverride: shadowScaleOverride,
-                          surfaceBordersOverride: surfaceBordersOverride,
-                          glassEffectOverride: glassEffectOverride,
+                        final lightTheme = _applyCustomShadowScaleIfNeeded(
+                          AppTheme.lightThemeFor(effectiveAccent),
+                          shadowScaleOverride,
+                        );
+                        final darkTheme = _applyCustomShadowScaleIfNeeded(
+                          AppTheme.darkThemeFor(effectiveAccent),
+                          shadowScaleOverride,
                         );
                         final effectiveThemeMode =
                             debugController.themeModeOverride.value ??

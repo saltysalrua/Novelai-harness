@@ -132,6 +132,7 @@ class AppDeveloperDebugController {
       debugRepaintRainbow.value ||
       debugPaintSize.value ||
       reduceMotionOverride.value != null ||
+      boardReduceMotionPreview.value ||
       shadowScaleOverride.value != null ||
       surfaceBordersOverride.value != null ||
       glassEffectOverride.value != null ||

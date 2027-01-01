@@ -70,11 +70,17 @@ class AppDiagnosticsService {
 
   static String redactText(String input) => DiagnosticLogger.sanitize(input);
 
+  /// Formats a single log entry from individually redacted fields so long
+  /// messages are not re-truncated by a second 512-char sanitize pass.
+  static String formatRedactedLogLine(DiagnosticLogEntry entry) =>
+      entry.redactedFormattedLine;
+
   /// Captures a redacted storage & secret-store health snapshot.
   Future<AppDiagnosticsSnapshot> captureSnapshot({
     String configuredImageDir = '',
     String configuredWorkspaceDir = '',
     AndroidLinuxDistro androidLinuxDistro = AndroidLinuxDistro.ubuntu,
+    DiagnosticProxySummary? proxySummary,
   }) async {
     final results = await Future.wait<DiagnosticDirectoryEntry>([
       _resolveDirectoryEntry('documents', () async {
@@ -107,11 +113,23 @@ class AppDiagnosticsService {
     final safeWarning = rawWarning != null && rawWarning.trim().isNotEmpty
         ? redactText(rawWarning)
         : null;
+    final safeProxySummary = proxySummary == null
+        ? null
+        : DiagnosticProxySummary(
+            mode: redactText(proxySummary.mode),
+            displayAddress:
+                proxySummary.displayAddress != null &&
+                    proxySummary.displayAddress!.trim().isNotEmpty
+                ? redactText(proxySummary.displayAddress!.trim())
+                : null,
+            hasOnlySocksProxy: proxySummary.hasOnlySocksProxy,
+          );
 
     return AppDiagnosticsSnapshot(
       capturedAt: DateTime.now().toUtc(),
       directories: results,
       secretStoreWarning: safeWarning,
+      proxySummary: safeProxySummary,
     );
   }
 
@@ -167,6 +185,17 @@ class AppDiagnosticsService {
           'Status: Warning (${redactText(snapshot.secretStoreWarning!)})',
         );
       }
+      if (snapshot.proxySummary case final proxy?) {
+        buf.writeln('');
+        buf.writeln('=== Network Proxy (Redacted) ===');
+        buf.writeln('Mode: ${redactText(proxy.mode)}');
+        if (proxy.displayAddress case final addr? when addr.trim().isNotEmpty) {
+          buf.writeln('Address: ${redactText(addr.trim())}');
+        }
+        if (proxy.hasOnlySocksProxy) {
+          buf.writeln('Warning: SOCKS-only proxy detected');
+        }
+      }
     }
 
     buf.writeln('');
@@ -175,7 +204,7 @@ class AppDiagnosticsService {
       buf.writeln('(none)');
     } else {
       for (final entry in logs) {
-        buf.writeln(redactText(entry.formattedLine));
+        buf.writeln(formatRedactedLogLine(entry));
         if (entry.stackTracePreview case final stack?) {
           for (final line in stack.split('\n')) {
             buf.writeln('  ${redactText(line)}');
@@ -215,6 +244,14 @@ class AppDiagnosticsService {
                 if (snapshot.secretStoreWarning != null)
                   'warning': redactText(snapshot.secretStoreWarning!),
               },
+              if (snapshot.proxySummary case final proxy?)
+                'proxy': {
+                  'mode': redactText(proxy.mode),
+                  if (proxy.displayAddress case final addr?
+                      when addr.trim().isNotEmpty)
+                    'displayAddress': redactText(addr.trim()),
+                  if (proxy.hasOnlySocksProxy) 'hasOnlySocksProxy': true,
+                },
             },
       'logs': [
         for (final entry in logs)

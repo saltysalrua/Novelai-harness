@@ -4489,5 +4489,142 @@
   "settingsProxyErrorEmpty": "Enter an HTTP proxy address, e.g. http://127.0.0.1:7897",
   "settingsProxyErrorUnsupportedScheme": "SOCKS is not supported; use an HTTP/mixed port",
   "settingsProxyErrorInvalidPort": "Include a valid port number (1-65535)",
-  "settingsProxyErrorInvalidFormat": "Invalid proxy format, e.g. http://127.0.0.1:7897"
+  "settingsProxyErrorInvalidFormat": "Invalid proxy format, e.g. http://127.0.0.1:7897",
+  "hudShadowScale": "Shadow scale",
+  "hudSurfaceBorders": "Surface borders",
+  "hudGlassEffect": "Glass effect",
+  "hudTextScale": "Text scale",
+  "hudReduceMotion": "Reduce motion",
+  "tokenInspectorCurveStandardTag": "Standard",
+  "tokenInspectorSectionMotionSprings": "AppExpressiveSprings ({count})",
+  "@tokenInspectorSectionMotionSprings": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "tokenInspectorSectionSurfaceMatrix": "Glass & Surface Border Matrix",
+  "tokenInspectorGlassOn": "Glass On",
+  "tokenInspectorGlassOff": "Glass Off",
+  "tokenInspectorBordersOn": "Borders On",
+  "tokenInspectorBordersOff": "Borders Off",
+  "devBoardJumpMenu": "Jump to Card",
+  "devBoardCategoryCore": "Core Components",
+  "devBoardCategoryMotion": "Motion Lab",
+  "devBoardCategoryLayout": "Layout & Overlays",
+  "devBoardCategoryBusiness": "Business Mirrors",
+  "devBoardToggleGlass": "Glass",
+  "devBoardToggleBorders": "Borders",
+  "devBoardToggleShadow": "Shadow",
+  "devBoardOpticalAlignLabel": "Optical baseline alignment",
+  "devBoardTooltipSample": "AppTooltip · Smooth floating hover hint",
+  "devBoardBannerConnected": "Connected · 24ms",
+  "devBoardBannerAuthFailed": "Auth failed · Check API key",
+  "devBoardChipDrawParams": "Generation Params",
+  "devBoardChipAppearance": "Appearance & Theme",
+  "devBoardSearchClearHint": "Type text then tap clear for dissolve motion",
+  "devBoardSegmentSystem": "System",
+  "devBoardSegmentLight": "Light",
+  "devBoardSegmentDark": "Dark",
+  "devBoardPrevPage": "Previous page",
+  "devBoardNextPage": "Next page",
+  "devBoardDirectionalSlideItem": "Directional single-axis slide #{index}",
+  "@devBoardDirectionalSlideItem": {
+    "placeholders": {
+      "index": {
+        "type": "int"
+      }
+    }
+  },
+  "devBoardCollapsibleTitle": "Advanced parameters section",
+  "devBoardGroupedSettingTitle": "Grouped setting row",
+  "devBoardEmptyStateTitle": "No records yet",
+  "devBoardSwapIdle": "Idle",
+  "devBoardSwapQueued": "Queued…",
+  "devBoardSwapRendered": "Rendered",
+  "devBoardSwapSaved": "Saved locally",
+  "devBoardThinkingComposition": "Analyzing composition & depth…",
+  "devBoardThinkingTags": "Searching Danbooru character tags…",
+  "devBoardThinkingLighting": "Balancing lighting & color weights…",
+  "devBoardThinkingEngine": "Dispatching generation engine…",
+  "devBoardErrorApiKeyInvalid": "API Key validation failed",
+  "devBoardShimmerText": "ShaderMask continuous shimmer sweep…",
+  "devBoardCardExpandedTitle": "Expanded container (300ms smoothOut)",
+  "devBoardCardCompactTitle": "Compact container",
+  "devBoardCardExpandedDesc": "Measures old and new heights automatically for smooth card and status expansion.",
+  "devBoardPanelRevealBody": "Height clip + slide + optional blur synchronized reveal",
+  "devBoardPanelRevealBlurToggle": "Blur",
+  "devBoardPanelRevealAlignTopLeft": "Top-Left",
+  "devBoardPanelRevealAlignTopCenter": "Top-Center",
+  "devBoardSkeletonReadyTitle": "Live data ready",
+  "devBoardSkeletonReadyDesc": "Cross-fade + soft blur completed and skeleton ticker released",
+  "devBoardProgressDecrease": "Decrease progress",
+  "devBoardProgressIncrease": "Increase progress",
+  "devBoardBannerStackHint": "32-banner-stacking · Hover to expand queue",
+  "devBoardConfirmDestructiveTitle": "Confirm destructive action",
+  "devBoardConfirmStandardTitle": "Standard confirmation",
+  "devBoardConfirmMessage": "Demonstrates AppConfirmDialog and 06-modal scale-fade motion.",
+  "devBoardConfirmDelete": "Confirm Delete",
+  "devBoardConfirmOk": "Confirm",
+  "devBoardToastConfirmed": "Confirmed",
+  "devBoardToastCancelled": "Cancelled",
+  "devBoardInputDialogTitle": "Single-line input dialog",
+  "devBoardInputDialogHint": "Submit empty to trigger shake feedback",
+  "devBoardToastInputValue": "Input value: {value}",
+  "@devBoardToastInputValue": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "devBoardBottomSheetDesc": "Auto-sized bottom sheet with AppRadius.xl top corners and smooth panel curve.",
+  "devBoardBottomSheetClose": "Close Sheet",
+  "devBoardToastColorPicked": "Picked color #{hex}",
+  "@devBoardToastColorPicked": {
+    "placeholders": {
+      "hex": {
+        "type": "String"
+      }
+    }
+  },
+  "devBoardMenuCopyItem": "Copy item",
+  "devBoardToastCopyTriggered": "Copy triggered",
+  "devBoardMenuRunAction": "Run action",
+  "devBoardToastActionDone": "Action completed",
+  "devBoardMenuDeleteSample": "Delete sample",
+  "devBoardToastDangerTriggered": "Destructive action triggered",
+  "devBoardToastInfoSample": "Info Toast · Informational notice",
+  "devBoardToastSuccessSample": "Success Toast · Operation succeeded",
+  "devBoardToastWarningSample": "Warning Toast · Please review",
+  "devBoardToastErrorSample": "Error Toast · Request failed",
+  "devBoardToastRemovedSample": "Removed sample item",
+  "devBoardToastUndoDelete": "Deletion undone",
+  "devBoardDockGlassStrength": "glassStrength",
+  "devBoardDockRevealOpacity": "revealOpacity",
+  "devBoardAnchoredPopoverDemo": "showAnchoredPopover",
+  "devBoardAnchoredPopoverTrigger": "Open Popover",
+  "devBoardAnchoredPopoverHeader": "Anchored Popover",
+  "devBoardAnchoredPopoverOptionInspect": "Inspect layout metrics",
+  "devBoardAnchoredPopoverOptionDuplicate": "Duplicate sample node",
+  "devBoardAnchoredPopoverOptionReset": "Reset preview state",
+  "devBoardZoomSelectionDemo": "ZoomSafeScrollableSelection",
+  "devBoardZoomSelectionSample1": "Line 1 · Drag across lines to verify zoom-safe multi-item selection.",
+  "devBoardZoomSelectionSample2": "Line 2 · Viewport scaling preserves accurate selection handles & copy.",
+  "devBoardWorkerStatusUnknown": "Unknown",
+  "devBoardWorkerStatusUpToDate": "Up to Date",
+  "devBoardWorkerStatusUpdateAvailable": "Update Avail",
+  "devBoardWorkerStatusRemoteNewer": "Remote Newer",
+  "devBoardMirrorProxyTitle": "Network Proxy (Mirror)",
+  "devBoardMirrorProxyHostHint": "127.0.0.1:7890",
+  "devBoardMirrorProxyTest": "Test Connection",
+  "devBoardMirrorProxyConnected": "Proxy reachable · 38ms",
+  "devBoardMirrorMobileDockTitle": "MobileDockSettingsSection (Mirror)",
+  "devBoardMirrorRewindGraphTitle": "Rewind Graph Timeline (Mirror)",
+  "devBoardMirrorRewindCurrent": "Current",
+  "devBoardMirrorRewindBranch": "Branch",
+  "devBoardMirrorRewindCheckpoint1": "Initial sunset rooftop prompt",
+  "devBoardMirrorRewindCheckpoint2": "Adjusted lighting & rim contrast",
+  "devBoardMirrorRewindCheckpoint3": "Alternative night rain branch"
 }
