@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:math' as math;
-import 'dart:ui';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -13,6 +12,8 @@ import 'package:novelai_harness/ui/core/theme/app_theme.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_badge.dart';
+import 'package:novelai_harness/ui/core/widgets/app_card.dart';
+import 'package:novelai_harness/ui/core/widgets/app_floating_dock.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_segmented_controls.dart';
 import 'package:novelai_harness/ui/core/widgets/app_surface_containers.dart';
@@ -284,6 +285,7 @@ class _DesignTokenInspectorPageState extends State<DesignTokenInspectorPage> {
       (name: 'avatarHover', value: AppMotionDurations.avatarHover),
       (name: 'iconMicro', value: AppMotionDurations.iconMicro),
       (name: 'segmentGlide', value: AppMotionDurations.segmentGlide),
+      (name: 'elasticPillGlide', value: AppMotionDurations.elasticPillGlide),
       (name: 'medium', value: AppMotionDurations.medium),
       (name: 'tactileRelease', value: AppMotionDurations.tactileRelease),
       (name: 'slow', value: AppMotionDurations.slow),
@@ -395,6 +397,11 @@ class _DesignTokenInspectorPageState extends State<DesignTokenInspectorPage> {
       ),
       (
         family: 'Scales',
+        name: 'pillDragCompress',
+        value: '${AppMotionScales.pillDragCompress}×',
+      ),
+      (
+        family: 'Scales',
         name: 'iconSwapStart',
         value: '${AppMotionScales.iconSwapStart}×',
       ),
@@ -435,6 +442,29 @@ class _DesignTokenInspectorPageState extends State<DesignTokenInspectorPage> {
       (family: 'Blurs', name: 'small', value: 'σ ${AppMotionBlurs.small}'),
       (family: 'Blurs', name: 'medium', value: 'σ ${AppMotionBlurs.medium}'),
       (family: 'Blurs', name: 'large', value: 'σ ${AppMotionBlurs.large}'),
+    ];
+
+    final motionSpringTokens = <({String name, String value, String copy})>[
+      (
+        name: 'pressReleaseThreshold',
+        value: '${AppExpressiveSprings.pressReleaseThreshold}',
+        copy:
+            'AppExpressiveSprings.pressReleaseThreshold (${AppExpressiveSprings.pressReleaseThreshold})',
+      ),
+      (
+        name: 'pillLeading',
+        value:
+            'k=${AppExpressiveSprings.pillLeading.stiffness.toStringAsFixed(0)} · d=${AppExpressiveSprings.pillLeading.damping.toStringAsFixed(1)}',
+        copy:
+            'AppExpressiveSprings.pillLeading (mass=${AppExpressiveSprings.pillLeading.mass}, stiffness=${AppExpressiveSprings.pillLeading.stiffness}, damping=${AppExpressiveSprings.pillLeading.damping.toStringAsFixed(2)})',
+      ),
+      (
+        name: 'pillTrailing',
+        value:
+            'k=${AppExpressiveSprings.pillTrailing.stiffness.toStringAsFixed(0)} · d=${AppExpressiveSprings.pillTrailing.damping.toStringAsFixed(1)}',
+        copy:
+            'AppExpressiveSprings.pillTrailing (mass=${AppExpressiveSprings.pillTrailing.mass}, stiffness=${AppExpressiveSprings.pillTrailing.stiffness}, damping=${AppExpressiveSprings.pillTrailing.damping.toStringAsFixed(2)})',
+      ),
     ];
 
     final showColors =
@@ -494,12 +524,41 @@ class _DesignTokenInspectorPageState extends State<DesignTokenInspectorPage> {
                           ),
                         ),
                         const SizedBox(width: AppSpacing.smMd),
-                        AppBadge(
-                          label:
-                              '${context.isDarkMode ? l10n.themeModeDark : l10n.themeModeLight} · shadowScale=${colors.shadowScale.toStringAsFixed(2)}',
-                          variant: AppBadgeVariant.primary,
-                          shape: AppBadgeShape.pill,
-                          animate: false,
+                        Flexible(
+                          child: Wrap(
+                            spacing: AppSpacing.xs,
+                            runSpacing: AppSpacing.xs,
+                            alignment: WrapAlignment.end,
+                            children: [
+                              AppBadge(
+                                label:
+                                    '${context.isDarkMode ? l10n.themeModeDark : l10n.themeModeLight} · shadowScale=${colors.shadowScale.toStringAsFixed(2)}',
+                                variant: AppBadgeVariant.primary,
+                                shape: AppBadgeShape.pill,
+                                animate: false,
+                              ),
+                              AppBadge(
+                                label: context.isGlassEffectEnabled
+                                    ? l10n.tokenInspectorGlassOn
+                                    : l10n.tokenInspectorGlassOff,
+                                variant: context.isGlassEffectEnabled
+                                    ? AppBadgeVariant.primary
+                                    : AppBadgeVariant.neutral,
+                                shape: AppBadgeShape.pill,
+                                animate: false,
+                              ),
+                              AppBadge(
+                                label: context.showSurfaceBorders
+                                    ? l10n.tokenInspectorBordersOn
+                                    : l10n.tokenInspectorBordersOff,
+                                variant: context.showSurfaceBorders
+                                    ? AppBadgeVariant.primary
+                                    : AppBadgeVariant.neutral,
+                                shape: AppBadgeShape.pill,
+                                animate: false,
+                              ),
+                            ],
+                          ),
                         ),
                       ],
                     ),
@@ -639,6 +698,14 @@ class _DesignTokenInspectorPageState extends State<DesignTokenInspectorPage> {
                                 _InspectorSection(
                                   title: l10n.tokenInspectorSectionGlass,
                                   child: const _GlassPreviewRow(),
+                                ),
+                                const SizedBox(height: AppSpacing.lg),
+
+                                // 3c. 2x2 Glass x Surface Border Matrix
+                                _InspectorSection(
+                                  title:
+                                      l10n.tokenInspectorSectionSurfaceMatrix,
+                                  child: const _SurfaceGlassBorderMatrix(),
                                 ),
                                 const SizedBox(height: AppSpacing.lg),
                               ],
@@ -844,7 +911,7 @@ class _DesignTokenInspectorPageState extends State<DesignTokenInspectorPage> {
                                           name: item.name,
                                           value: item.overshoot
                                               ? l10n.tokenInspectorCurveOvershootTag
-                                              : 'standard',
+                                              : l10n.tokenInspectorCurveStandardTag,
                                           highlightWarning: item.overshoot,
                                           onTap: () => unawaited(
                                             _copyTokenValue(
@@ -872,6 +939,28 @@ class _DesignTokenInspectorPageState extends State<DesignTokenInspectorPage> {
                                             _copyTokenValue(
                                               'AppMotion${item.family}.${item.name} (${item.value})',
                                             ),
+                                          ),
+                                        ),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(height: AppSpacing.lg),
+
+                                _InspectorSection(
+                                  title: l10n
+                                      .tokenInspectorSectionMotionSprings(
+                                        motionSpringTokens.length,
+                                      ),
+                                  child: Wrap(
+                                    spacing: AppSpacing.sm,
+                                    runSpacing: AppSpacing.sm,
+                                    children: [
+                                      for (final item in motionSpringTokens)
+                                        _TokenChipTile(
+                                          name: item.name,
+                                          value: item.value,
+                                          onTap: () => unawaited(
+                                            _copyTokenValue(item.copy),
                                           ),
                                         ),
                                     ],
@@ -1263,92 +1352,61 @@ class _GlassPreviewRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    final brightness = context.themeBrightness;
-    final glassEnabled = context.isGlassEffectEnabled;
-    final showBorders = context.showSurfaceBorders;
 
     Widget buildCard({
       required String title,
       required String spec,
-      required double blurSigma,
-      required List<BoxShadow> shadows,
-      required double radius,
+      required AppFloatingDockSurface surface,
     }) {
-      final surfaceChild = Container(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.md,
-          vertical: AppSpacing.sm,
-        ),
-        decoration: BoxDecoration(
-          color: glassEnabled
-              ? colors.cardBackground.withValues(
-                  alpha: AppOpacity.mutedHoverStrong,
-                )
-              : (context.isDarkMode
-                    ? colors.elevatedBackground
-                    : colors.cardBackground),
-          borderRadius: BorderRadius.circular(radius),
-          border: showBorders
-              ? Border.all(
-                  color: glassEnabled
-                      ? AppGlass.border(brightness)
-                      : (context.surfaceBorderColor ?? colors.borderDefault),
-                )
-              : null,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              title,
-              style: AppTheme.monoStyle(
-                fontSize: 11.5,
-                fontWeight: FontWeight.w600,
-                color: colors.textPrimary,
-              ),
-            ),
-            Text(
-              spec,
-              style: AppTheme.monoStyle(
-                fontSize: 10,
-                color: colors.textSecondary,
-              ),
-            ),
-          ],
-        ),
-      );
-      return Container(
-        width: 280,
-        height: 92,
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(AppRadius.lg),
-          gradient: LinearGradient(
-            colors: [
-              colors.primaryTint,
-              colors.elevatedBackground,
-              colors.accent.withValues(alpha: AppOpacity.tintMedium),
-            ],
-          ),
-          border: Border.all(color: colors.borderSubtle),
-        ),
-        alignment: Alignment.center,
-        padding: const EdgeInsets.all(AppSpacing.md),
-        child: DecoratedBox(
+      return ClipRRect(
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+        child: Container(
+          width: 280,
+          height: 100,
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(radius),
-            boxShadow: shadows,
+            borderRadius: BorderRadius.circular(AppRadius.lg),
+            border: context.surfaceBorder,
           ),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(radius),
-            child: glassEnabled
-                ? BackdropFilter(
-                    filter: ImageFilter.blur(
-                      sigmaX: blurSigma,
-                      sigmaY: blurSigma,
-                    ),
-                    child: surfaceChild,
-                  )
-                : surfaceChild,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              CustomPaint(
+                painter: _InspectorBackdropPainter(
+                  primaryColor: colors.accent,
+                  secondaryColor: colors.primaryTint,
+                  surfaceColor: colors.elevatedBackground,
+                ),
+              ),
+              Center(
+                child: AppFloatingDock(
+                  surface: surface,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.md,
+                    vertical: AppSpacing.sm,
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        title,
+                        style: AppTheme.monoStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w600,
+                          color: colors.textPrimary,
+                        ),
+                      ),
+                      Text(
+                        spec,
+                        style: AppTheme.monoStyle(
+                          fontSize: 10,
+                          color: colors.textSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
       );
@@ -1360,21 +1418,218 @@ class _GlassPreviewRow extends StatelessWidget {
       children: [
         buildCard(
           title: 'AppGlass.pill',
-          spec: 'σ=${AppGlass.pillBlurSigma} · pillShadows',
-          blurSigma: AppGlass.pillBlurSigma,
-          shadows: AppGlass.pillShadows(brightness, scale: colors.shadowScale),
-          radius: AppRadius.pill,
+          spec: 'σ=${AppGlass.pillBlurSigma} · glassPill',
+          surface: AppFloatingDockSurface.glassPill,
         ),
         buildCard(
           title: 'AppGlass.dock',
-          spec: 'σ=${AppGlass.dockBlurSigma} · dockShadows',
-          blurSigma: AppGlass.dockBlurSigma,
-          shadows: AppGlass.dockShadows(brightness, scale: colors.shadowScale),
-          radius: AppRadius.xl,
+          spec: 'σ=${AppGlass.dockBlurSigma} · glassDock',
+          surface: AppFloatingDockSurface.glassDock,
         ),
       ],
     );
   }
+}
+
+class _SurfaceGlassBorderMatrix extends StatelessWidget {
+  const _SurfaceGlassBorderMatrix();
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final baseTheme = Theme.of(context);
+    final baseColors = context.colors;
+
+    final combinations = <({bool glass, bool borders, String label})>[
+      (
+        glass: true,
+        borders: true,
+        label:
+            '${l10n.tokenInspectorGlassOn} · ${l10n.tokenInspectorBordersOn}',
+      ),
+      (
+        glass: true,
+        borders: false,
+        label:
+            '${l10n.tokenInspectorGlassOn} · ${l10n.tokenInspectorBordersOff}',
+      ),
+      (
+        glass: false,
+        borders: true,
+        label:
+            '${l10n.tokenInspectorGlassOff} · ${l10n.tokenInspectorBordersOn}',
+      ),
+      (
+        glass: false,
+        borders: false,
+        label:
+            '${l10n.tokenInspectorGlassOff} · ${l10n.tokenInspectorBordersOff}',
+      ),
+    ];
+
+    return Wrap(
+      spacing: AppSpacing.md,
+      runSpacing: AppSpacing.md,
+      children: [
+        for (final combo in combinations)
+          Theme(
+            data: baseTheme.copyWith(
+              extensions: [
+                baseColors.copyWith(
+                  enableGlassEffect: combo.glass,
+                  showSurfaceBorders: combo.borders,
+                ),
+              ],
+            ),
+            child: Builder(
+              builder: (scopedContext) {
+                final scopedColors = scopedContext.colors;
+                return SizedBox(
+                  width: 248,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        combo.label,
+                        style: AppTheme.monoStyle(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w600,
+                          color: scopedColors.textSecondary,
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.xsSm),
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(AppRadius.md),
+                        child: SizedBox(
+                          height: 80,
+                          child: Stack(
+                            fit: StackFit.expand,
+                            children: [
+                              CustomPaint(
+                                painter: _InspectorBackdropPainter(
+                                  primaryColor: scopedColors.accent,
+                                  secondaryColor: scopedColors.primaryTint,
+                                  surfaceColor: scopedColors.elevatedBackground,
+                                ),
+                              ),
+                              Center(
+                                child: AppFloatingDock(
+                                  surface: AppFloatingDockSurface.glassPill,
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: AppSpacing.md,
+                                    vertical: AppSpacing.xsSm,
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(
+                                        combo.glass
+                                            ? Icons.blur_on_rounded
+                                            : Icons.blur_off_rounded,
+                                        size: 14,
+                                        color: scopedColors.accent,
+                                      ),
+                                      const SizedBox(width: AppSpacing.xsSm),
+                                      Text(
+                                        'AppFloatingDock',
+                                        style: AppTheme.monoStyle(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w600,
+                                          color: scopedColors.textPrimary,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.xsSm),
+                      AppCard(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.smMd,
+                          vertical: AppSpacing.xsSm,
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(
+                              combo.borders
+                                  ? Icons.border_outer_rounded
+                                  : Icons.border_clear_rounded,
+                              size: 14,
+                              color: scopedColors.textSecondary,
+                            ),
+                            const SizedBox(width: AppSpacing.xsSm),
+                            Text(
+                              'AppCard',
+                              style: AppTheme.monoStyle(
+                                fontSize: 11,
+                                color: scopedColors.textPrimary,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              },
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class _InspectorBackdropPainter extends CustomPainter {
+  final Color primaryColor;
+  final Color secondaryColor;
+  final Color surfaceColor;
+
+  const _InspectorBackdropPainter({
+    required this.primaryColor,
+    required this.secondaryColor,
+    required this.surfaceColor,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final bgPaint = Paint()..color = surfaceColor;
+    canvas.drawRect(Offset.zero & size, bgPaint);
+
+    final stripePaint = Paint()
+      ..color = primaryColor.withValues(alpha: AppOpacity.tintStrong)
+      ..strokeWidth = 10;
+    for (double x = -size.height; x < size.width + size.height; x += 24) {
+      canvas.drawLine(
+        Offset(x, 0),
+        Offset(x + size.height, size.height),
+        stripePaint,
+      );
+    }
+
+    final dotPaint = Paint()
+      ..color = secondaryColor.withValues(alpha: AppOpacity.mutedHoverStrong);
+    canvas.drawCircle(
+      Offset(size.width * 0.22, size.height * 0.35),
+      20,
+      dotPaint,
+    );
+    canvas.drawCircle(
+      Offset(size.width * 0.78, size.height * 0.68),
+      24,
+      dotPaint,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _InspectorBackdropPainter oldDelegate) =>
+      oldDelegate.primaryColor != primaryColor ||
+      oldDelegate.secondaryColor != secondaryColor ||
+      oldDelegate.surfaceColor != surfaceColor;
 }
 
 class _TokenChipTile extends StatelessWidget {

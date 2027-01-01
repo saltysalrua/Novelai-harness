@@ -6,7 +6,7 @@
 abstract final class CloudflareWorkerBundle {
   static const int protocolVersion = 2;
   static const String workerVersion = '2.1.0';
-  static const String workerBuildHash = '0f466269b5ab';
+  static const String workerBuildHash = '1d24a4e55cff';
   static const String compatibilityDate = '2026-01-01';
   static const String mainModule = 'worker.js';
   static const String assetDirectory = 'assets/cloudflare_worker';

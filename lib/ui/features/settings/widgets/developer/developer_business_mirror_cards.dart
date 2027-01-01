@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:novelai_harness/data/models/cloud_sync_models.dart';
 import 'package:novelai_harness/data/models/llm_models.dart';
+import 'package:novelai_harness/data/models/mobile_dock_config.dart';
 import 'package:novelai_harness/data/models/nai_generation_params.dart';
 import 'package:novelai_harness/data/models/prompt_library_sync_models.dart';
 import 'package:novelai_harness/data/models/usage_ledger_models.dart';
@@ -14,6 +15,7 @@ import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_action_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_badge.dart';
 import 'package:novelai_harness/ui/core/widgets/app_bottom_sheet.dart';
+import 'package:novelai_harness/ui/core/widgets/app_card.dart';
 import 'package:novelai_harness/ui/core/widgets/app_collapsible_section.dart';
 import 'package:novelai_harness/ui/core/widgets/app_dialog_scaffold.dart';
 import 'package:novelai_harness/ui/core/widgets/app_dropdown.dart';
@@ -28,6 +30,7 @@ import 'package:novelai_harness/ui/core/widgets/app_segmented_controls.dart';
 import 'package:novelai_harness/ui/core/widgets/app_surface_containers.dart';
 import 'package:novelai_harness/ui/core/widgets/app_text_fields.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toast.dart';
+import 'package:novelai_harness/ui/core/widgets/app_toggle_controls.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tool_chip.dart';
 import 'package:novelai_harness/ui/features/settings/widgets/bill/bill_cache_hit_value.dart';
 import 'package:novelai_harness/ui/features/settings/widgets/bill/bill_image_card_list.dart';
@@ -35,6 +38,7 @@ import 'package:novelai_harness/ui/features/settings/widgets/bill/bill_kpi_grid.
 import 'package:novelai_harness/ui/features/settings/widgets/bill/bill_model_card_list.dart';
 import 'package:novelai_harness/ui/features/settings/widgets/bill/bill_usage_table_shell.dart';
 import 'package:novelai_harness/ui/features/settings/widgets/developer/developer_board_canvas.dart';
+import 'package:novelai_harness/ui/features/settings/widgets/mobile_dock_settings_section.dart';
 import 'package:novelai_harness/ui/features/settings/widgets/model_card.dart';
 import 'package:novelai_harness/ui/features/settings/widgets/model_profile_dialog.dart';
 import 'package:novelai_harness/ui/features/settings/widgets/shared/settings_master_rail.dart';
@@ -61,7 +65,8 @@ class _DeveloperSharedBusinessShowcaseState
     extends State<DeveloperSharedBusinessShowcase> {
   bool _isSyncing = false;
   int _conflictCount = 1;
-  bool _workerDemoUpgraded = false;
+  CloudSyncWorkerVersionStatus _workerVersionStatus =
+      CloudSyncWorkerVersionStatus.updateAvailable;
   Set<String> _excludedCategories = <String>{'other'};
   Timer? _syncDemoTimer;
 
@@ -141,25 +146,45 @@ class _DeveloperSharedBusinessShowcaseState
         ),
       ];
 
-  CloudSyncWorkerVersionCheck get _demoWorkerVersionCheck => _workerDemoUpgraded
-      ? CloudSyncWorkerVersionCheck.evaluate(
-          remoteProtocolVersion: CloudflareWorkerBundle.protocolVersion,
-          remoteVersion: CloudflareWorkerBundle.workerVersion,
-          remoteBuildHash: CloudflareWorkerBundle.workerBuildHash,
-        )
-      : CloudSyncWorkerVersionCheck.evaluate(
-          remoteProtocolVersion: 2,
-          remoteVersion: '2.0.0',
-          remoteBuildHash: '',
-        );
+  CloudSyncWorkerVersionCheck get _demoWorkerVersionCheck =>
+      switch (_workerVersionStatus) {
+        CloudSyncWorkerVersionStatus.unknown =>
+          const CloudSyncWorkerVersionCheck(
+            status: CloudSyncWorkerVersionStatus.unknown,
+            remoteProtocolVersion: 0,
+            remoteVersion: '',
+            remoteBuildHash: '',
+          ),
+        CloudSyncWorkerVersionStatus.upToDate =>
+          CloudSyncWorkerVersionCheck.evaluate(
+            remoteProtocolVersion: CloudflareWorkerBundle.protocolVersion,
+            remoteVersion: CloudflareWorkerBundle.workerVersion,
+            remoteBuildHash: CloudflareWorkerBundle.workerBuildHash,
+          ),
+        CloudSyncWorkerVersionStatus.updateAvailable =>
+          CloudSyncWorkerVersionCheck.evaluate(
+            remoteProtocolVersion: 2,
+            remoteVersion: '2.0.0',
+            remoteBuildHash: '',
+          ),
+        CloudSyncWorkerVersionStatus.remoteNewer =>
+          const CloudSyncWorkerVersionCheck(
+            status: CloudSyncWorkerVersionStatus.remoteNewer,
+            remoteProtocolVersion: CloudflareWorkerBundle.protocolVersion + 1,
+            remoteVersion: '9.9.0',
+            remoteBuildHash: 'remote-newer-hash',
+          ),
+      };
 
   Future<void> _openWorkerManagerDemoModal() {
+    final check = _demoWorkerVersionCheck;
     return CloudflareWorkerManagerDialog.show(
       context,
-      initialVersionCheck: _demoWorkerVersionCheck,
-      initialMode: _workerDemoUpgraded
-          ? CloudflareWorkerManagerMode.bootstrap
-          : CloudflareWorkerManagerMode.upgrade,
+      initialVersionCheck: check,
+      initialMode:
+          _workerVersionStatus == CloudSyncWorkerVersionStatus.updateAvailable
+          ? CloudflareWorkerManagerMode.upgrade
+          : CloudflareWorkerManagerMode.bootstrap,
       canCheckRemoteVersion: true,
       initialEndpoint: 'https://novelai-prompt-library-sync.demo.workers.dev',
       initialNamespace: 'default',
@@ -172,13 +197,11 @@ class _DeveloperSharedBusinessShowcaseState
       onSaveProfile: (_) async {},
       onClearSavedToken: () async {},
       onCheckVersion: () async => CloudSyncHealth(
-        protocolVersion: CloudflareWorkerBundle.protocolVersion,
-        workerVersion: _workerDemoUpgraded
-            ? CloudflareWorkerBundle.workerVersion
-            : '2.0.0',
-        workerBuildHash: _workerDemoUpgraded
-            ? CloudflareWorkerBundle.workerBuildHash
-            : '',
+        protocolVersion: check.remoteProtocolVersion == 0
+            ? CloudflareWorkerBundle.protocolVersion
+            : check.remoteProtocolVersion,
+        workerVersion: check.remoteVersion,
+        workerBuildHash: check.remoteBuildHash,
         capabilities: const <String>['batch_v2', 'schema_auto_bootstrap'],
         namespace: 'default',
         revision: 12,
@@ -217,7 +240,12 @@ class _DeveloperSharedBusinessShowcaseState
             await Future<void>.delayed(const Duration(milliseconds: 250));
             onStage?.call(CloudflareWorkerDeployStage.verifyingHealth);
             await Future<void>.delayed(const Duration(milliseconds: 200));
-            if (mounted) setState(() => _workerDemoUpgraded = true);
+            if (mounted) {
+              setState(
+                () => _workerVersionStatus =
+                    CloudSyncWorkerVersionStatus.upToDate,
+              );
+            }
             return CloudflareWorkerDeployResult(
               accountId: accountId,
               scriptName: scriptName,
@@ -253,7 +281,12 @@ class _DeveloperSharedBusinessShowcaseState
             await Future<void>.delayed(const Duration(milliseconds: 200));
             onStage?.call(CloudflareWorkerDeployStage.uploadingScript);
             await Future<void>.delayed(const Duration(milliseconds: 200));
-            if (mounted) setState(() => _workerDemoUpgraded = true);
+            if (mounted) {
+              setState(
+                () => _workerVersionStatus =
+                    CloudSyncWorkerVersionStatus.upToDate,
+              );
+            }
             return CloudflareWorkerDeployResult(
               accountId: accountId,
               scriptName: scriptName,
@@ -290,6 +323,11 @@ class _DeveloperSharedBusinessShowcaseState
   void didUpdateWidget(covariant DeveloperSharedBusinessShowcase oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.triggerAllEpoch != oldWidget.triggerAllEpoch) {
+      const statuses = CloudSyncWorkerVersionStatus.values;
+      setState(() {
+        _workerVersionStatus =
+            statuses[(_workerVersionStatus.index + 1) % statuses.length];
+      });
       _runSyncDemo();
     }
   }
@@ -314,6 +352,7 @@ class _DeveloperSharedBusinessShowcaseState
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -326,6 +365,31 @@ class _DeveloperSharedBusinessShowcaseState
             onPressed: _runSyncDemo,
           ),
         ),
+        AppSegmentedPillBar<CloudSyncWorkerVersionStatus>(
+          selectedValue: _workerVersionStatus,
+          variant: AppPillVariant.soft,
+          scrollable: true,
+          items: [
+            AppSegmentedItem(
+              value: CloudSyncWorkerVersionStatus.unknown,
+              label: l10n.devBoardWorkerStatusUnknown,
+            ),
+            AppSegmentedItem(
+              value: CloudSyncWorkerVersionStatus.upToDate,
+              label: l10n.devBoardWorkerStatusUpToDate,
+            ),
+            AppSegmentedItem(
+              value: CloudSyncWorkerVersionStatus.updateAvailable,
+              label: l10n.devBoardWorkerStatusUpdateAvailable,
+            ),
+            AppSegmentedItem(
+              value: CloudSyncWorkerVersionStatus.remoteNewer,
+              label: l10n.devBoardWorkerStatusRemoteNewer,
+            ),
+          ],
+          onValueChanged: (next) => setState(() => _workerVersionStatus = next),
+        ),
+        const SizedBox(height: AppSpacing.xsSm),
         CloudSyncStatusCard(
           isReady: true,
           isSyncing: _isSyncing,
@@ -391,7 +455,7 @@ class _DeveloperSharedBusinessShowcaseState
           decoration: BoxDecoration(
             color: context.colors.elevatedBackground,
             borderRadius: BorderRadius.circular(AppRadius.md),
-            border: Border.all(color: context.colors.borderSubtle),
+            border: context.surfaceBorder,
           ),
           clipBehavior: Clip.antiAlias,
           child: CloudSyncHistoryView(history: _demoHistory, compact: true),
@@ -438,6 +502,12 @@ class _DeveloperSettingsBusinessShowcaseState
   bool _billMobileMode = false;
   String _selectedRailId = 'anthropic';
   int _addedProviderSeq = 0;
+  bool _proxyEnabled = true;
+  bool _proxyTested = false;
+  final TextEditingController _proxyHostController = TextEditingController(
+    text: 'http://127.0.0.1:7890',
+  );
+  MobileDockConfig _mobileDockConfig = const MobileDockConfig();
 
   List<String> _railProviders = <String>[
     'anthropic',
@@ -575,8 +645,24 @@ class _DeveloperSettingsBusinessShowcaseState
             (_railProviders.indexOf(_selectedRailId) + 1) %
             _railProviders.length;
         _selectedRailId = _railProviders[nextRailIdx];
+        _proxyEnabled = !_proxyEnabled;
+        _proxyTested = _proxyEnabled;
+        final nextComposerMode =
+            _mobileDockConfig.composerMode == MobileDockComposerMode.merged
+            ? MobileDockComposerMode.expanded
+            : MobileDockComposerMode.merged;
+        _mobileDockConfig = MobileDockConfig(
+          composerMode: nextComposerMode,
+          items: _mobileDockConfig.items,
+        ).normalized();
       });
     }
+  }
+
+  @override
+  void dispose() {
+    _proxyHostController.dispose();
+    super.dispose();
   }
 
   @override
@@ -882,6 +968,60 @@ class _DeveloperSettingsBusinessShowcaseState
                 },
               ),
             ),
+            const SizedBox(height: AppSpacing.md),
+            DeveloperSectionLabel(
+              title: context.l10n.devBoardMirrorProxyTitle,
+              trailing: AppSwitch(
+                value: _proxyEnabled,
+                onChanged: (v) => setState(() {
+                  _proxyEnabled = v;
+                  if (!v) _proxyTested = false;
+                }),
+              ),
+            ),
+            AppCard(
+              padding: const EdgeInsets.all(AppSpacing.smMd),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: AppTextField(
+                          controller: _proxyHostController,
+                          hintText: context.l10n.devBoardMirrorProxyHostHint,
+                          enabled: _proxyEnabled,
+                          monospace: true,
+                        ),
+                      ),
+                      const SizedBox(width: AppSpacing.sm),
+                      AppActionButton(
+                        label: context.l10n.devBoardMirrorProxyTest,
+                        variant: AppActionButtonVariant.outlined,
+                        onPressed: _proxyEnabled
+                            ? () => setState(() => _proxyTested = true)
+                            : null,
+                      ),
+                    ],
+                  ),
+                  if (_proxyEnabled && _proxyTested) ...[
+                    const SizedBox(height: AppSpacing.xsSm),
+                    AppStatusBanner(
+                      isSuccess: true,
+                      message: context.l10n.devBoardMirrorProxyConnected,
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            const SizedBox(height: AppSpacing.md),
+            DeveloperSectionLabel(
+              title: context.l10n.devBoardMirrorMobileDockTitle,
+            ),
+            MobileDockSettingsSection(
+              config: _mobileDockConfig,
+              onChanged: (next) => setState(() => _mobileDockConfig = next),
+            ),
           ],
         ),
       ],
@@ -918,6 +1058,7 @@ class _DeveloperStudioMirrorShowcaseState
   int _retryCountdown = 0;
   int _questionChoice = 0;
   int _mobileDockTab = 0;
+  int _activeRewindIndex = 1;
   List<String> _queuedMessages = <String>[
     'Shift lighting to dusk magenta',
     'Increase background bokeh',
@@ -936,6 +1077,7 @@ class _DeveloperStudioMirrorShowcaseState
   void didUpdateWidget(covariant DeveloperStudioMirrorShowcase oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.triggerAllEpoch != oldWidget.triggerAllEpoch) {
+      setState(() => _activeRewindIndex = (_activeRewindIndex + 1) % 3);
       _simulateSend();
     }
   }
@@ -1322,6 +1464,111 @@ class _DeveloperStudioMirrorShowcaseState
             ),
           ),
         ),
+        const SizedBox(height: AppSpacing.md),
+        DeveloperSectionLabel(
+          title: context.l10n.devBoardMirrorRewindGraphTitle,
+        ),
+        AppCard(
+          padding: const EdgeInsets.all(AppSpacing.sm),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (final (idx, title, isBranch, meta) in [
+                (
+                  0,
+                  context.l10n.devBoardMirrorRewindCheckpoint1,
+                  false,
+                  'T-12m',
+                ),
+                (
+                  1,
+                  context.l10n.devBoardMirrorRewindCheckpoint2,
+                  false,
+                  'T-4m',
+                ),
+                (2, context.l10n.devBoardMirrorRewindCheckpoint3, true, 'T-1m'),
+              ])
+                InkWell(
+                  borderRadius: BorderRadius.circular(AppRadius.smMd),
+                  onTap: () => setState(() => _activeRewindIndex = idx),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.sm,
+                      vertical: AppSpacing.xsSm,
+                    ),
+                    decoration: BoxDecoration(
+                      color: _activeRewindIndex == idx
+                          ? context.colors.primaryTint
+                          : Colors.transparent,
+                      borderRadius: BorderRadius.circular(AppRadius.smMd),
+                    ),
+                    child: Row(
+                      children: [
+                        SizedBox(
+                          width: 24,
+                          child: Align(
+                            alignment: isBranch
+                                ? Alignment.centerRight
+                                : Alignment.centerLeft,
+                            child: Container(
+                              width: 10,
+                              height: 10,
+                              decoration: BoxDecoration(
+                                color: _activeRewindIndex == idx
+                                    ? context.colors.primary
+                                    : (isBranch
+                                          ? context.colors.accent
+                                          : context.colors.textMuted),
+                                shape: BoxShape.circle,
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: AppSpacing.sm),
+                        Expanded(
+                          child: Text(
+                            title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: _activeRewindIndex == idx
+                                  ? FontWeight.w600
+                                  : FontWeight.w400,
+                              color: context.colors.textPrimary,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: AppSpacing.xsSm),
+                        if (_activeRewindIndex == idx)
+                          AppBadge(
+                            label: context.l10n.devBoardMirrorRewindCurrent,
+                            variant: AppBadgeVariant.primary,
+                            shape: AppBadgeShape.pill,
+                            animate: false,
+                          )
+                        else if (isBranch)
+                          AppBadge(
+                            label: context.l10n.devBoardMirrorRewindBranch,
+                            variant: AppBadgeVariant.neutral,
+                            shape: AppBadgeShape.pill,
+                            animate: false,
+                          ),
+                        const SizedBox(width: AppSpacing.xsSm),
+                        Text(
+                          meta,
+                          style: AppTheme.monoStyle(
+                            fontSize: 10,
+                            color: context.colors.textMuted,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
       ],
     );
   }
@@ -1504,7 +1751,7 @@ class _DeveloperStudioControlsLibraryShowcaseState
                       decoration: BoxDecoration(
                         color: colors.elevatedBackground,
                         borderRadius: BorderRadius.circular(AppRadius.md),
-                        border: Border.all(color: colors.borderDefault),
+                        border: context.surfaceBorder,
                       ),
                       child: Stack(
                         children: [
@@ -1563,7 +1810,7 @@ class _DeveloperStudioControlsLibraryShowcaseState
                       decoration: BoxDecoration(
                         color: colors.elevatedBackground,
                         borderRadius: BorderRadius.circular(AppRadius.md),
-                        border: Border.all(color: colors.borderDefault),
+                        border: context.surfaceBorder,
                       ),
                       child: Stack(
                         children: [

@@ -227,10 +227,12 @@ class SettingsController {
     String configuredImageDir = '',
     String configuredWorkspaceDir = '',
     AndroidLinuxDistro androidLinuxDistro = AndroidLinuxDistro.ubuntu,
+    DiagnosticProxySummary? proxySummary,
   }) => _diagnosticsService.captureSnapshot(
     configuredImageDir: configuredImageDir,
     configuredWorkspaceDir: configuredWorkspaceDir,
     androidLinuxDistro: androidLinuxDistro,
+    proxySummary: proxySummary,
   );
 
   String formatDiagnosticsText({

@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
 import 'package:novelai_harness/core/harness/mcp/mcp_models.dart';
 import 'package:novelai_harness/core/network/http_proxy_resolver.dart';
+import 'package:novelai_harness/data/models/app_diagnostics_models.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/data/services/app_diagnostics_service.dart';
 import 'package:novelai_harness/data/services/config/config_secret_coordinator.dart';
@@ -15,6 +16,7 @@ import 'package:novelai_harness/data/services/config/config_storage_keys.dart';
 import 'package:novelai_harness/data/services/config_service.dart';
 import 'package:novelai_harness/data/services/llm_model_fetcher.dart';
 import 'package:novelai_harness/data/services/secret_store.dart';
+import 'package:novelai_harness/ui/core/app_developer_debug_controller.dart';
 import 'package:novelai_harness/ui/features/settings/widgets/models_settings_tab.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -423,6 +425,102 @@ void main() {
         expect(output, isNot(contains('[REDACTED]]')));
       }
     });
+
+    test(
+      'DiagnosticLogger.sanitize 脱敏单段代理凭据 (:secret@ / token@ / user:@) 且保留路径 @',
+      () {
+        const sample =
+            'http://user:PASS_123@proxy.local:8080\n'
+            'http://:SECRET_ONLY_456@proxy.local:8080\n'
+            'https://TOKEN_ONLY_789@proxy.local:8443\n'
+            'http://USER_ONLY:@proxy.local:8080\n'
+            'https://example.com/members/a@b.com/profile';
+
+        final sanitized = DiagnosticLogger.sanitize(sample);
+        for (final secret in [
+          'PASS_123',
+          'SECRET_ONLY_456',
+          'TOKEN_ONLY_789',
+          'USER_ONLY',
+        ]) {
+          expect(sanitized, isNot(contains(secret)));
+        }
+        expect(sanitized, contains('http://[REDACTED]@proxy.local:8080'));
+        expect(sanitized, contains('https://[REDACTED]@proxy.local:8443'));
+        expect(
+          sanitized,
+          contains('https://example.com/members/a@b.com/profile'),
+        );
+      },
+    );
+
+    test('AppDiagnosticsService.formatPlainText 不对长日志二次截断并脱敏代理元数据', () {
+      final longMessage = List<String>.filled(500, 'a').join();
+      final entry = DiagnosticLogEntry(
+        timestamp: DateTime.utc(2026, 5, 1, 12, 0, 0),
+        level: DiagnosticLogLevel.info,
+        scope: 'NetworkClient',
+        operation: 'proxyCheck',
+        message: longMessage,
+      );
+      final snapshot = AppDiagnosticsSnapshot(
+        capturedAt: DateTime.utc(2026, 5, 1, 12, 0, 0),
+        directories: const [
+          DiagnosticDirectoryEntry(
+            key: 'support',
+            path: '~/support',
+            available: true,
+          ),
+        ],
+        secretStoreWarning: null,
+        proxySummary: const DiagnosticProxySummary(
+          mode: 'custom',
+          displayAddress: 'http://:LEAK_SECRET@127.0.0.1:7890',
+          hasOnlySocksProxy: false,
+        ),
+      );
+      final service = AppDiagnosticsService.instance;
+      final plainText = service.formatPlainText(
+        runtimeMetadata: const {
+          'Proxy': 'custom · http://token@127.0.0.1:7890',
+        },
+        snapshot: snapshot,
+        logs: [entry],
+      );
+      expect(plainText, contains('[NetworkClient] proxyCheck: $longMessage'));
+      expect(plainText, isNot(contains('...[truncated]')));
+      expect(plainText, isNot(contains('LEAK_SECRET')));
+      expect(plainText, isNot(contains('token@')));
+      expect(plainText, contains('=== Network Proxy (Redacted) ==='));
+      expect(plainText, contains('http://[REDACTED]@127.0.0.1:7890'));
+
+      final jsonText = service.formatJson(
+        runtimeMetadata: const {
+          'Proxy': 'custom · http://token@127.0.0.1:7890',
+        },
+        snapshot: snapshot,
+        logs: [entry],
+      );
+      expect(jsonText, isNot(contains('LEAK_SECRET')));
+      expect(jsonText, isNot(contains('token@')));
+      expect(jsonText, contains('http://[REDACTED]@127.0.0.1:7890'));
+    });
+
+    test(
+      'AppDeveloperDebugController.hasAnyOverride 包含 boardReduceMotionPreview',
+      () {
+        final debug = AppDeveloperDebugController.instance;
+        debug.resetAll();
+        addTearDown(debug.resetAll);
+        expect(debug.hasAnyOverride, isFalse);
+
+        debug.boardReduceMotionPreview.value = true;
+        expect(debug.hasAnyOverride, isTrue);
+
+        debug.resetAll();
+        expect(debug.hasAnyOverride, isFalse);
+      },
+    );
 
     AppConfig buildCanaryConfig() {
       return AppConfig(

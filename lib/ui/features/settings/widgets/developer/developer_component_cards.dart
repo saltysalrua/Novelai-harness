@@ -308,7 +308,7 @@ class _DeveloperButtonsShowcaseState extends State<DeveloperButtonsShowcase> {
                     decoration: BoxDecoration(
                       color: colors.mutedBackground,
                       borderRadius: BorderRadius.circular(AppRadius.md),
-                      border: Border.all(color: colors.borderDefault),
+                      border: context.surfaceBorder,
                     ),
                     child: Center(
                       child: Text(
@@ -369,7 +369,7 @@ class _DeveloperButtonsShowcaseState extends State<DeveloperButtonsShowcase> {
                   decoration: BoxDecoration(
                     color: colors.elevatedBackground,
                     borderRadius: BorderRadius.circular(AppRadius.md),
-                    border: Border.all(color: colors.borderDefault),
+                    border: context.surfaceBorder,
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
@@ -555,7 +555,7 @@ class _DeveloperBadgesShowcaseState extends State<DeveloperBadgesShowcase> {
                     size: 15,
                     color: colors.primary,
                   ),
-                  label: '光学中轴原生对齐',
+                  label: context.l10n.devBoardOpticalAlignLabel,
                   style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
@@ -566,7 +566,7 @@ class _DeveloperBadgesShowcaseState extends State<DeveloperBadgesShowcase> {
             ),
             const SizedBox(width: AppSpacing.sm),
             AppTooltip(
-              message: 'AppTooltip · 悬浮平滑弹出提示',
+              message: context.l10n.devBoardTooltipSample,
               child: Container(
                 padding: const EdgeInsets.symmetric(
                   horizontal: AppSpacing.md,
@@ -590,14 +590,20 @@ class _DeveloperBadgesShowcaseState extends State<DeveloperBadgesShowcase> {
         ),
         const SizedBox(height: AppSpacing.lg),
         const DeveloperSectionLabel(title: 'AppStatusBanner'),
-        const AppStatusBanner(isSuccess: true, message: '连接正常 · 24ms'),
+        AppStatusBanner(
+          isSuccess: true,
+          message: context.l10n.devBoardBannerConnected,
+        ),
         const SizedBox(height: AppSpacing.xsSm),
-        const AppStatusBanner(isSuccess: false, message: '鉴权失败 · 请检查密钥'),
+        AppStatusBanner(
+          isSuccess: false,
+          message: context.l10n.devBoardBannerAuthFailed,
+        ),
         const SizedBox(height: AppSpacing.lg),
         const DeveloperSectionLabel(title: 'AppNavTile'),
-        for (final (idx, icon, title) in const [
-          (0, Icons.brush_outlined, '绘图参数'),
-          (1, Icons.palette_outlined, '外观与主题'),
+        for (final (idx, icon, title) in [
+          (0, Icons.brush_outlined, context.l10n.devBoardChipDrawParams),
+          (1, Icons.palette_outlined, context.l10n.devBoardChipAppearance),
         ])
           Padding(
             padding: const EdgeInsets.only(bottom: AppSpacing.xs),
@@ -696,7 +702,7 @@ class _DeveloperFormsShowcaseState extends State<DeveloperFormsShowcase> {
         ),
         AppSearchField(
           controller: _searchController,
-          hintText: '输入文本后点击右侧清空看溶散动效',
+          hintText: context.l10n.devBoardSearchClearHint,
         ),
         const SizedBox(height: AppSpacing.md),
         const DeveloperSectionLabel(title: 'AppDropdown'),
@@ -770,7 +776,7 @@ class _DeveloperFormsShowcaseState extends State<DeveloperFormsShowcase> {
             decoration: BoxDecoration(
               color: context.colors.elevatedBackground,
               borderRadius: BorderRadius.circular(AppRadius.md),
-              border: Border.all(color: context.colors.borderSubtle),
+              border: context.surfaceBorder,
             ),
             child: Row(
               children: [
@@ -887,10 +893,16 @@ class _DeveloperNavigationShowcaseState
         const SizedBox(height: AppSpacing.sm),
         AppFormSegmentedControl<int>(
           selectedValue: _formSeg,
-          items: const [
-            AppSegmentedItem(value: 0, label: '跟随系统'),
-            AppSegmentedItem(value: 1, label: '浅色'),
-            AppSegmentedItem(value: 2, label: '深色'),
+          items: [
+            AppSegmentedItem(
+              value: 0,
+              label: context.l10n.devBoardSegmentSystem,
+            ),
+            AppSegmentedItem(
+              value: 1,
+              label: context.l10n.devBoardSegmentLight,
+            ),
+            AppSegmentedItem(value: 2, label: context.l10n.devBoardSegmentDark),
           ],
           onValueChanged: (v) => setState(() => _formSeg = v),
         ),
@@ -975,7 +987,7 @@ class _DeveloperNavigationShowcaseState
             children: [
               AppIconButton(
                 icon: Icons.chevron_left_rounded,
-                tooltip: '上一页',
+                tooltip: context.l10n.devBoardPrevPage,
                 size: 24,
                 variant: AppIconButtonVariant.outlined,
                 onPressed: () =>
@@ -984,7 +996,7 @@ class _DeveloperNavigationShowcaseState
               const SizedBox(width: AppSpacing.xs),
               AppIconButton(
                 icon: Icons.chevron_right_rounded,
-                tooltip: '下一页',
+                tooltip: context.l10n.devBoardNextPage,
                 size: 24,
                 variant: AppIconButtonVariant.outlined,
                 onPressed: () =>
@@ -1037,7 +1049,7 @@ class _DeveloperNavigationShowcaseState
                       child: AppPageSideBySide(
                         index: _stackIndex,
                         child: Text(
-                          '方向感知单向入场滑移 #${index + 1}',
+                          context.l10n.devBoardDirectionalSlideItem(index + 1),
                           style: TextStyle(
                             fontSize: 12.5,
                             fontWeight: FontWeight.w600,
@@ -1162,7 +1174,7 @@ class _DeveloperContainersShowcaseState
           title: 'AppCollapsibleSection (21-accordion)',
         ),
         AppCollapsibleSection(
-          title: '高级参数折叠区',
+          title: context.l10n.devBoardCollapsibleTitle,
           isExpanded: _expanded,
           onExpansionChanged: (v) => setState(() => _expanded = v),
           child: const Column(
@@ -1190,7 +1202,7 @@ class _DeveloperContainersShowcaseState
           padding: const EdgeInsets.all(AppSpacing.xs),
           children: [
             AppGroupedRowTile(
-              title: '分组设置行',
+              title: context.l10n.devBoardGroupedSettingTitle,
               leadingIcon: Icons.tune_rounded,
               showChevron: false,
               trailing: const AppBadge(
@@ -1239,12 +1251,12 @@ class _DeveloperContainersShowcaseState
         ),
         const SizedBox(height: AppSpacing.md),
         const DeveloperSectionLabel(title: 'AppEmptyState'),
-        const AppSoftContainer(
+        AppSoftContainer(
           elevation: AppSurfaceElevation.surface,
-          padding: EdgeInsets.symmetric(vertical: AppSpacing.sm),
+          padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
           child: AppEmptyState(
             icon: Icons.inbox_outlined,
-            title: '暂无记录',
+            title: context.l10n.devBoardEmptyStateTitle,
             isCompact: true,
           ),
         ),

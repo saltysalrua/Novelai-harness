@@ -118,14 +118,11 @@ class _DeveloperBoardCardState extends State<DeveloperBoardCard> {
             decoration: BoxDecoration(
               color: colors.cardBackground,
               borderRadius: BorderRadius.circular(AppRadius.xl),
-              border: Border.all(
-                color: _isDragging
-                    ? accent
-                    : (_isHeaderHovered
-                          ? colors.borderHover
-                          : colors.borderDefault),
-                width: _isDragging ? 1.5 : 1.0,
-              ),
+              border: _isDragging
+                  ? Border.all(color: accent, width: 1.5)
+                  : (_isHeaderHovered && context.showSurfaceBorders
+                        ? Border.all(color: colors.borderHover)
+                        : context.surfaceBorder),
               boxShadow: context.isFlatShadowMode
                   ? const <BoxShadow>[]
                   : (_isDragging
@@ -170,9 +167,15 @@ class _DeveloperBoardCardState extends State<DeveloperBoardCard> {
                           color: _isDragging
                               ? accent.withValues(alpha: AppOpacity.tintMedium)
                               : colors.elevatedBackground,
-                          border: Border(
-                            bottom: BorderSide(color: colors.borderSubtle),
-                          ),
+                          border: context.showSurfaceBorders
+                              ? Border(
+                                  bottom: BorderSide(
+                                    color:
+                                        context.surfaceBorderColor ??
+                                        colors.borderSubtle,
+                                  ),
+                                )
+                              : null,
                         ),
                         child: Row(
                           children: [

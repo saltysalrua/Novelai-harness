@@ -4489,5 +4489,142 @@
   "settingsProxyErrorEmpty": "请输入 HTTP 代理地址，例如 http://127.0.0.1:7897",
   "settingsProxyErrorUnsupportedScheme": "暂不支持 SOCKS 协议，请填写 HTTP/混合端口",
   "settingsProxyErrorInvalidPort": "请包含有效端口号（1-65535）",
-  "settingsProxyErrorInvalidFormat": "代理地址格式无效，例如 http://127.0.0.1:7897"
+  "settingsProxyErrorInvalidFormat": "代理地址格式无效，例如 http://127.0.0.1:7897",
+  "hudShadowScale": "阴影强度",
+  "hudSurfaceBorders": "表面描边",
+  "hudGlassEffect": "毛玻璃效果",
+  "hudTextScale": "文字缩放",
+  "hudReduceMotion": "减弱动态",
+  "tokenInspectorCurveStandardTag": "标准",
+  "tokenInspectorSectionMotionSprings": "AppExpressiveSprings ({count})",
+  "@tokenInspectorSectionMotionSprings": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "tokenInspectorSectionSurfaceMatrix": "毛玻璃与表面描边矩阵",
+  "tokenInspectorGlassOn": "毛玻璃开",
+  "tokenInspectorGlassOff": "毛玻璃关",
+  "tokenInspectorBordersOn": "描边开",
+  "tokenInspectorBordersOff": "描边关",
+  "devBoardJumpMenu": "快速跳转",
+  "devBoardCategoryCore": "核心组件",
+  "devBoardCategoryMotion": "动效实验室",
+  "devBoardCategoryLayout": "布局与浮层",
+  "devBoardCategoryBusiness": "业务镜像",
+  "devBoardToggleGlass": "毛玻璃",
+  "devBoardToggleBorders": "描边",
+  "devBoardToggleShadow": "阴影",
+  "devBoardOpticalAlignLabel": "光学中轴原生对齐",
+  "devBoardTooltipSample": "AppTooltip · 悬浮平滑弹出提示",
+  "devBoardBannerConnected": "连接正常 · 24ms",
+  "devBoardBannerAuthFailed": "鉴权失败 · 请检查密钥",
+  "devBoardChipDrawParams": "绘图参数",
+  "devBoardChipAppearance": "外观与主题",
+  "devBoardSearchClearHint": "输入文本后点击右侧清空看溶散动效",
+  "devBoardSegmentSystem": "跟随系统",
+  "devBoardSegmentLight": "浅色",
+  "devBoardSegmentDark": "深色",
+  "devBoardPrevPage": "上一页",
+  "devBoardNextPage": "下一页",
+  "devBoardDirectionalSlideItem": "方向感知单向入场滑移 #{index}",
+  "@devBoardDirectionalSlideItem": {
+    "placeholders": {
+      "index": {
+        "type": "int"
+      }
+    }
+  },
+  "devBoardCollapsibleTitle": "高级参数折叠区",
+  "devBoardGroupedSettingTitle": "分组设置行",
+  "devBoardEmptyStateTitle": "暂无记录",
+  "devBoardSwapIdle": "待命",
+  "devBoardSwapQueued": "排队中…",
+  "devBoardSwapRendered": "渲染完成",
+  "devBoardSwapSaved": "已保存到本地",
+  "devBoardThinkingComposition": "分析画面构图与景深…",
+  "devBoardThinkingTags": "检索 Danbooru 角色标签…",
+  "devBoardThinkingLighting": "优化光影与色彩权重…",
+  "devBoardThinkingEngine": "调度生成引擎…",
+  "devBoardErrorApiKeyInvalid": "API Key 校验未通过",
+  "devBoardShimmerText": "ShaderMask 持续流光扫掠…",
+  "devBoardCardExpandedTitle": "展开态容器（300ms smoothOut）",
+  "devBoardCardCompactTitle": "紧凑态容器",
+  "devBoardCardExpandedDesc": "自动测量新旧高度并平滑过渡，适配动态详情卡片与状态栏展开。",
+  "devBoardPanelRevealBody": "高度裁剪 + 位移 + 可选模糊同步揭示",
+  "devBoardPanelRevealBlurToggle": "模糊",
+  "devBoardPanelRevealAlignTopLeft": "左上对齐",
+  "devBoardPanelRevealAlignTopCenter": "居中对齐",
+  "devBoardSkeletonReadyTitle": "真实数据已就绪",
+  "devBoardSkeletonReadyDesc": "交叉溶解 + 轻模糊过渡完成并释放骨架 Ticker",
+  "devBoardProgressDecrease": "减少进度",
+  "devBoardProgressIncrease": "增加进度",
+  "devBoardBannerStackHint": "32-banner-stacking · 悬停可展开队列",
+  "devBoardConfirmDestructiveTitle": "破坏性操作确认",
+  "devBoardConfirmStandardTitle": "标准确认弹窗",
+  "devBoardConfirmMessage": "演示 AppConfirmDialog 与 06-modal 缩放淡入动效。",
+  "devBoardConfirmDelete": "确认删除",
+  "devBoardConfirmOk": "确定",
+  "devBoardToastConfirmed": "已点击确认",
+  "devBoardToastCancelled": "已取消",
+  "devBoardInputDialogTitle": "单行输入弹窗",
+  "devBoardInputDialogHint": "留空提交可触发错误晃动",
+  "devBoardToastInputValue": "输入值: {value}",
+  "@devBoardToastInputValue": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "devBoardBottomSheetDesc": "自适应高度底部弹层，顶部 AppRadius.xl 圆角与平滑面板曲线。",
+  "devBoardBottomSheetClose": "关闭弹层",
+  "devBoardToastColorPicked": "已选颜色 #{hex}",
+  "@devBoardToastColorPicked": {
+    "placeholders": {
+      "hex": {
+        "type": "String"
+      }
+    }
+  },
+  "devBoardMenuCopyItem": "复制项目",
+  "devBoardToastCopyTriggered": "触发复制",
+  "devBoardMenuRunAction": "执行操作",
+  "devBoardToastActionDone": "操作已完成",
+  "devBoardMenuDeleteSample": "删除示例",
+  "devBoardToastDangerTriggered": "触发危险动作",
+  "devBoardToastInfoSample": "Info Toast · 信息提示",
+  "devBoardToastSuccessSample": "Success Toast · 操作成功",
+  "devBoardToastWarningSample": "Warning Toast · 注意检查",
+  "devBoardToastErrorSample": "Error Toast · 请求失败",
+  "devBoardToastRemovedSample": "已移除示例项目",
+  "devBoardToastUndoDelete": "已撤回删除",
+  "devBoardDockGlassStrength": "glassStrength",
+  "devBoardDockRevealOpacity": "revealOpacity",
+  "devBoardAnchoredPopoverDemo": "showAnchoredPopover",
+  "devBoardAnchoredPopoverTrigger": "打开浮层",
+  "devBoardAnchoredPopoverHeader": "锚定浮层菜单",
+  "devBoardAnchoredPopoverOptionInspect": "检查布局指标",
+  "devBoardAnchoredPopoverOptionDuplicate": "复制示例节点",
+  "devBoardAnchoredPopoverOptionReset": "重置预览状态",
+  "devBoardZoomSelectionDemo": "ZoomSafeScrollableSelection",
+  "devBoardZoomSelectionSample1": "第 1 行 · 跨行拖拽验证缩放安全的文本选择。",
+  "devBoardZoomSelectionSample2": "第 2 行 · 视口缩放下仍保持准确选区手柄与复制。",
+  "devBoardWorkerStatusUnknown": "未知",
+  "devBoardWorkerStatusUpToDate": "最新",
+  "devBoardWorkerStatusUpdateAvailable": "有更新",
+  "devBoardWorkerStatusRemoteNewer": "远端更新",
+  "devBoardMirrorProxyTitle": "网络代理配置（镜像）",
+  "devBoardMirrorProxyHostHint": "127.0.0.1:7890",
+  "devBoardMirrorProxyTest": "测试连接",
+  "devBoardMirrorProxyConnected": "代理连通 · 38ms",
+  "devBoardMirrorMobileDockTitle": "MobileDockSettingsSection（镜像）",
+  "devBoardMirrorRewindGraphTitle": "回溯时间线图（镜像）",
+  "devBoardMirrorRewindCurrent": "当前",
+  "devBoardMirrorRewindBranch": "分支",
+  "devBoardMirrorRewindCheckpoint1": "初始黄昏天台提示词",
+  "devBoardMirrorRewindCheckpoint2": "调整光影与轮廓反差",
+  "devBoardMirrorRewindCheckpoint3": "备选雨夜分支方案"
 }

@@ -46,13 +46,8 @@ class _DeveloperMotionStatesShowcaseState
     Icons.check_rounded,
     Icons.tune_rounded,
   ];
-  static const List<String> _swapTexts = ['待命', '排队中…', '渲染完成', '已保存到本地'];
-  static const List<String> _thinkingStages = [
-    '分析画面构图与景深…',
-    '检索 Danbooru 角色标签…',
-    '优化光影与色彩权重…',
-    '调度生成引擎…',
-  ];
+  static const int _swapTextCount = 4;
+  static const int _thinkingStageCount = 4;
 
   final AppErrorShakeController _shakeController = AppErrorShakeController();
   final math.Random _random = math.Random();
@@ -80,10 +75,10 @@ class _DeveloperMotionStatesShowcaseState
   void _replayAll() {
     setState(() {
       _iconIndex = (_iconIndex + 1) % _swapIcons.length;
-      _textIndex = (_textIndex + 1) % _swapTexts.length;
+      _textIndex = (_textIndex + 1) % _swapTextCount;
       _numberValue = 1000 + _random.nextInt(8999);
       _checkReplayKey++;
-      _thinkingIndex = (_thinkingIndex + 1) % _thinkingStages.length;
+      _thinkingIndex = (_thinkingIndex + 1) % _thinkingStageCount;
     });
     _shakeController.shake();
   }
@@ -92,6 +87,18 @@ class _DeveloperMotionStatesShowcaseState
   Widget build(BuildContext context) {
     final colors = context.colors;
     final l10n = context.l10n;
+    final swapTexts = <String>[
+      l10n.devBoardSwapIdle,
+      l10n.devBoardSwapQueued,
+      l10n.devBoardSwapRendered,
+      l10n.devBoardSwapSaved,
+    ];
+    final thinkingStages = <String>[
+      l10n.devBoardThinkingComposition,
+      l10n.devBoardThinkingTags,
+      l10n.devBoardThinkingLighting,
+      l10n.devBoardThinkingEngine,
+    ];
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -127,13 +134,13 @@ class _DeveloperMotionStatesShowcaseState
                 title: 'AppTextSwap',
                 actionLabel: l10n.devBoardActionToggle,
                 onAction: () => setState(
-                  () => _textIndex = (_textIndex + 1) % _swapTexts.length,
+                  () => _textIndex = (_textIndex + 1) % _swapTextCount,
                 ),
                 child: SizedBox(
                   height: 36,
                   child: Center(
                     child: AppTextSwap(
-                      text: _swapTexts[_textIndex],
+                      text: swapTexts[_textIndex],
                       alignment: Alignment.center,
                       style: TextStyle(
                         fontSize: 13,
@@ -230,7 +237,7 @@ class _DeveloperMotionStatesShowcaseState
                   const SizedBox(width: AppSpacing.sm),
                   Expanded(
                     child: Text(
-                      'API Key 校验未通过',
+                      l10n.devBoardErrorApiKeyInvalid,
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
@@ -249,7 +256,7 @@ class _DeveloperMotionStatesShowcaseState
           title: 'AppShimmerText & AppThinkingStatus',
           actionLabel: l10n.devBoardActionToggle,
           onAction: () => setState(() {
-            _thinkingIndex = (_thinkingIndex + 1) % _thinkingStages.length;
+            _thinkingIndex = (_thinkingIndex + 1) % _thinkingStageCount;
           }),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -258,7 +265,7 @@ class _DeveloperMotionStatesShowcaseState
                 children: [
                   Expanded(
                     child: AppShimmerText(
-                      text: 'ShaderMask 持续流光扫掠…',
+                      text: l10n.devBoardShimmerText,
                       enabled: _shimmerEnabled,
                       style: const TextStyle(
                         fontSize: 12.5,
@@ -275,7 +282,7 @@ class _DeveloperMotionStatesShowcaseState
               ),
               const SizedBox(height: AppSpacing.xsSm),
               AppThinkingStatus(
-                status: _thinkingStages[_thinkingIndex],
+                status: thinkingStages[_thinkingIndex],
                 shimmering: _shimmerEnabled,
                 style: const TextStyle(
                   fontSize: 12.5,
@@ -307,7 +314,7 @@ class _DeveloperMotionStatesShowcaseState
                   decoration: BoxDecoration(
                     color: colors.elevatedBackground,
                     borderRadius: BorderRadius.circular(AppRadius.md),
-                    border: Border.all(color: colors.borderSubtle),
+                    border: context.surfaceBorder,
                   ),
                   child: Column(
                     children: [
@@ -355,6 +362,8 @@ class _DeveloperMotionRevealShowcaseState
     extends State<DeveloperMotionRevealShowcase> {
   bool _cardExpanded = false;
   bool _panelVisible = true;
+  bool _panelBlur = false;
+  Alignment _panelAlignment = Alignment.topLeft;
   bool _morphVisible = true;
   bool _staggerVisible = true;
   int _staggerKey = 0;
@@ -404,7 +413,9 @@ class _DeveloperMotionRevealShowcaseState
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    _cardExpanded ? '展开态容器（300ms smoothOut）' : '紧凑态容器',
+                    _cardExpanded
+                        ? l10n.devBoardCardExpandedTitle
+                        : l10n.devBoardCardCompactTitle,
                     style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
@@ -414,7 +425,7 @@ class _DeveloperMotionRevealShowcaseState
                   if (_cardExpanded) ...[
                     const SizedBox(height: AppSpacing.xsSm),
                     Text(
-                      '自动测量新旧高度并平滑过渡，适配动态详情卡片与状态栏展开。',
+                      l10n.devBoardCardExpandedDesc,
                       style: TextStyle(
                         fontSize: 11.5,
                         color: colors.textSecondary,
@@ -432,20 +443,48 @@ class _DeveloperMotionRevealShowcaseState
           title: 'AppPanelReveal (07-panel-reveal)',
           actionLabel: l10n.devBoardActionToggle,
           onAction: () => setState(() => _panelVisible = !_panelVisible),
-          child: AppPanelReveal(
-            visible: _panelVisible,
-            enableBlur: true,
-            child: Container(
-              padding: const EdgeInsets.all(AppSpacing.smMd),
-              decoration: BoxDecoration(
-                color: colors.mutedBackground,
-                borderRadius: BorderRadius.circular(AppRadius.md),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Wrap(
+                spacing: AppSpacing.xsSm,
+                runSpacing: AppSpacing.xs,
+                children: [
+                  AppInlineLink(
+                    label:
+                        '${l10n.devBoardPanelRevealBlurToggle}: ${_panelBlur ? 'ON' : 'OFF'}',
+                    onTap: () => setState(() => _panelBlur = !_panelBlur),
+                  ),
+                  AppInlineLink(
+                    label: _panelAlignment == Alignment.topLeft
+                        ? l10n.devBoardPanelRevealAlignTopLeft
+                        : l10n.devBoardPanelRevealAlignTopCenter,
+                    onTap: () => setState(() {
+                      _panelAlignment = _panelAlignment == Alignment.topLeft
+                          ? Alignment.topCenter
+                          : Alignment.topLeft;
+                    }),
+                  ),
+                ],
               ),
-              child: Text(
-                '高度裁剪 + 位移 + 轻模糊同步揭示',
-                style: TextStyle(fontSize: 12, color: colors.textPrimary),
+              const SizedBox(height: AppSpacing.xsSm),
+              AppPanelReveal(
+                visible: _panelVisible,
+                enableBlur: _panelBlur,
+                alignment: _panelAlignment,
+                child: Container(
+                  padding: const EdgeInsets.all(AppSpacing.smMd),
+                  decoration: BoxDecoration(
+                    color: colors.mutedBackground,
+                    borderRadius: BorderRadius.circular(AppRadius.md),
+                  ),
+                  child: Text(
+                    l10n.devBoardPanelRevealBody,
+                    style: TextStyle(fontSize: 12, color: colors.textPrimary),
+                  ),
+                ),
               ),
-            ),
+            ],
           ),
         ),
         const SizedBox(height: AppSpacing.sm),
@@ -508,7 +547,7 @@ class _DeveloperMotionRevealShowcaseState
                       decoration: BoxDecoration(
                         color: colors.elevatedBackground,
                         borderRadius: BorderRadius.circular(AppRadius.smMd),
-                        border: Border.all(color: colors.borderSubtle),
+                        border: context.surfaceBorder,
                       ),
                       child: Text(
                         'Stagger Item #${i + 1} · +${i * 40}ms',
@@ -548,7 +587,7 @@ class _DeveloperMotionRevealShowcaseState
                     decoration: BoxDecoration(
                       color: colors.mutedBackground,
                       borderRadius: BorderRadius.circular(AppRadius.md),
-                      border: Border.all(color: colors.borderDefault),
+                      border: context.surfaceBorder,
                     ),
                     child: Column(
                       children: [
@@ -590,7 +629,7 @@ class _DeveloperMotionRevealShowcaseState
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  '真实数据已就绪',
+                  l10n.devBoardSkeletonReadyTitle,
                   style: TextStyle(
                     fontSize: 12.5,
                     fontWeight: FontWeight.w700,
@@ -599,7 +638,7 @@ class _DeveloperMotionRevealShowcaseState
                 ),
                 const SizedBox(height: AppSpacing.xxs),
                 Text(
-                  '交叉溶解 + 轻模糊过渡完成并释放骨架 Ticker',
+                  l10n.devBoardSkeletonReadyDesc,
                   style: TextStyle(fontSize: 11.5, color: colors.textSecondary),
                 ),
               ],
@@ -615,7 +654,7 @@ class _DeveloperMotionRevealShowcaseState
             children: [
               AppIconButton(
                 icon: Icons.remove_rounded,
-                tooltip: '减少进度',
+                tooltip: l10n.devBoardProgressDecrease,
                 size: 22,
                 variant: AppIconButtonVariant.outlined,
                 onPressed: () => setState(
@@ -625,7 +664,7 @@ class _DeveloperMotionRevealShowcaseState
               const SizedBox(width: AppSpacing.xs),
               AppIconButton(
                 icon: Icons.add_rounded,
-                tooltip: '增加进度',
+                tooltip: l10n.devBoardProgressIncrease,
                 size: 22,
                 variant: AppIconButtonVariant.outlined,
                 onPressed: () => setState(
@@ -689,7 +728,7 @@ class _DeveloperOverlaysTokensShowcaseState
     _bannerController.push(
       id: stableId,
       title: 'Banner #$_bannerSeq',
-      message: '32-banner-stacking · 悬停可展开队列',
+      message: context.l10n.devBoardBannerStackHint,
       tone: tone,
       autoDismiss: null,
     );
@@ -703,32 +742,41 @@ class _DeveloperOverlaysTokensShowcaseState
   }
 
   Future<void> _openConfirmDialog({required bool isDestructive}) async {
+    final l10n = context.l10n;
     final ok = await showAppConfirmDialog(
       context,
-      title: isDestructive ? '破坏性操作确认' : '标准确认弹窗',
-      message: '演示 AppConfirmDialog 与 06-modal 缩放淡入动效。',
-      confirmLabel: isDestructive ? '确认删除' : '确定',
+      title: isDestructive
+          ? l10n.devBoardConfirmDestructiveTitle
+          : l10n.devBoardConfirmStandardTitle,
+      message: l10n.devBoardConfirmMessage,
+      confirmLabel: isDestructive
+          ? l10n.devBoardConfirmDelete
+          : l10n.devBoardConfirmOk,
       isDestructive: isDestructive,
     );
     if (!mounted || ok == null) return;
     _showBoardToast(
-      ok ? '已点击确认' : '已取消',
+      ok ? l10n.devBoardToastConfirmed : l10n.devBoardToastCancelled,
       tone: ok ? AppToastTone.success : AppToastTone.info,
     );
   }
 
   Future<void> _openPromptDialog() async {
+    final l10n = context.l10n;
     final result = await showAppModalDialog<String>(
       context: context,
-      builder: (_) => const AppPromptDialog(
-        title: '单行输入弹窗',
+      builder: (_) => AppPromptDialog(
+        title: l10n.devBoardInputDialogTitle,
         initialValue: 'SaltToast',
-        hintText: '留空提交可触发错误晃动',
+        hintText: l10n.devBoardInputDialogHint,
         icon: Icons.edit_outlined,
       ),
     );
     if (!mounted || result == null) return;
-    _showBoardToast('输入值: $result', tone: AppToastTone.success);
+    _showBoardToast(
+      l10n.devBoardToastInputValue(result),
+      tone: AppToastTone.success,
+    );
   }
 
   Future<void> _openBottomSheet() async {
@@ -754,7 +802,7 @@ class _DeveloperOverlaysTokensShowcaseState
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              '自适应高度底部弹层，顶部 AppRadius.xl 圆角与平滑面板曲线。',
+              sheetCtx.l10n.devBoardBottomSheetDesc,
               style: TextStyle(
                 fontSize: 13,
                 color: sheetCtx.colors.textSecondary,
@@ -762,7 +810,7 @@ class _DeveloperOverlaysTokensShowcaseState
             ),
             const SizedBox(height: AppSpacing.lg),
             AppActionButton(
-              label: '关闭弹层',
+              label: sheetCtx.l10n.devBoardBottomSheetClose,
               variant: AppActionButtonVariant.primary,
               onPressed: () => Navigator.of(sheetCtx).pop(),
             ),
@@ -785,30 +833,40 @@ class _DeveloperOverlaysTokensShowcaseState
         .padLeft(8, '0')
         .substring(2)
         .toUpperCase();
-    _showBoardToast('已选颜色 #$hex', tone: AppToastTone.info);
+    _showBoardToast(
+      context.l10n.devBoardToastColorPicked(hex),
+      tone: AppToastTone.info,
+    );
   }
 
   void _openContextMenu(TapUpDetails details) {
+    final l10n = context.l10n;
     showAppContextMenu(
       context,
       position: details.globalPosition,
       actions: [
         ContextMenuItem(
           icon: Icons.copy_rounded,
-          label: '复制项目',
-          onTap: () => _showBoardToast('触发复制'),
+          label: l10n.devBoardMenuCopyItem,
+          onTap: () => _showBoardToast(l10n.devBoardToastCopyTriggered),
         ),
         ContextMenuItem(
           icon: Icons.play_arrow_rounded,
-          label: '执行操作',
-          onTap: () => _showBoardToast('操作已完成', tone: AppToastTone.success),
+          label: l10n.devBoardMenuRunAction,
+          onTap: () => _showBoardToast(
+            l10n.devBoardToastActionDone,
+            tone: AppToastTone.success,
+          ),
         ),
         const ContextMenuDivider(),
         ContextMenuItem(
           icon: Icons.delete_outline_rounded,
-          label: '删除示例',
+          label: l10n.devBoardMenuDeleteSample,
           isDestructive: true,
-          onTap: () => _showBoardToast('触发危险动作', tone: AppToastTone.warning),
+          onTap: () => _showBoardToast(
+            l10n.devBoardToastDangerTriggered,
+            tone: AppToastTone.warning,
+          ),
         ),
       ],
     );
@@ -830,14 +888,16 @@ class _DeveloperOverlaysTokensShowcaseState
             AppActionButton(
               label: 'Info',
               variant: AppActionButtonVariant.outlined,
-              onPressed: () =>
-                  _showBoardToast('Info Toast · 信息提示', tone: AppToastTone.info),
+              onPressed: () => _showBoardToast(
+                l10n.devBoardToastInfoSample,
+                tone: AppToastTone.info,
+              ),
             ),
             AppActionButton(
               label: 'Success',
               variant: AppActionButtonVariant.outlined,
               onPressed: () => _showBoardToast(
-                'Success Toast · 操作成功',
+                l10n.devBoardToastSuccessSample,
                 tone: AppToastTone.success,
               ),
             ),
@@ -845,7 +905,7 @@ class _DeveloperOverlaysTokensShowcaseState
               label: 'Warning',
               variant: AppActionButtonVariant.outlined,
               onPressed: () => _showBoardToast(
-                'Warning Toast · 注意检查',
+                l10n.devBoardToastWarningSample,
                 tone: AppToastTone.warning,
               ),
             ),
@@ -853,7 +913,7 @@ class _DeveloperOverlaysTokensShowcaseState
               label: 'Error',
               variant: AppActionButtonVariant.danger,
               onPressed: () => _showBoardToast(
-                'Error Toast · 请求失败',
+                l10n.devBoardToastErrorSample,
                 tone: AppToastTone.error,
               ),
             ),
@@ -863,10 +923,13 @@ class _DeveloperOverlaysTokensShowcaseState
               variant: AppActionButtonVariant.tonal,
               onPressed: () => showUndoToast(
                 context,
-                message: '已移除示例项目',
+                message: l10n.devBoardToastRemovedSample,
                 onUndo: () {
                   if (mounted) {
-                    _showBoardToast('已撤回删除', tone: AppToastTone.success);
+                    _showBoardToast(
+                      l10n.devBoardToastUndoDelete,
+                      tone: AppToastTone.success,
+                    );
                   }
                 },
                 onCommit: () {},
@@ -1002,7 +1065,7 @@ class _DeveloperOverlaysTokensShowcaseState
                 decoration: BoxDecoration(
                   color: colors.elevatedBackground,
                   borderRadius: BorderRadius.circular(AppRadius.smMd),
-                  border: Border.all(color: colors.borderSubtle),
+                  border: context.surfaceBorder,
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
@@ -1054,7 +1117,7 @@ class _MotionTile extends StatelessWidget {
       decoration: BoxDecoration(
         color: colors.elevatedBackground,
         borderRadius: BorderRadius.circular(AppRadius.lg),
-        border: Border.all(color: colors.borderSubtle),
+        border: context.surfaceBorder,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

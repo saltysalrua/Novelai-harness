@@ -5,6 +5,7 @@ import 'package:novelai_harness/ui/core/app_developer_debug_controller.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_frame_rate_controller.dart';
 import 'package:novelai_harness/ui/core/theme/app_haptics.dart';
+import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_theme.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
@@ -106,6 +107,18 @@ class _AppViewportHudState extends State<AppViewportHud> {
         .toStringAsFixed(1);
     final cacheMaxMb = (imageCache.maximumSizeBytes / (1024 * 1024))
         .toStringAsFixed(0);
+    final shadowScaleLabel = '${colors.shadowScale.toStringAsFixed(2)}×';
+    final surfaceBordersLabel = context.showSurfaceBorders
+        ? l10n.aboutDebugOn
+        : l10n.commonOff;
+    final glassEffectLabel = context.isGlassEffectEnabled
+        ? l10n.aboutDebugOn
+        : l10n.commonOff;
+    final textScaleLabel =
+        '${MediaQuery.textScalerOf(context).scale(1.0).toStringAsFixed(2)}×';
+    final reduceMotionLabel = AppMotion.shouldReduceMotion(context)
+        ? l10n.aboutDebugOn
+        : l10n.commonOff;
 
     final mono = AppTheme.monoStyle(fontSize: 11, color: colors.textPrimary);
     final labelStyle = TextStyle(
@@ -267,6 +280,36 @@ class _AppViewportHudState extends State<AppViewportHud> {
                   label: l10n.hudImages,
                   value:
                       '$cacheCount/$cacheMaxCount · ${cacheMb}MB/${cacheMaxMb}MB',
+                  labelStyle: labelStyle,
+                  valueStyle: mono,
+                ),
+                _HudRow(
+                  label: l10n.hudShadowScale,
+                  value: shadowScaleLabel,
+                  labelStyle: labelStyle,
+                  valueStyle: mono,
+                ),
+                _HudRow(
+                  label: l10n.hudSurfaceBorders,
+                  value: surfaceBordersLabel,
+                  labelStyle: labelStyle,
+                  valueStyle: mono,
+                ),
+                _HudRow(
+                  label: l10n.hudGlassEffect,
+                  value: glassEffectLabel,
+                  labelStyle: labelStyle,
+                  valueStyle: mono,
+                ),
+                _HudRow(
+                  label: l10n.hudTextScale,
+                  value: textScaleLabel,
+                  labelStyle: labelStyle,
+                  valueStyle: mono,
+                ),
+                _HudRow(
+                  label: l10n.hudReduceMotion,
+                  value: reduceMotionLabel,
                   labelStyle: labelStyle,
                   valueStyle: mono,
                 ),

@@ -111,7 +111,7 @@ class WorkspaceDocumentsProvider : DocumentsProvider() {
         result.newRow().apply {
             add(Root.COLUMN_ROOT_ID, ROOT_ID)
             add(Root.COLUMN_DOCUMENT_ID, ROOT_DOC_ID)
-            add(Root.COLUMN_TITLE, "NovelAI Harness")
+            add(Root.COLUMN_TITLE, "SaltToast")
             add(Root.COLUMN_SUMMARY, "Agent Workspace")
             add(Root.COLUMN_FLAGS, flags)
             add(Root.COLUMN_MIME_TYPES, "*/*")

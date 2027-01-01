@@ -86,6 +86,7 @@ flutter:
     - assets/images/app_icon.png
     - assets/tokenizers/
     - assets/cloudflare_worker/
+    - assets/licenses/
 
   fonts:
     - family: MiSans
