@@ -18,6 +18,7 @@ import 'package:novelai_harness/ui/core/widgets/app_bottom_sheet.dart';
 import 'package:novelai_harness/ui/core/widgets/app_collapsible_section.dart';
 import 'package:novelai_harness/ui/core/widgets/app_confirm_dialog.dart';
 import 'package:novelai_harness/ui/core/widgets/app_control_flow.dart';
+import 'package:novelai_harness/ui/core/widgets/app_copy_feedback_mixin.dart';
 import 'package:novelai_harness/ui/core/widgets/app_dropdown.dart';
 import 'package:novelai_harness/ui/core/widgets/app_empty_state.dart';
 import 'package:novelai_harness/ui/core/widgets/app_floating_header_scrim.dart';
@@ -35,6 +36,7 @@ import 'package:novelai_harness/ui/core/widgets/app_text_fields.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toast.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toggle_controls.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tool_chip.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tooltip.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 import 'package:novelai_harness/ui/core/widgets/smooth_wheel_scroll_controller.dart';
 import 'package:novelai_harness/ui/features/settings/view_models/settings_controller.dart';
@@ -503,6 +505,16 @@ class _ModelsSettingsTabState extends State<ModelsSettingsTab> {
                   _draft.protocol,
                   l10n.settingsEndpointUrlNotConfigured,
                 );
+                final endpointText = Text(
+                  fullEndpoint,
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontFamily: AppTheme.monoFontFamily,
+                    fontFamilyFallback: AppTheme.monoFontFamilyFallback,
+                    color: colors.textSecondary,
+                  ),
+                  overflow: TextOverflow.ellipsis,
+                );
                 return Padding(
                   padding: const EdgeInsets.symmetric(
                     horizontal: AppSpacing.xs,
@@ -511,42 +523,19 @@ class _ModelsSettingsTabState extends State<ModelsSettingsTab> {
                   child: Row(
                     children: [
                       Expanded(
-                        child: Text(
-                          fullEndpoint,
-                          style: TextStyle(
-                            fontSize: 11.5,
-                            fontFamily: AppTheme.monoFontFamily,
-                            fontFamilyFallback: AppTheme.monoFontFamilyFallback,
-                            color: colors.textSecondary,
-                          ),
-                          overflow: TextOverflow.ellipsis,
-                        ),
+                        child: hasUrl
+                            ? AppTooltip(
+                                message: fullEndpoint,
+                                child: endpointText,
+                              )
+                            : endpointText,
                       ),
                       if (hasUrl) ...[
                         const SizedBox(width: AppSpacing.sm),
-                        AppTactileSurface(
-                          tier: AppTactileTier.micro,
-                          onTap: () {
-                            unawaited(
-                              Clipboard.setData(
-                                ClipboardData(text: fullEndpoint),
-                              ),
-                            );
-                            showAppToast(
-                              context,
-                              message: l10n.settingsEndpointCopied,
-                              tone: AppToastTone.success,
-                              duration: AppToastDurations.brief,
-                            );
-                          },
-                          borderRadius: BorderRadius.circular(AppRadius.sm),
-                          padding: const EdgeInsets.all(AppSpacing.xs),
-                          semanticButton: true,
-                          child: Icon(
-                            Icons.copy_rounded,
-                            size: 13.5,
-                            color: colors.primary,
-                          ),
+                        _EndpointCopyButton(
+                          endpoint: fullEndpoint,
+                          tooltip: l10n.copy,
+                          copiedToast: l10n.settingsEndpointCopied,
                         ),
                       ],
                     ],
@@ -742,28 +731,34 @@ class _ModelsSettingsTabState extends State<ModelsSettingsTab> {
                                     AppRadius.lg,
                                   ),
                                 ),
-                                child: Row(
-                                  children: [
-                                    Icon(
-                                      Icons.sync_problem_rounded,
-                                      size: 15,
-                                      color: colors.primary,
-                                    ),
-                                    const SizedBox(width: AppSpacing.sm),
-                                    Expanded(
-                                      child: Text(
-                                        l10n.settingsProviderCacheDivergedHint(
-                                          divergentCount,
+                                child: LayoutBuilder(
+                                  builder: (context, constraints) {
+                                    final isNarrow = constraints.maxWidth < 420;
+                                    final hintRow = Row(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.center,
+                                      children: [
+                                        Icon(
+                                          Icons.sync_problem_rounded,
+                                          size: 15,
+                                          color: colors.primary,
                                         ),
-                                        style: TextStyle(
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.w500,
-                                          color: colors.textPrimary,
+                                        const SizedBox(width: AppSpacing.sm),
+                                        Expanded(
+                                          child: Text(
+                                            l10n.settingsProviderCacheDivergedHint(
+                                              divergentCount,
+                                            ),
+                                            style: TextStyle(
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.w500,
+                                              color: colors.textPrimary,
+                                            ),
+                                          ),
                                         ),
-                                      ),
-                                    ),
-                                    const SizedBox(width: AppSpacing.smMd),
-                                    AppActionButton(
+                                      ],
+                                    );
+                                    final syncButton = AppActionButton(
                                       label: l10n.settingsProviderCacheSyncAll,
                                       icon: Icons.done_all_rounded,
                                       iconSize: 14,
@@ -789,8 +784,29 @@ class _ModelsSettingsTabState extends State<ModelsSettingsTab> {
                                           );
                                         }
                                       },
-                                    ),
-                                  ],
+                                    );
+                                    if (isNarrow) {
+                                      return Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.stretch,
+                                        children: [
+                                          hintRow,
+                                          const SizedBox(height: AppSpacing.sm),
+                                          Align(
+                                            alignment: Alignment.centerRight,
+                                            child: syncButton,
+                                          ),
+                                        ],
+                                      );
+                                    }
+                                    return Row(
+                                      children: [
+                                        Expanded(child: hintRow),
+                                        const SizedBox(width: AppSpacing.smMd),
+                                        syncButton,
+                                      ],
+                                    );
+                                  },
                                 ),
                               ),
                             ),
@@ -912,15 +928,19 @@ class _ModelsSettingsTabState extends State<ModelsSettingsTab> {
                       ),
                     const SizedBox(width: AppSpacing.xsSm),
                     Expanded(
-                      child: Text(
-                        _cachedFetchStatus,
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: _cachedFetchSuccess
-                              ? colors.success
-                              : colors.error,
+                      child: AppTooltip(
+                        message: _cachedFetchStatus,
+                        child: Text(
+                          _cachedFetchStatus,
+                          maxLines: 3,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: _cachedFetchSuccess
+                                ? colors.success
+                                : colors.error,
+                          ),
                         ),
-                        overflow: TextOverflow.ellipsis,
                       ),
                     ),
                   ],
@@ -938,4 +958,48 @@ class _ModelsSettingsTabState extends State<ModelsSettingsTab> {
 
   @override
   Widget build(BuildContext context) => _buildModelsTab(context);
+}
+
+class _EndpointCopyButton extends StatefulWidget {
+  final String endpoint;
+  final String tooltip;
+  final String copiedToast;
+
+  const _EndpointCopyButton({
+    required this.endpoint,
+    required this.tooltip,
+    required this.copiedToast,
+  });
+
+  @override
+  State<_EndpointCopyButton> createState() => _EndpointCopyButtonState();
+}
+
+class _EndpointCopyButtonState extends State<_EndpointCopyButton>
+    with AppCopyFeedbackMixin {
+  void _handleCopy() {
+    AppHaptics.selection();
+    unawaited(Clipboard.setData(ClipboardData(text: widget.endpoint)));
+    triggerCopyFeedback();
+    showAppToast(
+      context,
+      message: widget.copiedToast,
+      tone: AppToastTone.success,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    return AppIconButton(
+      icon: isCopied ? Icons.check_rounded : Icons.copy_rounded,
+      iconColor: isCopied ? colors.success : null,
+      size: 24,
+      iconSize: 13,
+      radius: AppRadius.sm,
+      tooltip: widget.tooltip,
+      variant: AppIconButtonVariant.ghost,
+      onPressed: _handleCopy,
+    );
+  }
 }

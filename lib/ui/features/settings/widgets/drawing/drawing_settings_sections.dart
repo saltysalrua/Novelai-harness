@@ -547,33 +547,45 @@ class _ProtectionAndModeSectionState extends State<_ProtectionAndModeSection>
                 ),
                 AppSettingTile(
                   title: l10n.settingsComfyNodeIdsTitle,
-                  control: const SizedBox.shrink(),
-                  bottomChild: Row(
-                    children: [
-                      Expanded(
-                        child: AppTextField(
-                          controller: _draft.comfyPromptNodeController,
-                          hintText: l10n.settingsComfyPromptNodeHint,
-                          fillColor: colors.cardBackground,
-                        ),
-                      ),
-                      const SizedBox(width: AppSpacing.sm),
-                      Expanded(
-                        child: AppTextField(
-                          controller: _draft.comfyResolutionNodeController,
-                          hintText: l10n.settingsComfyResolutionNodeHint,
-                          fillColor: colors.cardBackground,
-                        ),
-                      ),
-                      const SizedBox(width: AppSpacing.sm),
-                      Expanded(
-                        child: AppTextField(
-                          controller: _draft.comfyParamsNodeController,
-                          hintText: l10n.settingsComfyParamsNodeHint,
-                          fillColor: colors.cardBackground,
-                        ),
-                      ),
-                    ],
+                  bottomChild: LayoutBuilder(
+                    builder: (context, constraints) {
+                      final promptField = AppTextField(
+                        controller: _draft.comfyPromptNodeController,
+                        hintText: l10n.settingsComfyPromptNodeHint,
+                        fillColor: colors.cardBackground,
+                      );
+                      final resolutionField = AppTextField(
+                        controller: _draft.comfyResolutionNodeController,
+                        hintText: l10n.settingsComfyResolutionNodeHint,
+                        fillColor: colors.cardBackground,
+                      );
+                      final paramsField = AppTextField(
+                        controller: _draft.comfyParamsNodeController,
+                        hintText: l10n.settingsComfyParamsNodeHint,
+                        fillColor: colors.cardBackground,
+                      );
+                      if (constraints.maxWidth < 420) {
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            promptField,
+                            const SizedBox(height: AppSpacing.sm),
+                            resolutionField,
+                            const SizedBox(height: AppSpacing.sm),
+                            paramsField,
+                          ],
+                        );
+                      }
+                      return Row(
+                        children: [
+                          Expanded(child: promptField),
+                          const SizedBox(width: AppSpacing.sm),
+                          Expanded(child: resolutionField),
+                          const SizedBox(width: AppSpacing.sm),
+                          Expanded(child: paramsField),
+                        ],
+                      );
+                    },
                   ),
                 ),
               ],
@@ -677,7 +689,6 @@ class _DefaultStepsAndScaleSectionState
     final l10n = context.l10n;
     final stepsTile = AppSettingTile(
       title: l10n.settingsDefaultStepsTitle,
-      control: const SizedBox.shrink(),
       bottomChild: AppNumberSlider.integer(
         value: _draft.steps,
         min: 1,
@@ -687,7 +698,6 @@ class _DefaultStepsAndScaleSectionState
     );
     final scaleTile = AppSettingTile(
       title: l10n.settingsDefaultScaleTitle,
-      control: const SizedBox.shrink(),
       bottomChild: AppNumberSlider(
         value: _draft.scale,
         min: 1.0,
@@ -792,9 +802,20 @@ class _ImageStorageSectionState extends State<_ImageStorageSection>
         _draft.androidExportTreeUri = info.uri;
         _draft.androidExportFolderName = info.name;
       });
-    } on MediaStoreException {
+    } on MediaStoreException catch (e, st) {
+      DiagnosticLogger.logError(
+        scope: 'Settings',
+        operation: 'pickExportDirectory',
+        error: e,
+        stackTrace: st,
+      );
       if (mounted) {
         setState(() => _draft.androidExportFolderName = '');
+        showAppToast(
+          context,
+          message: context.l10n.settingsExportFolderPickFailed,
+          tone: AppToastTone.error,
+        );
       }
     }
   }

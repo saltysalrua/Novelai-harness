@@ -1098,9 +1098,8 @@ class _ModelGridSectionState extends State<_ModelGridSection> {
     final l10n = context.l10n;
     final total = widget.provider.models.length;
 
-    Widget buildSearch({required bool fillWidth}) => SizedBox(
-      width: fillWidth ? double.infinity : 240,
-      child: AppSearchField(
+    Widget buildSearch({required bool fillWidth}) {
+      final field = AppSearchField(
         controller: _searchController,
         hintText: l10n.settingsSearchModelHint,
         height: AppFormMetrics.toolbarHeight,
@@ -1108,8 +1107,18 @@ class _ModelGridSectionState extends State<_ModelGridSection> {
         debounceDuration: const Duration(milliseconds: 150),
         onChanged: _onSearchChanged,
         onClear: _onSearchClear,
-      ),
-    );
+      );
+      if (fillWidth) {
+        return SizedBox(width: double.infinity, child: field);
+      }
+      return Flexible(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 240),
+          child: field,
+        ),
+      );
+    }
+
     final sortDropdown = AppDropdown<ModelSortMode>(
       value: _sortMode,
       variant: AppDropdownVariant.tonal,
@@ -1156,7 +1165,7 @@ class _ModelGridSectionState extends State<_ModelGridSection> {
       padding: const EdgeInsets.only(bottom: AppSpacing.md),
       child: LayoutBuilder(
         builder: (context, constraints) {
-          if (constraints.maxWidth >= 600) {
+          if (constraints.maxWidth >= 720) {
             return Row(
               children: [
                 buildSearch(fillWidth: false),
@@ -1229,10 +1238,14 @@ class _ModelGridSectionState extends State<_ModelGridSection> {
         if (visible.isEmpty)
           SliverToBoxAdapter(
             child: AppEmptyState(
-              icon: Icons.search_off_rounded,
-              title: l10n.settingsNoMatchingModels(
-                _searchController.text.trim(),
-              ),
+              icon: _searchController.text.trim().isEmpty && _imageOnly
+                  ? Icons.image_not_supported_outlined
+                  : Icons.search_off_rounded,
+              title: _searchController.text.trim().isEmpty && _imageOnly
+                  ? l10n.settingsNoMatchingImageModels
+                  : l10n.settingsNoMatchingModels(
+                      _searchController.text.trim(),
+                    ),
               isCompact: true,
             ),
           )

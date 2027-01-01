@@ -669,6 +669,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsNoModelsInProvider => 'No models in current provider';
 
   @override
+  String get settingsNoMatchingImageModels =>
+      'No image-capable models in current provider';
+
+  @override
+  String get settingsExportFolderPickFailed => 'Failed to select export folder';
+
+  @override
   String settingsNoMatchingModels(String query) {
     return 'No models matching \"$query\"';
   }

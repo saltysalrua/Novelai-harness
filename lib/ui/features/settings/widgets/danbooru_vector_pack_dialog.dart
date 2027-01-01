@@ -169,6 +169,47 @@ class _DanbooruVectorPackDialogState extends State<DanbooruVectorPackDialog> {
     final installed = _isSameAsInstalled(pack);
     final isDownloadingThis = _downloadingKey == pack.file;
 
+    final actionButton = isDownloadingThis
+        ? ValueListenableBuilder<({double? ratio, String text})>(
+            valueListenable: _progressNotifier,
+            builder: (context, progress, _) => AppActionButton(
+              icon: Icons.cloud_download_rounded,
+              label: progress.text,
+              stableLabels: <String>[
+                l10n.commonDownload,
+                l10n.settingsDanbooruVectorIndexDownloading,
+                '999.9 / 999.9 MB',
+              ],
+              height: AppFormMetrics.toolbarHeight,
+              variant: installed
+                  ? AppActionButtonVariant.outlined
+                  : AppActionButtonVariant.primary,
+              isLoading: true,
+              onPressed: null,
+            ),
+          )
+        : AppActionButton(
+            icon: Icons.cloud_download_rounded,
+            label: l10n.commonDownload,
+            stableLabels: <String>[
+              l10n.commonDownload,
+              l10n.settingsDanbooruVectorIndexDownloading,
+              '999.9 / 999.9 MB',
+            ],
+            height: AppFormMetrics.toolbarHeight,
+            variant: installed
+                ? AppActionButtonVariant.outlined
+                : AppActionButtonVariant.primary,
+            isLoading: false,
+            onPressed: _isBusy
+                ? null
+                : () => _startDownload(
+                    key: pack.file,
+                    url: pack.downloadUrl,
+                    expectedSha256: pack.sha256,
+                  ),
+          );
+
     return Container(
       margin: const EdgeInsets.only(bottom: AppSpacing.sm),
       padding: const EdgeInsets.symmetric(
@@ -178,100 +219,78 @@ class _DanbooruVectorPackDialogState extends State<DanbooruVectorPackDialog> {
       decoration: BoxDecoration(
         color: installed ? colors.primaryTint : colors.cardBackground,
         borderRadius: BorderRadius.circular(AppRadius.md),
-        border: Border.all(
-          color: installed ? colors.primary : colors.borderSubtle,
-        ),
+        border: installed
+            ? Border.all(color: colors.primary)
+            : context.surfaceBorder,
+        boxShadow: context.shadowControl,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Flexible(
-                          child: Text(
-                            '${_tierLabel(l10n, pack.tier)} · ${pack.quantLabel}',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                              color: colors.textPrimary,
-                            ),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final isNarrow = constraints.maxWidth < 400;
+              final metadata = Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Flexible(
+                        child: Text(
+                          '${_tierLabel(l10n, pack.tier)} · ${pack.quantLabel}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: colors.textPrimary,
                           ),
                         ),
-                        if (installed) ...[
-                          const SizedBox(width: AppSpacing.sm),
-                          AppBadge(
-                            label:
-                                l10n.settingsDanbooruVectorPackInstalledBadge,
-                            variant: AppBadgeVariant.primary,
-                            shape: AppBadgeShape.rounded,
-                            fontSize: 10,
-                            animate: false,
-                          ),
-                        ],
-                      ],
-                    ),
-                    const SizedBox(height: 3),
-                    Text(
-                      '${l10n.settingsDanbooruVectorIndexInfo(pack.count, pack.dimensions, pack.quantLabel, pack.sizeMb.toStringAsFixed(1))} · ${pack.model}',
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        color: colors.textSecondary,
                       ),
+                      if (installed) ...[
+                        const SizedBox(width: AppSpacing.sm),
+                        AppBadge(
+                          label: l10n.settingsDanbooruVectorPackInstalledBadge,
+                          variant: AppBadgeVariant.primary,
+                          shape: AppBadgeShape.rounded,
+                          fontSize: 10,
+                          animate: false,
+                        ),
+                      ],
+                    ],
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    '${l10n.settingsDanbooruVectorIndexInfo(pack.count, pack.dimensions, pack.quantLabel, pack.sizeMb.toStringAsFixed(1))} · ${pack.model}',
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      color: colors.textSecondary,
+                    ),
+                  ),
+                ],
+              );
+
+              if (isNarrow) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    metadata,
+                    const SizedBox(height: AppSpacing.sm),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: actionButton,
                     ),
                   ],
-                ),
-              ),
-              const SizedBox(width: AppSpacing.smMd),
-              if (isDownloadingThis)
-                ValueListenableBuilder<({double? ratio, String text})>(
-                  valueListenable: _progressNotifier,
-                  builder: (context, progress, _) => AppActionButton(
-                    icon: Icons.cloud_download_rounded,
-                    label: progress.text,
-                    stableLabels: <String>[
-                      l10n.commonDownload,
-                      l10n.settingsDanbooruVectorIndexDownloading,
-                      '999.9 / 999.9 MB',
-                    ],
-                    height: AppFormMetrics.toolbarHeight,
-                    variant: installed
-                        ? AppActionButtonVariant.outlined
-                        : AppActionButtonVariant.primary,
-                    isLoading: true,
-                    onPressed: null,
-                  ),
-                )
-              else
-                AppActionButton(
-                  icon: Icons.cloud_download_rounded,
-                  label: l10n.commonDownload,
-                  stableLabels: <String>[
-                    l10n.commonDownload,
-                    l10n.settingsDanbooruVectorIndexDownloading,
-                    '999.9 / 999.9 MB',
-                  ],
-                  height: AppFormMetrics.toolbarHeight,
-                  variant: installed
-                      ? AppActionButtonVariant.outlined
-                      : AppActionButtonVariant.primary,
-                  isLoading: false,
-                  onPressed: _isBusy
-                      ? null
-                      : () => _startDownload(
-                          key: pack.file,
-                          url: pack.downloadUrl,
-                          expectedSha256: pack.sha256,
-                        ),
-                ),
-            ],
+                );
+              }
+              return Row(
+                children: [
+                  Expanded(child: metadata),
+                  const SizedBox(width: AppSpacing.smMd),
+                  actionButton,
+                ],
+              );
+            },
           ),
           AppPanelReveal(
             visible: isDownloadingThis,
