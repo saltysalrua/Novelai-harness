@@ -43,6 +43,7 @@ extension _ApplyPlanCoreScopesExt on _ApplyPlanRunner {
     // -------------------- A. 应用词库 (prompt_library) --------------------
     final pl = ctx.promptLibrary;
     if (pl == null) return;
+    updatedPreviewHashCache.addAll(pl.hashCache);
     final scopeId = CloudSyncScope.promptLibrary.id;
     final resolved = _resolvePromptLibraryItems(pl);
 
@@ -249,6 +250,10 @@ extension _ApplyPlanCoreScopesExt on _ApplyPlanRunner {
       if (saved != null) {
         pathMap[h] = saved;
         service._recordHashCache(hashCache, saved, h, ext);
+        final cachedEntry = hashCache[saved];
+        if (cachedEntry != null) {
+          updatedPreviewHashCache[saved] = cachedEntry;
+        }
       }
     }
 
@@ -393,6 +398,7 @@ extension _ApplyPlanCoreScopesExt on _ApplyPlanRunner {
     // -------------------- B. 应用待整理区 (prompt_inbox) --------------------
     if (ctx.promptInbox != null) {
       final ib = ctx.promptInbox!;
+      updatedPreviewHashCache.addAll(ib.hashCache);
       final scopeId = CloudSyncScope.promptInbox.id;
       final resolved = service._resolveDocScope(
         scope: ib,
@@ -437,62 +443,67 @@ extension _ApplyPlanCoreScopesExt on _ApplyPlanRunner {
           resolved.deletedLocalKeys.isNotEmpty ||
           mode == PromptLibrarySyncMode.forcePull) {
         inboxChanged = true;
-        nonConfigPostDownloadApplies[CloudSyncScope.promptInbox] =
-            (blobReader) async {
-              final pathMap = Map<String, String>.from(ib.hashToLocalPath);
-              for (final doc in resolved.pulledActive) {
-                final h = doc.payload['imageHash'] as String?;
-                if (h == null || h.length != 64 || pathMap.containsKey(h)) {
-                  continue;
-                }
-                final bytes = await blobReader.readBytes(h);
-                if (bytes == null || bytes.isEmpty) continue;
-                final ext = CloudSyncService._detectExt(
-                  bytes,
-                  neededDownloadBlobs[h],
-                );
-                final saved = await service._library.savePreviewImageBytes(
-                  bytes,
-                  extension: ext,
-                  prefix: 'inbox',
-                );
-                if (saved != null) pathMap[h] = saved;
-              }
-              final pulledMap = {
-                for (final d in resolved.pulledActive) d.docKey: d,
-              };
-              final finalItems = <PromptInboxItem>[];
-              final seenIds = <String>{};
-              for (final local in ib.localInbox) {
-                if (resolved.deletedLocalKeys.contains(local.id)) continue;
-                seenIds.add(local.id);
-                final pulled = pulledMap[local.id];
-                if (pulled != null) {
-                  final h = pulled.payload['imageHash'] as String?;
-                  finalItems.add(
-                    CloudSyncCodecs.decodeInboxItem(
-                      pulled.payload,
-                      resolvedImagePath: h != null ? pathMap[h] : null,
-                    ),
-                  );
-                } else {
-                  finalItems.add(local);
-                }
-              }
-              for (final d in resolved.pulledActive) {
-                if (!seenIds.add(d.docKey)) continue;
-                final h = d.payload['imageHash'] as String?;
-                finalItems.insert(
-                  0,
-                  CloudSyncCodecs.decodeInboxItem(
-                    d.payload,
-                    resolvedImagePath: h != null ? pathMap[h] : null,
-                  ),
-                );
-              }
-              await service._library.applyInboxSyncOutcome(finalItems);
-              nextDigests[scopeId] = resolved.nextDigests;
-            };
+        nonConfigPostDownloadApplies[CloudSyncScope
+            .promptInbox] = (blobReader) async {
+          final pathMap = Map<String, String>.from(ib.hashToLocalPath);
+          for (final doc in resolved.pulledActive) {
+            final h = doc.payload['imageHash'] as String?;
+            if (h == null || h.length != 64 || pathMap.containsKey(h)) {
+              continue;
+            }
+            final bytes = await blobReader.readBytes(h);
+            if (bytes == null || bytes.isEmpty) continue;
+            final ext = CloudSyncService._detectExt(
+              bytes,
+              neededDownloadBlobs[h],
+            );
+            final saved = await service._library.savePreviewImageBytes(
+              bytes,
+              extension: ext,
+              prefix: 'inbox',
+            );
+            if (saved != null) {
+              pathMap[h] = saved;
+              service._recordHashCache(updatedPreviewHashCache, saved, h, ext);
+            }
+          }
+          final pulledMap = {
+            for (final d in resolved.pulledActive) d.docKey: d,
+          };
+          final finalItems = <PromptInboxItem>[];
+          final seenIds = <String>{};
+          for (final local in ib.localInbox) {
+            if (resolved.deletedLocalKeys.contains(local.id)) continue;
+            seenIds.add(local.id);
+            final pulled = pulledMap[local.id];
+            if (pulled != null) {
+              final h = pulled.payload['imageHash'] as String?;
+              finalItems.add(
+                CloudSyncCodecs.decodeInboxItem(
+                  pulled.payload,
+                  resolvedImagePath: h != null
+                      ? (pathMap[h] ?? local.imagePath)
+                      : null,
+                ),
+              );
+            } else {
+              finalItems.add(local);
+            }
+          }
+          for (final d in resolved.pulledActive) {
+            if (!seenIds.add(d.docKey)) continue;
+            final h = d.payload['imageHash'] as String?;
+            finalItems.insert(
+              0,
+              CloudSyncCodecs.decodeInboxItem(
+                d.payload,
+                resolvedImagePath: h != null ? pathMap[h] : null,
+              ),
+            );
+          }
+          await service._library.applyInboxSyncOutcome(finalItems);
+          nextDigests[scopeId] = resolved.nextDigests;
+        };
       } else if (resolved.toPush.isNotEmpty ||
           mode == PromptLibrarySyncMode.forcePush) {
         nextDigests[scopeId] = resolved.nextDigests;

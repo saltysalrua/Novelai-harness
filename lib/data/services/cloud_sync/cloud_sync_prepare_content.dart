@@ -55,8 +55,24 @@ extension _CloudSyncPrepareContentExt on CloudSyncService {
     final localEntryById = <String, PromptComboEntry>{};
     final localRecById = <String, RemotePromptEntryRecord>{};
     final localJsonById = <String, Object?>{};
+    final incompleteImageEntryIds = <String>{};
     for (final entry in localEntries) {
       localEntryById[entry.id] = entry;
+      if (mode != PromptLibrarySyncMode.forcePull) {
+        final hasMissingManagedImage = entry.managedImagePaths.any(
+          (path) =>
+              !localPathHashes.containsKey(path) &&
+              PromptLibraryPreviewAssetStore.looksLikeManagedPreviewPath(path),
+        );
+        if (hasMissingManagedImage) {
+          if (mode == PromptLibrarySyncMode.forcePush) {
+            throw PromptLibrarySyncException(
+              '词条「${entry.title}」的本地预览图或参考图文件缺失，已中止强制上传以防覆盖云端图片',
+            );
+          }
+          incompleteImageEntryIds.add(entry.id);
+        }
+      }
       final rec = RemotePromptEntryRecord.fromLocalEntry(
         entry,
         previewHash: localPreviewById[entry.id]?.hash,
@@ -122,6 +138,30 @@ extension _CloudSyncPrepareContentExt on CloudSyncService {
           remote != null &&
           remote.isDeleted) {
         passiveRemoteTombstones[id] = remote.deletedAt!;
+        continue;
+      }
+
+      // 托管预览图/参考图文件缺失不代表用户主动删图：禁止推送 previewHash=null 覆盖云端，
+      // 优先利用远端记录或本地历史 previewHashCache 从云端按 SHA-256 自愈拉回。
+      if (mode == PromptLibrarySyncMode.merge &&
+          localEntry != null &&
+          incompleteImageEntryIds.contains(id)) {
+        if (remote != null &&
+            !remote.isDeleted &&
+            remote.allReferencedImageHashes.isNotEmpty) {
+          repairPreviews.add(remote);
+          continue;
+        }
+        final cachedRepair = _buildCachedImageRepairRecord(
+          entry: localEntry,
+          localPathHashes: localPathHashes,
+          hashCache: hashCache,
+        );
+        if (cachedRepair != null) {
+          repairPreviews.add(cachedRepair);
+          continue;
+        }
+        warnings.add('词条「${localEntry.title}」的本地预览图或参考图文件缺失，已跳过上传以保护云端图片');
         continue;
       }
 
@@ -257,6 +297,36 @@ extension _CloudSyncPrepareContentExt on CloudSyncService {
     );
   }
 
+  RemotePromptEntryRecord? _buildCachedImageRepairRecord({
+    required PromptComboEntry entry,
+    required Map<String, LocalPreviewHashInfo> localPathHashes,
+    required Map<String, PromptPreviewHashCacheEntry> hashCache,
+  }) {
+    final restoredPathHashes = Map<String, LocalPreviewHashInfo>.from(
+      localPathHashes,
+    );
+    var recoveredAny = false;
+    for (final path in entry.managedImagePaths) {
+      if (restoredPathHashes.containsKey(path)) continue;
+      final cached = hashCache[path];
+      if (cached == null) continue;
+      restoredPathHashes[path] = (hash: cached.sha256, ext: cached.ext);
+      recoveredAny = true;
+    }
+    if (!recoveredAny) return null;
+    final previewPath = entry.previewImagePath?.trim();
+    final previewInfo = previewPath != null
+        ? restoredPathHashes[previewPath]
+        : null;
+    final record = RemotePromptEntryRecord.fromLocalEntry(
+      entry,
+      previewHash: previewInfo?.hash,
+      previewExt: previewInfo?.ext,
+      pathHashes: restoredPathHashes,
+    );
+    return record.allReferencedImageHashes.isNotEmpty ? record : null;
+  }
+
   Future<_PreparedDocScope> _prepareInboxScope({
     required PromptLibrarySyncMode mode,
     required bool usedCursor,
@@ -264,10 +334,12 @@ extension _CloudSyncPrepareContentExt on CloudSyncService {
     required Map<String, dynamic> remoteScope,
     required CloudSyncState state,
     required int clockOffsetMs,
+    required List<String> warnings,
   }) async {
     final scopeId = CloudSyncScope.promptInbox.id;
     final remoteRev = readJsonInt(remoteScope, 'revision');
     final remoteDocs = CloudSyncService._parseDocs(remoteScope['documents']);
+    final remoteMap = {for (final doc in remoteDocs) doc.docKey: doc};
     final localInbox = await _library.loadInboxItems();
     final legacyState = await _library.loadSyncState();
     final hashCache = Map<String, PromptPreviewHashCacheEntry>.from(
@@ -281,9 +353,49 @@ extension _CloudSyncPrepareContentExt on CloudSyncService {
 
     final localDocs = <String, CloudSyncDocumentRecord>{};
     final currentDigests = <String, String>{};
+    final incompleteInboxIds = <String>{};
     for (final item in localInbox) {
       final imgPath = item.imagePath?.trim();
       final imgInfo = imgPath != null ? localPathHashes[imgPath] : null;
+      final missingManagedImage =
+          mode != PromptLibrarySyncMode.forcePull &&
+          imgPath != null &&
+          imgPath.isNotEmpty &&
+          imgInfo == null &&
+          PromptLibraryPreviewAssetStore.looksLikeManagedPreviewPath(imgPath);
+      if (missingManagedImage) {
+        if (mode == PromptLibrarySyncMode.forcePush) {
+          throw const PromptLibrarySyncException(
+            '待整理区条目的本地图片文件缺失，已中止强制上传以防覆盖云端图片',
+          );
+        }
+        incompleteInboxIds.add(item.id);
+        final remote = remoteMap[item.id];
+        final remoteHasImage =
+            remote != null &&
+            !remote.isDeleted &&
+            (remote.payload['imageHash'] as String?)?.length == 64;
+        if (!remoteHasImage) {
+          final cached = hashCache[imgPath];
+          if (cached != null) {
+            final restoredPayload = CloudSyncCodecs.encodeInboxItem(
+              item,
+              imageHash: cached.sha256,
+              imageExt: cached.ext,
+            );
+            remoteMap[item.id] = CloudSyncDocumentRecord(
+              docKey: item.id,
+              payload: restoredPayload,
+              blobHashes: [cached.sha256],
+              updatedAt: item.updatedAt.toUtc(),
+            );
+          } else {
+            remoteMap.remove(item.id);
+            warnings.add('待整理区条目的本地图片文件缺失，已跳过上传以保护云端图片');
+          }
+        }
+        continue;
+      }
       final payload = CloudSyncCodecs.encodeInboxItem(
         item,
         imageHash: imgInfo?.hash,
@@ -303,7 +415,7 @@ extension _CloudSyncPrepareContentExt on CloudSyncService {
     );
     final baseTombs = Map<String, DateTime>.from(
       state.scopeTombstones[scopeId] ?? const {},
-    );
+    )..removeWhere((key, _) => incompleteInboxIds.contains(key));
     return _buildPreparedDocScope(
       scope: CloudSyncScope.promptInbox,
       mode: mode,
@@ -315,8 +427,10 @@ extension _CloudSyncPrepareContentExt on CloudSyncService {
       prevDigests: prevDigests,
       baseTombstones: baseTombs,
       remoteDocs: remoteDocs,
+      remoteDocsMapOverride: remoteMap,
       localPathHashes: localPathHashes,
       hashToLocalPath: hashToLocalPath,
+      hashCache: hashCache,
       localInbox: localInbox,
       hasReliableEntityTimestamps: true,
       clockOffsetMs: clockOffsetMs,

@@ -2595,4 +2595,209 @@ void main() {
       },
     );
   });
+
+  group('Managed Preview Migration & Orphan Cleanup Safety', () {
+    test(
+      'cleanupStaleFiles preserves migrated legacy prompt_previews files and deletes only real orphans',
+      () async {
+        final companyRoot = await Directory.systemTemp.createTemp(
+          'pl_mig_company_',
+        );
+        addTearDown(() async {
+          await companyRoot.delete(recursive: true);
+        });
+        final legacyDir = Directory(p.join(companyRoot.path, 'novelai_harness'))
+          ..createSync(recursive: true);
+        final migratedDir = Directory(p.join(companyRoot.path, 'SaltToast'))
+          ..createSync(recursive: true);
+        final migratedPreviewDir = Directory(
+          p.join(migratedDir.path, 'prompt_previews'),
+        )..createSync(recursive: true);
+
+        final activePreview = File(
+          p.join(migratedPreviewDir.path, 'preview_keep123.png'),
+        )..writeAsBytesSync(kTestPngBytes);
+        final activeInbox = File(
+          p.join(migratedPreviewDir.path, 'inbox_keep456.png'),
+        )..writeAsBytesSync(kTestPngBytes);
+        final orphanFile = File(
+          p.join(migratedPreviewDir.path, 'preview_orphan999.png'),
+        )..writeAsBytesSync(kTestPngBytes);
+
+        final oldTime = DateTime.now().subtract(const Duration(hours: 2));
+        activePreview.setLastModifiedSync(oldTime);
+        activeInbox.setLastModifiedSync(oldTime);
+        orphanFile.setLastModifiedSync(oldTime);
+
+        // JSON files still contain pre-migration absolute paths pointing to novelai_harness
+        final legacyPreviewPath = p.join(
+          legacyDir.path,
+          'prompt_previews',
+          'preview_keep123.png',
+        );
+        final legacyInboxPath = p.join(
+          legacyDir.path,
+          'prompt_previews',
+          'inbox_keep456.png',
+        );
+        final now = DateTime.utc(2027, 1, 1, 8);
+        File(p.join(migratedDir.path, 'prompt_library.json')).writeAsStringSync(
+          jsonEncode([
+            PromptComboEntry(
+              id: 'mig_1',
+              title: 'Migrated Entry',
+              prompt: '1girl, solo',
+              previewImagePath: legacyPreviewPath,
+              createdAt: now,
+              updatedAt: now,
+            ).toJson(),
+          ]),
+        );
+        File(
+          p.join(migratedDir.path, 'prompt_library_inbox.json'),
+        ).writeAsStringSync(
+          jsonEncode([
+            PromptInboxItem(
+              id: 'mig_inbox_1',
+              prompt: '1girl, close-up',
+              imagePath: legacyInboxPath,
+              createdAt: now,
+              updatedAt: now,
+            ).toJson(),
+          ]),
+        );
+
+        final isolated = PromptLibraryService.forTesting()
+          ..setCustomStorageDirectory(migratedDir.path);
+        final removed = await isolated.cleanupStaleFiles();
+
+        expect(removed, 1);
+        expect(activePreview.existsSync(), isTrue);
+        expect(activeInbox.existsSync(), isTrue);
+        expect(orphanFile.existsSync(), isFalse);
+      },
+    );
+
+    test(
+      'loadEntries, loadInboxItems and loadSyncState rebind migrated legacy preview paths and persist rewrite',
+      () async {
+        final companyRoot = await Directory.systemTemp.createTemp(
+          'pl_rebind_company_',
+        );
+        addTearDown(() async {
+          await companyRoot.delete(recursive: true);
+        });
+        final legacyDir = Directory(p.join(companyRoot.path, 'novelai_harness'))
+          ..createSync(recursive: true);
+        final migratedDir = Directory(p.join(companyRoot.path, 'SaltToast'))
+          ..createSync(recursive: true);
+        final migratedPreviewDir = Directory(
+          p.join(migratedDir.path, 'prompt_previews'),
+        )..createSync(recursive: true);
+
+        final expectedPreview = p.join(
+          migratedPreviewDir.path,
+          'preview_aaa111.png',
+        );
+        final expectedRef = p.join(migratedPreviewDir.path, 'ref_bbb222.png');
+        final expectedInbox = p.join(
+          migratedPreviewDir.path,
+          'inbox_ccc333.png',
+        );
+        File(expectedPreview).writeAsBytesSync(kTestPngBytes);
+        File(expectedRef).writeAsBytesSync(kTestPngBytes);
+        File(expectedInbox).writeAsBytesSync(kTestPngBytes);
+
+        final legacyPreview = p.join(
+          legacyDir.path,
+          'prompt_previews',
+          'preview_aaa111.png',
+        );
+        final legacyRef = p.join(
+          legacyDir.path,
+          'prompt_previews',
+          'ref_bbb222.png',
+        );
+        final legacyInbox = p.join(
+          legacyDir.path,
+          'prompt_previews',
+          'inbox_ccc333.png',
+        );
+        final now = DateTime.utc(2027, 1, 1, 8);
+
+        File(p.join(migratedDir.path, 'prompt_library.json')).writeAsStringSync(
+          jsonEncode([
+            PromptComboEntry(
+              id: 'rebind_1',
+              title: 'Rebind Entry',
+              prompt: '1girl',
+              previewImagePath: legacyPreview,
+              preciseReferences: [
+                PromptLibraryPreciseRef(id: 'ref_1', imagePath: legacyRef),
+              ],
+              createdAt: now,
+              updatedAt: now,
+            ).toJson(),
+          ]),
+        );
+        File(
+          p.join(migratedDir.path, 'prompt_library_inbox.json'),
+        ).writeAsStringSync(
+          jsonEncode([
+            PromptInboxItem(
+              id: 'rebind_inbox_1',
+              prompt: '1girl',
+              imagePath: legacyInbox,
+              createdAt: now,
+              updatedAt: now,
+            ).toJson(),
+          ]),
+        );
+        File(
+          p.join(migratedDir.path, 'prompt_library_sync_state.json'),
+        ).writeAsStringSync(
+          jsonEncode(
+            PromptLibrarySyncState(
+              lastRevision: 10,
+              previewHashCache: {
+                legacyPreview: const PromptPreviewHashCacheEntry(
+                  sha256:
+                      'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+                  ext: 'png',
+                  sizeBytes: 64,
+                  modifiedMs: 1000,
+                ),
+              },
+            ).toJson(),
+          ),
+        );
+
+        final isolated = PromptLibraryService.forTesting()
+          ..setCustomStorageDirectory(migratedDir.path);
+        final entries = await isolated.loadEntries();
+        final inbox = await isolated.loadInboxItems();
+        final syncState = await isolated.loadSyncState();
+
+        expect(entries.single.previewImagePath, expectedPreview);
+        expect(entries.single.preciseReferences.single.imagePath, expectedRef);
+        expect(inbox.single.imagePath, expectedInbox);
+        expect(syncState.previewHashCache.containsKey(expectedPreview), isTrue);
+        expect(syncState.previewHashCache.containsKey(legacyPreview), isFalse);
+
+        // Persisted JSON must also have been rewritten to SaltToast paths
+        final persistedLibRaw = File(
+          p.join(migratedDir.path, 'prompt_library.json'),
+        ).readAsStringSync();
+        expect(persistedLibRaw, isNot(contains('novelai_harness')));
+        final persistedInboxRaw = File(
+          p.join(migratedDir.path, 'prompt_library_inbox.json'),
+        ).readAsStringSync();
+        expect(persistedInboxRaw, isNot(contains('novelai_harness')));
+        final persistedSyncRaw = File(
+          p.join(migratedDir.path, 'prompt_library_sync_state.json'),
+        ).readAsStringSync();
+        expect(persistedSyncRaw, isNot(contains('novelai_harness')));
+      },
+    );
+  });
 }

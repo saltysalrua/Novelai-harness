@@ -8,6 +8,7 @@ import 'package:novelai_harness/data/models/prompt_library_sync_models.dart';
 import 'package:novelai_harness/data/services/cloud_sync/cloud_sync_transport.dart';
 import 'package:novelai_harness/data/services/prompt_library/prompt_library_image_syncer.dart';
 import 'package:novelai_harness/data/services/prompt_library/prompt_library_merge_applier.dart';
+import 'package:novelai_harness/data/services/prompt_library/prompt_library_preview_asset_store.dart';
 import 'package:novelai_harness/data/services/prompt_library_service.dart';
 
 export 'package:novelai_harness/data/services/cloud_sync/cloud_sync_transport.dart'
@@ -363,6 +364,19 @@ class PromptLibrarySyncService {
       localEntries,
       localPathHashes,
     );
+
+    for (final entry in localEntries) {
+      final hasMissingManagedImage = entry.managedImagePaths.any(
+        (path) =>
+            !localPathHashes.containsKey(path) &&
+            PromptLibraryPreviewAssetStore.looksLikeManagedPreviewPath(path),
+      );
+      if (hasMissingManagedImage) {
+        throw PromptLibrarySyncException(
+          '词条「${entry.title}」的本地预览图或参考图文件缺失，已中止强制上传以防覆盖云端图片',
+        );
+      }
+    }
 
     final records = localEntries
         .map((entry) {

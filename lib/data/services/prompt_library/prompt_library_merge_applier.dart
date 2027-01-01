@@ -1,6 +1,7 @@
 import 'package:novelai_harness/data/models/prompt_library_models.dart';
 import 'package:novelai_harness/data/models/prompt_library_sync_models.dart';
 import 'package:novelai_harness/data/services/cloud_sync/cloud_sync_transport.dart';
+import 'package:novelai_harness/data/services/prompt_library/prompt_library_preview_asset_store.dart';
 
 /// 双向合并计划 (纯数据结构，供单元测试直接断言)
 class PromptLibraryMergePlan {
@@ -55,6 +56,23 @@ PromptLibraryMergePlan planPromptLibraryMerge({
     final local = localMap[id];
     final localTomb = local == null ? localTombstones[id] : null;
     final remote = remoteMap[id];
+    final hasMissingManagedImage =
+        local != null &&
+        local.managedImagePaths.any(
+          (path) =>
+              !localPathHashes.containsKey(path) &&
+              PromptLibraryPreviewAssetStore.looksLikeManagedPreviewPath(path),
+        );
+
+    if (hasMissingManagedImage) {
+      // 本地托管图片缺失不代表用户删图：绝不推送 previewHash=null 覆盖远端，优先从远端修复。
+      if (remote != null &&
+          !remote.isDeleted &&
+          remote.allReferencedImageHashes.isNotEmpty) {
+        repairPreview.add(remote);
+      }
+      continue;
+    }
 
     // 1. 仅本地存在
     if (remote == null) {

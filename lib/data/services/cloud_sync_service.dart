@@ -23,6 +23,7 @@ import 'package:novelai_harness/data/services/cloud_sync/cloud_sync_transport.da
 import 'package:novelai_harness/data/services/cloud_sync_codecs.dart';
 import 'package:novelai_harness/data/services/cloud_sync_crypto.dart';
 import 'package:novelai_harness/data/services/path_confinement.dart';
+import 'package:novelai_harness/data/services/prompt_library/prompt_library_preview_asset_store.dart';
 import 'package:novelai_harness/data/services/prompt_library_service.dart';
 import 'package:novelai_harness/data/services/prompt_library_sync_service.dart';
 import 'package:novelai_harness/data/services/prompt_library_vector_service.dart';
@@ -1088,8 +1089,13 @@ class CloudSyncService {
 
   Map<String, PromptPreviewHashCacheEntry> _pruneHashCache(
     Map<String, PromptPreviewHashCacheEntry> hashCache,
-    List<PromptComboEntry> entries,
-  ) => CloudSyncTransport.prunePreviewHashCache(hashCache, entries);
+    List<PromptComboEntry> entries, {
+    Iterable<PromptInboxItem> inboxItems = const [],
+  }) => CloudSyncTransport.prunePreviewHashCache(
+    hashCache,
+    entries,
+    activeInboxItems: inboxItems,
+  );
 
   void _recordHashCache(
     Map<String, PromptPreviewHashCacheEntry> hashCache,

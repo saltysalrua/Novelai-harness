@@ -392,11 +392,13 @@ abstract final class CloudSyncTransport {
 
   static Map<String, PromptPreviewHashCacheEntry> prunePreviewHashCache(
     Map<String, PromptPreviewHashCacheEntry> hashCache,
-    List<PromptComboEntry> activeEntries,
-  ) {
-    final activePaths = activeEntries
-        .expand((e) => e.managedImagePaths)
-        .toSet();
+    List<PromptComboEntry> activeEntries, {
+    Iterable<PromptInboxItem> activeInboxItems = const [],
+  }) {
+    final activePaths = <String>{
+      ...activeEntries.expand((e) => e.managedImagePaths),
+      ...activeInboxItems.expand((i) => i.managedImagePaths),
+    };
     return {
       for (final e in hashCache.entries)
         if (activePaths.contains(e.key)) e.key: e.value,

@@ -108,6 +108,7 @@ class _ApplyPlanRunner {
   final Map<CloudSyncScope, List<String>> scopeWarnings = {};
 
   final Map<String, String> neededDownloadBlobs = {};
+  final Map<String, PromptPreviewHashCacheEntry> updatedPreviewHashCache = {};
   final Map<CloudSyncScope, Future<void> Function(_SyncBlobReader)>
   nonConfigPostDownloadApplies = {};
   final Map<CloudSyncScope, Future<void> Function(_SyncBlobReader)>
@@ -641,6 +642,29 @@ class _ApplyPlanRunner {
       dailyRequestDate: today,
       dailyRequestCount: nextDailyCount,
     );
+    if (updatedPreviewHashCache.isNotEmpty) {
+      final currentSyncState = await service._library.loadSyncState();
+      final mergedCache = <String, PromptPreviewHashCacheEntry>{
+        ...currentSyncState.previewHashCache,
+        ...updatedPreviewHashCache,
+      };
+      final latestEntries = await service._library.loadEntries();
+      final latestInbox = await service._library.loadInboxItems();
+      final prunedCache = service._pruneHashCache(
+        mergedCache,
+        latestEntries,
+        inboxItems: latestInbox,
+      );
+      if (!_previewHashCacheEquals(
+        currentSyncState.previewHashCache,
+        prunedCache,
+      )) {
+        await service._library.saveSyncState(
+          currentSyncState.copyWith(previewHashCache: prunedCache),
+        );
+      }
+    }
+
     await service._library.saveCloudSyncState(nextState);
 
     final result = CloudSyncResult(
@@ -696,6 +720,24 @@ class _ApplyPlanRunner {
     }
 
     return result;
+  }
+
+  static bool _previewHashCacheEquals(
+    Map<String, PromptPreviewHashCacheEntry> a,
+    Map<String, PromptPreviewHashCacheEntry> b,
+  ) {
+    if (a.length != b.length) return false;
+    for (final entry in a.entries) {
+      final other = b[entry.key];
+      if (other == null ||
+          other.sha256 != entry.value.sha256 ||
+          other.ext != entry.value.ext ||
+          other.sizeBytes != entry.value.sizeBytes ||
+          other.modifiedMs != entry.value.modifiedMs) {
+        return false;
+      }
+    }
+    return true;
   }
 }
 

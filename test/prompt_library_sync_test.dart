@@ -4299,6 +4299,157 @@ void main() {
     );
 
     test(
+      'v2 merge never pushes null previewHash when local managed previews disappear and self-heals from cloud blobs',
+      () async {
+        final rootA = await Directory.systemTemp.createTemp('pl_heal_a_');
+        final lib = PromptLibraryService.forTesting()
+          ..setCustomStorageDirectory(rootA.path);
+        addTearDown(() async {
+          await rootA.delete(recursive: true);
+        });
+
+        final server = _FakeV2CloudSyncServer(expectedToken: 'heal-tok');
+        const syncCfg = CloudSyncConfig(
+          endpoint: 'https://sync.example.com',
+          token: 'heal-tok',
+          namespace: 'default',
+          enabledScopes: {
+            CloudSyncScope.promptLibrary,
+            CloudSyncScope.promptInbox,
+          },
+        );
+
+        final now = DateTime.utc(2027, 1, 1, 8);
+        final libBytes = _samplePngBytes(0x55);
+        final inboxBytes = _samplePngBytes(0x66);
+        final libImgPath = await lib.savePreviewImageBytes(
+          libBytes,
+          prefix: 'preview',
+        );
+        final inboxImgPath = await lib.savePreviewImageBytes(
+          inboxBytes,
+          prefix: 'inbox',
+        );
+        await lib.saveEntries([
+          PromptComboEntry(
+            id: 'heal_entry_1',
+            title: 'Heal Entry',
+            category: '角色',
+            prompt: '1girl, white_thighhighs',
+            previewImagePath: libImgPath,
+            createdAt: now,
+            updatedAt: now,
+          ),
+        ]);
+        await lib.saveInboxItems([
+          PromptInboxItem(
+            id: 'heal_inbox_1',
+            prompt: '1girl, solo, portrait',
+            imagePath: inboxImgPath,
+            createdAt: now,
+            updatedAt: now,
+          ),
+        ]);
+
+        final syncService = CloudSyncService(
+          libraryService: lib,
+          httpClient: server.client,
+          blobCacheRootProvider: () async => '${rootA.path}/cache',
+        );
+        final firstRes = await syncService.sync(
+          syncCfg,
+          adapter: _TestCloudSyncAdapter(config: const AppConfig()),
+        );
+        expect(firstRes.uploadedBlobs, 2);
+
+        final remoteEntryBefore = server.entriesByNs['default']!.values.first;
+        final expectedLibHash = remoteEntryBefore['previewHash'] as String?;
+        expect(expectedLibHash, isNotNull);
+
+        // Simulate catastrophic deletion of local prompt_previews files while JSON + hashCache remain
+        File(libImgPath!).deleteSync();
+        File(inboxImgPath!).deleteSync();
+        expect(File(libImgPath).existsSync(), isFalse);
+        expect(File(inboxImgPath).existsSync(), isFalse);
+
+        // ForcePush must refuse to overwrite cloud with missing managed images
+        await expectLater(
+          syncService.sync(
+            syncCfg,
+            adapter: _TestCloudSyncAdapter(config: const AppConfig()),
+            mode: PromptLibrarySyncMode.forcePush,
+          ),
+          throwsA(isA<PromptLibrarySyncException>()),
+        );
+
+        // Merge with cursor must NOT push previewHash=null; instead it self-heals from cloud blobs
+        final healRes = await syncService.sync(
+          syncCfg,
+          adapter: _TestCloudSyncAdapter(config: const AppConfig()),
+        );
+        expect(healRes.scopes[CloudSyncScope.promptLibrary]?.pushed, 0);
+        expect(healRes.scopes[CloudSyncScope.promptInbox]?.pushed, 0);
+
+        // Cloud must still hold the original previewHash
+        final remoteEntryAfter = server.entriesByNs['default']!.values.first;
+        expect(remoteEntryAfter['previewHash'], expectedLibHash);
+
+        // Local preview and inbox files must be restored on disk with exact bytes
+        final healedEntries = await lib.loadEntries();
+        expect(healedEntries.single.previewImagePath, isNotNull);
+        final restoredLibFile = File(healedEntries.single.previewImagePath!);
+        expect(restoredLibFile.existsSync(), isTrue);
+        expect(await restoredLibFile.readAsBytes(), libBytes);
+
+        final healedInbox = await lib.loadInboxItems();
+        expect(healedInbox.single.imagePath, isNotNull);
+        final restoredInboxFile = File(healedInbox.single.imagePath!);
+        expect(restoredInboxFile.existsSync(), isTrue);
+        expect(await restoredInboxFile.readAsBytes(), inboxBytes);
+      },
+    );
+
+    test(
+      'v1 planPromptLibraryMerge repairs from remote instead of pushing null previewHash when local managed file is missing',
+      () {
+        final tOld = DateTime.utc(2027, 1, 1, 8);
+        final tNew = DateTime.utc(2027, 1, 1, 9);
+        final localEntry = PromptComboEntry(
+          id: 'v1_missing_1',
+          title: 'Local Edited But Missing File',
+          category: '角色',
+          prompt: '1girl, updated_tag',
+          previewImagePath:
+              '/tmp/SaltToast/prompt_previews/preview_missing123.png',
+          createdAt: tOld,
+          updatedAt: tNew,
+        );
+        final remoteRecord = RemotePromptEntryRecord(
+          id: 'v1_missing_1',
+          title: 'Remote With Preview',
+          category: '角色',
+          prompt: '1girl',
+          previewHash:
+              'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
+          previewExt: 'png',
+          createdAt: tOld,
+          updatedAt: tOld,
+        );
+
+        final plan = planPromptLibraryMerge(
+          localEntries: [localEntry],
+          localImageHashes: const {},
+          localPathHashes: const {},
+          localTombstones: const {},
+          remoteRecords: [remoteRecord],
+        );
+
+        expect(plan.toPush, isEmpty);
+        expect(plan.repairPreview.map((r) => r.id), ['v1_missing_1']);
+      },
+    );
+
+    test(
       'prompt_library incremental apply memoizes unchanged entry digests on remote pull and short-circuits subsequent sync',
       () async {
         final rootA = await Directory.systemTemp.createTemp('pl_memo_a_');

@@ -342,6 +342,7 @@ class _PreparedDocScope {
   final Map<String, CloudPendingBlob> localBlobs;
   final Map<String, LocalPreviewHashInfo> localPathHashes;
   final Map<String, String> hashToLocalPath;
+  final Map<String, PromptPreviewHashCacheEntry> hashCache;
   final List<PromptInboxItem> localInbox;
   final List<SessionInfo> localSessions;
   final Map<String, SessionInfo> sessionInfoByDocKey;
@@ -365,6 +366,7 @@ class _PreparedDocScope {
     this.localBlobs = const {},
     this.localPathHashes = const {},
     this.hashToLocalPath = const {},
+    this.hashCache = const {},
     this.localInbox = const [],
     this.localSessions = const [],
     this.sessionInfoByDocKey = const {},

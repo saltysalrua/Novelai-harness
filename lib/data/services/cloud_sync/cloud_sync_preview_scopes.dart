@@ -71,6 +71,7 @@ extension _CloudSyncPreviewScopes on CloudSyncService {
                 remoteScope: CloudSyncService._mapOf(remoteScopesRaw[scope.id]),
                 state: initialState,
                 clockOffsetMs: clockOffsetMs,
+                warnings: scopeWarnings,
               );
               preparedInbox = prepared;
               for (final item in prepared.items) {

@@ -28,6 +28,7 @@ class PromptLibraryService {
     _syncMetadata = PromptLibrarySyncMetadataStore(
       resolveDataFile: _getStorageFile,
       atomicWriteString: _atomicWriteString,
+      resolvePreviewDirectory: _getPreviewDir,
     );
     _previewAssets = PromptLibraryPreviewAssetStore(
       resolveBaseDirectoryPath: _resolveBaseDirectoryPathOrNull,
@@ -148,11 +149,20 @@ class PromptLibraryService {
       final text = await file.readAsString();
       final decoded = await jsonDecodeIsolated(text);
       if (decoded is List) {
+        final previewDir = await _getPreviewDir();
+        var pathsRebound = false;
         final list = <PromptComboEntry>[];
         for (final item in decoded) {
           if (item is Map<String, dynamic>) {
             try {
-              list.add(PromptComboEntry.fromJson(item));
+              final parsed = PromptComboEntry.fromJson(item);
+              final rebound =
+                  PromptLibraryPreviewAssetStore.rebindEntryManagedPaths(
+                    parsed,
+                    previewDirPath: previewDir.path,
+                  );
+              if (rebound.changed) pathsRebound = true;
+              list.add(rebound.entry);
             } catch (error, stackTrace) {
               DiagnosticLogger.logError(
                 scope: 'PromptLibraryService',
@@ -164,6 +174,11 @@ class PromptLibraryService {
           }
         }
         _cachedEntries = list;
+        if (pathsRebound) {
+          final jsonList = list.map((e) => e.toJson()).toList(growable: false);
+          final encoded = await jsonEncodeIsolated(jsonList);
+          await _atomicWriteString(file, encoded);
+        }
         unawaited(
           PromptImageProbe.warmUpPaths(list.map((e) => e.previewImagePath)),
         );
@@ -447,12 +462,18 @@ class PromptLibraryService {
     final inboxItems = _inboxStore.hasCache
         ? _inboxStore.cachedInboxItems
         : await loadInboxItems();
-    final remainingPaths = <String>{
-      ...remainingEntries.expand((e) => e.managedImagePaths),
-      ...inboxItems.expand((i) => i.managedImagePaths),
+    final remainingKeys = <String>{
+      ...remainingEntries
+          .expand((e) => e.managedImagePaths)
+          .map(PromptLibraryPreviewAssetStore.pathComparisonKey),
+      ...inboxItems
+          .expand((i) => i.managedImagePaths)
+          .map(PromptLibraryPreviewAssetStore.pathComparisonKey),
     };
     for (final oldPath in oldPaths) {
-      if (!remainingPaths.contains(oldPath)) {
+      if (!remainingKeys.contains(
+        PromptLibraryPreviewAssetStore.pathComparisonKey(oldPath),
+      )) {
         await _previewAssets.deleteManagedPreviewFile(oldPath);
       }
     }

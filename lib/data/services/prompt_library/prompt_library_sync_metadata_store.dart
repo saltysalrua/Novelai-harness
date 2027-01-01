@@ -4,16 +4,19 @@ import 'dart:io';
 import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
 import 'package:novelai_harness/data/models/cloud_sync_models.dart';
 import 'package:novelai_harness/data/models/prompt_library_sync_models.dart';
+import 'package:novelai_harness/data/services/prompt_library/prompt_library_preview_asset_store.dart';
 
 /// 词库同步状态、全域云同步状态、墓碑与同步历史持久化存储。
 class PromptLibrarySyncMetadataStore {
   PromptLibrarySyncMetadataStore({
     required this._resolveDataFile,
     required this._atomicWriteString,
+    this._resolvePreviewDirectory,
   });
 
   final Future<File> Function(String fileName) _resolveDataFile;
   final Future<void> Function(File file, String content) _atomicWriteString;
+  final Future<Directory> Function()? _resolvePreviewDirectory;
 
   PromptLibrarySyncState? _cachedSyncState;
   CloudSyncState? _cachedCloudSyncState;
@@ -38,7 +41,20 @@ class PromptLibrarySyncMetadataStore {
       final raw = await file.readAsString();
       final decoded = jsonDecode(raw);
       if (decoded is Map<String, dynamic>) {
-        _cachedSyncState = PromptLibrarySyncState.fromJson(decoded);
+        var parsed = PromptLibrarySyncState.fromJson(decoded);
+        final resolvePreviewDir = _resolvePreviewDirectory;
+        if (resolvePreviewDir != null && parsed.previewHashCache.isNotEmpty) {
+          final previewDir = await resolvePreviewDir();
+          final rebound = PromptLibraryPreviewAssetStore.rebindPreviewHashCache(
+            parsed.previewHashCache,
+            previewDirPath: previewDir.path,
+          );
+          if (rebound.changed) {
+            parsed = parsed.copyWith(previewHashCache: rebound.cache);
+            await _atomicWriteString(file, jsonEncode(parsed.toJson()));
+          }
+        }
+        _cachedSyncState = parsed;
         return _cachedSyncState!;
       }
     } catch (error, stackTrace) {
