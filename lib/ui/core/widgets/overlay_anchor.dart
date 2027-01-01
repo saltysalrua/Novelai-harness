@@ -41,18 +41,16 @@ Offset globalToOverlayOf(
   return overlay == null ? global : globalToOverlayPosition(overlay, global);
 }
 
-Rect? _computeAnchorRect(BuildContext context) {
-  if (!context.mounted) return null;
-  final overlay = Overlay.maybeOf(context, rootOverlay: true);
-  final renderObject = context.findRenderObject();
-  if (renderObject is! RenderBox ||
-      !renderObject.hasSize ||
-      !renderObject.attached) {
+Rect? _computeAnchorRectFromBox(RenderBox? renderBox, {OverlayState? overlay}) {
+  // 直接通过 RenderBox.attached 判断锚点是否仍在活跃渲染树中，
+  // 避免宽窄屏同帧切换时对处于 _ElementLifecycle.inactive 状态的 BuildContext
+  // 调用 findRenderObject / Overlay.maybeOf 触发调试断言。
+  if (renderBox == null || !renderBox.attached || !renderBox.hasSize) {
     return null;
   }
-  final topLeftGlobal = renderObject.localToGlobal(Offset.zero);
-  final bottomRightGlobal = renderObject.localToGlobal(
-    renderObject.size.bottomRight(Offset.zero),
+  final topLeftGlobal = renderBox.localToGlobal(Offset.zero);
+  final bottomRightGlobal = renderBox.localToGlobal(
+    renderBox.size.bottomRight(Offset.zero),
   );
   final topLeft = overlay == null
       ? topLeftGlobal
@@ -78,7 +76,12 @@ Future<T?> showAnchoredPopover<T>({
   bool autofocus = true,
 }) {
   final navigator = Navigator.of(context, rootNavigator: true);
-  final anchorRect = _computeAnchorRect(context);
+  final rawRenderObject = context.findRenderObject();
+  final anchorRenderBox = rawRenderObject is RenderBox ? rawRenderObject : null;
+  final anchorRect = _computeAnchorRectFromBox(
+    anchorRenderBox,
+    overlay: Overlay.maybeOf(context, rootOverlay: true),
+  );
 
   final themes = InheritedTheme.capture(from: context, to: navigator.context);
   final barrierLabel = MaterialLocalizations.of(
@@ -87,7 +90,7 @@ Future<T?> showAnchoredPopover<T>({
 
   return navigator.push<T>(
     _AnchoredPopoverRoute<T>(
-      anchorContext: context,
+      anchorRenderBox: anchorRenderBox,
       anchorRect: anchorRect,
       builder: builder,
       themes: themes,
@@ -105,7 +108,7 @@ Future<T?> showAnchoredPopover<T>({
 }
 
 class _AnchoredPopoverRoute<T> extends PopupRoute<T> {
-  final BuildContext anchorContext;
+  final RenderBox? anchorRenderBox;
   final Rect? anchorRect;
   final WidgetBuilder builder;
   final CapturedThemes themes;
@@ -119,7 +122,7 @@ class _AnchoredPopoverRoute<T> extends PopupRoute<T> {
   final bool autofocus;
 
   _AnchoredPopoverRoute({
-    required this.anchorContext,
+    required this.anchorRenderBox,
     required this.anchorRect,
     required this.builder,
     required this.themes,
@@ -134,7 +137,12 @@ class _AnchoredPopoverRoute<T> extends PopupRoute<T> {
     required this.autofocus,
   });
 
-  Rect? _resolveAnchorRect() => _computeAnchorRect(anchorContext) ?? anchorRect;
+  Rect? _resolveAnchorRect(BuildContext layoutContext) =>
+      _computeAnchorRectFromBox(
+        anchorRenderBox,
+        overlay: Overlay.maybeOf(layoutContext, rootOverlay: true),
+      ) ??
+      anchorRect;
 
   @override
   final String barrierLabel;
@@ -290,7 +298,7 @@ class _AnchoredPopoverRoute<T> extends PopupRoute<T> {
           ),
         );
 
-        final anchor = _resolveAnchorRect();
+        final anchor = _resolveAnchorRect(layoutContext);
         if (anchor == null) {
           final fallbackHeight = math.min(maxHeight, totalAvailableHeight);
           return Center(
