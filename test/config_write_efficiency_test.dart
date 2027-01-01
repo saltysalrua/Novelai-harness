@@ -13,10 +13,13 @@ import 'package:novelai_harness/data/services/app_diagnostics_service.dart';
 import 'package:novelai_harness/data/services/config/config_secret_coordinator.dart';
 import 'package:novelai_harness/data/services/config/config_storage_keys.dart';
 import 'package:novelai_harness/data/services/config_service.dart';
+import 'package:novelai_harness/data/services/llm_model_fetcher.dart';
 import 'package:novelai_harness/data/services/secret_store.dart';
+import 'package:novelai_harness/ui/features/settings/widgets/models_settings_tab.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'helpers/fake_config_service.dart';
 import 'helpers/in_memory_secret_store.dart';
 
 typedef _InMemorySecretStore = InMemorySecretStore;
@@ -803,6 +806,76 @@ void main() {
         StudioViewModel.mcpServersChanged(oldConfig, reorderedHeadersConfig),
         isFalse,
       );
+    });
+
+    test('设置页在线拉取模型后切换到新模型并保存，Harness 主模型同步重建且草稿修改不污染已保存配置', () async {
+      const model1 = LlmModelConfig(id: 'model-1', name: 'Model 1');
+      const model2 = LlmModelConfig(id: 'model-2', name: 'Model 2');
+      const initialProvider = LlmProviderConfig(
+        id: 'relay',
+        name: 'Relay',
+        baseUrl: 'https://api.example.com/v1',
+        apiKey: 'test-api-key',
+        activeModelId: 'model-1',
+        models: [model1],
+      );
+      const initialConfig = AppConfig(
+        enableImagePersistence: false,
+        enableTagDictionaryAutoUpdate: false,
+        llmProviders: [initialProvider],
+        activeLlmProviderId: 'relay',
+      );
+
+      final tempDir = await Directory.systemTemp.createTemp(
+        'novelai_harness_model_switch_',
+      );
+      addTearDown(() => tempDir.delete(recursive: true));
+
+      final fakeConfig = FakeConfigService(initialConfig: initialConfig);
+      final vm = StudioViewModel(
+        configService: fakeConfig,
+        initialConfig: initialConfig,
+        sessionLogBaseDir: tempDir.path,
+      );
+      addTearDown(vm.dispose);
+
+      // 初始化组装后 Harness 指向模型 1
+      await vm.updateConfig(initialConfig.copyWith(agentMaxTurns: 12));
+      expect(vm.config.activeLlmProvider.activeModelId, 'model-1');
+      expect(vm.providerForTesting?.modelId, 'model-1');
+
+      // 模拟设置页打开 -> 在线拉取发现模型 2 -> 立即持久化供应商列表
+      final draft = ModelsSettingsDraft(vm.config);
+      addTearDown(draft.dispose);
+      draft.applyFetchResult(
+        const RemoteModelFetchResult(
+          models: [model1, model2],
+          enrichedCount: 0,
+        ),
+      );
+      await vm.persistLlmProviders(draft.providers, draft.selectedProviderId);
+      expect(vm.config.activeLlmProvider.activeModelId, 'model-1');
+      expect(vm.providerForTesting?.modelId, 'model-1');
+
+      // 模拟在设置页切换到模型 2（尚未点击保存）
+      draft.setActiveModel('model-2');
+      // 未保存前草稿修改绝不能原地篡改 viewModel.config
+      expect(vm.config.activeLlmProvider.activeModelId, 'model-1');
+
+      // 模拟点击保存：SettingsDialog 通过 updateConfig 提交草稿
+      final savedConfig = vm.config.copyWith(
+        llmProviders: draft.providers,
+        activeLlmProviderId: draft.selectedProviderId,
+      );
+      expect(
+        StudioViewModel.harnessConfigChanged(vm.config, savedConfig),
+        isTrue,
+      );
+      await vm.updateConfig(savedConfig);
+
+      // 保存后展示模型与底层 Harness 实际调用的模型必须同为 model-2
+      expect(vm.config.activeLlmProvider.activeModelId, 'model-2');
+      expect(vm.providerForTesting?.modelId, 'model-2');
     });
 
     test('macOS 默认禁用 Data Protection Keychain 以兼容 ad-hoc 签名沙盒构建', () {

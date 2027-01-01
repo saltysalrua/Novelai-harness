@@ -125,7 +125,7 @@ mixin _StudioHarnessMixin on _StudioCore {
     String activeProviderId,
   ) async {
     _config = _config.copyWith(
-      llmProviders: providers,
+      llmProviders: List<LlmProviderConfig>.unmodifiable(providers),
       activeLlmProviderId: activeProviderId,
     );
     _currentThinkingEffort =

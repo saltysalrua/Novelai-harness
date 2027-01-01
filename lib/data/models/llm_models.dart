@@ -362,7 +362,9 @@ class LlmProviderConfig {
       baseUrl: baseUrl ?? this.baseUrl,
       protocol: protocol ?? this.protocol,
       apiKey: apiKey ?? this.apiKey,
-      models: models ?? this.models,
+      models: models != null
+          ? List<LlmModelConfig>.unmodifiable(models)
+          : this.models,
       activeModelId: activeModelId ?? this.activeModelId,
       thinkingParamFormat: thinkingParamFormat ?? this.thinkingParamFormat,
       promptToolUse: promptToolUse ?? this.promptToolUse,

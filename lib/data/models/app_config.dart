@@ -537,10 +537,14 @@ class AppConfig {
     List<CustomAgentTool>? customTools,
     List<McpServerConfig>? mcpServers,
   }) {
-    final updatedProviders = llmProviders ?? this.llmProviders;
+    final updatedProviders = llmProviders != null
+        ? List<LlmProviderConfig>.unmodifiable(llmProviders)
+        : this.llmProviders;
     final targetActiveId = activeLlmProviderId ?? this.activeLlmProviderId;
 
-    var updatedNovelAiKeys = novelAiKeys ?? this.novelAiKeys;
+    var updatedNovelAiKeys = novelAiKeys != null
+        ? List<NovelAiApiKeyProfile>.unmodifiable(novelAiKeys)
+        : this.novelAiKeys;
     var targetActiveNaiKeyId = activeNovelAiKeyId ?? this.activeNovelAiKeyId;
     var resolvedNovelAiKey = novelAiKey ?? this.novelAiKey;
 
@@ -550,12 +554,12 @@ class AppConfig {
           (k) => k.id == targetActiveNaiKeyId,
         );
         final idx = matchIndex >= 0 ? matchIndex : 0;
-        updatedNovelAiKeys = [
+        updatedNovelAiKeys = List<NovelAiApiKeyProfile>.unmodifiable([
           for (var i = 0; i < updatedNovelAiKeys.length; i++)
             i == idx
                 ? updatedNovelAiKeys[i].copyWith(apiKey: novelAiKey)
                 : updatedNovelAiKeys[i],
-        ];
+        ]);
         targetActiveNaiKeyId = updatedNovelAiKeys[idx].id;
       }
       resolvedNovelAiKey = novelAiKey;
@@ -583,8 +587,12 @@ class AppConfig {
       defaultResolution: defaultResolution ?? this.defaultResolution,
       customWidth: customWidth ?? this.customWidth,
       customHeight: customHeight ?? this.customHeight,
-      favoriteResolutions: favoriteResolutions ?? this.favoriteResolutions,
-      recentResolutions: recentResolutions ?? this.recentResolutions,
+      favoriteResolutions: favoriteResolutions != null
+          ? List<ResolutionEntry>.unmodifiable(favoriteResolutions)
+          : this.favoriteResolutions,
+      recentResolutions: recentResolutions != null
+          ? List<ResolutionEntry>.unmodifiable(recentResolutions)
+          : this.recentResolutions,
       defaultSteps: defaultSteps ?? this.defaultSteps,
       defaultScale: defaultScale ?? this.defaultScale,
       defaultCfgRescale: defaultCfgRescale ?? this.defaultCfgRescale,
@@ -650,8 +658,9 @@ class AppConfig {
           promptSyncAutoEnabled ?? this.promptSyncAutoEnabled,
       promptSyncAutoIntervalMinutes:
           promptSyncAutoIntervalMinutes ?? this.promptSyncAutoIntervalMinutes,
-      cloudSyncEnabledScopes:
-          cloudSyncEnabledScopes ?? this.cloudSyncEnabledScopes,
+      cloudSyncEnabledScopes: cloudSyncEnabledScopes != null
+          ? List<String>.unmodifiable(cloudSyncEnabledScopes)
+          : this.cloudSyncEnabledScopes,
       cloudSyncSecretsE2ee: cloudSyncSecretsE2ee ?? this.cloudSyncSecretsE2ee,
       cloudSyncE2eePassphrase:
           cloudSyncE2eePassphrase ?? this.cloudSyncE2eePassphrase,
@@ -685,9 +694,9 @@ class AppConfig {
           inboxOrganizerThinkingEffort ?? this.inboxOrganizerThinkingEffort,
       inboxAutoRerunPreview:
           inboxAutoRerunPreview ?? this.inboxAutoRerunPreview,
-      inboxOrganizerExcludedCategories:
-          inboxOrganizerExcludedCategories ??
-          this.inboxOrganizerExcludedCategories,
+      inboxOrganizerExcludedCategories: inboxOrganizerExcludedCategories != null
+          ? List<String>.unmodifiable(inboxOrganizerExcludedCategories)
+          : this.inboxOrganizerExcludedCategories,
       inboxOrganizerPresetId:
           inboxOrganizerPresetId ?? this.inboxOrganizerPresetId,
       inboxOrganizerCustomInstructions:
@@ -699,15 +708,24 @@ class AppConfig {
           workspaceActiveProject ?? this.workspaceActiveProject,
       workspaceApprovalMode:
           workspaceApprovalMode ?? this.workspaceApprovalMode,
-      workspaceApprovedCommands:
-          workspaceApprovedCommands ?? this.workspaceApprovedCommands,
+      workspaceApprovedCommands: workspaceApprovedCommands != null
+          ? List<String>.unmodifiable(workspaceApprovedCommands)
+          : this.workspaceApprovedCommands,
       androidLinuxDistro: androidLinuxDistro ?? this.androidLinuxDistro,
 
-      presets: presets ?? this.presets,
+      presets: presets != null
+          ? List<AgentPreset>.unmodifiable(presets)
+          : this.presets,
       activePresetId: activePresetId ?? this.activePresetId,
-      customSkills: customSkills ?? this.customSkills,
-      customTools: customTools ?? this.customTools,
-      mcpServers: mcpServers ?? this.mcpServers,
+      customSkills: customSkills != null
+          ? List<Skill>.unmodifiable(customSkills)
+          : this.customSkills,
+      customTools: customTools != null
+          ? List<CustomAgentTool>.unmodifiable(customTools)
+          : this.customTools,
+      mcpServers: mcpServers != null
+          ? List<McpServerConfig>.unmodifiable(mcpServers)
+          : this.mcpServers,
     );
   }
 

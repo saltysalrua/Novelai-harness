@@ -286,6 +286,7 @@ class _ModelsSettingsTabState extends State<ModelsSettingsTab> {
       );
 
       if (!mounted) return;
+      _draft.notifyChanged();
       final statusMsg = result.enrichedCount > 0
           ? l10n.settingsFetchModelsSuccessWithEnriched(
               result.models.length,
