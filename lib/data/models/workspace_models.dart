@@ -47,6 +47,7 @@ class AndroidLinuxStatus {
     required this.rootfsDir,
     required this.workspaceDir,
     required this.rootfsSizeBytes,
+    this.busy = false,
   });
 
   final bool supported;
@@ -57,20 +58,27 @@ class AndroidLinuxStatus {
   final String rootfsDir;
   final String workspaceDir;
   final int rootfsSizeBytes;
+  final bool busy;
 
-  factory AndroidLinuxStatus.unsupported(AndroidLinuxDistro distro) =>
-      AndroidLinuxStatus(
-        supported: false,
-        abi: '',
-        hasProotBinaries: false,
-        distro: distro,
-        installed: false,
-        rootfsDir: '',
-        workspaceDir: '',
-        rootfsSizeBytes: 0,
-      );
+  factory AndroidLinuxStatus.unsupported(
+    AndroidLinuxDistro distro, {
+    bool busy = false,
+  }) => AndroidLinuxStatus(
+    supported: false,
+    abi: '',
+    hasProotBinaries: false,
+    distro: distro,
+    installed: false,
+    rootfsDir: '',
+    workspaceDir: '',
+    rootfsSizeBytes: 0,
+    busy: busy,
+  );
 
-  factory AndroidLinuxStatus.fromMap(Map<Object?, Object?> map) {
+  factory AndroidLinuxStatus.fromMap(
+    Map<Object?, Object?> map, {
+    bool? busyOverride,
+  }) {
     int readInt(Object? v) => switch (v) {
       final int i => i,
       final double d => d.round(),
@@ -89,6 +97,7 @@ class AndroidLinuxStatus {
           ? map['workspaceDir']! as String
           : '',
       rootfsSizeBytes: readInt(map['rootfsSizeBytes']),
+      busy: busyOverride ?? (map['busy'] == true),
     );
   }
 }
@@ -103,6 +112,7 @@ class WorkspaceExecResult {
     required this.timedOut,
     required this.durationMs,
     required this.workingDir,
+    this.cancelled = false,
   });
 
   final int exitCode;
@@ -111,8 +121,9 @@ class WorkspaceExecResult {
   final bool timedOut;
   final int durationMs;
   final String workingDir;
+  final bool cancelled;
 
-  bool get isSuccess => !timedOut && exitCode == 0;
+  bool get isSuccess => !timedOut && !cancelled && exitCode == 0;
 }
 
 /// 编程工作区项目摘要信息（对应工作区根目录下的独立项目子目录）
@@ -126,6 +137,7 @@ class WorkspaceProjectInfo {
     required this.totalBytes,
     required this.tempBytes,
     required this.modifiedAt,
+    this.isIncomplete = false,
   });
 
   final String name;
@@ -135,6 +147,7 @@ class WorkspaceProjectInfo {
   final int totalBytes;
   final int tempBytes;
   final DateTime modifiedAt;
+  final bool isIncomplete;
 }
 
 /// 项目文件浏览器单条目录/文件信息
@@ -146,6 +159,7 @@ class WorkspaceEntryInfo {
     required this.isDirectory,
     required this.sizeBytes,
     required this.modifiedAt,
+    this.isIncomplete = false,
   });
 
   final String relativePath;
@@ -153,6 +167,7 @@ class WorkspaceEntryInfo {
   final bool isDirectory;
   final int sizeBytes;
   final DateTime modifiedAt;
+  final bool isIncomplete;
 }
 
 /// 工作区垃圾清理结果

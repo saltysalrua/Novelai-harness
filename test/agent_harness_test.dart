@@ -7,6 +7,7 @@ import 'package:novelai_harness/core/harness/harness_retry_policy.dart';
 import 'package:novelai_harness/core/harness/presets/agent_preset.dart';
 import 'package:novelai_harness/core/harness/providers/cache_stats.dart';
 import 'package:novelai_harness/core/harness/providers/llm_provider.dart';
+import 'package:novelai_harness/core/harness/session_recorder.dart';
 import 'package:novelai_harness/core/harness/tools/agent_tool.dart';
 import 'package:novelai_harness/core/harness/tools/describe_tools_tool.dart';
 import 'package:novelai_harness/core/harness/types.dart';
@@ -2396,6 +2397,274 @@ void main() {
       harness.dispose();
     });
   });
+
+  group('Steering turn-budget reset and attachment sourceFilePath preservation', () {
+    test(
+      'steering during maxTurns wrap-up turn resets budget and re-enables tools',
+      () async {
+        var toolExecutions = 0;
+        final tool = _DelayedTestTool(
+          name: 'ping',
+          mode: ToolExecutionMode.sequential,
+          onExecute: () async {
+            toolExecutions++;
+            return 'pong-$toolExecutions';
+          },
+        );
+        final registry = ToolRegistry()..register(tool);
+        late AgentHarness harness;
+        var callCount = 0;
+        final seenToolCounts = <int>[];
+
+        final provider = _MidConversationCapableMockProvider(
+          modelId: 'mock',
+          onRequest: (messages, tools, disableToolCalling) {
+            callCount++;
+            seenToolCounts.add(disableToolCalling ? 0 : tools.length);
+            if (callCount == 1) {
+              // First turn: call tool (hits maxTurns = 1).
+              return [
+                ToolCallEvent(
+                  const ToolCall(id: 'c1', name: 'ping', arguments: {}),
+                ),
+              ];
+            }
+            if (callCount == 2) {
+              // Wrap-up turn (no tools). User steers during this wrap-up turn!
+              harness.enqueueSteering('请再调用一次 ping');
+              return [ContentDeltaEvent('收尾回复')];
+            }
+            if (callCount == 3) {
+              // Steered turn must have tools re-enabled and can invoke tool again.
+              return [
+                ToolCallEvent(
+                  const ToolCall(id: 'c2', name: 'ping', arguments: {}),
+                ),
+              ];
+            }
+            return [ContentDeltaEvent('新轮次完成')];
+          },
+        );
+
+        harness = AgentHarness(
+          tools: registry,
+          provider: provider,
+          initialPreset: const AgentPreset(
+            id: 'test',
+            name: 'Test',
+            description: '',
+            systemPrompt: '',
+            enabledToolNames: ['ping'],
+          ),
+        )..maxTurns = 1;
+
+        final events = await harness.send('开始').toList();
+        expect(events.whereType<ErrorEvent>(), isEmpty);
+        expect(toolExecutions, 2);
+        // Call 1: tools enabled; Call 2: wrap-up (disabled); Call 3: steered (re-enabled); Call 4: wrap-up (disabled)
+        expect(seenToolCounts, [1, 0, 1, 0]);
+        expect(provider.capturedRequests[1].disableToolCalling, isTrue);
+        expect(provider.capturedRequests[2].disableToolCalling, isFalse);
+        expect(provider.capturedRequests[2].tools, hasLength(1));
+        harness.dispose();
+      },
+    );
+
+    test(
+      'steering queued during maxTurns-th tool batch skips wrap-up nudge and runs with tools',
+      () async {
+        late AgentHarness harness;
+        var toolExecutions = 0;
+        final tool = _DelayedTestTool(
+          name: 'ping',
+          mode: ToolExecutionMode.sequential,
+          onExecute: () async {
+            toolExecutions++;
+            if (toolExecutions == 1) {
+              // Steer arrives while the maxTurns-th tool batch is executing.
+              harness.enqueueSteering('改用新参数再查一次');
+            }
+            return 'pong-$toolExecutions';
+          },
+        );
+        final registry = ToolRegistry()..register(tool);
+        var callCount = 0;
+        final seenToolCounts = <int>[];
+
+        final provider = _MidConversationCapableMockProvider(
+          modelId: 'mock',
+          onRequest: (messages, tools, disableToolCalling) {
+            callCount++;
+            seenToolCounts.add(disableToolCalling ? 0 : tools.length);
+            if (callCount == 1) {
+              return [
+                ToolCallEvent(
+                  const ToolCall(id: 'c1', name: 'ping', arguments: {}),
+                ),
+              ];
+            }
+            if (callCount == 2) {
+              // Should NOT be in wrap-up mode; tools must remain enabled.
+              return [
+                ToolCallEvent(
+                  const ToolCall(id: 'c2', name: 'ping', arguments: {}),
+                ),
+              ];
+            }
+            return [ContentDeltaEvent('完成')];
+          },
+        );
+
+        harness = AgentHarness(
+          tools: registry,
+          provider: provider,
+          initialPreset: const AgentPreset(
+            id: 'test',
+            name: 'Test',
+            description: '',
+            systemPrompt: '',
+            enabledToolNames: ['ping'],
+          ),
+        )..maxTurns = 1;
+
+        await harness.send('开始').toList();
+        expect(toolExecutions, 2);
+        expect(seenToolCounts, [1, 1, 0]);
+        expect(provider.capturedRequests[1].disableToolCalling, isFalse);
+        harness.dispose();
+      },
+    );
+
+    test(
+      'AgentMessageImage.copyWith and onAttachmentsExternalized preserve sourceFilePath',
+      () async {
+        const original = AgentMessageImage(
+          base64: 'QUJD',
+          mimeType: 'image/png',
+          fileName: 'clip.gif',
+          caption: 'preview',
+          mediaKind: 'image',
+          sourceFilePath: '/workspace/output/clip.gif',
+        );
+        final copied = original.copyWith(base64: '', filePath: '/cache/1.png');
+        expect(copied.base64, '');
+        expect(copied.filePath, '/cache/1.png');
+        expect(copied.sourceFilePath, '/workspace/output/clip.gif');
+        expect(copied.fileName, 'clip.gif');
+        expect(copied.caption, 'preview');
+
+        final mediaTool = _ImageEmittingTestTool(
+          name: 'emit_img',
+          image: original,
+        );
+        final registry = ToolRegistry()..register(mediaTool);
+        var call = 0;
+        final recorder = _ExternalizingSessionRecorder();
+        final harness = AgentHarness(
+          tools: registry,
+          recorder: recorder,
+          initialPreset: const AgentPreset(
+            id: 'test',
+            name: 'Test',
+            description: '',
+            systemPrompt: '',
+            enabledToolNames: ['emit_img'],
+          ),
+          provider: _MidConversationCapableMockProvider(
+            modelId: 'mock',
+            onRequest: (_, _, _) {
+              call++;
+              if (call == 1) {
+                return [
+                  ToolCallEvent(
+                    const ToolCall(id: 'c1', name: 'emit_img', arguments: {}),
+                  ),
+                ];
+              }
+              return [ContentDeltaEvent('done')];
+            },
+          ),
+        );
+
+        await harness.send('user img', images: const [original]).toList();
+
+        final userMsg = harness.messages.firstWhere(
+          (m) => m.role == AgentRole.user,
+        );
+        expect(userMsg.images.single.base64, '');
+        expect(userMsg.images.single.filePath, '/cache/${userMsg.id}_0.png');
+        expect(
+          userMsg.images.single.sourceFilePath,
+          '/workspace/output/clip.gif',
+        );
+
+        final toolMsg = harness.messages.firstWhere(
+          (m) => m.role == AgentRole.tool,
+        );
+        expect(toolMsg.images.single.base64, '');
+        expect(toolMsg.images.single.filePath, '/cache/${toolMsg.id}_0.png');
+        expect(
+          toolMsg.images.single.sourceFilePath,
+          '/workspace/output/clip.gif',
+        );
+        harness.dispose();
+      },
+    );
+  });
+}
+
+class _ImageEmittingTestTool extends AgentTool {
+  final AgentMessageImage image;
+
+  const _ImageEmittingTestTool({required super.name, required this.image})
+    : super(
+        label: name,
+        description: name,
+        parameters: const {'type': 'object', 'properties': <String, Object?>{}},
+      );
+
+  @override
+  Future<ToolResult> execute(
+    String toolCallId,
+    Map<String, dynamic> args,
+  ) async => ToolResult(
+    toolCallId: toolCallId,
+    toolName: name,
+    content: 'ok',
+    displayInChat: true,
+    sendImageToLlm: false,
+    images: [image],
+  );
+}
+
+class _ExternalizingSessionRecorder extends SessionRecorder {
+  @override
+  void recordMessage(
+    AgentMessage message, {
+    String? provider,
+    String? model,
+    void Function(ExternalizedMessageAttachments)? onAttachmentsExternalized,
+  }) {
+    if (onAttachmentsExternalized != null && message.images.isNotEmpty) {
+      onAttachmentsExternalized(
+        ExternalizedMessageAttachments(
+          userImagePaths: {0: '/cache/${message.id}_0.png'},
+        ),
+      );
+    }
+  }
+
+  @override
+  void recordModelChange(String provider, String modelId) {}
+
+  @override
+  void recordThinkingLevelChange(String level) {}
+
+  @override
+  void startNewSession() {}
+
+  @override
+  void rewindToMessageCount(int keepCount) {}
 }
 
 class _DelayedTestTool extends AgentTool {

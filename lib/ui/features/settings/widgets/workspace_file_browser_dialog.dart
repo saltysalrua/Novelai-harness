@@ -555,6 +555,19 @@ class _WorkspaceFileBrowserDialogState
                 ),
               ),
             ),
+            if (!_loading &&
+                _loadError == null &&
+                _entries.any((entry) => entry.isIncomplete))
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.lg,
+                  vertical: AppSpacing.xs,
+                ),
+                child: Text(
+                  l10n.settingsWorkspaceBrowserPartial,
+                  style: TextStyle(fontSize: 12, color: colors.textSecondary),
+                ),
+              ),
             Expanded(
               child: AppSkeletonReveal(
                 isLoaded: !_loading,

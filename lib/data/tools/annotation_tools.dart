@@ -273,21 +273,57 @@ class ViewImageAnnotationsTool extends AgentTool {
 typedef ImageAnnotationWriter =
     Future<bool> Function(String imageId, List<ImageAnnotation> annotations);
 
-/// 解析百分比数值参数 (0~100，容错 0~1 归一化输入)
-double? _resolvePercent(Map<String, dynamic> args, String key) {
-  final raw = args[key];
+const String _kPreScaledPercentKey = '__pre_scaled_percent';
+
+double? _parseOptionalCoordinate(Object? raw) {
   double? value;
   if (raw is num) {
     value = raw.toDouble();
   } else if (raw is String) {
-    value = double.tryParse(raw);
+    value = double.tryParse(raw.trim());
   }
-  if (value == null) return null;
-  // 允许 0~1 归一化写法，自动放大为百分比
-  if (value >= 0.0 && value <= 1.0) {
-    return value * 100.0;
+  if (value == null || !value.isFinite) return null;
+  return value;
+}
+
+/// 联合解析批注坐标参数 (x/y/w/h)，统一在规格级别判定 0~1 归一化与 0~100 百分比尺度，
+/// 并跳过已由 `rect`/`point` 归一化写入的重复缩放。
+({double? x, double? y, double? w, double? h}) _resolveSpecCoordinates(
+  Map<String, dynamic> spec,
+) {
+  final rawX = _parseOptionalCoordinate(spec['x']);
+  final rawY = _parseOptionalCoordinate(spec['y']);
+  final rawW = _parseOptionalCoordinate(spec['w']);
+  final rawH = _parseOptionalCoordinate(spec['h']);
+
+  final provided = <double>[?rawX, ?rawY, ?rawW, ?rawH];
+  if (provided.isEmpty) {
+    return (x: null, y: null, w: null, h: null);
   }
-  return value.clamp(0.0, 100.0);
+
+  final preScaled = spec[_kPreScaledPercentKey] == true;
+  final bool scaleNormalized;
+  if (preScaled) {
+    scaleNormalized = false;
+  } else if (provided.length >= 2) {
+    scaleNormalized = provided.every((v) => v >= 0.0 && v <= 1.0);
+  } else {
+    final single = provided.first;
+    scaleNormalized = single > 0.0 && single < 1.0;
+  }
+
+  double? normalize(double? value) {
+    if (value == null) return null;
+    final scaled = scaleNormalized ? value * 100.0 : value;
+    return scaled.clamp(0.0, 100.0);
+  }
+
+  return (
+    x: normalize(rawX),
+    y: normalize(rawY),
+    w: normalize(rawW),
+    h: normalize(rawH),
+  );
 }
 
 /// 按编号 (1 起顺序编号) 或批注 ID 定位复数批注
@@ -360,10 +396,11 @@ List<ImageAnnotation> _findAnnotations(
   final type = AnnotationType.fromId(parseOptionalStringArg(spec['type']));
   final note = parseTextArg(spec['note']);
   final colorIndex = parseIntArg(spec['color_index'], fallbackColorIndex);
-  final x = _resolvePercent(spec, 'x');
-  final y = _resolvePercent(spec, 'y');
-  final w = _resolvePercent(spec, 'w');
-  final h = _resolvePercent(spec, 'h');
+  final coords = _resolveSpecCoordinates(spec);
+  final x = coords.x;
+  final y = coords.y;
+  final w = coords.w;
+  final h = coords.h;
 
   switch (type) {
     case AnnotationType.rect:
@@ -407,10 +444,11 @@ ImageAnnotation _applyAnnotationUpdate(
   ImageAnnotation annotation,
   Map<String, dynamic> spec,
 ) {
-  final x = _resolvePercent(spec, 'x');
-  final y = _resolvePercent(spec, 'y');
-  final w = _resolvePercent(spec, 'w');
-  final h = _resolvePercent(spec, 'h');
+  final coords = _resolveSpecCoordinates(spec);
+  final x = coords.x;
+  final y = coords.y;
+  final w = coords.w;
+  final h = coords.h;
   final rawColor = spec['color_index'];
   final colorIndex = rawColor is int
       ? rawColor

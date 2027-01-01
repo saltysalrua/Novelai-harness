@@ -384,6 +384,7 @@ class SendChatImageTool extends AgentTool {
                     fileName: fileName,
                     caption: caption ?? '$fileName · ${frame.label}',
                     mediaKind: 'gif',
+                    sourceFilePath: fullPath,
                   ),
                 );
               }
@@ -398,6 +399,7 @@ class SendChatImageTool extends AgentTool {
                       '$fileName (${inspected.width}x${inspected.height}, '
                           '${inspected.totalFrames} 帧${durText.isNotEmpty ? ', $durText' : ''})',
                   mediaKind: 'gif',
+                  sourceFilePath: fullPath,
                 ),
               );
             }

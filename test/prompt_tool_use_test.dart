@@ -515,4 +515,37 @@ void main() {
       isTrue,
     );
   });
+
+  test('PromptToolCodec.serialize 过滤空图片附件，不产出空 data URL', () {
+    final serialized = PromptToolCodec.serialize([
+      AgentMessage(
+        id: 'u1',
+        role: AgentRole.user,
+        content: '仅剩文本',
+        images: const [
+          AgentMessageImage(base64: '', filePath: '/nonexistent/gone.png'),
+        ],
+      ),
+      AgentMessage(
+        id: 'u2',
+        role: AgentRole.user,
+        content: '混合图片',
+        images: const [
+          AgentMessageImage(base64: ''),
+          AgentMessageImage(base64: 'QUJD', mimeType: 'image/png'),
+        ],
+      ),
+    ], const []);
+
+    expect(serialized, hasLength(3));
+    expect(serialized[0]['role'], 'system');
+    expect(serialized[1]['content'], '仅剩文本');
+    final mixedContent = serialized[2]['content'] as List<dynamic>;
+    expect(mixedContent, hasLength(2));
+    expect(mixedContent[0], {'type': 'text', 'text': '混合图片'});
+    expect(mixedContent[1], {
+      'type': 'image_url',
+      'image_url': {'url': 'data:image/png;base64,QUJD'},
+    });
+  });
 }

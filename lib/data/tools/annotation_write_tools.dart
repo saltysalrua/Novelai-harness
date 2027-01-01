@@ -694,6 +694,7 @@ class ImageAnnotationsTool extends AgentTool {
       spec['y'] = parsed.y;
       spec['w'] = parsed.w;
       spec['h'] = parsed.h;
+      spec[_kPreScaledPercentKey] = true;
     }
 
     final hasNativePoint = spec['x'] != null || spec['y'] != null;
@@ -702,6 +703,7 @@ class ImageAnnotationsTool extends AgentTool {
       if (parsed.error != null) return parsed.error;
       spec['x'] = parsed.x;
       spec['y'] = parsed.y;
+      spec[_kPreScaledPercentKey] = true;
     }
 
     return null;

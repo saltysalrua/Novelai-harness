@@ -21,8 +21,11 @@ class AndroidProotService {
 
   final bool _isAndroid;
   final MethodChannel _channel;
+  final Set<AndroidLinuxDistro> _busyDistros = <AndroidLinuxDistro>{};
 
   bool get isSupportedPlatform => _isAndroid;
+
+  bool isDistroBusy(AndroidLinuxDistro distro) => _busyDistros.contains(distro);
 
   Future<AndroidLinuxStatus> getStatus(AndroidLinuxDistro distro) async {
     if (!_isAndroid) return AndroidLinuxStatus.unsupported(distro);
@@ -31,12 +34,20 @@ class AndroidProotService {
         'getStatus',
         {'distro': distro.id},
       );
-      if (raw == null) return AndroidLinuxStatus.unsupported(distro);
-      return AndroidLinuxStatus.fromMap(raw);
+      if (raw == null) {
+        return AndroidLinuxStatus.unsupported(
+          distro,
+          busy: isDistroBusy(distro),
+        );
+      }
+      return AndroidLinuxStatus.fromMap(
+        raw,
+        busyOverride: raw['busy'] == true || isDistroBusy(distro),
+      );
     } on PlatformException {
-      return AndroidLinuxStatus.unsupported(distro);
+      return AndroidLinuxStatus.unsupported(distro, busy: isDistroBusy(distro));
     } on MissingPluginException {
-      return AndroidLinuxStatus.unsupported(distro);
+      return AndroidLinuxStatus.unsupported(distro, busy: isDistroBusy(distro));
     }
   }
 
@@ -53,6 +64,9 @@ class AndroidProotService {
     if (trimmedUrl.isNotEmpty && trimmedSha256.isEmpty) {
       throw ArgumentError('使用自定义 rootfs 下载地址时必须显式提供 expectedSha256 校验值。');
     }
+    if (!_busyDistros.add(distro)) {
+      throw StateError('微型 Linux 环境 (${distro.id}) 正在初始化或重置中，请稍候。');
+    }
     try {
       final raw = await _channel
           .invokeMethod<Map<Object?, Object?>>('setupRootfs', {
@@ -66,12 +80,17 @@ class AndroidProotService {
       return AndroidLinuxStatus.fromMap(raw);
     } on PlatformException catch (e) {
       throw StateError(e.message ?? '初始化微型 Linux 环境失败');
+    } finally {
+      _busyDistros.remove(distro);
     }
   }
 
   Future<AndroidLinuxStatus> resetRootfs(AndroidLinuxDistro distro) async {
     if (!_isAndroid) {
       throw UnsupportedError('仅 Android 平台支持内置 PRoot 微型 Linux 环境。');
+    }
+    if (!_busyDistros.add(distro)) {
+      throw StateError('微型 Linux 环境 (${distro.id}) 正在初始化或重置中，请稍候。');
     }
     try {
       final raw = await _channel.invokeMethod<Map<Object?, Object?>>(
@@ -82,6 +101,8 @@ class AndroidProotService {
       return AndroidLinuxStatus.fromMap(raw);
     } on PlatformException catch (e) {
       throw StateError(e.message ?? '重置微型 Linux 环境失败');
+    } finally {
+      _busyDistros.remove(distro);
     }
   }
 
@@ -118,6 +139,7 @@ class AndroidProotService {
         stdout: raw['stdout'] is String ? raw['stdout']! as String : '',
         stderr: raw['stderr'] is String ? raw['stderr']! as String : '',
         timedOut: raw['timedOut'] == true,
+        cancelled: raw['cancelled'] == true,
         durationMs: readInt(raw['durationMs'], 0),
         workingDir: workingDir.isEmpty
             ? '/workspace'

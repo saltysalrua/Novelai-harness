@@ -220,6 +220,7 @@ mixin _ChatSessionStreamingMixin on _ChatSessionCore {
     var completedSuccessfully = false;
 
     void stageError(String cardMsg, String toastMsg) {
+      completedSuccessfully = false;
       pendingCardError = cardMsg;
       pendingToastError = toastMsg;
       pendingReasons = List<String>.unmodifiable(attemptReasons);
@@ -231,7 +232,9 @@ mixin _ChatSessionStreamingMixin on _ChatSessionCore {
       _chatSubscription = stream.listen(
         (event) {
           if (!isAlive) return;
-          if (event is TurnEndEvent) {
+          if (event is TurnStartEvent) {
+            completedSuccessfully = false;
+          } else if (event is TurnEndEvent) {
             completedSuccessfully = true;
             pendingCardError = null;
             pendingToastError = null;

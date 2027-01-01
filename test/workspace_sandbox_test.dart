@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:io';
-import 'dart:typed_data';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:novelai_harness/core/harness/tools/media_storyboard_codec.dart';
@@ -1491,7 +1491,676 @@ void main() {
         );
       },
     );
+
+    test(
+      'SendChatImageTool preserves sourceFilePath for GIF frames and storyboard modes',
+      () async {
+        final tempRoot = Directory.systemTemp.createTempSync(
+          'nai_send_gif_path_',
+        );
+        addTearDown(() {
+          if (tempRoot.existsSync()) {
+            tempRoot.deleteSync(recursive: true);
+          }
+        });
+        final gifFile = File(p.join(tempRoot.path, 'output', 'loop.gif'));
+        await gifFile.parent.create(recursive: true);
+        await gifFile.writeAsBytes(_makeTestAnimatedGifBytes(), flush: true);
+
+        final repo = NovelAiRepository();
+        addTearDown(repo.dispose);
+        final tool = SendChatImageTool(
+          repository: repo,
+          configService: ConfigService.forTesting(),
+          resolveWorkspaceRoot: () async => tempRoot.path,
+        );
+        final canonicalGifPath = gifFile.resolveSymbolicLinksSync();
+
+        final framesRes = await tool.execute('tc_gif_frames', {
+          'path': 'output/loop.gif',
+          'gif_mode': 'frames',
+          'max_frames': 2,
+        });
+        expect(framesRes.isError, isFalse);
+        expect(framesRes.images, isNotEmpty);
+        for (final imgItem in framesRes.images) {
+          expect(
+            p.equals(imgItem.sourceFilePath ?? '', canonicalGifPath),
+            isTrue,
+          );
+        }
+
+        final sbRes = await tool.execute('tc_gif_storyboard', {
+          'path': 'output/loop.gif',
+          'gif_mode': 'storyboard',
+          'max_frames': 4,
+        });
+        expect(sbRes.isError, isFalse);
+        expect(sbRes.images, hasLength(1));
+        expect(
+          p.equals(sbRes.images.single.sourceFilePath ?? '', canonicalGifPath),
+          isTrue,
+        );
+      },
+    );
   });
+
+  group('WorkspaceCommandPolicy keyword & wrapper hardening', () {
+    test(
+      'unwraps POSIX control-flow keywords and detects hidden high-risk executables',
+      () {
+        for (final cmd in [
+          'if rm -rf /; then echo ok; fi',
+          'for i in 1; do rm -rf /; done',
+          'while true; do curl https://evil.example; done',
+          'until false; do sudo id; done',
+          '! rm -rf /',
+          'time rm -rf /',
+        ]) {
+          final analysis = WorkspaceCommandPolicy.analyze(cmd);
+          expect(analysis.isHighRisk, isTrue, reason: 'Failed for: $cmd');
+          expect(
+            analysis.executables,
+            isNot(
+              anyElement(
+                isIn([
+                  'if',
+                  'for',
+                  'while',
+                  'until',
+                  'do',
+                  'done',
+                  'fi',
+                  'then',
+                ]),
+              ),
+            ),
+            reason: 'Control-flow keyword leaked into executables for: $cmd',
+          );
+        }
+      },
+    );
+
+    test(
+      'unwraps chained wrappers (timeout/nice/ionice/setsid/stdbuf/busybox) and fails closed',
+      () {
+        final chained = WorkspaceCommandPolicy.analyze(
+          'timeout 10 nice -n 5 rm -rf /tmp/foo',
+        );
+        expect(chained.executables, contains('rm'));
+        expect(chained.isHighRisk, isTrue);
+
+        final busybox = WorkspaceCommandPolicy.analyze('busybox sh -c "id"');
+        expect(busybox.executables, contains('sh'));
+        expect(busybox.isHighRisk, isTrue);
+
+        final stdbuf = WorkspaceCommandPolicy.analyze('stdbuf -oL rm -rf /');
+        expect(stdbuf.executables, contains('rm'));
+        expect(stdbuf.isHighRisk, isTrue);
+
+        // Unknown wrapper flag fails closed (marks wrapper high-risk)
+        final unknownFlag = WorkspaceCommandPolicy.analyze(
+          'timeout --bogus-flag 5 echo hi',
+        );
+        expect(unknownFlag.isHighRisk, isTrue);
+
+        // Missing inner command fails closed
+        final missingInner = WorkspaceCommandPolicy.analyze('nice -n 5');
+        expect(missingInner.isHighRisk, isTrue);
+
+        // Non-unwrapped launchers are high-risk
+        for (final launcher in [
+          'env -S "rm -rf /"',
+          'nohup rm -rf /',
+          'watch ls',
+          'strace ls',
+          'find . -exec rm {} +',
+        ]) {
+          expect(
+            WorkspaceCommandPolicy.analyze(launcher).isHighRisk,
+            isTrue,
+            reason: 'Launcher should be high-risk: $launcher',
+          );
+        }
+      },
+    );
+
+    test(
+      'filters poisoned approvedCommands in needsConfirmation and mergeApprovedCommands',
+      () {
+        final merged = WorkspaceCommandPolicy.mergeApprovedCommands(
+          const ['if', 'sudo', 'timeout', 'python3', 'ffmpeg'],
+          const ['for', 'rm', 'nice', 'git'],
+        );
+        expect(merged, equals(['ffmpeg', 'git', 'python3']));
+
+        final analysis = WorkspaceCommandPolicy.analyze(
+          'if python3 a.py; then echo ok; fi',
+        );
+        expect(analysis.executables, equals(['echo', 'python3']));
+        // Even if someone persisted 'if' or 'rm' in approvedCommands, high-risk commands still require confirmation.
+        expect(
+          WorkspaceCommandPolicy.needsConfirmation(
+            mode: WorkspaceApprovalMode.allowApproved,
+            command: 'rm -rf foo',
+            approvedCommands: const ['rm', 'if', 'timeout'],
+          ),
+          isTrue,
+        );
+      },
+    );
+  });
+
+  group('WorkspaceFileService & WorkspaceProjectService bounds', () {
+    late Directory tempRoot;
+    const files = WorkspaceFileService();
+
+    setUp(() {
+      tempRoot = Directory.systemTemp.createTempSync('nai_ws_bounds_');
+    });
+
+    tearDown(() {
+      if (tempRoot.existsSync()) {
+        tempRoot.deleteSync(recursive: true);
+      }
+    });
+
+    test(
+      'editTextFile rejects oversized files, binary files, and oversized outputs',
+      () async {
+        final bigFile = File(p.join(tempRoot.path, 'big.txt'));
+        await bigFile.writeAsBytes(
+          List<int>.filled(300 * 1024, 65),
+          flush: true,
+        );
+        await expectLater(
+          () => files.editTextFile(
+            workspaceRoot: tempRoot.path,
+            relativePath: 'big.txt',
+            oldText: 'AAA',
+            newText: 'BBB',
+          ),
+          throwsA(isA<FileSystemException>()),
+        );
+
+        final binFile = File(p.join(tempRoot.path, 'bin.dat'));
+        await binFile.writeAsBytes([0x41, 0x00, 0x42, 0x43], flush: true);
+        await expectLater(
+          () => files.editTextFile(
+            workspaceRoot: tempRoot.path,
+            relativePath: 'bin.dat',
+            oldText: 'A',
+            newText: 'B',
+          ),
+          throwsA(isA<FormatException>()),
+        );
+
+        final smallFile = File(p.join(tempRoot.path, 'small.txt'));
+        await smallFile.writeAsString('x' * 5000, flush: true);
+        await expectLater(
+          () => files.editTextFile(
+            workspaceRoot: tempRoot.path,
+            relativePath: 'small.txt',
+            oldText: 'x',
+            newText: 'y' * 1000,
+            replaceAll: true,
+          ),
+          throwsA(isA<FormatException>()),
+        );
+      },
+    );
+
+    test(
+      'listEntries and searchText skip noisy directories and enforce scan caps',
+      () async {
+        final skippedDir = Directory(
+          p.join(tempRoot.path, 'node_modules', 'pkg'),
+        );
+        await skippedDir.create(recursive: true);
+        await File(p.join(skippedDir.path, 'index.js')).writeAsString('needle');
+
+        for (var i = 0; i < 12; i++) {
+          await File(
+            p.join(tempRoot.path, 'f_${i.toString().padLeft(2, '0')}.txt'),
+          ).writeAsString('needle line $i\n');
+        }
+
+        final listed = await files.listEntries(
+          workspaceRoot: tempRoot.path,
+          recursive: true,
+          maxEntries: 5,
+          maxScanEntries: 8,
+        );
+        expect(listed, isNot(contains('node_modules')));
+        expect(listed, contains('截断'));
+
+        final search = await files.searchText(
+          workspaceRoot: tempRoot.path,
+          query: 'needle',
+          maxScannedFiles: 4,
+        );
+        expect(search, isNot(contains('node_modules')));
+        expect(search, contains('截断'));
+
+        final byteCapSearch = await files.searchText(
+          workspaceRoot: tempRoot.path,
+          query: 'needle',
+          maxTotalReadBytes: 20,
+        );
+        expect(byteCapSearch, contains('截断'));
+      },
+    );
+
+    test(
+      'WorkspaceProjectService offloads scans and caps visited entries',
+      () async {
+        final projDir = Directory(p.join(tempRoot.path, 'projects', 'demo'));
+        await projDir.create(recursive: true);
+        for (var i = 0; i < 10; i++) {
+          await File(
+            p.join(projDir.path, 'item_$i.txt'),
+          ).writeAsString('hello');
+        }
+        const projectService = WorkspaceProjectService();
+        final projects = await projectService.listProjects(
+          workspaceDirectory: p.join(tempRoot.path, 'projects'),
+          activeProject: 'demo',
+          maxScanEntries: 4,
+        );
+        expect(projects, hasLength(1));
+        expect(projects.single.name, 'demo');
+        expect(projects.single.fileCount, lessThanOrEqualTo(4));
+        expect(projects.single.isIncomplete, isTrue);
+
+        final entries = await projectService.listProjectEntries(
+          workspaceDirectory: p.join(tempRoot.path, 'projects'),
+          projectName: 'demo',
+          maxScanEntries: 4,
+        );
+        expect(entries, hasLength(4));
+        expect(entries.every((e) => e.isIncomplete), isTrue);
+      },
+    );
+
+    test(
+      'searchText, listEntries, and WorkspaceProjectService bound dirs-only and oversized-files-only inputs',
+      () async {
+        // 1. Dirs-only input (only empty directories)
+        final dirsOnlyRoot = Directory(p.join(tempRoot.path, 'dirs_only'));
+        await dirsOnlyRoot.create(recursive: true);
+        for (var i = 0; i < 15; i++) {
+          await Directory(
+            p.join(dirsOnlyRoot.path, 'd_${i.toString().padLeft(2, '0')}'),
+          ).create();
+        }
+
+        final dirListRes = await files.listEntries(
+          workspaceRoot: dirsOnlyRoot.path,
+          recursive: true,
+          maxEntries: 100,
+          maxScanEntries: 5,
+        );
+        expect(dirListRes, contains('截断'));
+
+        final dirSearchRes = await files.searchText(
+          workspaceRoot: dirsOnlyRoot.path,
+          query: 'needle',
+          maxVisitedEntries: 5,
+        );
+        expect(dirSearchRes, contains('访问项数上限'));
+        expect(dirSearchRes, contains('截断'));
+
+        const projectService = WorkspaceProjectService();
+        final dirsProjectBase = Directory(
+          p.join(tempRoot.path, 'dirs_projects', 'empty_dirs_proj'),
+        );
+        await dirsProjectBase.create(recursive: true);
+        for (var i = 0; i < 10; i++) {
+          await Directory(p.join(dirsProjectBase.path, 'sub_$i')).create();
+        }
+        final dirsProjects = await projectService.listProjects(
+          workspaceDirectory: p.join(tempRoot.path, 'dirs_projects'),
+          activeProject: 'empty_dirs_proj',
+          maxScanEntries: 4,
+        );
+        expect(dirsProjects, hasLength(1));
+        expect(dirsProjects.single.fileCount, 0);
+        expect(dirsProjects.single.isIncomplete, isTrue);
+
+        // 2. Oversized-files-only input (> maxReadBytes)
+        final bigOnlyRoot = Directory(p.join(tempRoot.path, 'big_only'));
+        await bigOnlyRoot.create(recursive: true);
+        final oversizedBytes = List<int>.filled(
+          WorkspaceFileService.maxReadBytes + 1024,
+          65,
+        );
+        for (var i = 0; i < 6; i++) {
+          await File(
+            p.join(bigOnlyRoot.path, 'big_$i.txt'),
+          ).writeAsBytes(oversizedBytes, flush: true);
+        }
+
+        final bigSearchCapped = await files.searchText(
+          workspaceRoot: bigOnlyRoot.path,
+          query: 'needle',
+          maxScannedFiles: 3,
+        );
+        expect(bigSearchCapped, contains('扫描文件上限'));
+        expect(bigSearchCapped, contains('超大文件'));
+        expect(bigSearchCapped, contains('截断'));
+
+        final bigSearchDefault = await files.searchText(
+          workspaceRoot: bigOnlyRoot.path,
+          query: 'needle',
+        );
+        expect(bigSearchDefault, contains('超大文件'));
+        expect(bigSearchDefault, contains('不完整'));
+      },
+    );
+  });
+
+  group('WorkspaceExecTool cancellation & AndroidProotService busy/cancelled', () {
+    test(
+      'WorkspaceExecTool forwards cancellation token and returns error when cancelled',
+      () async {
+        final tempRoot = Directory.systemTemp.createTempSync(
+          'nai_exec_cancel_',
+        );
+        addTearDown(() {
+          if (tempRoot.existsSync()) {
+            tempRoot.deleteSync(recursive: true);
+          }
+        });
+        final token = ManagedSubprocessCancellationToken();
+        ManagedSubprocessCancellationToken? seenToken;
+        final fakeShell = _CancellingShellExecutor(
+          onExecute: (receivedToken) {
+            seenToken = receivedToken;
+            return const WorkspaceExecResult(
+              exitCode: -1,
+              stdout: '',
+              stderr: 'Command cancelled',
+              timedOut: false,
+              cancelled: true,
+              durationMs: 5,
+              workingDir: '.',
+            );
+          },
+        );
+        expect(
+          const WorkspaceExecResult(
+            exitCode: 0,
+            stdout: '',
+            stderr: '',
+            timedOut: false,
+            cancelled: true,
+            durationMs: 1,
+            workingDir: '.',
+          ).isSuccess,
+          isFalse,
+        );
+
+        final tool = WorkspaceExecTool(
+          getConfig: () => const AppConfig(
+            workspaceApprovalMode: WorkspaceApprovalMode.allowAll,
+          ),
+          resolveWorkspaceRoot: () async => tempRoot.path,
+          shellExecutor: fakeShell,
+          getCancellationToken: () => token,
+        );
+        final result = await tool.execute('tc_cancel', {'command': 'echo hi'});
+        expect(identical(seenToken, token), isTrue);
+        expect(result.isError, isTrue);
+        expect(result.content, contains('cancelled'));
+      },
+    );
+
+    test(
+      'WorkspaceExecTool pins per-run token before await: cancel A during delayed root, start B, release A -> A never runs and B succeeds',
+      () async {
+        final tempRoot = Directory.systemTemp.createTempSync(
+          'nai_exec_race_ab_',
+        );
+        addTearDown(() {
+          if (tempRoot.existsSync()) {
+            tempRoot.deleteSync(recursive: true);
+          }
+        });
+
+        final tokenA = ManagedSubprocessCancellationToken();
+        final tokenB = ManagedSubprocessCancellationToken();
+        ManagedSubprocessCancellationToken? currentToken = tokenA;
+
+        final rootACompleter = Completer<String>();
+        final rootAEntered = Completer<void>();
+        var rootCallCount = 0;
+
+        final executedCommands = <String>[];
+        final executedTokens = <ManagedSubprocessCancellationToken?>[];
+        final shell = _RecordingCancelShellExecutor(
+          onExecute: (command, token) {
+            executedCommands.add(command);
+            executedTokens.add(token);
+            return const WorkspaceExecResult(
+              exitCode: 0,
+              stdout: 'ok',
+              stderr: '',
+              timedOut: false,
+              durationMs: 2,
+              workingDir: '.',
+            );
+          },
+        );
+
+        final tool = WorkspaceExecTool(
+          getConfig: () => const AppConfig(
+            workspaceApprovalMode: WorkspaceApprovalMode.allowAll,
+          ),
+          resolveWorkspaceRoot: () {
+            rootCallCount++;
+            if (rootCallCount == 1) {
+              rootAEntered.complete();
+              return rootACompleter.future;
+            }
+            return Future<String>.value(tempRoot.path);
+          },
+          shellExecutor: shell,
+          getCancellationToken: () => currentToken,
+        );
+
+        // 1. Start A; A suspends on delayed root resolution.
+        final futureA = tool.execute('tc_a', {'command': 'echo from_A'});
+        await rootAEntered.future;
+
+        // 2. Cancel A (simulating abort + rootPin.clear).
+        tokenA.cancel();
+        currentToken = null;
+
+        // 3. Start B with a fresh active token; B executes and succeeds.
+        currentToken = tokenB;
+        final resultB = await tool.execute('tc_b', {'command': 'echo from_B'});
+        expect(resultB.isError, isFalse);
+        expect(resultB.content, contains('ok'));
+        expect(tokenB.isCancelled, isFalse);
+
+        // 4. Release A's delayed root resolution; A must abort without starting shell.
+        rootACompleter.complete(tempRoot.path);
+        final resultA = await futureA;
+        expect(resultA.isError, isTrue);
+        expect(resultA.content, contains('已取消'));
+
+        // Only B ran, and B received tokenB.
+        expect(executedCommands, equals(['echo from_B']));
+        expect(executedTokens, hasLength(1));
+        expect(identical(executedTokens.single, tokenB), isTrue);
+      },
+    );
+
+    test(
+      'WorkspaceExecTool skips remembering commands and root resolution when cancelled during approval',
+      () async {
+        final token = ManagedSubprocessCancellationToken();
+        final confirmCompleter = Completer<WorkspaceApprovalDecision>();
+        final confirmEntered = Completer<void>();
+        var remembered = false;
+        var rootResolved = false;
+        var shellExecuted = false;
+
+        final tool = WorkspaceExecTool(
+          getConfig: () => const AppConfig(
+            workspaceApprovalMode: WorkspaceApprovalMode.allowApproved,
+          ),
+          onConfirmCommand:
+              ({
+                required command,
+                required workingDir,
+                required analysis,
+                required canRemember,
+              }) {
+                confirmEntered.complete();
+                return confirmCompleter.future;
+              },
+          onRememberCommands: (_) async {
+            remembered = true;
+          },
+          resolveWorkspaceRoot: () async {
+            rootResolved = true;
+            return '/tmp';
+          },
+          shellExecutor: _RecordingCancelShellExecutor(
+            onExecute: (_, _) {
+              shellExecuted = true;
+              return const WorkspaceExecResult(
+                exitCode: 0,
+                stdout: '',
+                stderr: '',
+                timedOut: false,
+                durationMs: 1,
+                workingDir: '.',
+              );
+            },
+          ),
+          getCancellationToken: () => token,
+        );
+
+        final future = tool.execute('tc_confirm_cancel', {
+          'command': 'python3 -V',
+        });
+        await confirmEntered.future;
+        token.cancel();
+        confirmCompleter.complete(WorkspaceApprovalDecision.allowAndRemember);
+
+        final result = await future;
+        expect(result.isError, isTrue);
+        expect(result.content, contains('已取消'));
+        expect(remembered, isFalse);
+        expect(rootResolved, isFalse);
+        expect(shellExecuted, isFalse);
+      },
+    );
+
+    test(
+      'AndroidProotService parses cancelled/busy and rejects overlapping setup/reset',
+      () async {
+        TestWidgetsFlutterBinding.ensureInitialized();
+        const channel = MethodChannel('novelai_harness/proot_workspace');
+        final messenger =
+            TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+        final setupCompleter = Completer<Map<String, Object?>>();
+
+        messenger.setMockMethodCallHandler(channel, (call) async {
+          switch (call.method) {
+            case 'exec':
+              return <String, Object?>{
+                'exitCode': -1,
+                'stdout': '',
+                'stderr': 'Command cancelled',
+                'timedOut': false,
+                'cancelled': true,
+                'durationMs': 12,
+              };
+            case 'getStatus':
+              return <String, Object?>{
+                'supported': true,
+                'distro': 'ubuntu',
+                'installed': true,
+                'busy': true,
+              };
+            case 'resetRootfs':
+              return setupCompleter.future;
+            default:
+              return null;
+          }
+        });
+        addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+
+        final service = AndroidProotService.forTesting(isAndroid: true);
+
+        final execRes = await service.exec(
+          distro: AndroidLinuxDistro.ubuntu,
+          workspaceDir: '/tmp/ws',
+          workingDir: '.',
+          command: 'sleep 10',
+          timeout: const Duration(seconds: 10),
+        );
+        expect(execRes.cancelled, isTrue);
+        expect(execRes.isSuccess, isFalse);
+
+        final status = await service.getStatus(AndroidLinuxDistro.ubuntu);
+        expect(status.busy, isTrue);
+
+        final firstReset = service.resetRootfs(AndroidLinuxDistro.ubuntu);
+        expect(service.isDistroBusy(AndroidLinuxDistro.ubuntu), isTrue);
+        expect(service.isDistroBusy(AndroidLinuxDistro.alpine), isFalse);
+
+        await expectLater(
+          () => service.resetRootfs(AndroidLinuxDistro.ubuntu),
+          throwsStateError,
+        );
+
+        setupCompleter.complete(<String, Object?>{'reset': true});
+        await firstReset;
+        expect(service.isDistroBusy(AndroidLinuxDistro.ubuntu), isFalse);
+      },
+    );
+  });
+}
+
+class _CancellingShellExecutor implements WorkspaceShellExecutor {
+  final WorkspaceExecResult Function(ManagedSubprocessCancellationToken? token)
+  onExecute;
+
+  _CancellingShellExecutor({required this.onExecute});
+
+  @override
+  Future<WorkspaceExecResult> execute({
+    required String workspaceRoot,
+    required String command,
+    String workingDir = '.',
+    Duration timeout = const Duration(seconds: 60),
+    AndroidLinuxDistro androidDistro = AndroidLinuxDistro.ubuntu,
+    ManagedSubprocessCancellationToken? cancellationToken,
+  }) async => onExecute(cancellationToken);
+}
+
+class _RecordingCancelShellExecutor implements WorkspaceShellExecutor {
+  final WorkspaceExecResult Function(
+    String command,
+    ManagedSubprocessCancellationToken? token,
+  )
+  onExecute;
+
+  _RecordingCancelShellExecutor({required this.onExecute});
+
+  @override
+  Future<WorkspaceExecResult> execute({
+    required String workspaceRoot,
+    required String command,
+    String workingDir = '.',
+    Duration timeout = const Duration(seconds: 60),
+    AndroidLinuxDistro androidDistro = AndroidLinuxDistro.ubuntu,
+    ManagedSubprocessCancellationToken? cancellationToken,
+  }) async => onExecute(command, cancellationToken);
 }
 
 class _RecordingShellExecutor implements WorkspaceShellExecutor {
@@ -1504,6 +2173,7 @@ class _RecordingShellExecutor implements WorkspaceShellExecutor {
     String workingDir = '.',
     Duration timeout = const Duration(seconds: 60),
     AndroidLinuxDistro androidDistro = AndroidLinuxDistro.ubuntu,
+    ManagedSubprocessCancellationToken? cancellationToken,
   }) async {
     recordedCommands.add(command);
     return WorkspaceExecResult(
@@ -1538,6 +2208,7 @@ class _FakeAndroidFfmpegShell implements WorkspaceShellExecutor {
     String workingDir = '.',
     Duration timeout = const Duration(seconds: 60),
     AndroidLinuxDistro androidDistro = AndroidLinuxDistro.ubuntu,
+    ManagedSubprocessCancellationToken? cancellationToken,
   }) async {
     recordedCommands.add(command);
     if (command.startsWith('ffprobe')) {

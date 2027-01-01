@@ -645,22 +645,15 @@ class GoogleInteractionsProvider
     AgentMessage msg,
     Map<Object, String>? preloadedBase64,
   ) {
+    final userPayloads = msg.userImagePayloads(
+      preloadedBase64: preloadedBase64,
+    );
     final contentParts = <Map<String, dynamic>>[
-      if (msg.content.isNotEmpty || msg.images.isEmpty)
+      if (msg.content.isNotEmpty || userPayloads.isEmpty)
         {'type': 'text', 'text': msg.content},
+      for (final img in userPayloads)
+        {'type': 'image', 'data': img.base64, 'mime_type': img.mimeType},
     ];
-    for (final img in msg.images) {
-      final b64 = preloadedBase64?[img] ?? img.base64;
-      if (b64.isEmpty) continue;
-      contentParts.add({
-        'type': 'image',
-        'data': b64,
-        'mime_type': img.mimeType,
-      });
-    }
-    if (contentParts.isEmpty) {
-      contentParts.add({'type': 'text', 'text': ''});
-    }
     return {'type': 'user_input', 'content': contentParts};
   }
 

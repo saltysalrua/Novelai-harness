@@ -10,6 +10,8 @@ import android.os.ParcelFileDescriptor
 import android.provider.DocumentsContract.Document
 import android.provider.DocumentsContract.Root
 import android.provider.DocumentsProvider
+import android.system.Os
+import android.system.StructStat
 import android.webkit.MimeTypeMap
 import java.io.File
 import java.io.FileNotFoundException
@@ -27,6 +29,10 @@ class WorkspaceDocumentsProvider : DocumentsProvider() {
         private const val ROOT_ID = "novelai_workspace"
         private const val ROOT_DOC_ID = ""
         private const val WORKSPACE_DIR_NAME = "agent_workspace"
+        private const val S_IFMT = 0xF000
+        private const val S_IFREG = 0x8000
+        private const val S_IFDIR = 0x4000
+        private const val S_IFLNK = 0xA000
 
         private val DEFAULT_ROOT_PROJECTION = arrayOf(
             Root.COLUMN_ROOT_ID,
@@ -60,15 +66,86 @@ class WorkspaceDocumentsProvider : DocumentsProvider() {
         return dir.canonicalFile
     }
 
-    private fun resolveSafeFile(documentId: String): File {
-        val root = workspaceRootDir()
+    private fun lstatOrNull(file: File): StructStat? =
+        try {
+            Os.lstat(file.absolutePath)
+        } catch (_: Exception) {
+            null
+        }
+
+    private fun lstatTypeBits(file: File): Int? =
+        lstatOrNull(file)?.let { it.st_mode and S_IFMT }
+
+    private fun entryExistsNoFollow(file: File): Boolean =
+        lstatTypeBits(file) != null
+
+    private fun isSymlink(file: File): Boolean =
+        lstatTypeBits(file) == S_IFLNK
+
+    private fun isRealDirectory(file: File): Boolean =
+        lstatTypeBits(file) == S_IFDIR
+
+    private fun unlinkNoFollow(file: File): Boolean =
+        try {
+            Os.remove(file.absolutePath)
+            true
+        } catch (_: Exception) {
+            file.delete()
+        }
+
+    private fun isWithinCanonicalRoot(root: File, candidate: File): Boolean {
+        val canonical =
+            try {
+                candidate.canonicalFile
+            } catch (_: IOException) {
+                return false
+            }
+        return canonical.path == root.path ||
+            canonical.path.startsWith("${root.path}${File.separator}")
+    }
+
+    private fun parseSafeSegments(documentId: String): List<String> {
+        if (documentId.indexOf('\u0000') >= 0) {
+            throw FileNotFoundException("Invalid document path: $documentId")
+        }
         val trimmed = documentId.trim().trimStart('/').replace('\\', '/')
         if (trimmed.isEmpty() || trimmed == ".") {
-            return root
+            return emptyList()
         }
         val segments = trimmed.split('/').filter { it.isNotEmpty() && it != "." }
         if (segments.any { it == ".." }) {
             throw FileNotFoundException("Invalid document path: $documentId")
+        }
+        return segments
+    }
+
+    private fun resolveSafeEntry(documentId: String): File {
+        val root = workspaceRootDir()
+        val segments = parseSafeSegments(documentId)
+        if (segments.isEmpty()) {
+            return root
+        }
+        var parent = root
+        for (i in 0 until segments.size - 1) {
+            parent = File(parent, segments[i])
+            if (!isWithinCanonicalRoot(root, parent)) {
+                throw FileNotFoundException("Parent escapes workspace root: $documentId")
+            }
+            parent =
+                try {
+                    parent.canonicalFile
+                } catch (e: IOException) {
+                    throw FileNotFoundException("Failed to resolve parent: ${e.message}")
+                }
+        }
+        return File(parent, segments.last())
+    }
+
+    private fun resolveSafeFile(documentId: String): File {
+        val root = workspaceRootDir()
+        val segments = parseSafeSegments(documentId)
+        if (segments.isEmpty()) {
+            return root
         }
         var current = root
         for (segment in segments) {
@@ -99,6 +176,47 @@ class WorkspaceDocumentsProvider : DocumentsProvider() {
             throw FileNotFoundException("File outside workspace root")
         }
         return canonical.path.substring(prefix.length).replace(File.separatorChar, '/')
+    }
+
+    private fun toDocumentIdForEntry(entry: File): String {
+        val root = workspaceRootDir()
+        if (!isSymlink(entry)) {
+            return toDocumentId(entry)
+        }
+        val parent = entry.parentFile ?: throw FileNotFoundException("Missing parent")
+        val parentCanonical =
+            try {
+                parent.canonicalFile
+            } catch (e: IOException) {
+                throw FileNotFoundException("Failed to resolve parent: ${e.message}")
+            }
+        if (parentCanonical.path == root.path) {
+            return entry.name
+        }
+        val prefix = "${root.path}${File.separator}"
+        if (!parentCanonical.path.startsWith(prefix)) {
+            throw FileNotFoundException("File outside workspace root")
+        }
+        val parentRel =
+            parentCanonical.path.substring(prefix.length).replace(File.separatorChar, '/')
+        return "$parentRel/${entry.name}"
+    }
+
+    private fun isSameOrDescendant(ancestor: File, candidate: File): Boolean {
+        val ancestorCanonical =
+            try {
+                ancestor.canonicalFile
+            } catch (_: IOException) {
+                return false
+            }
+        val candidateCanonical =
+            try {
+                candidate.canonicalFile
+            } catch (_: IOException) {
+                return false
+            }
+        return candidateCanonical.path == ancestorCanonical.path ||
+            candidateCanonical.path.startsWith("${ancestorCanonical.path}${File.separator}")
     }
 
     override fun queryRoots(projection: Array<out String>?): Cursor {
@@ -223,28 +341,31 @@ class WorkspaceDocumentsProvider : DocumentsProvider() {
         if (documentId.isEmpty()) {
             throw FileNotFoundException("Cannot rename workspace root")
         }
-        val source = resolveSafeFile(documentId)
+        val source = resolveSafeEntry(documentId)
+        if (!entryExistsNoFollow(source)) {
+            throw FileNotFoundException("Document not found: $documentId")
+        }
         val parent = source.parentFile ?: throw FileNotFoundException("Missing parent")
         val cleanName = sanitizeDisplayName(displayName)
         val target = File(parent, cleanName)
-        if (!isInsideWorkspace(target)) {
+        if (!isWithinCanonicalRoot(workspaceRootDir(), parent)) {
             throw FileNotFoundException("Invalid rename target")
         }
-        if (target.exists()) {
+        if (entryExistsNoFollow(target)) {
             throw FileNotFoundException("Target already exists: $cleanName")
         }
         if (!source.renameTo(target)) {
             throw FileNotFoundException("Failed to rename ${source.name} to $cleanName")
         }
-        return toDocumentId(target)
+        return toDocumentIdForEntry(target)
     }
 
     override fun deleteDocument(documentId: String) {
         if (documentId.isEmpty()) {
             throw FileNotFoundException("Cannot delete workspace root")
         }
-        val file = resolveSafeFile(documentId)
-        if (!file.exists()) return
+        val file = resolveSafeEntry(documentId)
+        if (!entryExistsNoFollow(file)) return
         if (!deleteRecursivelySafe(file)) {
             throw FileNotFoundException("Failed to delete $documentId")
         }
@@ -262,32 +383,53 @@ class WorkspaceDocumentsProvider : DocumentsProvider() {
         if (sourceDocumentId.isEmpty()) {
             throw FileNotFoundException("Cannot move workspace root")
         }
-        val source = resolveSafeFile(sourceDocumentId)
+        val source = resolveSafeEntry(sourceDocumentId)
+        if (!entryExistsNoFollow(source)) {
+            throw FileNotFoundException("Source document not found: $sourceDocumentId")
+        }
         val targetParent = resolveSafeFile(targetParentDocumentId)
-        if (!targetParent.isDirectory) {
+        if (!isRealDirectory(targetParent)) {
             throw FileNotFoundException("Target parent is not a directory")
         }
-        val target = resolveUniqueChild(targetParent, source.name, source.isDirectory)
+        val sourceIsSymlink = isSymlink(source)
+        val sourceIsDir = isRealDirectory(source)
+        if (sourceIsDir && isSameOrDescendant(source, targetParent)) {
+            throw FileNotFoundException("Cannot move directory into itself")
+        }
+        val target = resolveUniqueChild(targetParent, source.name, sourceIsDir)
         if (source.renameTo(target)) {
-            return toDocumentId(target)
+            return toDocumentIdForEntry(target)
+        }
+        if (sourceIsSymlink) {
+            throw FileNotFoundException("Failed to move symbolic link: ${source.name}")
         }
         copyRecursive(source, target)
         deleteRecursivelySafe(source)
-        return toDocumentId(target)
+        return toDocumentIdForEntry(target)
     }
 
     override fun copyDocument(sourceDocumentId: String, targetParentDocumentId: String): String {
         if (sourceDocumentId.isEmpty()) {
             throw FileNotFoundException("Cannot copy workspace root")
         }
-        val source = resolveSafeFile(sourceDocumentId)
+        val source = resolveSafeEntry(sourceDocumentId)
+        if (!entryExistsNoFollow(source)) {
+            throw FileNotFoundException("Source document not found: $sourceDocumentId")
+        }
+        if (isSymlink(source)) {
+            throw FileNotFoundException("Cannot copy symbolic link: ${source.name}")
+        }
         val targetParent = resolveSafeFile(targetParentDocumentId)
-        if (!targetParent.isDirectory) {
+        if (!isRealDirectory(targetParent)) {
             throw FileNotFoundException("Target parent is not a directory")
         }
-        val target = resolveUniqueChild(targetParent, source.name, source.isDirectory)
+        val sourceIsDir = isRealDirectory(source)
+        if (sourceIsDir && isSameOrDescendant(source, targetParent)) {
+            throw FileNotFoundException("Cannot copy directory into itself")
+        }
+        val target = resolveUniqueChild(targetParent, source.name, sourceIsDir)
         copyRecursive(source, target)
-        return toDocumentId(target)
+        return toDocumentIdForEntry(target)
     }
 
     private fun isInsideWorkspace(file: File): Boolean {
@@ -372,12 +514,12 @@ class WorkspaceDocumentsProvider : DocumentsProvider() {
 
     private fun resolveUniqueChild(parent: File, name: String, isDir: Boolean): File {
         var candidate = File(parent, name)
-        if (!candidate.exists()) return candidate
+        if (!entryExistsNoFollow(candidate)) return candidate
         val dotIdx = if (isDir) -1 else name.lastIndexOf('.')
         val base = if (dotIdx > 0) name.substring(0, dotIdx) else name
         val ext = if (dotIdx > 0) name.substring(dotIdx) else ""
         var index = 1
-        while (candidate.exists()) {
+        while (entryExistsNoFollow(candidate)) {
             candidate = File(parent, "$base ($index)$ext")
             index++
         }
@@ -385,23 +527,53 @@ class WorkspaceDocumentsProvider : DocumentsProvider() {
     }
 
     private fun deleteRecursivelySafe(file: File): Boolean {
-        if (file.isDirectory) {
+        val root = workspaceRootDir()
+        val typeBits = lstatTypeBits(file) ?: return true
+        if (typeBits == S_IFLNK) {
+            return unlinkNoFollow(file)
+        }
+        if (typeBits == S_IFDIR) {
+            if (!isWithinCanonicalRoot(root, file)) {
+                return false
+            }
             file.listFiles()?.forEach { child ->
-                deleteRecursivelySafe(child)
+                if (!deleteRecursivelySafe(child)) {
+                    return false
+                }
             }
         }
-        return file.delete()
+        return unlinkNoFollow(file)
     }
 
-    private fun copyRecursive(source: File, target: File) {
-        if (source.isDirectory) {
-            if (!target.exists() && !target.mkdirs()) {
+    private fun copyRecursive(
+        source: File,
+        target: File,
+        visited: MutableSet<Pair<Long, Long>> = mutableSetOf(),
+    ) {
+        val root = workspaceRootDir()
+        val stat = lstatOrNull(source) ?: return
+        val typeBits = stat.st_mode and S_IFMT
+        if (typeBits == S_IFLNK) {
+            return
+        }
+        if (typeBits == S_IFDIR) {
+            if (!isWithinCanonicalRoot(root, source)) {
+                throw FileNotFoundException("Source directory escapes workspace root")
+            }
+            val nodeKey = Pair(stat.st_dev, stat.st_ino)
+            if (!visited.add(nodeKey)) {
+                return
+            }
+            if (!entryExistsNoFollow(target) && !target.mkdirs()) {
                 throw FileNotFoundException("Failed to create target directory: ${target.name}")
             }
             source.listFiles()?.forEach { child ->
-                copyRecursive(child, File(target, child.name))
+                copyRecursive(child, File(target, child.name), visited)
             }
-        } else {
+        } else if (typeBits == S_IFREG) {
+            if (!isWithinCanonicalRoot(root, source)) {
+                throw FileNotFoundException("Source file escapes workspace root")
+            }
             try {
                 source.inputStream().use { input ->
                     target.outputStream().use { output ->

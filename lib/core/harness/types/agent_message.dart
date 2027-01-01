@@ -240,6 +240,20 @@ class AgentMessage {
     ];
   }
 
+  /// 提取用户消息中可发给多模态 LLM 的 `(base64, mimeType)` 列表，跳过空载荷附件。
+  List<({String base64, String mimeType})> userImagePayloads({
+    Map<Object, String>? preloadedBase64,
+  }) {
+    if (role != AgentRole.user || images.isEmpty) return const [];
+    final payloads = <({String base64, String mimeType})>[];
+    for (final img in images) {
+      final b64 = preloadedBase64?[img] ?? img.base64;
+      if (b64.isEmpty) continue;
+      payloads.add((base64: b64, mimeType: img.mimeType));
+    }
+    return payloads;
+  }
+
   /// 提取工具结果中应发给多模态 LLM 的 `(base64, mimeType)` 列表；
   /// 按单图 [AgentMessageImage.sendImageToLlm]（回退消息级 [sendImageToLlm]）过滤。
   List<({String base64, String mimeType})> visionToolImagePayloads({
@@ -562,19 +576,19 @@ class AgentMessage {
         ];
       }
     }
-    // 用户消息携带图片时，content 同样升级为多模态内容块数组
+    // 用户消息携带有效图片时，content 同样升级为多模态内容块数组
     if (role == AgentRole.user && images.isNotEmpty) {
-      map['content'] = [
-        if (content.isNotEmpty) {'type': 'text', 'text': content},
-        for (final img in images)
-          {
-            'type': 'image_url',
-            'image_url': {
-              'url':
-                  'data:${img.mimeType};base64,${preloadedBase64?[img] ?? img.base64}',
+      final userPayloads = userImagePayloads(preloadedBase64: preloadedBase64);
+      if (userPayloads.isNotEmpty) {
+        map['content'] = [
+          if (content.isNotEmpty) {'type': 'text', 'text': content},
+          for (final img in userPayloads)
+            {
+              'type': 'image_url',
+              'image_url': {'url': 'data:${img.mimeType};base64,${img.base64}'},
             },
-          },
-      ];
+        ];
+      }
     }
     return map;
   }

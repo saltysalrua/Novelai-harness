@@ -11,6 +11,7 @@ import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/data/repositories/novelai_repository.dart';
 import 'package:novelai_harness/data/services/anlas_calculator.dart';
 import 'package:novelai_harness/data/services/config_service.dart';
+import 'package:novelai_harness/data/services/workspace/managed_subprocess_runner.dart';
 import 'package:novelai_harness/data/services/workspace/workspace_command_policy.dart';
 import 'package:novelai_harness/data/services/workspace/workspace_file_service.dart';
 import 'package:novelai_harness/data/services/workspace/workspace_media_service.dart';
@@ -174,6 +175,7 @@ class WorkspaceExecTool extends AgentTool {
     this._resolveWorkspaceRoot,
     this._onConfirmCommand,
     this._onRememberCommands,
+    this._getCancellationToken,
   }) : super(
          name: 'workspace_exec',
          label: '工作区终端',
@@ -204,6 +206,7 @@ class WorkspaceExecTool extends AgentTool {
   final Future<String> Function()? _resolveWorkspaceRoot;
   final OnConfirmWorkspaceCommandCallback? _onConfirmCommand;
   final OnRememberWorkspaceCommandsCallback? _onRememberCommands;
+  final ManagedSubprocessCancellationToken? Function()? _getCancellationToken;
 
   Future<String> _getRoot() async {
     final resolver = _resolveWorkspaceRoot;
@@ -211,6 +214,12 @@ class WorkspaceExecTool extends AgentTool {
     final dir = await WorkspacePathGuard.resolveDefaultWorkspaceRoot();
     return dir.path;
   }
+
+  ToolResult _cancelledToolResult(String toolCallId, String workingDir) =>
+      ToolResult.error(
+        toolCallId: toolCallId,
+        content: '命令执行已取消 (exitCode=-1, 0ms, cwd=$workingDir)\n(无输出)',
+      );
 
   @override
   Future<ToolResult> execute(
@@ -231,6 +240,11 @@ class WorkspaceExecTool extends AgentTool {
     ).clamp(5, 300);
 
     final config = _getConfig();
+    final cancellationToken = _getCancellationToken?.call();
+    if (cancellationToken?.isCancelled ?? false) {
+      return _cancelledToolResult(toolCallId, workingDir);
+    }
+
     final mode = config.workspaceApprovalMode;
     final analysis = WorkspaceCommandPolicy.analyze(command);
     final needsConfirm = WorkspaceCommandPolicy.needsConfirmation(
@@ -257,6 +271,9 @@ class WorkspaceExecTool extends AgentTool {
         analysis: analysis,
         canRemember: canRemember,
       );
+      if (cancellationToken?.isCancelled ?? false) {
+        return _cancelledToolResult(toolCallId, workingDir);
+      }
       if (decision == WorkspaceApprovalDecision.deny) {
         return ToolResult.error(
           toolCallId: toolCallId,
@@ -267,21 +284,35 @@ class WorkspaceExecTool extends AgentTool {
           canRemember &&
           _onRememberCommands != null) {
         await _onRememberCommands(analysis.executables);
+        if (cancellationToken?.isCancelled ?? false) {
+          return _cancelledToolResult(toolCallId, workingDir);
+        }
       }
+    }
+
+    if (cancellationToken?.isCancelled ?? false) {
+      return _cancelledToolResult(toolCallId, workingDir);
     }
 
     try {
       final root = await _getRoot();
+      if (cancellationToken?.isCancelled ?? false) {
+        return _cancelledToolResult(toolCallId, workingDir);
+      }
       final result = await _shellExecutor.execute(
         workspaceRoot: root,
         command: command,
         workingDir: workingDir,
         timeout: Duration(seconds: timeoutSeconds),
         androidDistro: config.androidLinuxDistro,
+        cancellationToken: cancellationToken,
       );
 
+      final statusLabel = result.cancelled
+          ? '已取消'
+          : (result.timedOut ? '超时' : (result.exitCode == 0 ? '成功' : '结束'));
       final lines = <String>[
-        '命令执行${result.timedOut ? '超时' : (result.exitCode == 0 ? '成功' : '结束')} '
+        '命令执行$statusLabel '
             '(exitCode=${result.exitCode}, ${result.durationMs}ms, cwd=${result.workingDir})',
       ];
       if (result.stdout.trim().isNotEmpty) {
@@ -294,7 +325,7 @@ class WorkspaceExecTool extends AgentTool {
         lines.add('(无输出)');
       }
 
-      if (result.timedOut) {
+      if (result.cancelled || result.timedOut) {
         return ToolResult.error(
           toolCallId: toolCallId,
           content: lines.join('\n'),

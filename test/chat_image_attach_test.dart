@@ -72,6 +72,69 @@ void main() {
       expect(msg.toOpenAiJson()['content'], '你好');
     });
 
+    test('空 base64 / 丢失外置文件的用户图片被过滤，全空时回退为纯字符串 content', () {
+      final mixed = AgentMessage(
+        id: 'u_mixed',
+        role: AgentRole.user,
+        content: '检查图片',
+        images: const [
+          AgentMessageImage(base64: '', filePath: '/nonexistent/missing.png'),
+          AgentMessageImage(base64: kTinyPngBase64, mimeType: 'image/png'),
+        ],
+      );
+      final mixedBlocks = mixed.toOpenAiJson()['content'] as List<dynamic>;
+      expect(mixedBlocks, hasLength(2));
+      expect(mixedBlocks[0], {'type': 'text', 'text': '检查图片'});
+      expect(mixedBlocks[1], {
+        'type': 'image_url',
+        'image_url': {'url': 'data:image/png;base64,$kTinyPngBase64'},
+      });
+
+      final allEmpty = AgentMessage(
+        id: 'u_all_empty',
+        role: AgentRole.user,
+        content: '只有文字',
+        images: const [
+          AgentMessageImage(base64: '', filePath: '/nonexistent/missing.png'),
+          AgentMessageImage(base64: ''),
+        ],
+      );
+      expect(allEmpty.userImagePayloads(), isEmpty);
+      expect(allEmpty.toOpenAiJson()['content'], '只有文字');
+
+      final emptyBoth = AgentMessage(
+        id: 'u_empty_both',
+        role: AgentRole.user,
+        content: '',
+        images: const [AgentMessageImage(base64: '')],
+      );
+      expect(emptyBoth.toOpenAiJson()['content'], '');
+
+      // Preloaded map supplies base64 for externalized image when present,
+      // and skips entries absent from the map.
+      const extImg = AgentMessageImage(
+        base64: '',
+        filePath: '/nonexistent/ext.png',
+        mimeType: 'image/jpeg',
+      );
+      const missingImg = AgentMessageImage(
+        base64: '',
+        filePath: '/nonexistent/missing2.png',
+      );
+      final withPreload = AgentMessage(
+        id: 'u_preload',
+        role: AgentRole.user,
+        content: '预加载图',
+        images: const [extImg, missingImg],
+      );
+      final payloads = withPreload.userImagePayloads(
+        preloadedBase64: {extImg: 'PRELOADED_B64'},
+      );
+      expect(payloads, hasLength(1));
+      expect(payloads.single.base64, 'PRELOADED_B64');
+      expect(payloads.single.mimeType, 'image/jpeg');
+    });
+
     test('copyWith 透传 images', () {
       const img = AgentMessageImage(base64: 'AAAA');
       final msg = AgentMessage(

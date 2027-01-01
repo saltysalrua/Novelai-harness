@@ -15,6 +15,7 @@ abstract interface class WorkspaceShellExecutor {
     String workingDir = '.',
     Duration timeout = const Duration(seconds: 60),
     AndroidLinuxDistro androidDistro = AndroidLinuxDistro.ubuntu,
+    ManagedSubprocessCancellationToken? cancellationToken,
   });
 }
 
@@ -55,6 +56,18 @@ class PlatformWorkspaceShellService implements WorkspaceShellExecutor {
         workspaceRoot,
         resolvedDir,
       );
+      final containerWorkingDir = rel == '.' ? '/workspace' : '/workspace/$rel';
+      if (cancellationToken?.isCancelled ?? false) {
+        return WorkspaceExecResult(
+          exitCode: -1,
+          stdout: '',
+          stderr: '',
+          timedOut: false,
+          cancelled: true,
+          durationMs: 0,
+          workingDir: containerWorkingDir,
+        );
+      }
       final execId = 'exec_${DateTime.now().microsecondsSinceEpoch}';
       final removeCancel = cancellationToken?.addListener(() {
         unawaited(_prootService.cancelExec(execId));
@@ -122,6 +135,7 @@ class PlatformWorkspaceShellService implements WorkspaceShellExecutor {
       stdout: result.stdout,
       stderr: result.stderr,
       timedOut: result.timedOut,
+      cancelled: result.cancelled,
       durationMs: result.durationMs,
       workingDir: workingDirectory,
     );

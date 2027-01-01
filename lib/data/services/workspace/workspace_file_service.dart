@@ -1,3 +1,4 @@
+import 'dart:collection';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
@@ -13,12 +14,26 @@ class WorkspaceFileService {
   static const int maxWriteBytes = 4 * 1024 * 1024;
   static const int defaultMaxListEntries = 200;
   static const int defaultMaxSearchMatches = 100;
+  static const int defaultMaxListScanEntries = 2000;
+  static const int defaultMaxSearchVisitedEntries = 2000;
+  static const int defaultMaxSearchScannedFiles = 500;
+  static const int defaultMaxSearchTotalReadBytes = 16 * 1024 * 1024;
+
+  static const Set<String> defaultSkipDirectories = {
+    '.git',
+    'node_modules',
+    '.venv',
+    '__pycache__',
+    '.dart_tool',
+    'build',
+  };
 
   Future<String> listEntries({
     required String workspaceRoot,
     String relativePath = '.',
     bool recursive = false,
     int maxEntries = defaultMaxListEntries,
+    int maxScanEntries = defaultMaxListScanEntries,
   }) async {
     final targetPath = WorkspacePathGuard.resolveContainedPath(
       workspaceRoot: workspaceRoot,
@@ -31,25 +46,53 @@ class WorkspaceFileService {
     }
 
     final limit = maxEntries.clamp(1, 500);
-    final entries = <String>[];
+    final scanBudget = math.max(1, maxScanEntries);
+    final collected = <({String rel, FileSystemEntity entity})>[];
+    var scannedCount = 0;
     var truncated = false;
 
-    final stream = dir.list(recursive: recursive, followLinks: false);
-    final items = <FileSystemEntity>[];
-    await for (final entity in stream) {
-      items.add(entity);
-    }
-    items.sort((a, b) => a.path.compareTo(b.path));
-
-    for (final entity in items) {
-      if (entries.length >= limit) {
+    final pendingDirs = Queue<Directory>()..add(dir);
+    while (pendingDirs.isNotEmpty && !truncated) {
+      if (scannedCount >= scanBudget) {
         truncated = true;
         break;
       }
-      final rel = WorkspacePathGuard.toRelativeDisplayPath(
-        workspaceRoot,
-        entity.path,
-      );
+      final current = pendingDirs.removeFirst();
+      await for (final entity in current.list(
+        recursive: false,
+        followLinks: false,
+      )) {
+        if (scannedCount >= scanBudget) {
+          truncated = true;
+          break;
+        }
+        scannedCount++;
+        final name = p.basename(entity.path);
+        if (recursive &&
+            entity is Directory &&
+            defaultSkipDirectories.contains(name)) {
+          continue;
+        }
+        if (collected.length >= limit) {
+          truncated = true;
+          break;
+        }
+        final rel = WorkspacePathGuard.toRelativeDisplayPath(
+          workspaceRoot,
+          entity.path,
+        );
+        collected.add((rel: rel, entity: entity));
+        if (recursive && entity is Directory) {
+          pendingDirs.add(entity);
+        }
+      }
+    }
+
+    collected.sort((a, b) => a.rel.compareTo(b.rel));
+    final entries = <String>[];
+    for (final item in collected) {
+      final entity = item.entity;
+      final rel = item.rel;
       if (entity is Directory) {
         entries.add('$rel/');
       } else if (entity is File) {
@@ -61,7 +104,9 @@ class WorkspaceFileService {
     }
 
     if (entries.isEmpty) {
-      return '目录为空: ${relativePath.isEmpty ? '.' : relativePath}';
+      return truncated
+          ? '目录为空: ${relativePath.isEmpty ? '.' : relativePath}（已达扫描上限截断，结果不完整）'
+          : '目录为空: ${relativePath.isEmpty ? '.' : relativePath}';
     }
     final buffer = StringBuffer()
       ..writeln(
@@ -183,7 +228,18 @@ class WorkspaceFileService {
     if (!await file.exists()) {
       throw FileSystemException('文件不存在', relativePath);
     }
-    final raw = await file.readAsString();
+    final stat = await file.stat();
+    if (stat.size > maxReadBytes) {
+      throw FileSystemException(
+        '文件过大 (${_formatSize(stat.size)})，超过文本编辑上限 ${_formatSize(maxReadBytes)}',
+        relativePath,
+      );
+    }
+    final bytes = await file.readAsBytes();
+    if (_looksBinary(bytes)) {
+      throw FormatException('文件 $relativePath 为二进制文件，无法进行文本编辑。');
+    }
+    final raw = utf8.decode(bytes);
     final occurrences = _countOccurrences(raw, oldText);
     if (occurrences == 0) {
       throw FormatException('在 $relativePath 中未找到匹配的 old_text，请先读取文件确认精确文本。');
@@ -196,7 +252,11 @@ class WorkspaceFileService {
     final updated = replaceAll
         ? raw.replaceAll(oldText, newText)
         : raw.replaceFirst(oldText, newText);
-    await file.writeAsString(updated, flush: true);
+    final encoded = utf8.encode(updated);
+    if (encoded.length > maxWriteBytes) {
+      throw FormatException('编辑结果超过单次写入上限 (${_formatSize(maxWriteBytes)})');
+    }
+    await file.writeAsBytes(encoded, flush: true);
     final rel = WorkspacePathGuard.toRelativeDisplayPath(
       workspaceRoot,
       targetPath,
@@ -237,6 +297,9 @@ class WorkspaceFileService {
     String relativePath = '.',
     bool isRegex = false,
     int maxMatches = defaultMaxSearchMatches,
+    int maxScannedFiles = defaultMaxSearchScannedFiles,
+    int maxTotalReadBytes = defaultMaxSearchTotalReadBytes,
+    int? maxVisitedEntries,
   }) async {
     if (query.isEmpty) {
       throw const FormatException('query 不能为空');
@@ -248,32 +311,49 @@ class WorkspaceFileService {
     );
     final matcher = isRegex ? RegExp(query) : null;
     final limit = maxMatches.clamp(1, 200);
+    final fileLimit = math.max(1, maxScannedFiles);
+    final byteLimit = math.max(1, maxTotalReadBytes);
+    final visitLimit = math.max(
+      1,
+      maxVisitedEntries ?? math.max(fileLimit, defaultMaxSearchVisitedEntries),
+    );
+    final canonicalWorkspaceRoot = Directory(
+      workspaceRoot,
+    ).resolveSymbolicLinksSync();
     final hits = <String>[];
+    var visitedEntries = 0;
+    var scannedFiles = 0;
+    var skippedOversizedFiles = 0;
+    var totalReadBytes = 0;
+    var truncatedByMatches = false;
+    var truncatedByEntries = false;
+    var truncatedByFiles = false;
+    var truncatedByBytes = false;
 
-    final files = <File>[];
-    if (FileSystemEntity.isFileSync(rootPath)) {
-      files.add(File(rootPath));
-    } else if (FileSystemEntity.isDirectorySync(rootPath)) {
-      await for (final entity in Directory(
-        rootPath,
-      ).list(recursive: true, followLinks: false)) {
-        if (entity is File) files.add(entity);
+    Future<bool> scanSingleFile(File file) async {
+      if (hits.length >= limit) {
+        truncatedByMatches = true;
+        return false;
       }
-      files.sort((a, b) => a.path.compareTo(b.path));
-    } else {
-      throw FileSystemException('搜索路径不存在', relativePath);
-    }
-
-    for (final file in files) {
-      if (hits.length >= limit) break;
+      if (scannedFiles >= fileLimit) {
+        truncatedByFiles = true;
+        return false;
+      }
+      scannedFiles++;
       final stat = await file.stat();
-      if (stat.size > maxReadBytes) continue;
+      if (stat.size > maxReadBytes) {
+        skippedOversizedFiles++;
+        return true;
+      }
+      if (totalReadBytes + stat.size > byteLimit) {
+        truncatedByBytes = true;
+        return false;
+      }
+      totalReadBytes += stat.size;
+
       final bytes = await file.readAsBytes();
-      if (_looksBinary(bytes)) continue;
-      final rel = p.relative(
-        file.path,
-        from: Directory(workspaceRoot).resolveSymbolicLinksSync(),
-      );
+      if (_looksBinary(bytes)) return true;
+      final rel = p.relative(file.path, from: canonicalWorkspaceRoot);
       final lines = const LineSplitter().convert(
         utf8.decode(bytes, allowMalformed: true),
       );
@@ -287,15 +367,68 @@ class WorkspaceFileService {
               ? '${line.substring(0, 200)}...'
               : line;
           hits.add('${rel.replaceAll('\\', '/')}:${i + 1}: $clipped');
-          if (hits.length >= limit) break;
+          if (hits.length >= limit) {
+            truncatedByMatches = true;
+            return false;
+          }
         }
       }
+      return true;
     }
 
-    if (hits.isEmpty) {
-      return '未找到匹配 "$query" 的内容。';
+    if (FileSystemEntity.isFileSync(rootPath)) {
+      visitedEntries = 1;
+      await scanSingleFile(File(rootPath));
+    } else if (FileSystemEntity.isDirectorySync(rootPath)) {
+      final pendingDirs = Queue<Directory>()..add(Directory(rootPath));
+      var keepGoing = true;
+      while (pendingDirs.isNotEmpty && keepGoing) {
+        if (visitedEntries >= visitLimit) {
+          truncatedByEntries = true;
+          break;
+        }
+        final current = pendingDirs.removeFirst();
+        await for (final entity in current.list(
+          recursive: false,
+          followLinks: false,
+        )) {
+          if (visitedEntries >= visitLimit) {
+            truncatedByEntries = true;
+            keepGoing = false;
+            break;
+          }
+          visitedEntries++;
+          if (entity is Directory) {
+            final name = p.basename(entity.path);
+            if (defaultSkipDirectories.contains(name)) continue;
+            pendingDirs.add(entity);
+          } else if (entity is File) {
+            keepGoing = await scanSingleFile(entity);
+            if (!keepGoing) break;
+          }
+        }
+      }
+    } else {
+      throw FileSystemException('搜索路径不存在', relativePath);
     }
-    return '找到 ${hits.length} 处匹配${hits.length >= limit ? '（已达上限）' : ''}:\n${hits.join('\n')}';
+
+    final truncationParts = <String>[
+      if (truncatedByMatches) '已达匹配上限',
+      if (truncatedByEntries) '已达访问项数上限 ($visitLimit 项)',
+      if (truncatedByFiles) '已达扫描文件上限 ($fileLimit 个)',
+      if (truncatedByBytes) '已达读取字节上限 (${_formatSize(byteLimit)})',
+      if (skippedOversizedFiles > 0) '已跳过 $skippedOversizedFiles 个超大文件',
+    ];
+    final truncationNote = truncationParts.isEmpty
+        ? ''
+        : '（${truncationParts.join('，')}，结果已截断/不完整）';
+
+    if (hits.isEmpty) {
+      return truncationParts.isEmpty
+          ? '未找到匹配 "$query" 的内容。'
+          : '未找到匹配 "$query" 的内容$truncationNote。';
+    }
+    return '找到 ${hits.length} 处匹配$truncationNote:\n${hits.join('\n')}';
   }
 
   static int _countOccurrences(String source, String target) {

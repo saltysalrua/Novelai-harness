@@ -174,13 +174,8 @@ class RunPipelineTool extends AgentTool {
         for (final img in outcome.images) {
           if (!img.hasImage) continue;
           collectedImages.add(
-            AgentMessageImage(
+            img.copyWith(
               base64: img.hasInlineBase64 ? img.base64 : '',
-              mimeType: img.mimeType,
-              filePath: img.filePath,
-              fileName: img.fileName,
-              caption: img.caption,
-              mediaKind: img.mediaKind,
               displayInChat: img.displayInChat ?? outcome.displayInChat,
               sendImageToLlm: img.sendImageToLlm ?? outcome.sendImageToLlm,
             ),
@@ -530,12 +525,14 @@ class RunPipelineTool extends AgentTool {
       return _lookupRef(raw.substring(1), env);
     }
     if (!raw.contains('{{')) return raw;
-    return raw.replaceAllMapped(RegExp(r'\{\{\s*([a-zA-Z0-9_.-]+)\s*\}\}'), (
-      match,
-    ) {
-      final resolved = _lookupRef(match.group(1)!, env);
-      return _stringify(resolved);
-    });
+    return raw.replaceAllMapped(
+      RegExp(r'(?<!\{)\{\{\s*([a-zA-Z0-9_.-]+)\s*\}\}(?!\})'),
+      (match) {
+        final lookup = _lookupRefWithPresence(match.group(1)!, env);
+        if (!lookup.found) return match.group(0)!;
+        return _stringify(lookup.value);
+      },
+    );
   }
 
   ({Object? value, bool found}) _lookupRefWithPresence(
