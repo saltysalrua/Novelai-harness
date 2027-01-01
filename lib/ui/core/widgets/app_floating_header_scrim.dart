@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';
+import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 
 /// 边缘柔和渐隐遮罩方向。
@@ -218,9 +219,7 @@ class _AppScrollFadeEdgeState extends State<AppScrollFadeEdge> {
       valueListenable: _edgesNotifier,
       child: widget.child,
       builder: (context, edges, child) {
-        if (!edges.start && !edges.end) {
-          return child!;
-        }
+        // 保持滚动子树的挂载位置不变，溢出状态切换时不要重建 ScrollPosition。
         return ShaderMask(
           blendMode: BlendMode.dstIn,
           shaderCallback: (bounds) {
@@ -234,12 +233,13 @@ class _AppScrollFadeEdgeState extends State<AppScrollFadeEdge> {
               if (edges.end && frac > 0) 1.0 - frac,
               1.0,
             ];
-            final opaque = context.colors.cardBackground;
+            // dstIn 只取 alpha；不能让半透明的主题背景降低整条工具栏的不透明度。
+            const opaque = AppChromeColors.white;
             final colors = <Color>[
-              edges.start ? Colors.transparent : opaque,
+              edges.start && frac > 0 ? Colors.transparent : opaque,
               if (edges.start && frac > 0) opaque,
               if (edges.end && frac > 0) opaque,
-              edges.end ? Colors.transparent : opaque,
+              edges.end && frac > 0 ? Colors.transparent : opaque,
             ];
             return LinearGradient(
               begin: isVertical ? Alignment.topCenter : Alignment.centerLeft,

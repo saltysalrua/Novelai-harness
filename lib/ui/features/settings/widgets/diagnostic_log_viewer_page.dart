@@ -4,7 +4,6 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
-import 'package:novelai_harness/core/network/http_proxy_resolver.dart';
 import 'package:novelai_harness/data/models/app_config.dart';
 import 'package:novelai_harness/data/models/app_diagnostics_models.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
@@ -119,34 +118,6 @@ class _DiagnosticLogViewerPageState extends State<DiagnosticLogViewerPage> {
     setState(() => _entries = DiagnosticLogger.entries);
   }
 
-  DiagnosticProxySummary _buildRedactedProxySummary() {
-    final status = AppNetworkProxyController.instance.status.value;
-    switch (status.mode) {
-      case AppProxyMode.direct:
-        return const DiagnosticProxySummary(mode: 'direct');
-      case AppProxyMode.system:
-        final addr = status.activeSystemAddress;
-        return DiagnosticProxySummary(
-          mode: 'system',
-          displayAddress: addr != null && addr.trim().isNotEmpty
-              ? DiagnosticLogger.sanitize(addr.trim())
-              : null,
-          hasOnlySocksProxy: status.hasOnlySocksProxy,
-        );
-      case AppProxyMode.custom:
-        final parsed = parseHttpProxyEndpoint(status.customProxyUrl);
-        final display = parsed.endpoint != null
-            ? '${parsed.endpoint!.scheme}://${parsed.endpoint!.host}:${parsed.endpoint!.port}'
-            : (status.customProxyUrl.trim().isEmpty ? null : '(invalid)');
-        return DiagnosticProxySummary(
-          mode: 'custom',
-          displayAddress: display != null
-              ? DiagnosticLogger.sanitize(display)
-              : null,
-        );
-    }
-  }
-
   Future<AppDiagnosticsSnapshot?> _loadSnapshot() {
     final controller = widget.controller;
     if (controller == null) return Future<AppDiagnosticsSnapshot?>.value(null);
@@ -168,7 +139,8 @@ class _DiagnosticLogViewerPageState extends State<DiagnosticLogViewerPage> {
           configuredImageDir: widget.configuredImageDir,
           configuredWorkspaceDir: widget.configuredWorkspaceDir,
           androidLinuxDistro: widget.androidLinuxDistro,
-          proxySummary: _buildRedactedProxySummary(),
+          proxySummary:
+              AppNetworkProxyController.instance.status.value.diagnosticSummary,
         );
         if (mounted) {
           setState(() {

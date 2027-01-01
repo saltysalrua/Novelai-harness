@@ -4,7 +4,6 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
-import 'package:novelai_harness/core/network/http_proxy_resolver.dart';
 import 'package:novelai_harness/data/models/app_config.dart';
 import 'package:novelai_harness/data/models/app_diagnostics_models.dart';
 import 'package:novelai_harness/ui/core/app_developer_debug_controller.dart';
@@ -182,34 +181,6 @@ class _AboutSettingsTabState extends State<AboutSettingsTab> {
     );
   }
 
-  static DiagnosticProxySummary buildRedactedProxySummary() {
-    final status = AppNetworkProxyController.instance.status.value;
-    switch (status.mode) {
-      case AppProxyMode.direct:
-        return const DiagnosticProxySummary(mode: 'direct');
-      case AppProxyMode.system:
-        final addr = status.activeSystemAddress;
-        return DiagnosticProxySummary(
-          mode: 'system',
-          displayAddress: addr != null && addr.trim().isNotEmpty
-              ? DiagnosticLogger.sanitize(addr.trim())
-              : null,
-          hasOnlySocksProxy: status.hasOnlySocksProxy,
-        );
-      case AppProxyMode.custom:
-        final parsed = parseHttpProxyEndpoint(status.customProxyUrl);
-        final display = parsed.endpoint != null
-            ? '${parsed.endpoint!.scheme}://${parsed.endpoint!.host}:${parsed.endpoint!.port}'
-            : (status.customProxyUrl.trim().isEmpty ? null : '(invalid)');
-        return DiagnosticProxySummary(
-          mode: 'custom',
-          displayAddress: display != null
-              ? DiagnosticLogger.sanitize(display)
-              : null,
-        );
-    }
-  }
-
   static String _formatProxyMetadata(DiagnosticProxySummary summary) {
     final parts = <String>[summary.mode];
     if (summary.displayAddress case final addr? when addr.isNotEmpty) {
@@ -254,7 +225,8 @@ class _AboutSettingsTabState extends State<AboutSettingsTab> {
     final viewport =
         '${mediaQuery.size.width.round()}x${mediaQuery.size.height.round()} '
         '@${mediaQuery.devicePixelRatio.toStringAsFixed(2)}x';
-    final proxySummary = buildRedactedProxySummary();
+    final proxySummary =
+        AppNetworkProxyController.instance.status.value.diagnosticSummary;
     final debugOverrides = _formatActiveDebugOverrides();
     return <String, String>{
       'App': '${AboutSettingsTab.appName} v$_versionText',
@@ -292,7 +264,8 @@ class _AboutSettingsTabState extends State<AboutSettingsTab> {
           configuredImageDir: widget.configuredImageDir,
           configuredWorkspaceDir: widget.configuredWorkspaceDir,
           androidLinuxDistro: widget.androidLinuxDistro,
-          proxySummary: buildRedactedProxySummary(),
+          proxySummary:
+              AppNetworkProxyController.instance.status.value.diagnosticSummary,
         );
         payload = controller.formatDiagnosticsText(
           runtimeMetadata: runtimeMetadata,

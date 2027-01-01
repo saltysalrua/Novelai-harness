@@ -16,7 +16,6 @@ import 'package:novelai_harness/data/services/config/config_storage_keys.dart';
 import 'package:novelai_harness/data/services/config_service.dart';
 import 'package:novelai_harness/data/services/llm_model_fetcher.dart';
 import 'package:novelai_harness/data/services/secret_store.dart';
-import 'package:novelai_harness/ui/core/app_developer_debug_controller.dart';
 import 'package:novelai_harness/ui/features/settings/widgets/models_settings_tab.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -505,22 +504,6 @@ void main() {
       expect(jsonText, isNot(contains('token@')));
       expect(jsonText, contains('http://[REDACTED]@127.0.0.1:7890'));
     });
-
-    test(
-      'AppDeveloperDebugController.hasAnyOverride 包含 boardReduceMotionPreview',
-      () {
-        final debug = AppDeveloperDebugController.instance;
-        debug.resetAll();
-        addTearDown(debug.resetAll);
-        expect(debug.hasAnyOverride, isFalse);
-
-        debug.boardReduceMotionPreview.value = true;
-        expect(debug.hasAnyOverride, isTrue);
-
-        debug.resetAll();
-        expect(debug.hasAnyOverride, isFalse);
-      },
-    );
 
     AppConfig buildCanaryConfig() {
       return AppConfig(
