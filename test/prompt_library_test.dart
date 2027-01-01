@@ -1656,6 +1656,74 @@ void main() {
       expect(svcA.debugIsWorkerRunning, isFalse);
     });
 
+    test(
+      'syncEntries 在 Embedding 401 鉴权失败被调用方捕获时不产生未处理 Zone 异常且释放单飞锁',
+      () async {
+        var requestCount = 0;
+        final mockClient = MockClient((_) async {
+          requestCount++;
+          return http.Response(
+            jsonEncode({
+              'error': {'message': 'Token is invalid.'},
+            }),
+            401,
+          );
+        });
+        final svc = PromptLibraryVectorService.forTesting(
+          embeddingService: EmbeddingService.forTesting(httpClient: mockClient),
+          rerankService: RerankService.forTesting(
+            httpClient: MockClient((_) async => http.Response('{}', 200)),
+          ),
+          inMemory: true,
+        );
+        addTearDown(svc.dispose);
+        const cfg = SemanticSearchConfig(
+          embeddingEnabled: true,
+          embeddingProvider: EmbeddingProviderType.openaiCompatible,
+          embeddingBaseUrl: 'https://api.example.com/v1',
+          embeddingApiKey: 'bad-token',
+          embeddingModel: 'text-embedding-3-small',
+        );
+        final now = DateTime(2026, 4, 1);
+        final entry = PromptComboEntry(
+          id: 'e-401',
+          title: '测试词条',
+          category: '画风',
+          prompt: 'watercolor',
+          createdAt: now,
+          updatedAt: now,
+        );
+
+        final unhandled = <Object>[];
+        Object? caught;
+        await runZonedGuarded(
+          () async {
+            try {
+              await svc.syncEntries([entry], cfg);
+            } catch (e) {
+              caught = e;
+            }
+            await Future<void>.delayed(Duration.zero);
+          },
+          (error, stack) {
+            unhandled.add(error);
+          },
+        );
+
+        expect(caught, isA<SemanticSearchException>());
+        expect(caught.toString(), contains('401'));
+        expect(unhandled, isEmpty);
+        expect(requestCount, 1);
+
+        // 验证失败后 _activeSync 单飞锁已释放，再次调用会发起新的请求而非复用旧错误 Future
+        await expectLater(
+          svc.syncEntries([entry], cfg),
+          throwsA(isA<SemanticSearchException>()),
+        );
+        expect(requestCount, 2);
+      },
+    );
+
     test('SemanticSearchConfig 密钥仅通过 SecretStore 持久化，不落入公开偏好 JSON', () async {
       final secrets = <String, String>{};
       final memSecretStore = InMemorySecretStore(secrets);

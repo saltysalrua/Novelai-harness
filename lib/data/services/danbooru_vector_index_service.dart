@@ -332,13 +332,12 @@ class DanbooruVectorIndexService {
       _touchIdleTimer();
       return info;
     }();
-    _loadingFuture = task;
-    unawaited(
-      task.whenComplete(() {
-        if (identical(_loadingFuture, task)) _loadingFuture = null;
-      }),
-    );
-    return task;
+    late final Future<DanbooruVectorIndexInfo?> tracked;
+    tracked = task.whenComplete(() {
+      if (identical(_loadingFuture, tracked)) _loadingFuture = null;
+    });
+    _loadingFuture = tracked;
+    return tracked;
   }
 
   /// 执行本地 Danbooru 向量语义检索（可选分段 + 可选在线 Rerank 精排）

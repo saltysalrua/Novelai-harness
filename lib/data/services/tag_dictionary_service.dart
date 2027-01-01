@@ -384,15 +384,14 @@ class TagDictionaryService {
       _searchWorker = worker;
       return worker;
     }();
-    _searchWorkerStarting = task;
-    unawaited(
-      task.whenComplete(() {
-        if (identical(_searchWorkerStarting, task)) {
-          _searchWorkerStarting = null;
-        }
-      }),
-    );
-    return task;
+    late final Future<TagDictionarySearchWorker> tracked;
+    tracked = task.whenComplete(() {
+      if (identical(_searchWorkerStarting, tracked)) {
+        _searchWorkerStarting = null;
+      }
+    });
+    _searchWorkerStarting = tracked;
+    return tracked;
   }
 
   Future<void> _closeSearchWorkerDb() async {

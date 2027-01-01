@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:novelai_harness/data/models/prompt_library_models.dart';
@@ -65,20 +64,19 @@ class PromptLibraryVectorSyncCoordinator {
   }) {
     final existing = _activeSync;
     if (existing != null && !forceRebuild) return existing;
-    final task = _runSync(
-      entries,
-      config,
-      forceRebuild: forceRebuild,
-      translateTag: translateTag,
-      onProgress: onProgress,
-    );
-    _activeSync = task;
-    unawaited(
-      task.whenComplete(() {
-        if (identical(_activeSync, task)) _activeSync = null;
-      }),
-    );
-    return task;
+    late final Future<PromptLibraryVectorSyncResult> tracked;
+    tracked =
+        _runSync(
+          entries,
+          config,
+          forceRebuild: forceRebuild,
+          translateTag: translateTag,
+          onProgress: onProgress,
+        ).whenComplete(() {
+          if (identical(_activeSync, tracked)) _activeSync = null;
+        });
+    _activeSync = tracked;
+    return tracked;
   }
 
   Future<PromptLibraryVectorSyncResult> _runSync(
