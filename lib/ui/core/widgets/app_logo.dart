@@ -3,7 +3,7 @@ import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 
 /// 应用品牌图标（统一复用 `assets/images/app_icon.png`）。
 ///
-/// 不设置 `cacheWidth`/`cacheHeight`，避免 Flutter/Skia 解码期低质量子采样产生锯齿，
+/// 不设置 `cacheWidth`/`cacheHeight`，避免引擎解码期低质量子采样产生锯齿，
 /// 交由 GPU 使用 1024×1024 完整 mipmap 金字塔 ([FilterQuality.medium]) 做三线性抗锯齿缩放。
 class AppLogo extends StatelessWidget {
   /// 应用图标资源路径（单一真相源，同时用于全平台应用图标生成）。

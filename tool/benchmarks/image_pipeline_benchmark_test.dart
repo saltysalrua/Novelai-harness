@@ -5,11 +5,11 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:novelai_harness/core/utils/isolated_compute.dart';
+import 'package:novelai_harness/data/services/engine_image_codec.dart';
 import 'package:novelai_harness/data/services/image_metadata_service.dart';
 import 'package:novelai_harness/data/services/image_thumbnail_service.dart';
-import 'package:novelai_harness/data/services/skia_image_codec.dart';
 
-// 保留迁移前的根 isolate Skia 往返路径作为对照。
+// 保留迁移前的根 isolate 引擎解码往返路径作为对照。
 Uint8List _legacyClearAlpha(IsolateBytes bytes) {
   final rgba = bytes.materialize();
   ImageMetadataService.clearAlphaLsbInPlace(rgba);
@@ -85,7 +85,7 @@ void main() {
         () => ImageMetadataService.stripPngMetadataAsync(bytes),
       );
       stdout.writeln(
-        'STRIP ${size.$1}x${size.$2}: Skia=[$old] isolate=[$current]',
+        'STRIP ${size.$1}x${size.$2}: engine=[$old] isolate=[$current]',
       );
     }
     final dir = await Directory.systemTemp.createTemp('nai_thumb_bench_');

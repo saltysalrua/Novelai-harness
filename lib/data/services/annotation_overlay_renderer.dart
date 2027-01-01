@@ -6,7 +6,7 @@ import 'package:flutter/painting.dart';
 
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/data/models/overlay_render_result.dart';
-import 'package:novelai_harness/data/services/skia_image_codec.dart';
+import 'package:novelai_harness/data/services/engine_image_codec.dart';
 
 const double _kNoteBadgeCornerRadius = 5.0;
 const double _kGlobalBannerCornerRadius = 6.0;

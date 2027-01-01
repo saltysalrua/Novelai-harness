@@ -28,7 +28,7 @@ class RawRgbaImage {
       width > 0 && height > 0 && rgba.length == width * height * 4;
 }
 
-/// 用 Skia 解码图片字节 → 裸 RGBA (Skia 内部走 IO 线程，不卡 UI)。
+/// 用 Flutter 引擎（Impeller `dart:ui`）解码图片字节 → 裸 RGBA（内部走 IO 线程，不卡 UI）。
 ///
 /// 仅限根 isolate 调用：`ui.Image` 不能跨 isolate 传递，需要进 compute 的
 /// 像素运算请传 [RawRgbaImage.rgba] 字节。解码失败返回 null。
@@ -72,7 +72,7 @@ ui.TargetImageSize _computeTargetImageSize(int width, int height, int maxSide) {
 
 /// 解码图片并在解码阶段将最长边降采样到不超过 [maxSide]，返回 [ui.Image]。
 ///
-/// 在 Impeller/Skia 下通过 `ui.instantiateImageCodecWithSize` 直接按目标尺寸解码，
+/// 在 Impeller 下通过 `ui.instantiateImageCodecWithSize` 直接按目标尺寸解码，
 /// 避免先将 2K/4K 原图上传成超大 GPU 纹理再缩绘。调用方负责 `dispose()` 返回的图像。
 /// 输入为空、[maxSide] 非法或解码失败返回 null。
 Future<ui.Image?> decodeResizedImage(
@@ -163,8 +163,8 @@ Future<ui.Image> _imageFromRgba(Uint8List rgba, int width, int height) {
 /// 预览图最大长边 (超过则等比压缩，控制词库画廊的磁盘与内存占用)
 const int kPromptPreviewMaxDimension = 1024;
 
-/// 用 Skia 解码图片字节获取真实宽高（作为纯文件头探测失败时的回退）。
-Future<({int width, int height})?> decodeImageDimensionsWithSkia(
+/// 用 Flutter 引擎（Impeller `dart:ui`）解码图片字节获取真实宽高（作为纯文件头探测失败时的回退）。
+Future<({int width, int height})?> decodeImageDimensionsWithEngine(
   Uint8List bytes,
 ) async {
   if (bytes.isEmpty) return null;

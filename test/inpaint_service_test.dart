@@ -2,8 +2,8 @@ import 'dart:typed_data';
 import 'dart:ui' show Rect;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
+import 'package:novelai_harness/data/services/engine_image_codec.dart';
 import 'package:novelai_harness/data/services/inpaint_service.dart';
-import 'package:novelai_harness/data/services/skia_image_codec.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

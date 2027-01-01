@@ -84,7 +84,7 @@ class AppIconLabel extends StatelessWidget {
     return false;
   }
 
-  /// 实测 Skia `PlaceholderAlignment.middle` 相对行盒几何中心的纵向偏移 (dy)
+  /// 实测引擎排版 `PlaceholderAlignment.middle` 相对行盒几何中心的纵向偏移 (dy)
   static double _resolveOpticalOffset({
     required TextStyle style,
     required TextDirection textDirection,

@@ -20,7 +20,7 @@ part 'prompt_library/prompt_library_search_tool.dart';
 part 'prompt_library/prompt_library_unified_tool.dart';
 part 'prompt_library/prompt_library_update_tool.dart';
 
-/// 预览图降采样回调（未注入时原样落盘；由宿主层按需注入 `skia_image_codec.dart` 的 `downscalePreviewBytes`）。
+/// 预览图降采样回调（未注入时原样落盘；由宿主层按需注入 `engine_image_codec.dart` 的 `downscalePreviewBytes`）。
 typedef PromptLibraryPreviewDownscaler =
     Future<Uint8List> Function(Uint8List bytes, {int maxDimension});
 

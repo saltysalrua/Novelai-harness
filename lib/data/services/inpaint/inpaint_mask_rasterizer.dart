@@ -3,8 +3,8 @@ import 'dart:typed_data';
 
 import 'package:novelai_harness/core/utils/isolated_compute.dart';
 import 'package:novelai_harness/data/models/inpaint_models.dart';
+import 'package:novelai_harness/data/services/engine_image_codec.dart';
 import 'package:novelai_harness/data/services/inpaint/inpaint_geometry.dart';
-import 'package:novelai_harness/data/services/skia_image_codec.dart';
 
 /// 黑底不透明蒙版缓冲 (RGB=0, A=255)
 Uint8List newBlackMaskBuffer(int width, int height) {

@@ -19,7 +19,7 @@ import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/data/repositories/novelai_repository.dart';
 import 'package:novelai_harness/data/services/annotation_overlay_renderer.dart';
 import 'package:novelai_harness/data/services/config_service.dart';
-import 'package:novelai_harness/data/services/skia_image_codec.dart';
+import 'package:novelai_harness/data/services/engine_image_codec.dart';
 import 'package:novelai_harness/data/services/skill_package_service.dart';
 import 'package:novelai_harness/data/services/usage_ledger_service.dart';
 import 'package:novelai_harness/data/services/workspace/workspace_command_policy.dart';

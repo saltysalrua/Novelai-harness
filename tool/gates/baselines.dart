@@ -58,9 +58,9 @@ const Map<String, int> kDataToFlutterUiBaseline = {
   'lib/data/models/inpaint_models.dart': 1,
   'lib/data/repositories/novelai_repository.dart': 1,
   'lib/data/services/annotation_overlay_renderer.dart': 2,
+  'lib/data/services/engine_image_codec.dart': 1,
   'lib/data/services/image_thumbnail_service.dart': 1,
   'lib/data/services/inpaint_service.dart': 1,
-  'lib/data/services/skia_image_codec.dart': 1,
   'lib/data/services/window_state_service.dart': 1,
 };
 

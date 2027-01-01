@@ -6,7 +6,7 @@ import 'package:image/image.dart' as img;
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/data/repositories/novelai_repository.dart';
 import 'package:novelai_harness/data/services/annotation_overlay_renderer.dart';
-import 'package:novelai_harness/data/services/skia_image_codec.dart';
+import 'package:novelai_harness/data/services/engine_image_codec.dart';
 import 'package:path/path.dart' as p;
 
 void main() {

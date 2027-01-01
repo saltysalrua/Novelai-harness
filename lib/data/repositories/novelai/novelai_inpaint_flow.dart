@@ -5,12 +5,12 @@ import 'package:novelai_harness/data/models/image_save_path_models.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/data/repositories/novelai/novelai_history_store.dart';
 import 'package:novelai_harness/data/services/anlas_calculator.dart';
+import 'package:novelai_harness/data/services/engine_image_codec.dart'
+    show RawRgbaImage;
 import 'package:novelai_harness/data/services/image_edit_service.dart';
 import 'package:novelai_harness/data/services/image_metadata_service.dart';
 import 'package:novelai_harness/data/services/inpaint_service.dart';
 import 'package:novelai_harness/data/services/novelai_service.dart';
-import 'package:novelai_harness/data/services/skia_image_codec.dart'
-    show RawRgbaImage;
 
 /// AI 整图编辑批次结果 (支持图层拆分多 PNG 入史、SVG 旁路落盘与多轮会话 ID)
 class AiImageEditOutcome {

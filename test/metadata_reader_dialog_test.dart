@@ -293,7 +293,7 @@ void main() {
         }
       }
       final raw = Uint8List.fromList(img.encodePng(image));
-      // Skia 解码是真实引擎异步：FakeAsync 下不会推进，必须包进 runAsync
+      // 引擎图像解码是真实异步：FakeAsync 下不会推进，必须包进 runAsync
       final embedded =
           await tester.runAsync(
             () => WatermarkService.embedBlindWatermarkAsync(

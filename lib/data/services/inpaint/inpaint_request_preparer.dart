@@ -1,11 +1,11 @@
 import 'dart:typed_data';
 
 import 'package:novelai_harness/core/utils/isolated_compute.dart';
+import 'package:novelai_harness/data/services/engine_image_codec.dart';
 import 'package:novelai_harness/data/services/inpaint/inpaint_geometry.dart';
 import 'package:novelai_harness/data/services/inpaint/inpaint_latent_blur.dart';
 import 'package:novelai_harness/data/services/inpaint/inpaint_mask_rasterizer.dart';
 import 'package:novelai_harness/data/services/rgba_pixel_ops.dart';
-import 'package:novelai_harness/data/services/skia_image_codec.dart';
 
 typedef _FocusedPixelSpec = ({
   InpaintBounds focusBounds,

@@ -2,12 +2,12 @@ import 'dart:typed_data';
 import 'dart:ui' show Rect;
 
 import 'package:novelai_harness/data/models/inpaint_models.dart';
+import 'package:novelai_harness/data/services/engine_image_codec.dart';
 import 'package:novelai_harness/data/services/inpaint/inpaint_geometry.dart';
 import 'package:novelai_harness/data/services/inpaint/inpaint_latent_blur.dart';
 import 'package:novelai_harness/data/services/inpaint/inpaint_mask_rasterizer.dart';
 import 'package:novelai_harness/data/services/inpaint/inpaint_request_preparer.dart';
 import 'package:novelai_harness/data/services/inpaint/inpaint_result_compositor.dart';
-import 'package:novelai_harness/data/services/skia_image_codec.dart';
 
 /// Inpaint 与 Focus Inpaint 图像处理服务引擎
 ///

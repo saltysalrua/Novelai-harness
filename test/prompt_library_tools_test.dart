@@ -6,8 +6,8 @@ import 'package:image/image.dart' as img;
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/data/models/prompt_library_mention.dart';
 import 'package:novelai_harness/data/models/prompt_library_models.dart';
+import 'package:novelai_harness/data/services/engine_image_codec.dart';
 import 'package:novelai_harness/data/services/prompt_library_service.dart';
-import 'package:novelai_harness/data/services/skia_image_codec.dart';
 import 'package:novelai_harness/data/tools/prompt_library_tools.dart';
 import 'package:novelai_harness/data/tools/reference_guide_tools.dart';
 

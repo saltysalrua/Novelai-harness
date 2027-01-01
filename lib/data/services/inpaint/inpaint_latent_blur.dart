@@ -1,8 +1,8 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:novelai_harness/data/services/engine_image_codec.dart';
 import 'package:novelai_harness/data/services/inpaint/inpaint_mask_rasterizer.dart';
-import 'package:novelai_harness/data/services/skia_image_codec.dart';
 
 /// 潜空间网格尺寸 (8px 对应一个 latent 单元，请求尺寸为 64 倍数必然整除)
 const int kInpaintLatentGridSize = 8;

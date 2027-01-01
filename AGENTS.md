@@ -2,7 +2,7 @@
 
 ## 项目概要
 project:
-  type: Flutter 跨平台应用 (Dart 3.12+ / Windows, macOS, Linux, Android)
+  type: Flutter 跨平台应用 (Dart 3.12+ / Impeller 全平台渲染引擎 / Windows, macOS, Linux, Android)
   architecture: 三层架构 (Core Harness / Data / UI) + MVVM (StudioViewModel 薄协调器 + 10 个 Scoped 领域控制器 + CanvasModeController / SyncChangeBus；设置域收敛于 SettingsController)
   ui_style: Material 3 + 亮/暗/跟随系统主题 + MD3 动态强调色 (AppTheme / AppAccentController) + 统一设计令牌 (AppTokens / AppOpacity / ThemeContextX / AppMotion / AppHaptics / AppTooltip) + MiSans 字体 + 宽屏三栏/窄屏双舞台 (< 900px) + 中英多语言 (lib/l10n/ ARB)
   extras: Cloudflare Workers + D1 全域云同步 v2 (E2EE)、Windows RTX VSR 本地放大、多协议 LLM (OpenAI Chat/Responses、Anthropic、Gemini Interactions) + CodeMode + MCP (HTTP/Stdio)、本地量化语义向量/Rerank、ComfyUI Bridge、AnySearch
