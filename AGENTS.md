@@ -14,15 +14,16 @@ commands:
   l10n: flutter gen-l10n      # 修改 lib/l10n/app_zh.arb 或 app_en.arb 后重新生成 AppLocalizations
   format: dart format lib test tool # 格式化 Dart 代码 (Worker 代码在 cloudflare/prompt-library-sync 执行 npm run format)
   format_check: dart run tool/gates.dart format # 格式与 lint 门禁 (dart format + cloudflare worker npm run check，含 Biome 与 tsc -p jsconfig.json；首次需先在 cloudflare/prompt-library-sync 执行 npm ci)
-  analyze: dart run tool/gates.dart analyze # 16 合 1 静态门禁 (gates self-check 词法与配置自检 + dart analyze 0 阻断诊断 + empty catch 基线棘轮 + MVVM 分层/零循环依赖门禁 + AppRadius / AppSpacing / AppOpacity / monospace / l10n / debugPrint / 裸 Color / UI shadow & brightness / UI haptics & tooltip / 裸集合强转 / lib/data/ 数值强转 / About 版本号同步门禁)
+  analyze: dart run tool/gates.dart analyze # 17 合 1 静态门禁 (gates self-check 词法与配置自检 + dart analyze 0 阻断诊断 + empty catch 基线棘轮 + MVVM 分层/零循环依赖门禁 + AppRadius / AppSpacing / AppOpacity / monospace / l10n / debugPrint / 裸 Color / UI shadow & brightness / UI haptics & tooltip / 裸集合强转 / lib/data/ 数值强转 / About 版本号同步 / Cloudflare Worker 资产同步门禁)
   self_check: dart run tool/gates.dart self-check # 单独运行 tool/gates/ 词法器、规则与 .gitleaks.toml 配置自检 (已内嵌于 analyze / pre-commit / CI)
   test_target: dart run tool/gates.dart test test/<target_test>.dart # 跑改动相关的单测 (隔绝本机凭据可加 --dart-define=HARNESS_AUTO_IMPORT_CREDENTIALS=false；复现 CI 分片可传 --total-shards=4 --shard-index=0)
   test_all: dart run tool/gates.dart test # 全量 Flutter 测试 (仅核心架构改动或发布前跑；支持 --total-shards=<N> --shard-index=<I>)
   build_linux: flutter build linux --release # Linux 桌面端发布构建冒烟检查 (与 CI build-linux-smoke 一致；需先启用 linux desktop 并安装 GTK/libsecret 依赖)
   build_android: flutter build apk --release --target-platform android-arm64 # Android arm64 发布 APK 构建冒烟检查 (与 CI build-android-smoke 一致；无需正式签名密钥时设置 ORG_GRADLE_PROJECT_requireReleaseSigning=false)
-  android_lint: ORG_GRADLE_PROJECT_requireReleaseSigning=false gradle -p android :app:lintRelease # Android Lint 与 Kotlin 告警阻断检查 (与 CI build-android-smoke 一致；需先执行 flutter pub get 生成 android/local.properties，并安装与 android/gradle/wrapper/gradle-wrapper.properties 匹配的 Gradle 9.9.4)
+  android_lint: ORG_GRADLE_PROJECT_requireReleaseSigning=false gradle -p android -Ptarget-platform=android-arm64 :app:lintRelease # Android Lint 与 Kotlin 告警阻断检查 (与 CI android-lint 一致；需先执行 flutter pub get 生成 android/local.properties，并安装与 android/gradle/wrapper/gradle-wrapper.properties 匹配的 Gradle 9.9.4)
   cloudflare: dart run tool/gates.dart cloudflare # Cloudflare Worker 云同步门禁 (npm run bundle:check 干跑打包 + node --test 单测，与 CI 一致)
   cloudflare_bundle: npm --prefix cloudflare/prompt-library-sync run bundle:check # Cloudflare Worker Wrangler 打包与配置离线干跑检查 (wrangler deploy --dry-run，与 CI 一致)
+  cloudflare_sync: dart run tool/sync_cloudflare_worker_assets.dart # 同步 Cloudflare Worker 源码与 wrangler.toml 到 assets/cloudflare_worker/ 与 lib/data/models/cloud_sync/cloudflare_worker_bundle.dart (满足 Gate 17/17 资产同步门禁)
   workflow_lint: dart run tool/gates.dart workflow-lint # GitHub Actions 工作流、Shell 钩子、Python 脚本与 composite actions 静态检查 (actionlint + shellcheck + py_compile + unittest tool/test_*.py + tool/workflow_lint.py，与 CI workflow-lint 一致；缺本地工具时默认 fail-closed 阻断，本地临时跳过缺失工具并仅运行已安装子检查需显式设置 GATES_ALLOW_MISSING_WORKFLOW_LINT=1，GATES_REQUIRE_WORKFLOW_LINT=1 优先级更高)
   secret_scan: gitleaks git --config .gitleaks.toml --no-banner --redact && gitleaks dir --config .gitleaks.toml --no-banner --redact . # 本地密钥扫描 (与 CI secret-scan 一致；pre-commit / pre-push 要求 PATH 中存在 gitleaks，缺失默认 fail-closed，本地临时跳过需显式设置 GATES_ALLOW_MISSING_GITLEAKS=1)
   install_hooks: dart run tool/gates.dart install-hooks # 一次性安装受版本控制的本地 Git hooks (core.hooksPath = .githooks)
@@ -50,7 +51,7 @@ when_to_do:
     - 界面文案与本地化: 一律用官方大白话 (生成图片、开始修复、Opus 免费、需点数)，不加营销修饰后缀；**非必要不加说明性文字** (自解释标题/开关/控件不附加引导副标题或内部机制科普，仅保留必要动态状态、计费提示与破坏性确认)；新增用户可见文案须同步更新 lib/l10n/app_zh.arb 与 app_en.arb、执行 flutter gen-l10n，通过 context.l10n (原子件容错用 context.maybeL10n) 读取
   after_coding:
     - 格式检查: 执行 dart format lib test tool (改了 Worker 同步在 cloudflare/prompt-library-sync 执行 npm run format)，并运行 dart run tool/gates.dart format 确保格式门禁通过
-    - 静态与架构门禁: 执行 dart run tool/gates.dart analyze，必须 16 项全绿 (0 自检失败、0 阻断诊断、0 空 catch 违规/陈旧基线、0 分层与循环依赖违规、0 裸数字圆角违规、0 AppSpacing 标尺/存量基线违规、0 AppOpacity 标尺/存量基线违规、0 裸 monospace 字面量违规、0 l10n 键对称与未使用违规、0 未受控 debugPrint 违规、0 裸 Color 字面量违规、0 UI 阴影与亮度硬编码违规、0 UI 触感与 Tooltip 违规、0 裸集合强转违规、0 lib/data/ 内联 as num 强转违规、0 About 版本号同步违规)
+    - 静态与架构门禁: 执行 dart run tool/gates.dart analyze，必须 17 项全绿 (0 自检失败、0 阻断诊断、0 空 catch 违规/陈旧基线、0 分层与循环依赖违规、0 裸数字圆角违规、0 AppSpacing 标尺/存量基线违规、0 AppOpacity 标尺/存量基线违规、0 裸 monospace 字面量违规、0 l10n 键对称与未使用违规、0 未受控 debugPrint 违规、0 裸 Color 字面量违规、0 UI 阴影与亮度硬编码违规、0 UI 触感与 Tooltip 违规、0 裸集合强转违规、0 lib/data/ 内联 as num 强转违规、0 About 版本号同步违规、0 Cloudflare Worker 资产同步违规)
     - 针对性验证: 若改动涉及既有测试或 Cloudflare Worker，跑对应的门禁确保绿灯即可，不强求每次全量跑
 
 ## 怎么做 (How)
