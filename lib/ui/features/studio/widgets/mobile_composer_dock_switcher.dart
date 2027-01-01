@@ -437,26 +437,27 @@ class _MobileComposerDockSwitcherState extends State<MobileComposerDockSwitcher>
         ? (_hoveredIndex ?? -1)
         : (_keyboardFocusedIndex ?? _activeOptionIndex);
 
-    return FocusScope(
-      node: _overlayFocusScopeNode,
-      autofocus: true,
-      child: CallbackShortcuts(
-        bindings: <ShortcutActivator, VoidCallback>{
-          const SingleActivator(LogicalKeyboardKey.escape): () =>
-              unawaited(_closeMenu(restoreFocus: true)),
-          const SingleActivator(LogicalKeyboardKey.arrowLeft): () =>
-              _moveKeyboardSelection(-1),
-          const SingleActivator(LogicalKeyboardKey.arrowRight): () =>
-              _moveKeyboardSelection(1),
-          const SingleActivator(LogicalKeyboardKey.home): () =>
-              _jumpKeyboardSelection(0),
-          const SingleActivator(LogicalKeyboardKey.end): () =>
-              _jumpKeyboardSelection(widget.options.length - 1),
-          const SingleActivator(LogicalKeyboardKey.enter):
-              _activateKeyboardSelection,
-          const SingleActivator(LogicalKeyboardKey.space):
-              _activateKeyboardSelection,
-        },
+    // 初次打开时焦点在作用域本身，快捷键必须位于其事件冒泡路径上。
+    return CallbackShortcuts(
+      bindings: <ShortcutActivator, VoidCallback>{
+        const SingleActivator(LogicalKeyboardKey.escape): () =>
+            unawaited(_closeMenu(restoreFocus: true)),
+        const SingleActivator(LogicalKeyboardKey.arrowLeft): () =>
+            _moveKeyboardSelection(-1),
+        const SingleActivator(LogicalKeyboardKey.arrowRight): () =>
+            _moveKeyboardSelection(1),
+        const SingleActivator(LogicalKeyboardKey.home): () =>
+            _jumpKeyboardSelection(0),
+        const SingleActivator(LogicalKeyboardKey.end): () =>
+            _jumpKeyboardSelection(widget.options.length - 1),
+        const SingleActivator(LogicalKeyboardKey.enter):
+            _activateKeyboardSelection,
+        const SingleActivator(LogicalKeyboardKey.space):
+            _activateKeyboardSelection,
+      },
+      child: FocusScope(
+        node: _overlayFocusScopeNode,
+        autofocus: true,
         child: Stack(
           children: [
             // 点击浮层外空白处时关闭并吸收点击，防止穿透误触底层按钮

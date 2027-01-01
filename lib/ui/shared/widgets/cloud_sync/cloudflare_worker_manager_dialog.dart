@@ -170,7 +170,7 @@ class CloudflareWorkerManagerDialog extends StatefulWidget {
   }) {
     return AppDialogScaffold.show<void>(
       context: context,
-      barrierDismissible: false,
+      // 遮罩通过 maybePop 关闭；由下方 AppDialogScaffold 的 PopScope 在部署期间拦截。
       builder: (_) => CloudflareWorkerManagerDialog(
         initialVersionCheck: initialVersionCheck,
         initialMode: initialMode,
@@ -505,7 +505,7 @@ class _CloudflareWorkerManagerDialogState
   }
 
   Future<void> _handleExecuteAction() async {
-    if (_isBusy) return;
+    if (!_canExecuteAction) return;
     final l10n = context.l10n;
     final token = _apiTokenController.text.trim();
     final accountId = _accountIdController.text.trim();
