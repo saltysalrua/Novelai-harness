@@ -6536,6 +6536,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsWorkspaceProjectActiveBadge => '当前';
 
   @override
+  String get settingsWorkspacePartialStats => '部分统计';
+
+  @override
+  String get settingsWorkspaceBrowserPartial => '扫描未完成，文件列表或大小可能不完整。';
+
+  @override
   String settingsWorkspaceProjectStats(int files, String size) {
     return '$files 个文件 · $size';
   }

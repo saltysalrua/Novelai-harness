@@ -4095,6 +4095,8 @@
   "settingsWorkspaceNewProjectHint": "如 cyberpunk-bg、gif-lab",
   "settingsWorkspaceProjectNameInvalid": "名称不合法（仅支持常规文件夹名且不超过 48 字）",
   "settingsWorkspaceProjectActiveBadge": "当前",
+  "settingsWorkspacePartialStats": "部分统计",
+  "settingsWorkspaceBrowserPartial": "扫描未完成，文件列表或大小可能不完整。",
   "settingsWorkspaceProjectStats": "{files} 个文件 · {size}",
   "@settingsWorkspaceProjectStats": {
     "placeholders": {

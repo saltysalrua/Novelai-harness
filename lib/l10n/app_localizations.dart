@@ -11962,6 +11962,18 @@ abstract class AppLocalizations {
   /// **'当前'**
   String get settingsWorkspaceProjectActiveBadge;
 
+  /// No description provided for @settingsWorkspacePartialStats.
+  ///
+  /// In zh, this message translates to:
+  /// **'部分统计'**
+  String get settingsWorkspacePartialStats;
+
+  /// No description provided for @settingsWorkspaceBrowserPartial.
+  ///
+  /// In zh, this message translates to:
+  /// **'扫描未完成，文件列表或大小可能不完整。'**
+  String get settingsWorkspaceBrowserPartial;
+
   /// No description provided for @settingsWorkspaceProjectStats.
   ///
   /// In zh, this message translates to:

@@ -4095,6 +4095,8 @@
   "settingsWorkspaceNewProjectHint": "e.g. cyberpunk-bg, gif-lab",
   "settingsWorkspaceProjectNameInvalid": "Invalid folder name (max 48 standard chars)",
   "settingsWorkspaceProjectActiveBadge": "Active",
+  "settingsWorkspacePartialStats": "Partial totals",
+  "settingsWorkspaceBrowserPartial": "Scan incomplete. Some files or sizes may be missing.",
   "settingsWorkspaceProjectStats": "{files} files · {size}",
   "@settingsWorkspaceProjectStats": {
     "placeholders": {

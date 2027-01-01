@@ -515,6 +515,8 @@ class WorkspaceProjectService {
     if (!await dir.exists()) return const [];
     final result = <WorkspaceEntryInfo>[];
     var topLevelTruncated = false;
+    // 列表与子目录统计各有一个上限。所有子目录共用统计预算，避免按目录数倍增。
+    var remainingStats = maxEntriesPerDir;
 
     await for (final entity in dir.list(recursive: false, followLinks: false)) {
       if (result.length >= maxEntriesPerDir) {
@@ -522,11 +524,15 @@ class WorkspaceProjectService {
         break;
       }
       final isDir = entity is Directory;
-      final sizeInfo = await _computeEntityBytesStream(
-        entity,
-        maxEntries: maxEntriesPerDir,
-      );
       final stat = await entity.stat();
+      final sizeInfo = entity is Directory
+          ? await _measureDirectory(entity, maxEntries: remainingStats)
+          : (
+              bytes: entity is File ? stat.size : 0,
+              visited: 0,
+              isIncomplete: false,
+            );
+      remainingStats -= sizeInfo.visited;
       final rel = WorkspacePathGuard.toRelativeDisplayPath(
         projectRoot,
         entity.path,
@@ -566,44 +572,36 @@ class WorkspaceProjectService {
     return result;
   }
 
-  static Future<({int bytes, bool isIncomplete})> _computeEntityBytesStream(
-    FileSystemEntity entity, {
-    required int maxEntries,
-  }) async {
-    if (entity is File) {
-      return (bytes: (await entity.stat()).size, isIncomplete: false);
-    }
-    if (entity is Directory) {
-      var total = 0;
-      var visited = 0;
-      var isIncomplete = false;
-      final queue = Queue<Directory>()..add(entity);
-      while (queue.isNotEmpty) {
+  static Future<({int bytes, int visited, bool isIncomplete})>
+  _measureDirectory(Directory entity, {required int maxEntries}) async {
+    var total = 0;
+    var visited = 0;
+    var isIncomplete = false;
+    final queue = Queue<Directory>()..add(entity);
+    while (queue.isNotEmpty) {
+      if (visited >= maxEntries) {
+        isIncomplete = true;
+        break;
+      }
+      final current = queue.removeFirst();
+      await for (final child in current.list(
+        recursive: false,
+        followLinks: false,
+      )) {
         if (visited >= maxEntries) {
           isIncomplete = true;
           break;
         }
-        final current = queue.removeFirst();
-        await for (final child in current.list(
-          recursive: false,
-          followLinks: false,
-        )) {
-          if (visited >= maxEntries) {
-            isIncomplete = true;
-            break;
-          }
-          visited++;
-          if (child is Directory) {
-            queue.add(child);
-          } else if (child is File) {
-            total += (await child.stat()).size;
-          }
+        visited++;
+        if (child is Directory) {
+          queue.add(child);
+        } else if (child is File) {
+          total += (await child.stat()).size;
         }
-        if (isIncomplete) break;
       }
-      return (bytes: total, isIncomplete: isIncomplete);
+      if (isIncomplete) break;
     }
-    return (bytes: 0, isIncomplete: false);
+    return (bytes: total, visited: visited, isIncomplete: isIncomplete);
   }
 
   Future<WorkspaceCleanupResult> _cleanTempJunkInDir(Directory root) async {
@@ -642,23 +640,17 @@ class WorkspaceProjectService {
     );
   }
 
-  Future<int> _computeEntityBytes(
-    FileSystemEntity entity, {
-    int maxEntries = defaultMaxStatScanEntries,
-  }) async {
+  // 清理结果报告实际删除量，不能把预览的扫描上限用于结算。
+  Future<int> _computeEntityBytes(FileSystemEntity entity) async {
     if (entity is File) {
       return (await entity.stat()).size;
     }
     if (entity is Directory) {
       var total = 0;
-      var visited = 0;
-      final cap = maxEntries < 1 ? 1 : maxEntries;
       await for (final child in entity.list(
         recursive: true,
         followLinks: false,
       )) {
-        if (visited >= cap) break;
-        visited++;
         if (child is File) {
           total += (await child.stat()).size;
         }

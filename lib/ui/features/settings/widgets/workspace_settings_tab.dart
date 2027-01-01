@@ -867,7 +867,9 @@ class _WorkspaceSettingsTabState extends State<WorkspaceSettingsTab>
 
     return AppSettingTile(
       title: project.name,
-      subtitle: statsSubtitle,
+      subtitle: project.isIncomplete
+          ? '${l10n.settingsWorkspacePartialStats} · $statsSubtitle'
+          : statsSubtitle,
       control: isActive
           ? AppBadge(
               label: l10n.settingsWorkspaceProjectActiveBadge,
@@ -899,7 +901,7 @@ class _WorkspaceSettingsTabState extends State<WorkspaceSettingsTab>
                 ? null
                 : () => unawaited(_browseProject(boundDirectory, project)),
           ),
-          if (project.tempBytes > 0)
+          if (project.tempBytes > 0 || project.isIncomplete)
             AppActionButton(
               label: l10n.settingsWorkspaceProjectCleanTemp,
               icon: Icons.cleaning_services_outlined,
@@ -908,7 +910,7 @@ class _WorkspaceSettingsTabState extends State<WorkspaceSettingsTab>
                   ? null
                   : () => unawaited(_cleanProjectTemp(boundDirectory, project)),
             ),
-          if (project.fileCount > 0)
+          if (project.fileCount > 0 || project.isIncomplete)
             AppActionButton(
               label: l10n.settingsWorkspaceProjectClear,
               icon: Icons.delete_sweep_outlined,

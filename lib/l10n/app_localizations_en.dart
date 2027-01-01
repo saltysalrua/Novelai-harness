@@ -6907,6 +6907,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsWorkspaceProjectActiveBadge => 'Active';
 
   @override
+  String get settingsWorkspacePartialStats => 'Partial totals';
+
+  @override
+  String get settingsWorkspaceBrowserPartial =>
+      'Scan incomplete. Some files or sizes may be missing.';
+
+  @override
   String settingsWorkspaceProjectStats(int files, String size) {
     return '$files files · $size';
   }
