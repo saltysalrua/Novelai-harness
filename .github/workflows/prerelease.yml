@@ -384,7 +384,7 @@ jobs:
           fi
 
       - name: Cleanup workflow run artifacts
-        if: always()
+        if: success()
         uses: ./.github/actions/cleanup-run-artifacts
         with:
           github-token: ${{ github.token }}
