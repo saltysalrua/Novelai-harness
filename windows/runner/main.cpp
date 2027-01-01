@@ -17,6 +17,9 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   // plugins.
   ::CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
 
+  // Migrate legacy AppData (novelai_harness -> SaltToast) before plugins boot.
+  MigrateLegacyAppDataIfNeeded();
+
   flutter::DartProject project(L"data");
   project.set_impeller_switch(flutter::ImpellerSwitch::Enabled);
 
