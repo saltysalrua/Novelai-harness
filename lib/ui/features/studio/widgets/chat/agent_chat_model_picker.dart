@@ -1,5 +1,35 @@
 part of '../agent_chat_input_bar.dart';
 
+const TextStyle _kThinkingEffortItemMeasureStyle = TextStyle(
+  fontSize: 11.5,
+  fontWeight: FontWeight.w600,
+  height: 1.2,
+);
+
+/// 实测思考等级分段条在等宽满铺模式下的最小轨道宽度。
+double _measureThinkingBarEqualWidth(
+  BuildContext context,
+  List<ThinkingEffort> levels, {
+  required double itemHorizontalPadding,
+}) {
+  if (levels.isEmpty) return 0.0;
+  final l10n = context.l10n;
+  var maxLabelWidth = 0.0;
+  for (final effort in levels) {
+    final w = measureSingleLinePopoverTextWidth(
+      context,
+      thinkingEffortLabelOf(l10n, effort),
+      _kThinkingEffortItemMeasureStyle,
+    );
+    if (w > maxLabelWidth) maxLabelWidth = w;
+  }
+  // 轨道左右 padding(6) + 轨道左右边框(2) + 项间距(3 * (n - 1)) + 每项左右内边距与取整余量(2)
+  final spacingTotal = levels.length > 1 ? (levels.length - 1) * 3.0 : 0.0;
+  return 8.0 +
+      spacingTotal +
+      levels.length * (maxLabelWidth + itemHorizontalPadding * 2 + 2.0);
+}
+
 /// 根据实际供应商、模型、预设长度测算对话栏模型与思考浮层的贴合宽度。
 double _measureChatModelPickerWidth(
   BuildContext context,
@@ -7,7 +37,6 @@ double _measureChatModelPickerWidth(
   required bool showPresets,
 }) {
   final providers = viewModel.config.llmProviders;
-  final activeModel = viewModel.config.activeLlmProvider.activeModel;
   const headerStyle = TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600);
   const rowStyle = TextStyle(fontSize: 13, fontWeight: FontWeight.w600);
   final countStyle = AppTheme.monoStyle(
@@ -19,6 +48,7 @@ double _measureChatModelPickerWidth(
   // 外层左右 padding(24) + 行内左右 padding(24) + 安全缓冲(8)
   const baseChrome = 56.0;
   var widest = 0.0;
+  var anySupportsThinking = false;
 
   for (final provider in providers) {
     final headerW =
@@ -41,6 +71,19 @@ double _measureChatModelPickerWidth(
       if (model.isMultimodal) rowW += 21.0;
       if (model.supportsThinking) rowW += 21.0;
       if (rowW > widest) widest = rowW;
+
+      final levels = model.availableThinkingLevels;
+      if (model.supportsThinking && levels.isNotEmpty) {
+        anySupportsThinking = true;
+        final thinkingW =
+            _measureThinkingBarEqualWidth(
+              context,
+              levels,
+              itemHorizontalPadding: AppSpacing.xs,
+            ) +
+            AppSpacing.md * 2;
+        if (thinkingW > widest) widest = thinkingW;
+      }
     }
   }
 
@@ -55,10 +98,7 @@ double _measureChatModelPickerWidth(
     }
   }
 
-  final needsWideToolbar =
-      providers.length > 1 ||
-      (activeModel.supportsThinking &&
-          activeModel.availableThinkingLevels.isNotEmpty);
+  final needsWideToolbar = providers.length > 1 || anySupportsThinking;
   final minBound = needsWideToolbar ? 308.0 : 268.0;
   return widest.clamp(minBound, 380.0).toDouble();
 }

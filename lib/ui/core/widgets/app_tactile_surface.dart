@@ -230,13 +230,16 @@ class _AppTactileSurfaceState extends State<AppTactileSurface> {
         widget.clipBehavior != Clip.none;
     final inner = widget.builder?.call(context, hovered) ?? widget.child!;
 
+    // 始终保留非空 decoration，避免悬停态在 null 与 BoxDecoration 间切换时
+    // Container 动态增删 DecoratedBox 节点，导致内部有状态子树（如 AppSuccessCheck）
+    // 被卸载重挂载而意外重播入场动画。
     final surface = Container(
       width: widget.width,
       height: widget.height,
       constraints: widget.constraints,
       padding: widget.padding,
       alignment: widget.alignment,
-      clipBehavior: hasDecoration ? widget.clipBehavior : Clip.none,
+      clipBehavior: widget.clipBehavior,
       decoration: hasDecoration
           ? BoxDecoration(
               color: hasVisibleBg ? resolvedBg : null,
@@ -249,7 +252,7 @@ class _AppTactileSurfaceState extends State<AppTactileSurface> {
                   : null,
               boxShadow: hasShadows ? effectiveShadows : null,
             )
-          : null,
+          : const BoxDecoration(),
       child: inner,
     );
 

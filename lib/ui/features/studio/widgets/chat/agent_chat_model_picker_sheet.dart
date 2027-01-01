@@ -643,8 +643,59 @@ class _ModelPickerThinkingBar extends StatelessWidget {
       child: LayoutBuilder(
         builder: (context, constraints) {
           final maxWidth = constraints.maxWidth;
-          final useStacked = availableLevels.length >= 4 || maxWidth < 340;
-          final useScrollable = availableLevels.length >= 5 && maxWidth < 310;
+          final labelStyle = TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w500,
+            color: colors.textSecondary,
+          );
+          final labelRowWidth =
+              15.0 +
+              AppSpacing.xs +
+              measureSingleLinePopoverTextWidth(
+                context,
+                l10n.settingsModelThinkingEffort,
+                labelStyle,
+              );
+          final equalStandardWidth = _measureThinkingBarEqualWidth(
+            context,
+            availableLevels,
+            itemHorizontalPadding: AppSpacing.sm,
+          );
+          final equalMediumWidth = _measureThinkingBarEqualWidth(
+            context,
+            availableLevels,
+            itemHorizontalPadding: AppSpacing.xsSm,
+          );
+          final equalCompactWidth = _measureThinkingBarEqualWidth(
+            context,
+            availableLevels,
+            itemHorizontalPadding: AppSpacing.xs,
+          );
+          final inlineAvailableWidth = maxWidth - labelRowWidth - AppSpacing.sm;
+          final useStacked =
+              availableLevels.length >= 4 ||
+              maxWidth < 340 ||
+              inlineAvailableWidth < equalStandardWidth;
+          final barAvailableWidth = useStacked
+              ? maxWidth
+              : inlineAvailableWidth;
+          // 按实测选项宽度优先保持等宽满铺，仅在连紧凑等宽也放不下时再降级为横向滚动，
+          // 避免 5~6 档中文等短标签被误判溢出而缩在左侧留白。
+          final double itemHorizontalPadding;
+          final bool useScrollable;
+          if (equalStandardWidth <= barAvailableWidth) {
+            itemHorizontalPadding = AppSpacing.sm;
+            useScrollable = false;
+          } else if (equalMediumWidth <= barAvailableWidth) {
+            itemHorizontalPadding = AppSpacing.xsSm;
+            useScrollable = false;
+          } else if (equalCompactWidth <= barAvailableWidth) {
+            itemHorizontalPadding = AppSpacing.xs;
+            useScrollable = false;
+          } else {
+            itemHorizontalPadding = AppSpacing.sm;
+            useScrollable = true;
+          }
           final labelRow = AppIconLabel(
             leading: Icon(
               Icons.psychology_outlined,
@@ -652,11 +703,7 @@ class _ModelPickerThinkingBar extends StatelessWidget {
               color: colors.primary,
             ),
             label: l10n.settingsModelThinkingEffort,
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w500,
-              color: colors.textSecondary,
-            ),
+            style: labelStyle,
           );
           final segmentedBar = AppSegmentedCardBar<ThinkingEffort>(
             items: [
@@ -670,8 +717,8 @@ class _ModelPickerThinkingBar extends StatelessWidget {
             expand: !useScrollable,
             scrollable: useScrollable,
             fontSize: 11.5,
-            itemPadding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.sm,
+            itemPadding: EdgeInsets.symmetric(
+              horizontal: itemHorizontalPadding,
               vertical: 5,
             ),
             onValueChanged: onEffortChanged,
