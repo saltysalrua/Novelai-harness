@@ -941,7 +941,11 @@ Future<bool> runPreCommitGate() async {
   }
 }
 
-Future<bool> runCloudflareGateForCommit(String title, String commitSha) async {
+Future<bool> runCloudflareGateForCommit(
+  String title,
+  String commitSha, {
+  bool checkWorkerAssetSync = false,
+}) async {
   final shortSha = _shortSha(commitSha);
   final treeCheck = _runGitSync([
     'rev-parse',
@@ -1033,7 +1037,100 @@ Future<bool> runCloudflareGateForCommit(String title, String commitSha) async {
     ], workingDirectory: workerDir);
     if (!okCheck) return false;
 
-    return await runCloudflareGate(title, workingDirectory: workerDir);
+    final okCloudflare = await runCloudflareGate(
+      title,
+      workingDirectory: workerDir,
+    );
+    if (!okCloudflare) return false;
+
+    if (checkWorkerAssetSync) {
+      final syncIndexFile = '${tmpDir.path}${Platform.pathSeparator}sync_index';
+      final syncSnapshotDir =
+          '${tmpDir.path}${Platform.pathSeparator}sync_snapshot';
+      Directory(syncSnapshotDir).createSync(recursive: true);
+      final syncEnv = <String, String>{
+        ...Platform.environment,
+        'GIT_INDEX_FILE': syncIndexFile,
+      };
+
+      final lsResult = _runGitSync([
+        'ls-tree',
+        '-r',
+        '--name-only',
+        commitSha,
+        '--',
+        '$kCloudflareDir/src',
+        '$kCloudflareDir/wrangler.toml',
+        'assets/cloudflare_worker',
+        'lib/data/models/cloud_sync/cloudflare_worker_bundle.dart',
+      ]);
+      if (lsResult.exitCode != 0) {
+        final reporter = GateReporter(
+          '$title · worker asset sync',
+          scriptStart,
+        );
+        reporter.error(
+          '[gates] 无法枚举提交 $shortSha 中的 Cloudflare Worker 同步资产文件，已阻止推送以避免误报通过。',
+        );
+        final err = lsResult.stderr.toString().trim();
+        if (err.isNotEmpty) reporter.error(err);
+        return reporter.fail('git ls-tree 失败');
+      }
+
+      final syncFiles = const LineSplitter()
+          .convert(lsResult.stdout.toString())
+          .map((line) => line.trim())
+          .where((line) => line.isNotEmpty)
+          .toList();
+
+      if (syncFiles.isNotEmpty) {
+        final syncReadTree = _runGitSync([
+          'read-tree',
+          commitSha,
+        ], environment: syncEnv);
+        if (syncReadTree.exitCode != 0) {
+          final reporter = GateReporter(
+            '$title · worker asset sync',
+            scriptStart,
+          );
+          reporter.error(
+            '[gates] 无法读取提交 $shortSha 的树对象以校验 Worker 资产同步，已阻止推送以避免误报通过。',
+          );
+          final err = syncReadTree.stderr.toString().trim();
+          if (err.isNotEmpty) reporter.error(err);
+          return reporter.fail('git read-tree 失败');
+        }
+
+        final syncPrefix = '${syncSnapshotDir.replaceAll('\\', '/')}/';
+        final syncCheckout = _runGitSync([
+          'checkout-index',
+          '-f',
+          '--prefix=$syncPrefix',
+          '--',
+          ...syncFiles,
+        ], environment: syncEnv);
+        if (syncCheckout.exitCode != 0) {
+          final reporter = GateReporter(
+            '$title · worker asset sync',
+            scriptStart,
+          );
+          reporter.error(
+            '[gates] 无法导出提交 $shortSha 的 Worker 资产同步快照，已阻止推送以避免误报通过。',
+          );
+          final err = syncCheckout.stderr.toString().trim();
+          if (err.isNotEmpty) reporter.error(err);
+          return reporter.fail('git checkout-index 失败');
+        }
+      }
+
+      return runCloudflareWorkerSyncGate(
+        '$title · worker asset sync',
+        scriptStart,
+        rootDir: syncSnapshotDir,
+      );
+    }
+
+    return true;
   } finally {
     try {
       if (tmpDir.existsSync()) {
@@ -1151,8 +1248,11 @@ Future<bool> runPrePushGate({String? remoteName}) async {
   }
 
   const cfPrefix = '$kCloudflareDir/';
+  const cfSrcPrefix = '$kCloudflareDir/src/';
+  const cfWranglerPath = '$kCloudflareDir/wrangler.toml';
   final remoteExclude = _resolveRemoteExclusionArg(remoteName);
   final cloudflareTargets = <String, List<String>>{};
+  final cloudflareSyncCommits = <String>{};
   final workflowLintTargets = <String, List<String>>{};
   final secretScanRanges = <String>[];
 
@@ -1193,6 +1293,7 @@ Future<bool> runPrePushGate({String? remoteName}) async {
     if (hasRemoteCommit) {
       final diffRes = _runGitSync([
         'diff',
+        '--no-renames',
         '--name-only',
         update.remoteSha,
         localCommit,
@@ -1278,6 +1379,13 @@ Future<bool> runPrePushGate({String? remoteName}) async {
       cloudflareTargets
           .putIfAbsent(localCommit, () => <String>[])
           .add(update.localRef);
+      final touchesCloudflareSync = changedFiles.any((line) {
+        final trimmed = line.trim();
+        return trimmed.startsWith(cfSrcPrefix) || trimmed == cfWranglerPath;
+      });
+      if (touchesCloudflareSync) {
+        cloudflareSyncCommits.add(localCommit);
+      }
     }
 
     final touchesWorkflowOrHooks = changedFiles.any((line) {
@@ -1313,6 +1421,7 @@ Future<bool> runPrePushGate({String? remoteName}) async {
     final okCf = await runCloudflareGateForCommit(
       '门禁 $stepIndex/$totalGates · cloudflare worker ($refLabel@${_shortSha(commitSha)})',
       commitSha,
+      checkWorkerAssetSync: cloudflareSyncCommits.contains(commitSha),
     );
     if (!okCf) return false;
     stepIndex++;

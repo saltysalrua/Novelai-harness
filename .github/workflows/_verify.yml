@@ -33,9 +33,11 @@ jobs:
     outputs:
       docs_only: ${{ steps.filter.outputs.docs_only }}
       run_flutter: ${{ steps.filter.outputs.run_flutter }}
+      run_static_checks: ${{ steps.filter.outputs.run_static_checks }}
       run_cloudflare: ${{ steps.filter.outputs.run_cloudflare }}
       run_linux_smoke: ${{ steps.filter.outputs.run_linux_smoke }}
       run_android_smoke: ${{ steps.filter.outputs.run_android_smoke }}
+      run_android_lint: ${{ steps.filter.outputs.run_android_lint }}
       refresh_android_cache: ${{ steps.filter.outputs.refresh_android_cache }}
     steps:
       - if: inputs.skip_heavy_on_docs_only
@@ -57,29 +59,35 @@ jobs:
           emit_outputs() {
             local docs_only="$1"
             local run_flutter="$2"
-            local run_cloudflare="$3"
-            local run_linux_smoke="$4"
-            local run_android_smoke="$5"
-            local refresh_android_cache="$6"
+            local run_static_checks="$3"
+            local run_cloudflare="$4"
+            local run_linux_smoke="$5"
+            local run_android_smoke="$6"
+            local run_android_lint="$7"
+            local refresh_android_cache="$8"
             echo "docs_only=${docs_only}"
             echo "run_flutter=${run_flutter}"
+            echo "run_static_checks=${run_static_checks}"
             echo "run_cloudflare=${run_cloudflare}"
             echo "run_linux_smoke=${run_linux_smoke}"
             echo "run_android_smoke=${run_android_smoke}"
+            echo "run_android_lint=${run_android_lint}"
             echo "refresh_android_cache=${refresh_android_cache}"
             {
               echo "docs_only=${docs_only}"
               echo "run_flutter=${run_flutter}"
+              echo "run_static_checks=${run_static_checks}"
               echo "run_cloudflare=${run_cloudflare}"
               echo "run_linux_smoke=${run_linux_smoke}"
               echo "run_android_smoke=${run_android_smoke}"
+              echo "run_android_lint=${run_android_lint}"
               echo "refresh_android_cache=${refresh_android_cache}"
             } >> "$GITHUB_OUTPUT"
           }
 
           fail_open() {
             echo "$1"
-            emit_outputs "false" "true" "true" "true" "true" "true"
+            emit_outputs "false" "true" "true" "true" "true" "true" "true" "true"
             exit 0
           }
 
@@ -114,15 +122,22 @@ jobs:
 
           DOCS_ONLY="true"
           RUN_FLUTTER="false"
+          RUN_STATIC_CHECKS="false"
           RUN_CLOUDFLARE="false"
           RUN_LINUX_SMOKE="false"
           RUN_ANDROID_SMOKE="false"
+          RUN_ANDROID_LINT="false"
           REFRESH_ANDROID_CACHE="false"
 
           while IFS= read -r file; do
             [ -n "$file" ] || continue
             case "$file" in
               *.md|LICENSE)
+                ;;
+              cloudflare/prompt-library-sync/src/*|cloudflare/prompt-library-sync/wrangler.toml)
+                DOCS_ONLY="false"
+                RUN_CLOUDFLARE="true"
+                RUN_STATIC_CHECKS="true"
                 ;;
               cloudflare/*)
                 DOCS_ONLY="false"
@@ -131,24 +146,30 @@ jobs:
               pubspec.yaml|pubspec.lock)
                 DOCS_ONLY="false"
                 RUN_FLUTTER="true"
+                RUN_STATIC_CHECKS="true"
                 RUN_LINUX_SMOKE="true"
                 RUN_ANDROID_SMOKE="true"
+                RUN_ANDROID_LINT="true"
                 REFRESH_ANDROID_CACHE="true"
                 ;;
               lib/*|l10n.yaml|assets/*)
                 DOCS_ONLY="false"
                 RUN_FLUTTER="true"
+                RUN_STATIC_CHECKS="true"
                 RUN_LINUX_SMOKE="true"
                 RUN_ANDROID_SMOKE="true"
                 ;;
               test/*|tool/*|analysis_options.yaml|.gitleaks.toml)
                 DOCS_ONLY="false"
                 RUN_FLUTTER="true"
+                RUN_STATIC_CHECKS="true"
                 ;;
               android/*)
                 DOCS_ONLY="false"
                 RUN_FLUTTER="true"
+                RUN_STATIC_CHECKS="true"
                 RUN_ANDROID_SMOKE="true"
+                RUN_ANDROID_LINT="true"
                 REFRESH_ANDROID_CACHE="true"
                 ;;
               linux/*)
@@ -170,16 +191,18 @@ jobs:
                 echo "Unmatched or cross-cutting file (${file}); failing open."
                 DOCS_ONLY="false"
                 RUN_FLUTTER="true"
+                RUN_STATIC_CHECKS="true"
                 RUN_CLOUDFLARE="true"
                 RUN_LINUX_SMOKE="true"
                 RUN_ANDROID_SMOKE="true"
+                RUN_ANDROID_LINT="true"
                 REFRESH_ANDROID_CACHE="true"
                 break
                 ;;
             esac
           done <<< "${CHANGED_FILES}"
 
-          emit_outputs "${DOCS_ONLY}" "${RUN_FLUTTER}" "${RUN_CLOUDFLARE}" "${RUN_LINUX_SMOKE}" "${RUN_ANDROID_SMOKE}" "${REFRESH_ANDROID_CACHE}"
+          emit_outputs "${DOCS_ONLY}" "${RUN_FLUTTER}" "${RUN_STATIC_CHECKS}" "${RUN_CLOUDFLARE}" "${RUN_LINUX_SMOKE}" "${RUN_ANDROID_SMOKE}" "${RUN_ANDROID_LINT}" "${REFRESH_ANDROID_CACHE}"
 
   workflow-lint:
     name: Workflow & Shell Lint
@@ -207,7 +230,7 @@ jobs:
   static-checks:
     name: Format & Analyze
     needs: [changes]
-    if: needs.changes.outputs.run_flutter == 'true'
+    if: needs.changes.outputs.run_static_checks == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -305,10 +328,61 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
         with:
-          gradle-version: "9.9.4"
           cache-cleanup: on-success
           gradle-home-cache-excludes: caches/build-cache-1
           cache-read-only: ${{ github.ref != 'refs/heads/master' || needs.changes.outputs.refresh_android_cache != 'true' }}
+
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: ${{ env.FLUTTER_CHANNEL }}
+          cache: true
+
+      - name: Resolve Flutter dependencies
+        run: |
+          set -euo pipefail
+          flutter config --no-analytics
+          flutter pub get
+
+      - name: Build Android release APK (arm64 smoke)
+        env:
+          ORG_GRADLE_PROJECT_requireReleaseSigning: "false"
+        run: |
+          set -euo pipefail
+          flutter build apk --release --target-platform android-arm64
+
+  android-lint:
+    name: Android Lint
+    needs: [changes]
+    if: needs.changes.outputs.run_android_lint == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Read Gradle version from wrapper properties
+        id: gradle-version
+        run: |
+          set -euo pipefail
+          VERSION=$(tr -d '\r' < android/gradle/wrapper/gradle-wrapper.properties | sed -nE 's|^distributionUrl=.*gradle-([0-9][0-9A-Za-z._-]*)-(bin\|all)\.zip$|\1|p' | head -n 1)
+          if [ -z "${VERSION}" ]; then
+            echo "::error::Failed to parse Gradle version from android/gradle/wrapper/gradle-wrapper.properties"
+            exit 1
+          fi
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "Resolved Gradle version: ${VERSION}"
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          gradle-version: ${{ steps.gradle-version.outputs.version }}
+          cache-cleanup: on-success
+          gradle-home-cache-excludes: caches/build-cache-1
+          cache-read-only: true
 
       - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
         with:
@@ -327,7 +401,7 @@ jobs:
           ORG_GRADLE_PROJECT_requireReleaseSigning: "false"
         run: |
           set -euo pipefail
-          if ! gradle -p android :app:lintRelease; then
+          if ! gradle -p android -Ptarget-platform=android-arm64 :app:lintRelease; then
             for report in build/app/reports/lint-results-release.txt android/app/build/reports/lint-results-release.txt; do
               if [ -f "$report" ]; then
                 echo "::group::Android Lint report (${report})"
@@ -338,16 +412,9 @@ jobs:
             exit 1
           fi
 
-      - name: Build Android release APK (arm64 smoke)
-        env:
-          ORG_GRADLE_PROJECT_requireReleaseSigning: "false"
-        run: |
-          set -euo pipefail
-          flutter build apk --release --target-platform android-arm64
-
   analyze-and-test:
     name: Analyze & Test
-    needs: [changes, workflow-lint, static-checks, flutter-test, build-linux-smoke, build-android-smoke, cloudflare-worker, secret-scan]
+    needs: [changes, workflow-lint, static-checks, flutter-test, build-linux-smoke, build-android-smoke, android-lint, cloudflare-worker, secret-scan]
     if: always() && !cancelled()
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -357,25 +424,29 @@ jobs:
           CHANGES_RESULT: ${{ needs.changes.result }}
           DOCS_ONLY: ${{ needs.changes.outputs.docs_only }}
           RUN_FLUTTER: ${{ needs.changes.outputs.run_flutter }}
+          RUN_STATIC_CHECKS: ${{ needs.changes.outputs.run_static_checks }}
           RUN_CLOUDFLARE: ${{ needs.changes.outputs.run_cloudflare }}
           RUN_LINUX_SMOKE: ${{ needs.changes.outputs.run_linux_smoke }}
           RUN_ANDROID_SMOKE: ${{ needs.changes.outputs.run_android_smoke }}
+          RUN_ANDROID_LINT: ${{ needs.changes.outputs.run_android_lint }}
           INCLUDE_BUILD_SMOKE: ${{ inputs.include_build_smoke }}
           WORKFLOW_LINT_RESULT: ${{ needs.workflow-lint.result }}
           STATIC_CHECKS_RESULT: ${{ needs.static-checks.result }}
           FLUTTER_TEST_RESULT: ${{ needs.flutter-test.result }}
           BUILD_LINUX_SMOKE_RESULT: ${{ needs.build-linux-smoke.result }}
           BUILD_ANDROID_SMOKE_RESULT: ${{ needs.build-android-smoke.result }}
+          ANDROID_LINT_RESULT: ${{ needs.android-lint.result }}
           CLOUDFLARE_WORKER_RESULT: ${{ needs.cloudflare-worker.result }}
           SECRET_SCAN_RESULT: ${{ needs.secret-scan.result }}
         run: |
           set -euo pipefail
-          echo "changes: ${CHANGES_RESULT} (docs_only=${DOCS_ONLY}, run_flutter=${RUN_FLUTTER}, run_cloudflare=${RUN_CLOUDFLARE}, run_linux_smoke=${RUN_LINUX_SMOKE}, run_android_smoke=${RUN_ANDROID_SMOKE})"
+          echo "changes: ${CHANGES_RESULT} (docs_only=${DOCS_ONLY}, run_flutter=${RUN_FLUTTER}, run_static_checks=${RUN_STATIC_CHECKS}, run_cloudflare=${RUN_CLOUDFLARE}, run_linux_smoke=${RUN_LINUX_SMOKE}, run_android_smoke=${RUN_ANDROID_SMOKE}, run_android_lint=${RUN_ANDROID_LINT})"
           echo "workflow-lint: ${WORKFLOW_LINT_RESULT}"
-          echo "static-checks: ${STATIC_CHECKS_RESULT} (required=${RUN_FLUTTER})"
+          echo "static-checks: ${STATIC_CHECKS_RESULT} (required=${RUN_STATIC_CHECKS})"
           echo "flutter-test: ${FLUTTER_TEST_RESULT} (required=${RUN_FLUTTER})"
           echo "build-linux-smoke: ${BUILD_LINUX_SMOKE_RESULT} (include=${INCLUDE_BUILD_SMOKE}, domain=${RUN_LINUX_SMOKE})"
           echo "build-android-smoke: ${BUILD_ANDROID_SMOKE_RESULT} (include=${INCLUDE_BUILD_SMOKE}, domain=${RUN_ANDROID_SMOKE})"
+          echo "android-lint: ${ANDROID_LINT_RESULT} (required=${RUN_ANDROID_LINT})"
           echo "cloudflare-worker: ${CLOUDFLARE_WORKER_RESULT} (required=${RUN_CLOUDFLARE})"
           echo "secret-scan: ${SECRET_SCAN_RESULT}"
 
@@ -417,10 +488,11 @@ jobs:
             EXPECT_ANDROID_SMOKE="true"
           fi
 
-          verify_job "static-checks" "${STATIC_CHECKS_RESULT}" "${RUN_FLUTTER}"
+          verify_job "static-checks" "${STATIC_CHECKS_RESULT}" "${RUN_STATIC_CHECKS}"
           verify_job "flutter-test" "${FLUTTER_TEST_RESULT}" "${RUN_FLUTTER}"
           verify_job "build-linux-smoke" "${BUILD_LINUX_SMOKE_RESULT}" "${EXPECT_LINUX_SMOKE}"
           verify_job "build-android-smoke" "${BUILD_ANDROID_SMOKE_RESULT}" "${EXPECT_ANDROID_SMOKE}"
+          verify_job "android-lint" "${ANDROID_LINT_RESULT}" "${RUN_ANDROID_LINT}"
           verify_job "cloudflare-worker" "${CLOUDFLARE_WORKER_RESULT}" "${RUN_CLOUDFLARE}"
 
   cloudflare-worker:
