@@ -215,6 +215,12 @@ class WorkspaceExecTool extends AgentTool {
     return dir.path;
   }
 
+  ToolResult _cancelledToolResult(String toolCallId, String workingDir) =>
+      ToolResult.error(
+        toolCallId: toolCallId,
+        content: '命令执行已取消 (exitCode=-1, 0ms, cwd=$workingDir)\n(无输出)',
+      );
+
   @override
   Future<ToolResult> execute(
     String toolCallId,
@@ -234,6 +240,11 @@ class WorkspaceExecTool extends AgentTool {
     ).clamp(5, 300);
 
     final config = _getConfig();
+    final cancellationToken = _getCancellationToken?.call();
+    if (cancellationToken?.isCancelled ?? false) {
+      return _cancelledToolResult(toolCallId, workingDir);
+    }
+
     final mode = config.workspaceApprovalMode;
     final analysis = WorkspaceCommandPolicy.analyze(command);
     final needsConfirm = WorkspaceCommandPolicy.needsConfirmation(
@@ -260,6 +271,9 @@ class WorkspaceExecTool extends AgentTool {
         analysis: analysis,
         canRemember: canRemember,
       );
+      if (cancellationToken?.isCancelled ?? false) {
+        return _cancelledToolResult(toolCallId, workingDir);
+      }
       if (decision == WorkspaceApprovalDecision.deny) {
         return ToolResult.error(
           toolCallId: toolCallId,
@@ -270,18 +284,28 @@ class WorkspaceExecTool extends AgentTool {
           canRemember &&
           _onRememberCommands != null) {
         await _onRememberCommands(analysis.executables);
+        if (cancellationToken?.isCancelled ?? false) {
+          return _cancelledToolResult(toolCallId, workingDir);
+        }
       }
+    }
+
+    if (cancellationToken?.isCancelled ?? false) {
+      return _cancelledToolResult(toolCallId, workingDir);
     }
 
     try {
       final root = await _getRoot();
+      if (cancellationToken?.isCancelled ?? false) {
+        return _cancelledToolResult(toolCallId, workingDir);
+      }
       final result = await _shellExecutor.execute(
         workspaceRoot: root,
         command: command,
         workingDir: workingDir,
         timeout: Duration(seconds: timeoutSeconds),
         androidDistro: config.androidLinuxDistro,
-        cancellationToken: _getCancellationToken?.call(),
+        cancellationToken: cancellationToken,
       );
 
       final statusLabel = result.cancelled

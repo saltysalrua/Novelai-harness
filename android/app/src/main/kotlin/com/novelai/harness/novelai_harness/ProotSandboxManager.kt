@@ -123,42 +123,24 @@ class ProotSandboxManager(private val context: Context) {
                 val distro = normalizeDistro(call.argument<String>("distro"))
                 val customUrl = call.argument<String>("customUrl")?.trim().orEmpty()
                 val expectedSha256 = call.argument<String>("expectedSha256")?.trim().orEmpty()
-                val busyFlag = busyFlagForDistro(distro)
-                if (!busyFlag.compareAndSet(false, true)) {
-                    result.error("DISTRO_BUSY", "微型 Linux 环境 ($distro) 正在初始化或重置中，请稍候。", null)
-                    return
-                }
-                ioExecutor.execute {
-                    try {
-                        setupRootfsSync(distro, customUrl, expectedSha256)
-                        busyFlag.set(false)
-                        postSuccess(result, buildStatusMap(distro))
-                    } catch (e: Exception) {
-                        busyFlag.set(false)
-                        postError(result, "SETUP_FAILED", e.message ?: "初始化微型 Linux 环境失败")
-                    } finally {
-                        busyFlag.set(false)
-                    }
+                runDistroLifecycleOp(
+                    distro = distro,
+                    errorCode = "SETUP_FAILED",
+                    defaultErrorMessage = "初始化微型 Linux 环境失败",
+                    result = result,
+                ) {
+                    setupRootfsSync(distro, customUrl, expectedSha256)
                 }
             }
             "resetRootfs" -> {
                 val distro = normalizeDistro(call.argument<String>("distro"))
-                val busyFlag = busyFlagForDistro(distro)
-                if (!busyFlag.compareAndSet(false, true)) {
-                    result.error("DISTRO_BUSY", "微型 Linux 环境 ($distro) 正在初始化或重置中，请稍候。", null)
-                    return
-                }
-                ioExecutor.execute {
-                    try {
-                        resetRootfsSync(distro)
-                        busyFlag.set(false)
-                        postSuccess(result, buildStatusMap(distro))
-                    } catch (e: Exception) {
-                        busyFlag.set(false)
-                        postError(result, "RESET_FAILED", e.message ?: "清理微型 Linux 环境失败")
-                    } finally {
-                        busyFlag.set(false)
-                    }
+                runDistroLifecycleOp(
+                    distro = distro,
+                    errorCode = "RESET_FAILED",
+                    defaultErrorMessage = "清理微型 Linux 环境失败",
+                    result = result,
+                ) {
+                    resetRootfsSync(distro)
                 }
             }
             "exec" -> {
@@ -223,6 +205,43 @@ class ProotSandboxManager(private val context: Context) {
     }
 
     private fun isDistroBusy(distro: String): Boolean = busyFlagForDistro(distro).get()
+
+    private fun runDistroLifecycleOp(
+        distro: String,
+        errorCode: String,
+        defaultErrorMessage: String,
+        result: MethodChannel.Result,
+        operation: () -> Unit,
+    ) {
+        val busyFlag = busyFlagForDistro(distro)
+        if (!busyFlag.compareAndSet(false, true)) {
+            result.error("DISTRO_BUSY", "微型 Linux 环境 ($distro) 正在初始化或重置中，请稍候。", null)
+            return
+        }
+        try {
+            ioExecutor.execute {
+                var status: Map<String, Any?>? = null
+                var failure: Exception? = null
+                try {
+                    operation()
+                    status = buildStatusMap(distro, assumeIdle = true)
+                } catch (e: Exception) {
+                    failure = e
+                } finally {
+                    busyFlag.set(false)
+                }
+                val err = failure
+                if (err != null) {
+                    postError(result, errorCode, err.message ?: defaultErrorMessage)
+                } else {
+                    postSuccess(result, status)
+                }
+            }
+        } catch (e: Exception) {
+            busyFlag.set(false)
+            result.error(errorCode, e.message ?: defaultErrorMessage, null)
+        }
+    }
 
     private fun cancelExecsForDistro(distro: String) {
         val keys = activeExecs.keys.toList()
@@ -347,14 +366,39 @@ class ProotSandboxManager(private val context: Context) {
             usrBinShType == S_IFLNK
     }
 
-    private fun buildStatusMap(distro: String): Map<String, Any?> {
+    private fun buildStatusMap(
+        distro: String,
+        assumeIdle: Boolean = false,
+    ): Map<String, Any?> {
         val abi = detectSupportedAbi()
         val hasBinaries = prootExecFile().isFile && prootLoaderFile().isFile
-        val busy = isDistroBusy(distro)
-        val installed = !busy && isInstalled(distro)
         val rootfsDir = rootfsDirFor(distro)
         val workspaceDir = defaultWorkspaceDir()
-        val sizeBytes = if (installed) computeDirectorySize(rootfsDir) else 0L
+        var busy = !assumeIdle && isDistroBusy(distro)
+        var installed = false
+        var sizeBytes = 0L
+        if (!busy) {
+            if (assumeIdle) {
+                installed = isInstalled(distro)
+                sizeBytes = if (installed) computeDirectorySize(rootfsDir) else 0L
+            } else {
+                val readLock = lockForDistro(distro).readLock()
+                if (readLock.tryLock()) {
+                    try {
+                        if (isDistroBusy(distro)) {
+                            busy = true
+                        } else {
+                            installed = isInstalled(distro)
+                            sizeBytes = if (installed) computeDirectorySize(rootfsDir) else 0L
+                        }
+                    } finally {
+                        readLock.unlock()
+                    }
+                } else {
+                    busy = true
+                }
+            }
+        }
         return mapOf(
             "supported" to (abi != null && hasBinaries),
             "abi" to (abi ?: Build.SUPPORTED_ABIS.firstOrNull().orEmpty()),

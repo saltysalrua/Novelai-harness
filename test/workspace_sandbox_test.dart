@@ -1770,13 +1770,91 @@ void main() {
         expect(projects, hasLength(1));
         expect(projects.single.name, 'demo');
         expect(projects.single.fileCount, lessThanOrEqualTo(4));
+        expect(projects.single.isIncomplete, isTrue);
 
         final entries = await projectService.listProjectEntries(
           workspaceDirectory: p.join(tempRoot.path, 'projects'),
           projectName: 'demo',
           maxScanEntries: 4,
         );
-        expect(entries, hasLength(10));
+        expect(entries, hasLength(4));
+        expect(entries.every((e) => e.isIncomplete), isTrue);
+      },
+    );
+
+    test(
+      'searchText, listEntries, and WorkspaceProjectService bound dirs-only and oversized-files-only inputs',
+      () async {
+        // 1. Dirs-only input (only empty directories)
+        final dirsOnlyRoot = Directory(p.join(tempRoot.path, 'dirs_only'));
+        await dirsOnlyRoot.create(recursive: true);
+        for (var i = 0; i < 15; i++) {
+          await Directory(
+            p.join(dirsOnlyRoot.path, 'd_${i.toString().padLeft(2, '0')}'),
+          ).create();
+        }
+
+        final dirListRes = await files.listEntries(
+          workspaceRoot: dirsOnlyRoot.path,
+          recursive: true,
+          maxEntries: 100,
+          maxScanEntries: 5,
+        );
+        expect(dirListRes, contains('截断'));
+
+        final dirSearchRes = await files.searchText(
+          workspaceRoot: dirsOnlyRoot.path,
+          query: 'needle',
+          maxVisitedEntries: 5,
+        );
+        expect(dirSearchRes, contains('访问项数上限'));
+        expect(dirSearchRes, contains('截断'));
+
+        const projectService = WorkspaceProjectService();
+        final dirsProjectBase = Directory(
+          p.join(tempRoot.path, 'dirs_projects', 'empty_dirs_proj'),
+        );
+        await dirsProjectBase.create(recursive: true);
+        for (var i = 0; i < 10; i++) {
+          await Directory(p.join(dirsProjectBase.path, 'sub_$i')).create();
+        }
+        final dirsProjects = await projectService.listProjects(
+          workspaceDirectory: p.join(tempRoot.path, 'dirs_projects'),
+          activeProject: 'empty_dirs_proj',
+          maxScanEntries: 4,
+        );
+        expect(dirsProjects, hasLength(1));
+        expect(dirsProjects.single.fileCount, 0);
+        expect(dirsProjects.single.isIncomplete, isTrue);
+
+        // 2. Oversized-files-only input (> maxReadBytes)
+        final bigOnlyRoot = Directory(p.join(tempRoot.path, 'big_only'));
+        await bigOnlyRoot.create(recursive: true);
+        final oversizedBytes = List<int>.filled(
+          WorkspaceFileService.maxReadBytes + 1024,
+          65,
+        );
+        for (var i = 0; i < 6; i++) {
+          await File(
+            p.join(bigOnlyRoot.path, 'big_$i.txt'),
+          ).writeAsBytes(oversizedBytes, flush: true);
+        }
+
+        final bigSearchCapped = await files.searchText(
+          workspaceRoot: bigOnlyRoot.path,
+          query: 'needle',
+          maxScannedFiles: 3,
+        );
+        expect(bigSearchCapped, contains('扫描文件上限'));
+        expect(bigSearchCapped, contains('超大文件'));
+        expect(bigSearchCapped, contains('截断'));
+
+        final bigSearchDefault = await files.searchText(
+          workspaceRoot: bigOnlyRoot.path,
+          query: 'needle',
+        );
+        expect(bigSearchDefault, contains('超大文件'));
+        expect(bigSearchDefault, contains('不完整'));
       },
     );
   });
@@ -1834,6 +1912,150 @@ void main() {
         expect(identical(seenToken, token), isTrue);
         expect(result.isError, isTrue);
         expect(result.content, contains('cancelled'));
+      },
+    );
+
+    test(
+      'WorkspaceExecTool pins per-run token before await: cancel A during delayed root, start B, release A -> A never runs and B succeeds',
+      () async {
+        final tempRoot = Directory.systemTemp.createTempSync(
+          'nai_exec_race_ab_',
+        );
+        addTearDown(() {
+          if (tempRoot.existsSync()) {
+            tempRoot.deleteSync(recursive: true);
+          }
+        });
+
+        final tokenA = ManagedSubprocessCancellationToken();
+        final tokenB = ManagedSubprocessCancellationToken();
+        ManagedSubprocessCancellationToken? currentToken = tokenA;
+
+        final rootACompleter = Completer<String>();
+        final rootAEntered = Completer<void>();
+        var rootCallCount = 0;
+
+        final executedCommands = <String>[];
+        final executedTokens = <ManagedSubprocessCancellationToken?>[];
+        final shell = _RecordingCancelShellExecutor(
+          onExecute: (command, token) {
+            executedCommands.add(command);
+            executedTokens.add(token);
+            return const WorkspaceExecResult(
+              exitCode: 0,
+              stdout: 'ok',
+              stderr: '',
+              timedOut: false,
+              durationMs: 2,
+              workingDir: '.',
+            );
+          },
+        );
+
+        final tool = WorkspaceExecTool(
+          getConfig: () => const AppConfig(
+            workspaceApprovalMode: WorkspaceApprovalMode.allowAll,
+          ),
+          resolveWorkspaceRoot: () {
+            rootCallCount++;
+            if (rootCallCount == 1) {
+              rootAEntered.complete();
+              return rootACompleter.future;
+            }
+            return Future<String>.value(tempRoot.path);
+          },
+          shellExecutor: shell,
+          getCancellationToken: () => currentToken,
+        );
+
+        // 1. Start A; A suspends on delayed root resolution.
+        final futureA = tool.execute('tc_a', {'command': 'echo from_A'});
+        await rootAEntered.future;
+
+        // 2. Cancel A (simulating abort + rootPin.clear).
+        tokenA.cancel();
+        currentToken = null;
+
+        // 3. Start B with a fresh active token; B executes and succeeds.
+        currentToken = tokenB;
+        final resultB = await tool.execute('tc_b', {'command': 'echo from_B'});
+        expect(resultB.isError, isFalse);
+        expect(resultB.content, contains('ok'));
+        expect(tokenB.isCancelled, isFalse);
+
+        // 4. Release A's delayed root resolution; A must abort without starting shell.
+        rootACompleter.complete(tempRoot.path);
+        final resultA = await futureA;
+        expect(resultA.isError, isTrue);
+        expect(resultA.content, contains('已取消'));
+
+        // Only B ran, and B received tokenB.
+        expect(executedCommands, equals(['echo from_B']));
+        expect(executedTokens, hasLength(1));
+        expect(identical(executedTokens.single, tokenB), isTrue);
+      },
+    );
+
+    test(
+      'WorkspaceExecTool skips remembering commands and root resolution when cancelled during approval',
+      () async {
+        final token = ManagedSubprocessCancellationToken();
+        final confirmCompleter = Completer<WorkspaceApprovalDecision>();
+        final confirmEntered = Completer<void>();
+        var remembered = false;
+        var rootResolved = false;
+        var shellExecuted = false;
+
+        final tool = WorkspaceExecTool(
+          getConfig: () => const AppConfig(
+            workspaceApprovalMode: WorkspaceApprovalMode.allowApproved,
+          ),
+          onConfirmCommand:
+              ({
+                required command,
+                required workingDir,
+                required analysis,
+                required canRemember,
+              }) {
+                confirmEntered.complete();
+                return confirmCompleter.future;
+              },
+          onRememberCommands: (_) async {
+            remembered = true;
+          },
+          resolveWorkspaceRoot: () async {
+            rootResolved = true;
+            return '/tmp';
+          },
+          shellExecutor: _RecordingCancelShellExecutor(
+            onExecute: (_, _) {
+              shellExecuted = true;
+              return const WorkspaceExecResult(
+                exitCode: 0,
+                stdout: '',
+                stderr: '',
+                timedOut: false,
+                durationMs: 1,
+                workingDir: '.',
+              );
+            },
+          ),
+          getCancellationToken: () => token,
+        );
+
+        final future = tool.execute('tc_confirm_cancel', {
+          'command': 'python3 -V',
+        });
+        await confirmEntered.future;
+        token.cancel();
+        confirmCompleter.complete(WorkspaceApprovalDecision.allowAndRemember);
+
+        final result = await future;
+        expect(result.isError, isTrue);
+        expect(result.content, contains('已取消'));
+        expect(remembered, isFalse);
+        expect(rootResolved, isFalse);
+        expect(shellExecuted, isFalse);
       },
     );
 
@@ -1919,6 +2141,26 @@ class _CancellingShellExecutor implements WorkspaceShellExecutor {
     AndroidLinuxDistro androidDistro = AndroidLinuxDistro.ubuntu,
     ManagedSubprocessCancellationToken? cancellationToken,
   }) async => onExecute(cancellationToken);
+}
+
+class _RecordingCancelShellExecutor implements WorkspaceShellExecutor {
+  final WorkspaceExecResult Function(
+    String command,
+    ManagedSubprocessCancellationToken? token,
+  )
+  onExecute;
+
+  _RecordingCancelShellExecutor({required this.onExecute});
+
+  @override
+  Future<WorkspaceExecResult> execute({
+    required String workspaceRoot,
+    required String command,
+    String workingDir = '.',
+    Duration timeout = const Duration(seconds: 60),
+    AndroidLinuxDistro androidDistro = AndroidLinuxDistro.ubuntu,
+    ManagedSubprocessCancellationToken? cancellationToken,
+  }) async => onExecute(command, cancellationToken);
 }
 
 class _RecordingShellExecutor implements WorkspaceShellExecutor {

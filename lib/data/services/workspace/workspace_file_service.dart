@@ -1,3 +1,4 @@
+import 'dart:collection';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
@@ -14,6 +15,7 @@ class WorkspaceFileService {
   static const int defaultMaxListEntries = 200;
   static const int defaultMaxSearchMatches = 100;
   static const int defaultMaxListScanEntries = 2000;
+  static const int defaultMaxSearchVisitedEntries = 2000;
   static const int defaultMaxSearchScannedFiles = 500;
   static const int defaultMaxSearchTotalReadBytes = 16 * 1024 * 1024;
 
@@ -44,26 +46,34 @@ class WorkspaceFileService {
     }
 
     final limit = maxEntries.clamp(1, 500);
-    final scanBudget = math.max(limit, maxScanEntries);
+    final scanBudget = math.max(1, maxScanEntries);
     final collected = <({String rel, FileSystemEntity entity})>[];
     var scannedCount = 0;
     var truncated = false;
 
-    final pendingDirs = <Directory>[dir];
+    final pendingDirs = Queue<Directory>()..add(dir);
     while (pendingDirs.isNotEmpty && !truncated) {
-      final current = pendingDirs.removeAt(0);
+      if (scannedCount >= scanBudget) {
+        truncated = true;
+        break;
+      }
+      final current = pendingDirs.removeFirst();
       await for (final entity in current.list(
         recursive: false,
         followLinks: false,
       )) {
+        if (scannedCount >= scanBudget) {
+          truncated = true;
+          break;
+        }
+        scannedCount++;
         final name = p.basename(entity.path);
         if (recursive &&
             entity is Directory &&
             defaultSkipDirectories.contains(name)) {
           continue;
         }
-        scannedCount++;
-        if (scannedCount > scanBudget || collected.length >= limit) {
+        if (collected.length >= limit) {
           truncated = true;
           break;
         }
@@ -94,7 +104,9 @@ class WorkspaceFileService {
     }
 
     if (entries.isEmpty) {
-      return '目录为空: ${relativePath.isEmpty ? '.' : relativePath}';
+      return truncated
+          ? '目录为空: ${relativePath.isEmpty ? '.' : relativePath}（已达扫描上限截断，结果不完整）'
+          : '目录为空: ${relativePath.isEmpty ? '.' : relativePath}';
     }
     final buffer = StringBuffer()
       ..writeln(
@@ -287,6 +299,7 @@ class WorkspaceFileService {
     int maxMatches = defaultMaxSearchMatches,
     int maxScannedFiles = defaultMaxSearchScannedFiles,
     int maxTotalReadBytes = defaultMaxSearchTotalReadBytes,
+    int? maxVisitedEntries,
   }) async {
     if (query.isEmpty) {
       throw const FormatException('query 不能为空');
@@ -300,13 +313,20 @@ class WorkspaceFileService {
     final limit = maxMatches.clamp(1, 200);
     final fileLimit = math.max(1, maxScannedFiles);
     final byteLimit = math.max(1, maxTotalReadBytes);
+    final visitLimit = math.max(
+      1,
+      maxVisitedEntries ?? math.max(fileLimit, defaultMaxSearchVisitedEntries),
+    );
     final canonicalWorkspaceRoot = Directory(
       workspaceRoot,
     ).resolveSymbolicLinksSync();
     final hits = <String>[];
+    var visitedEntries = 0;
     var scannedFiles = 0;
+    var skippedOversizedFiles = 0;
     var totalReadBytes = 0;
     var truncatedByMatches = false;
+    var truncatedByEntries = false;
     var truncatedByFiles = false;
     var truncatedByBytes = false;
 
@@ -319,13 +339,16 @@ class WorkspaceFileService {
         truncatedByFiles = true;
         return false;
       }
+      scannedFiles++;
       final stat = await file.stat();
-      if (stat.size > maxReadBytes) return true;
+      if (stat.size > maxReadBytes) {
+        skippedOversizedFiles++;
+        return true;
+      }
       if (totalReadBytes + stat.size > byteLimit) {
         truncatedByBytes = true;
         return false;
       }
-      scannedFiles++;
       totalReadBytes += stat.size;
 
       final bytes = await file.readAsBytes();
@@ -354,16 +377,27 @@ class WorkspaceFileService {
     }
 
     if (FileSystemEntity.isFileSync(rootPath)) {
+      visitedEntries = 1;
       await scanSingleFile(File(rootPath));
     } else if (FileSystemEntity.isDirectorySync(rootPath)) {
-      final pendingDirs = <Directory>[Directory(rootPath)];
+      final pendingDirs = Queue<Directory>()..add(Directory(rootPath));
       var keepGoing = true;
       while (pendingDirs.isNotEmpty && keepGoing) {
-        final current = pendingDirs.removeAt(0);
+        if (visitedEntries >= visitLimit) {
+          truncatedByEntries = true;
+          break;
+        }
+        final current = pendingDirs.removeFirst();
         await for (final entity in current.list(
           recursive: false,
           followLinks: false,
         )) {
+          if (visitedEntries >= visitLimit) {
+            truncatedByEntries = true;
+            keepGoing = false;
+            break;
+          }
+          visitedEntries++;
           if (entity is Directory) {
             final name = p.basename(entity.path);
             if (defaultSkipDirectories.contains(name)) continue;
@@ -380,12 +414,14 @@ class WorkspaceFileService {
 
     final truncationParts = <String>[
       if (truncatedByMatches) '已达匹配上限',
+      if (truncatedByEntries) '已达访问项数上限 ($visitLimit 项)',
       if (truncatedByFiles) '已达扫描文件上限 ($fileLimit 个)',
       if (truncatedByBytes) '已达读取字节上限 (${_formatSize(byteLimit)})',
+      if (skippedOversizedFiles > 0) '已跳过 $skippedOversizedFiles 个超大文件',
     ];
     final truncationNote = truncationParts.isEmpty
         ? ''
-        : '（${truncationParts.join('，')}，结果已截断）';
+        : '（${truncationParts.join('，')}，结果已截断/不完整）';
 
     if (hits.isEmpty) {
       return truncationParts.isEmpty

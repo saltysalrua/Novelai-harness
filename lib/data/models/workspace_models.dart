@@ -137,6 +137,7 @@ class WorkspaceProjectInfo {
     required this.totalBytes,
     required this.tempBytes,
     required this.modifiedAt,
+    this.isIncomplete = false,
   });
 
   final String name;
@@ -146,6 +147,7 @@ class WorkspaceProjectInfo {
   final int totalBytes;
   final int tempBytes;
   final DateTime modifiedAt;
+  final bool isIncomplete;
 }
 
 /// 项目文件浏览器单条目录/文件信息
@@ -157,6 +159,7 @@ class WorkspaceEntryInfo {
     required this.isDirectory,
     required this.sizeBytes,
     required this.modifiedAt,
+    this.isIncomplete = false,
   });
 
   final String relativePath;
@@ -164,6 +167,7 @@ class WorkspaceEntryInfo {
   final bool isDirectory;
   final int sizeBytes;
   final DateTime modifiedAt;
+  final bool isIncomplete;
 }
 
 /// 工作区垃圾清理结果

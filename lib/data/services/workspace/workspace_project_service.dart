@@ -1,3 +1,4 @@
+import 'dart:collection';
 import 'dart:io';
 import 'dart:isolate';
 
@@ -399,16 +400,16 @@ class WorkspaceProjectService {
     return false;
   }
 
-  static ({List<WorkspaceProjectInfo> projects, List<String> errors})
+  static Future<({List<WorkspaceProjectInfo> projects, List<String> errors})>
   _scanProjectsInIsolate({
     required List<({String name, String path})> candidates,
     required String activeProject,
     required int maxEntriesPerProject,
-  }) {
+  }) async {
     final projects = <WorkspaceProjectInfo>[];
     final errors = <String>[];
     for (final candidate in candidates) {
-      final stats = _scanDirectoryStatsSync(
+      final stats = await _scanDirectoryStats(
         Directory(candidate.path),
         maxEntries: maxEntriesPerProject,
         errors: errors,
@@ -422,6 +423,7 @@ class WorkspaceProjectService {
           totalBytes: stats.totalBytes,
           tempBytes: stats.tempBytes,
           modifiedAt: stats.latestModified,
+          isIncomplete: stats.isIncomplete,
         ),
       );
     }
@@ -432,40 +434,52 @@ class WorkspaceProjectService {
     return (projects: projects, errors: errors);
   }
 
-  static ({
-    int fileCount,
-    int totalBytes,
-    int tempBytes,
-    DateTime latestModified,
-  })
-  _scanDirectoryStatsSync(
+  static Future<
+    ({
+      int fileCount,
+      int totalBytes,
+      int tempBytes,
+      DateTime latestModified,
+      bool isIncomplete,
+    })
+  >
+  _scanDirectoryStats(
     Directory root, {
     required int maxEntries,
     required List<String> errors,
-  }) {
+  }) async {
     var fileCount = 0;
     var totalBytes = 0;
     var tempBytes = 0;
     var visited = 0;
-    var latestModified = root.statSync().modified;
+    var isIncomplete = false;
+    var latestModified = (await root.stat()).modified;
 
-    final stack = <({Directory dir, bool insideTemp})>[
-      (dir: root, insideTemp: false),
-    ];
+    final queue = Queue<({Directory dir, bool insideTemp})>()
+      ..add((dir: root, insideTemp: false));
 
     try {
-      while (stack.isNotEmpty && visited < maxEntries) {
-        final frame = stack.removeLast();
-        final children = frame.dir.listSync(followLinks: false);
-        for (final entity in children) {
-          if (visited >= maxEntries) break;
+      while (queue.isNotEmpty) {
+        if (visited >= maxEntries) {
+          isIncomplete = true;
+          break;
+        }
+        final frame = queue.removeFirst();
+        await for (final entity in frame.dir.list(
+          recursive: false,
+          followLinks: false,
+        )) {
+          if (visited >= maxEntries) {
+            isIncomplete = true;
+            break;
+          }
           visited++;
           final name = p.basename(entity.path);
           if (entity is Directory) {
             final nextTemp = frame.insideTemp || _isTempDirName(name);
-            stack.add((dir: entity, insideTemp: nextTemp));
+            queue.add((dir: entity, insideTemp: nextTemp));
           } else if (entity is File) {
-            final stat = entity.statSync();
+            final stat = await entity.stat();
             fileCount++;
             totalBytes += stat.size;
             if (frame.insideTemp || _isTempFileName(name)) {
@@ -476,9 +490,11 @@ class WorkspaceProjectService {
             }
           }
         }
+        if (isIncomplete) break;
       }
     } catch (error) {
       errors.add('${root.path}: $error');
+      isIncomplete = true;
     }
 
     return (
@@ -486,25 +502,31 @@ class WorkspaceProjectService {
       totalBytes: totalBytes,
       tempBytes: tempBytes,
       latestModified: latestModified,
+      isIncomplete: isIncomplete,
     );
   }
 
-  static List<WorkspaceEntryInfo> _listProjectEntriesInIsolate({
+  static Future<List<WorkspaceEntryInfo>> _listProjectEntriesInIsolate({
     required String projectRoot,
     required String targetPath,
     required int maxEntriesPerDir,
-  }) {
+  }) async {
     final dir = Directory(targetPath);
-    if (!dir.existsSync()) return const [];
+    if (!await dir.exists()) return const [];
     final result = <WorkspaceEntryInfo>[];
-    final children = dir.listSync(followLinks: false);
-    for (final entity in children) {
+    var topLevelTruncated = false;
+
+    await for (final entity in dir.list(recursive: false, followLinks: false)) {
+      if (result.length >= maxEntriesPerDir) {
+        topLevelTruncated = true;
+        break;
+      }
       final isDir = entity is Directory;
-      final size = _computeEntityBytesSync(
+      final sizeInfo = await _computeEntityBytesStream(
         entity,
         maxEntries: maxEntriesPerDir,
       );
-      final stat = entity.statSync();
+      final stat = await entity.stat();
       final rel = WorkspacePathGuard.toRelativeDisplayPath(
         projectRoot,
         entity.path,
@@ -514,8 +536,9 @@ class WorkspaceProjectService {
           relativePath: rel,
           name: p.basename(entity.path),
           isDirectory: isDir,
-          sizeBytes: size,
+          sizeBytes: sizeInfo.bytes,
           modifiedAt: stat.modified,
+          isIncomplete: sizeInfo.isIncomplete,
         ),
       );
     }
@@ -526,36 +549,61 @@ class WorkspaceProjectService {
       if (sizeCmp != 0) return sizeCmp;
       return a.name.toLowerCase().compareTo(b.name.toLowerCase());
     });
+    if (topLevelTruncated && result.isNotEmpty) {
+      return result
+          .map(
+            (e) => WorkspaceEntryInfo(
+              relativePath: e.relativePath,
+              name: e.name,
+              isDirectory: e.isDirectory,
+              sizeBytes: e.sizeBytes,
+              modifiedAt: e.modifiedAt,
+              isIncomplete: true,
+            ),
+          )
+          .toList(growable: false);
+    }
     return result;
   }
 
-  static int _computeEntityBytesSync(
+  static Future<({int bytes, bool isIncomplete})> _computeEntityBytesStream(
     FileSystemEntity entity, {
     required int maxEntries,
-  }) {
+  }) async {
     if (entity is File) {
-      return entity.statSync().size;
+      return (bytes: (await entity.stat()).size, isIncomplete: false);
     }
     if (entity is Directory) {
       var total = 0;
       var visited = 0;
-      final stack = <Directory>[entity];
-      while (stack.isNotEmpty && visited < maxEntries) {
-        final current = stack.removeLast();
-        final children = current.listSync(followLinks: false);
-        for (final child in children) {
-          if (visited >= maxEntries) break;
+      var isIncomplete = false;
+      final queue = Queue<Directory>()..add(entity);
+      while (queue.isNotEmpty) {
+        if (visited >= maxEntries) {
+          isIncomplete = true;
+          break;
+        }
+        final current = queue.removeFirst();
+        await for (final child in current.list(
+          recursive: false,
+          followLinks: false,
+        )) {
+          if (visited >= maxEntries) {
+            isIncomplete = true;
+            break;
+          }
           visited++;
           if (child is Directory) {
-            stack.add(child);
+            queue.add(child);
           } else if (child is File) {
-            total += child.statSync().size;
+            total += (await child.stat()).size;
           }
         }
+        if (isIncomplete) break;
       }
-      return total;
+      return (bytes: total, isIncomplete: isIncomplete);
     }
-    return 0;
+    return (bytes: 0, isIncomplete: false);
   }
 
   Future<WorkspaceCleanupResult> _cleanTempJunkInDir(Directory root) async {
