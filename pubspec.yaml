@@ -46,7 +46,7 @@ dependencies:
   file_picker: ^13.6.3
   intl: ^0.20.2
   crypto: ^3.0.8
-  window_manager: ^0.5.2
+  window_manager: ^0.7.2
   pasteboard: ^0.6.2
   msgpack_dart: ^1.0.1
   sqlite3: ^3.9.4
