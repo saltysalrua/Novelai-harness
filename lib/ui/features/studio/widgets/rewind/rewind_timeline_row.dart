@@ -47,6 +47,7 @@ class _RewindGraphRowTileState extends State<RewindGraphRowTile>
   final GlobalKey _contentKey = GlobalKey();
   late bool _renderExpandedLines;
   double? _collapsedContentHeight;
+  TextScaler? _lastTextScaler;
 
   @override
   void initState() {
@@ -76,6 +77,11 @@ class _RewindGraphRowTileState extends State<RewindGraphRowTile>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    final textScaler = MediaQuery.textScalerOf(context);
+    if (_lastTextScaler != null && _lastTextScaler != textScaler) {
+      _collapsedContentHeight = null;
+    }
+    _lastTextScaler = textScaler;
     final resolved = AppMotion.resolveDuration(
       context,
       AppMotionDurations.quick,
@@ -138,10 +144,11 @@ class _RewindGraphRowTileState extends State<RewindGraphRowTile>
   double _fallbackCollapsedHeight({
     required bool compact,
     required bool hasSecondary,
+    required TextScaler textScaler,
   }) {
-    final primaryLine = (compact ? 13.0 : 12.5) * 1.38;
+    final primaryLine = textScaler.scale(compact ? 13.0 : 12.5) * 1.38;
     if (!hasSecondary) return primaryLine;
-    final secondaryLine = (compact ? 12.0 : 11.5) * 1.35;
+    final secondaryLine = textScaler.scale(compact ? 12.0 : 11.5) * 1.35;
     return primaryLine + AppSpacing.xs + secondaryLine;
   }
 
@@ -187,7 +194,11 @@ class _RewindGraphRowTileState extends State<RewindGraphRowTile>
 
     final collapsedHeight =
         _collapsedContentHeight ??
-        _fallbackCollapsedHeight(compact: compact, hasSecondary: hasSecondary);
+        _fallbackCollapsedHeight(
+          compact: compact,
+          hasSecondary: hasSecondary,
+          textScaler: MediaQuery.textScalerOf(context),
+        );
 
     final contentColumn = Column(
       key: _contentKey,

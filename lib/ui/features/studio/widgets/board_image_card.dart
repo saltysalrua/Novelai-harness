@@ -197,9 +197,7 @@ class _BoardImageCardState extends State<BoardImageCard> {
                       borderRadius: const BorderRadius.vertical(
                         bottom: Radius.circular(AppRadius.md),
                       ),
-                      boxShadow: context.isFlatShadowMode
-                          ? const <BoxShadow>[]
-                          : AppShadows.boardCard,
+                      boxShadow: context.shadowBoardCard,
                     ),
                     clipBehavior: Clip.antiAlias,
                     child: LayoutBuilder(
@@ -500,9 +498,7 @@ class _BoardImageCardHeader extends StatelessWidget {
             borderRadius: const BorderRadius.vertical(
               top: Radius.circular(AppRadius.md),
             ),
-            boxShadow: context.isFlatShadowMode
-                ? const <BoxShadow>[]
-                : AppShadows.boardToolbar,
+            boxShadow: context.shadowBoardToolbar,
           ),
           child: Row(
             children: [

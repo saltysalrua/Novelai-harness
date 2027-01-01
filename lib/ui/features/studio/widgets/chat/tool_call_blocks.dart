@@ -11,6 +11,7 @@ import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_theme.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
+import 'package:novelai_harness/ui/core/widgets/app_async_icon_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_context_menu_region.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_label.dart';
@@ -1419,6 +1420,7 @@ class ToolResultBlock extends StatelessWidget {
           if (message.hasToolImage)
             for (final img in message.resolvedToolImages)
               ToolOutputImagePreview(
+                media: img,
                 filePath: img.filePath,
                 bytes: img.filePath == null ? img.bytes : null,
                 loadBytes: img.loadBytes,
@@ -1528,6 +1530,19 @@ class _ToolOutputImagePreviewState extends State<ToolOutputImagePreview> {
 
   ({int width, int height})? _probedFileSize;
   int _probeGeneration = 0;
+  bool _isSaving = false;
+
+  Future<void> _handleSaveMedia(ChatMediaDescriptor media) async {
+    if (_isSaving) return;
+    setState(() => _isSaving = true);
+    try {
+      await triggerChatMediaSave(context, media);
+    } finally {
+      if (mounted) {
+        setState(() => _isSaving = false);
+      }
+    }
+  }
 
   @override
   void initState() {
@@ -1728,7 +1743,7 @@ class _ToolOutputImagePreviewState extends State<ToolOutputImagePreview> {
     final badge = _badgeLabel;
     final trimmedCaption = widget.caption?.trim() ?? '';
     final effectiveMedia = _resolveEffectiveMedia();
-    final hasActionScope = ChatMediaActionScope.maybeOf(context) != null;
+    final hasActionScope = ChatMediaActionScope.readOf(context) != null;
 
     void openLightbox() {
       final Future<void> Function()? saveCallback =
@@ -1789,22 +1804,39 @@ class _ToolOutputImagePreviewState extends State<ToolOutputImagePreview> {
                         gaplessPlayback: true,
                         errorBuilder: (_, _, _) => errorFallback,
                       );
+                final probed = memBytes != null && memBytes.isNotEmpty
+                    ? probeImageHeaderSize(memBytes)
+                    : _probedFileSize;
+                final isCompactTile = panelWidth < 180;
+                final playButtonSize = isCompactTile ? 36.0 : 48.0;
+                final playIconSize = isCompactTile ? 22.0 : 30.0;
+                final overlayInset = isCompactTile
+                    ? AppSpacing.xs
+                    : AppSpacing.xsSm;
+                final downloadSize = isCompactTile ? 26.0 : 30.0;
+                final downloadIconSize = isCompactTile ? 14.0 : 16.0;
+                final baseImage = probed != null
+                    ? ColoredBox(
+                        color: colors.canvasBackground,
+                        child: imageWidget,
+                      )
+                    : imageWidget;
                 final hasOverlays = badge != null || isPlayableVideo;
                 final clipped = ClipRRect(
                   borderRadius: BorderRadius.circular(AppRadius.lg),
                   child: !hasOverlays
-                      ? imageWidget
+                      ? baseImage
                       : Stack(
                           fit: StackFit.passthrough,
                           children: [
-                            imageWidget,
+                            baseImage,
                             if (isPlayableVideo)
                               Positioned.fill(
                                 child: IgnorePointer(
                                   child: Center(
                                     child: Container(
-                                      width: 48,
-                                      height: 48,
+                                      width: playButtonSize,
+                                      height: playButtonSize,
                                       decoration: BoxDecoration(
                                         color: AppChromeColors.black.withValues(
                                           alpha: AppOpacity.mutedHoverStrong,
@@ -1815,9 +1847,9 @@ class _ToolOutputImagePreviewState extends State<ToolOutputImagePreview> {
                                               .overlaySubtleBorder,
                                         ),
                                       ),
-                                      child: const Icon(
+                                      child: Icon(
                                         Icons.play_arrow_rounded,
-                                        size: 30,
+                                        size: playIconSize,
                                         color: AppChromeColors.white,
                                       ),
                                     ),
@@ -1826,13 +1858,17 @@ class _ToolOutputImagePreviewState extends State<ToolOutputImagePreview> {
                               ),
                             if (badge != null)
                               Positioned(
-                                top: AppSpacing.xsSm,
-                                left: AppSpacing.xsSm,
+                                top: overlayInset,
+                                left: overlayInset,
                                 child: IgnorePointer(
                                   child: Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: AppSpacing.xsSm,
-                                      vertical: AppSpacing.xxs,
+                                    padding: EdgeInsets.symmetric(
+                                      horizontal: isCompactTile
+                                          ? AppSpacing.xs
+                                          : AppSpacing.xsSm,
+                                      vertical: isCompactTile
+                                          ? 1
+                                          : AppSpacing.xxs,
                                     ),
                                     decoration: BoxDecoration(
                                       color: AppChromeColors.black.withValues(
@@ -1844,8 +1880,8 @@ class _ToolOutputImagePreviewState extends State<ToolOutputImagePreview> {
                                     ),
                                     child: Text(
                                       badge,
-                                      style: const TextStyle(
-                                        fontSize: 10,
+                                      style: TextStyle(
+                                        fontSize: isCompactTile ? 9 : 10,
                                         fontWeight: FontWeight.w700,
                                         letterSpacing: 0.4,
                                         color: AppChromeColors.white,
@@ -1859,12 +1895,12 @@ class _ToolOutputImagePreviewState extends State<ToolOutputImagePreview> {
                                 hasActionScope &&
                                 effectiveMedia != null)
                               Positioned(
-                                top: AppSpacing.xsSm,
-                                right: AppSpacing.xsSm,
-                                child: AppIconButton(
+                                top: overlayInset,
+                                right: overlayInset,
+                                child: AppAsyncIconButton(
                                   icon: Icons.download_rounded,
-                                  size: 30,
-                                  iconSize: 16,
+                                  size: downloadSize,
+                                  iconSize: downloadIconSize,
                                   radius: AppRadius.pill,
                                   tooltip: l10n?.chatMediaDownload ?? '下载保存',
                                   backgroundColor: AppChromeColors.black
@@ -1872,12 +1908,12 @@ class _ToolOutputImagePreviewState extends State<ToolOutputImagePreview> {
                                         alpha: AppOpacity.mutedHoverStrong,
                                       ),
                                   iconColor: AppChromeColors.white,
-                                  onPressed: () => unawaited(
-                                    triggerChatMediaSave(
-                                      context,
-                                      effectiveMedia,
-                                    ),
-                                  ),
+                                  isLoading: _isSaving,
+                                  onPressed: _isSaving
+                                      ? null
+                                      : () => unawaited(
+                                          _handleSaveMedia(effectiveMedia),
+                                        ),
                                 ),
                               ),
                           ],
@@ -1914,19 +1950,13 @@ class _ToolOutputImagePreviewState extends State<ToolOutputImagePreview> {
                         child: pressable,
                       )
                     : pressable;
-                final probed = memBytes != null && memBytes.isNotEmpty
-                    ? probeImageHeaderSize(memBytes)
-                    : _probedFileSize;
                 Widget framed;
                 if (probed == null) {
                   framed = SizedBox(width: double.infinity, child: image);
                 } else {
-                  framed = ColoredBox(
-                    color: colors.canvasBackground,
-                    child: AspectRatio(
-                      aspectRatio: probed.width / probed.height,
-                      child: image,
-                    ),
+                  framed = AspectRatio(
+                    aspectRatio: probed.width / probed.height,
+                    child: image,
                   );
                 }
                 if (widget.maxHeight != null) {

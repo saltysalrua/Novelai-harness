@@ -10,8 +10,8 @@ import 'package:novelai_harness/ui/core/widgets/app_bottom_sheet.dart';
 import 'package:novelai_harness/ui/core/widgets/app_drop_target_overlay.dart';
 import 'package:novelai_harness/ui/core/widgets/app_empty_state.dart';
 import 'package:novelai_harness/ui/core/widgets/app_floating_dock.dart';
-import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
-import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
+import 'package:novelai_harness/ui/core/widgets/app_skeleton.dart';
+import 'package:novelai_harness/ui/core/widgets/app_thumbnail_card.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/board_annotation_toolbar.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/canvas_snackbar.dart';
@@ -85,30 +85,39 @@ class BoardFloatingOverlays extends StatelessWidget {
         // 底部右下角操作浮动坞
         Positioned(
           bottom: 18 + safePadding.bottom,
+          left: 12 + safePadding.left,
           right: 18 + safePadding.right,
-          child: AppFloatingDock(
-            padding: const EdgeInsets.all(AppSpacing.xs),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                AppActionButton(
-                  icon: Icons.close_rounded,
-                  label: context.l10n.boardExitAnnotation,
-                  variant: AppActionButtonVariant.ghost,
-                  onPressed: () => viewModel.board.setAnnotatingImage(false),
+          child: Align(
+            alignment: Alignment.centerRight,
+            child: AppFloatingDock(
+              surface: AppFloatingDockSurface.glassDock,
+              padding: const EdgeInsets.all(AppSpacing.xs),
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    AppActionButton(
+                      icon: Icons.close_rounded,
+                      label: context.l10n.boardExitAnnotation,
+                      variant: AppActionButtonVariant.ghost,
+                      onPressed: () =>
+                          viewModel.board.setAnnotatingImage(false),
+                    ),
+                    const SizedBox(width: AppSpacing.xsSm),
+                    AppActionButton(
+                      icon: Icons.smart_toy_outlined,
+                      label: context.l10n.boardSendAllToAi,
+                      variant: AppActionButtonVariant.primary,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.mdLg,
+                        vertical: 9,
+                      ),
+                      onPressed: () => viewModel.board.sendAnnotationsToChat(),
+                    ),
+                  ],
                 ),
-                const SizedBox(width: AppSpacing.xsSm),
-                AppActionButton(
-                  icon: Icons.smart_toy_outlined,
-                  label: context.l10n.boardSendAllToAi,
-                  variant: AppActionButtonVariant.primary,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.mdLg,
-                    vertical: 9,
-                  ),
-                  onPressed: () => viewModel.board.sendAnnotationsToChat(),
-                ),
-              ],
+              ),
             ),
           ),
         ),
@@ -219,8 +228,19 @@ Future<void> showMobileBoardHistoryReferenceSheet(
                   viewModel: viewModel,
                   item: item,
                   builder: (context, thumb) {
-                    return AppTactileSurface(
-                      tier: AppTactileTier.card,
+                    return AppThumbnailCard(
+                      isSelected: isSelected,
+                      aspectRatio: childAspectRatio,
+                      radius: AppRadius.sm,
+                      imageBytes: thumb,
+                      imageWidget: thumb == null || thumb.isEmpty
+                          ? const AppSkeletonBox(
+                              width: double.infinity,
+                              height: double.infinity,
+                              radius: 0,
+                            )
+                          : null,
+                      cacheWidth: 240,
                       onTap: () {
                         viewModel.board.addImageNodeToBoard(item);
                         Navigator.of(sheetContext).pop();
@@ -229,39 +249,6 @@ Future<void> showMobileBoardHistoryReferenceSheet(
                           l10n.boardAddedHistoryImage,
                         );
                       },
-                      borderRadius: BorderRadius.circular(AppRadius.sm),
-                      child: Container(
-                        padding: const EdgeInsets.all(1.0),
-                        decoration: BoxDecoration(
-                          color: colors.mutedBackground,
-                          borderRadius: BorderRadius.circular(AppRadius.sm),
-                        ),
-                        foregroundDecoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(AppRadius.sm),
-                          border: Border.all(
-                            color: isSelected
-                                ? colors.primary
-                                : colors.borderDefault,
-                            width: isSelected ? 2 : 1,
-                          ),
-                        ),
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.circular(
-                            AppRadius.sm - 1.0,
-                          ),
-                          child: thumb != null && thumb.isNotEmpty
-                              ? Image.memory(
-                                  thumb,
-                                  fit: BoxFit.cover,
-                                  gaplessPlayback: true,
-                                  cacheWidth: 240,
-                                )
-                              : Icon(
-                                  Icons.image_outlined,
-                                  color: colors.textMuted,
-                                ),
-                        ),
-                      ),
                     );
                   },
                 );

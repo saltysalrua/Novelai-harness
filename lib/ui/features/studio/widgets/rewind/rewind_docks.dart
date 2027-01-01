@@ -2,10 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:novelai_harness/data/models/session_models.dart';
 import 'package:novelai_harness/l10n/app_localizations.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
+import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_action_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_floating_dock.dart';
+import 'package:novelai_harness/ui/core/widgets/app_morph_visibility.dart';
+import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 
 /// 选中节点的操作方案（决定底部操作栏展示的主次动作与可选参数恢复提示）。
 class RewindNodeActionPlan {
@@ -102,7 +105,6 @@ class RewindDesktopActionBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
     final l10n = context.l10n;
     final actions = _ResolvedRewindDockActions.resolve(
       l10n: l10n,
@@ -118,29 +120,31 @@ class RewindDesktopActionBar extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (actions.hintText != null) ...[
-            Text(
-              actions.hintText!,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 11.5, color: colors.textMuted),
-            ),
-            const SizedBox(height: AppSpacing.sm),
-          ],
-          Row(
-            mainAxisAlignment: MainAxisAlignment.end,
+          _RewindHintBanner(hintText: actions.hintText, fontSize: 11.5),
+          Wrap(
+            alignment: WrapAlignment.end,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            runSpacing: AppSpacing.xsSm,
             children: [
-              AppActionButton(
-                label: l10n.cancel,
-                variant: AppActionButtonVariant.ghost,
-                height: 32,
-                radius: AppRadius.pill,
-                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-                onPressed: busy ? null : onCancel,
+              Padding(
+                padding: const EdgeInsets.only(right: AppSpacing.sm),
+                child: AppActionButton(
+                  label: l10n.cancel,
+                  variant: AppActionButtonVariant.ghost,
+                  height: 32,
+                  radius: AppRadius.pill,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.md,
+                  ),
+                  onPressed: busy ? null : onCancel,
+                ),
               ),
-              if (actions.showSecondaryEdit) ...[
-                const SizedBox(width: AppSpacing.sm),
-                AppActionButton(
+              AppMorphVisibility(
+                visible: actions.showSecondaryEdit,
+                axis: Axis.horizontal,
+                duration: AppMotionDurations.quick,
+                trailingGap: AppSpacing.sm,
+                child: AppActionButton(
                   key: const ValueKey('rewind_edit_prompt_button'),
                   label: l10n.rewindEditPromptAction,
                   variant: AppActionButtonVariant.outlined,
@@ -151,8 +155,7 @@ class RewindDesktopActionBar extends StatelessWidget {
                   ),
                   onPressed: busy ? null : onEditPrompt,
                 ),
-              ],
-              const SizedBox(width: AppSpacing.sm),
+              ),
               AppActionButton(
                 key: const ValueKey('rewind_confirm_button'),
                 label: actions.primaryLabel,
@@ -195,7 +198,6 @@ class RewindCompactFloatingDock extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
     final l10n = context.l10n;
     final actions = _ResolvedRewindDockActions.resolve(
       l10n: l10n,
@@ -213,15 +215,7 @@ class RewindCompactFloatingDock extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (actions.hintText != null) ...[
-            Text(
-              actions.hintText!,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 12, color: colors.textMuted),
-            ),
-            const SizedBox(height: AppSpacing.sm),
-          ],
+          _RewindHintBanner(hintText: actions.hintText, fontSize: 12),
           Row(
             children: [
               AppActionButton(
@@ -258,6 +252,55 @@ class RewindCompactFloatingDock extends StatelessWidget {
             ],
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _RewindHintBanner extends StatefulWidget {
+  final String? hintText;
+  final double fontSize;
+
+  const _RewindHintBanner({required this.hintText, required this.fontSize});
+
+  @override
+  State<_RewindHintBanner> createState() => _RewindHintBannerState();
+}
+
+class _RewindHintBannerState extends State<_RewindHintBanner> {
+  String? _lastHintText;
+
+  @override
+  void initState() {
+    super.initState();
+    _lastHintText = widget.hintText;
+  }
+
+  @override
+  void didUpdateWidget(covariant _RewindHintBanner oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.hintText != null) {
+      _lastHintText = widget.hintText;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final displayText = widget.hintText ?? _lastHintText ?? '';
+    return AppPanelReveal(
+      visible: widget.hintText != null,
+      enableBlur: false,
+      openDuration: AppMotionDurations.quick,
+      closeDuration: AppMotionDurations.quick,
+      child: Padding(
+        padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+        child: Text(
+          displayText,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(fontSize: widget.fontSize, color: colors.textMuted),
+        ),
       ),
     );
   }

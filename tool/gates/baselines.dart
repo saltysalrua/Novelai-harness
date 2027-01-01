@@ -142,7 +142,7 @@ const Map<String, int> kRawSpacingBaseline = {
   'lib/ui/features/studio/widgets/agent_chat_blocks.dart': 1,
   'lib/ui/features/studio/widgets/agent_chat_card.dart': 1,
   'lib/ui/features/studio/widgets/annotation_history_strip.dart': 1,
-  'lib/ui/features/studio/widgets/board/board_floating_overlays.dart': 3,
+  'lib/ui/features/studio/widgets/board/board_floating_overlays.dart': 2,
   'lib/ui/features/studio/widgets/board_annotation_toolbar.dart': 1,
   'lib/ui/features/studio/widgets/board_image_card.dart': 1,
   'lib/ui/features/studio/widgets/canvas/canvas_quick_docks.dart': 3,
@@ -275,5 +275,4 @@ const Map<String, int> kRawOpacityBaseline = {
   'lib/ui/features/studio/widgets/tag_autocomplete_card.dart': 2,
   'lib/ui/shared/widgets/cloud_sync/cloud_sync_diff_cards.dart': 2,
   'lib/ui/shared/widgets/cloud_sync/cloud_sync_history_dialog.dart': 3,
-  'lib/ui/shared/widgets/cloud_sync/cloud_sync_shared.dart': 6,
 };

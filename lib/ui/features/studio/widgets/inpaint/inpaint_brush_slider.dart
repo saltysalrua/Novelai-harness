@@ -46,7 +46,6 @@ class InpaintBrushSizePill extends StatelessWidget {
         horizontal: AppSpacing.smMd,
         vertical: AppSpacing.xxs,
       ),
-      enableBlur: false,
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
