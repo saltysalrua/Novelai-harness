@@ -4547,5 +4547,136 @@
   "devBoardWorkerStatusUnknown": "Unknown",
   "devBoardWorkerStatusUpToDate": "Up to Date",
   "devBoardWorkerStatusUpdateAvailable": "Update Avail",
-  "devBoardWorkerStatusRemoteNewer": "Remote Newer"
+  "devBoardWorkerStatusRemoteNewer": "Remote Newer",
+  "onboardingSkipAll": "Skip all",
+  "onboardingStepWelcome": "Appearance",
+  "onboardingStepCloudSync": "Cloud Sync",
+  "onboardingStepDrawing": "Image Engine",
+  "onboardingStepLlm": "AI Assistant",
+  "onboardingStepProgress": "Step {current} of {total}",
+  "@onboardingStepProgress": {
+    "placeholders": {
+      "current": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "onboardingBack": "Back",
+  "onboardingSkipStep": "Skip",
+  "onboardingNext": "Next",
+  "onboardingFinish": "Open Studio",
+  "onboardingWelcomeTitle": "Welcome to SaltToast",
+  "onboardingWelcomeSubtitle": "Pick your language and look. You can change these anytime in Settings.",
+  "onboardingPreviewTitle": "Theme Preview",
+  "onboardingPreviewAction": "Primary Button",
+  "onboardingPreviewBadge": "Accent",
+  "onboardingCloudSyncTitle": "Cloud Sync",
+  "onboardingCloudSyncSubtitle": "Sync settings, prompt library, and sessions across devices via Cloudflare Workers + D1.",
+  "onboardingCloudSyncChoiceExistingTitle": "I already have Cloud Sync",
+  "onboardingCloudSyncChoiceExistingDesc": "Enter your existing Worker URL and token to restore data",
+  "onboardingCloudSyncChoiceNewTitle": "Set up & auto-deploy",
+  "onboardingCloudSyncChoiceNewDesc": "Get a Cloudflare API Token and auto-deploy a free Worker + D1",
+  "onboardingCloudSyncChoiceSkipTitle": "Not now",
+  "onboardingCloudSyncChoiceSkipDesc": "Use locally for now; enable anytime in Settings → Cloud Sync",
+  "onboardingCloudSyncGuideTitle": "How to get a Cloudflare API Token",
+  "onboardingCloudSyncGuideStep1": "1. Sign in to the Cloudflare dashboard and open API Tokens:",
+  "onboardingCloudSyncGuideStep2": "2. Click Create Token → Create Custom Token and add these 3 account permissions:",
+  "onboardingCloudSyncGuideStep3": "3. Copy the generated token, then click below to create the D1 database, deploy the Worker, and fill in your credentials.",
+  "onboardingCloudSyncDeployButton": "Auto-Deploy Cloudflare Worker",
+  "onboardingCloudSyncDeployedReady": "Deployed and saved: {endpoint}",
+  "@onboardingCloudSyncDeployedReady": {
+    "placeholders": {
+      "endpoint": {
+        "type": "String"
+      }
+    }
+  },
+  "onboardingCloudSyncSkipNotice": "Cloud Sync skipped. Click Next to continue.",
+  "onboardingCloudSyncEndpointLabel": "Worker URL",
+  "onboardingCloudSyncTokenLabel": "Sync Token",
+  "onboardingCloudSyncTokenHint": "Enter sync API token",
+  "onboardingCloudSyncNamespaceLabel": "Namespace",
+  "onboardingCloudSyncRestoreButton": "Restore from Cloud",
+  "onboardingCloudSyncRestoring": "Restoring...",
+  "onboardingCloudSyncRestored": "Restored {count} items from cloud",
+  "@onboardingCloudSyncRestored": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "onboardingCloudSyncConnected": "Connected · Protocol v{version} · {entries} entries",
+  "@onboardingCloudSyncConnected": {
+    "placeholders": {
+      "version": {
+        "type": "int"
+      },
+      "entries": {
+        "type": "int"
+      }
+    }
+  },
+  "onboardingCloudSyncEnterNow": "Enter Studio Now",
+  "onboardingCloudSyncMissingFields": "Enter Worker URL and sync token first",
+  "onboardingDrawingTitle": "Image Engine",
+  "onboardingDrawingSubtitle": "Connect NovelAI API or a local ComfyUI Bridge.",
+  "onboardingDrawingEngineLabel": "Engine",
+  "onboardingDrawingNovelaiKeyLabel": "NovelAI API Key",
+  "onboardingDrawingNovelaiKeyHint": "Paste Persistent API Token (pst-...)",
+  "onboardingDrawingConfiguredBadge": "Configured",
+  "onboardingDrawingVerifyKey": "Verify & Check Anlas",
+  "onboardingDrawingVerifying": "Verifying...",
+  "onboardingDrawingNaiVerified": "{tier} · {anlas} Anlas",
+  "@onboardingDrawingNaiVerified": {
+    "placeholders": {
+      "tier": {
+        "type": "String"
+      },
+      "anlas": {
+        "type": "int"
+      }
+    }
+  },
+  "onboardingDrawingComfyVerified": "Connected · Prompts {prompts} / Resolutions {resolutions} / Params {params}",
+  "@onboardingDrawingComfyVerified": {
+    "placeholders": {
+      "prompts": {
+        "type": "int"
+      },
+      "resolutions": {
+        "type": "int"
+      },
+      "params": {
+        "type": "int"
+      }
+    }
+  },
+  "onboardingDrawingKeyEmpty": "Enter a NovelAI API Key first",
+  "onboardingLlmTitle": "AI Assistant",
+  "onboardingLlmSubtitle": "Connect a chat model for prompt crafting, library search, and canvas collaboration.",
+  "onboardingLlmQuickPresets": "Choose Provider",
+  "onboardingLlmAddCustomProvider": "New Custom",
+  "onboardingLlmAddModel": "Add Model",
+  "onboardingLlmAddModelConfirm": "Add",
+  "onboardingLlmEmptyModelsHint": "Click Fetch Models after entering Base URL and API Key, or add a model ID manually.",
+  "onboardingLlmBaseUrlLabel": "Base URL",
+  "onboardingLlmBaseUrlHint": "https://api.openai.com/v1",
+  "onboardingLlmApiKeyHint": "Enter provider API Key",
+  "onboardingLlmFetchModels": "Fetch Models",
+  "onboardingLlmFetchedCount": "Fetched {count} models",
+  "@onboardingLlmFetchedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "onboardingLlmDefaultModel": "Default Chat Model",
+  "onboardingLlmModelIdHint": "Enter or select model ID",
+  "onboardingLlmMissingFields": "Enter base URL and API Key first",
+  "onboardingReopenTitle": "Re-run Setup Guide"
 }

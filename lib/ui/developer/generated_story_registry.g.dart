@@ -37,16 +37,18 @@ import 'package:novelai_harness/ui/developer/stories/settings/settings_models_do
     as story_15;
 import 'package:novelai_harness/ui/developer/stories/shared/cloud_sync_and_organizer_story.dart'
     as story_16;
-import 'package:novelai_harness/ui/developer/stories/studio/studio_chat_story.dart'
+import 'package:novelai_harness/ui/developer/stories/shared/onboarding_steps_story.dart'
     as story_17;
-import 'package:novelai_harness/ui/developer/stories/studio/studio_controls_library_story.dart'
+import 'package:novelai_harness/ui/developer/stories/studio/studio_chat_story.dart'
     as story_18;
-import 'package:novelai_harness/ui/developer/stories/studio/studio_inpaint_story.dart'
+import 'package:novelai_harness/ui/developer/stories/studio/studio_controls_library_story.dart'
     as story_19;
-import 'package:novelai_harness/ui/developer/stories/studio/studio_rewind_story.dart'
+import 'package:novelai_harness/ui/developer/stories/studio/studio_inpaint_story.dart'
     as story_20;
-import 'package:novelai_harness/ui/developer/stories/studio/studio_session_board_story.dart'
+import 'package:novelai_harness/ui/developer/stories/studio/studio_rewind_story.dart'
     as story_21;
+import 'package:novelai_harness/ui/developer/stories/studio/studio_session_board_story.dart'
+    as story_22;
 
 const List<DevStoryEntry> kGeneratedDevStories = <DevStoryEntry>[
   DevStoryEntry(
@@ -251,6 +253,19 @@ const List<DevStoryEntry> kGeneratedDevStories = <DevStoryEntry>[
     builder: story_16.buildSharedCloudSyncStory,
   ),
   DevStoryEntry(
+    id: 'shared.onboarding_steps',
+    category: DevStoryCategory.shared,
+    title: 'Onboarding Progress & Welcome',
+    subtitle: 'onboarding/widgets/*',
+    icon: Icons.waving_hand_outlined,
+    width: 460,
+    estimatedHeight: 560,
+    order: 25,
+    isRealComponent: true,
+    sourcePath: 'lib/ui/developer/stories/shared/onboarding_steps_story.dart',
+    builder: story_17.buildOnboardingStepsStory,
+  ),
+  DevStoryEntry(
     id: 'settings.bill_usage',
     category: DevStoryCategory.settings,
     title: 'Bill KPI & Usage Views',
@@ -288,7 +303,7 @@ const List<DevStoryEntry> kGeneratedDevStories = <DevStoryEntry>[
     order: 10,
     isRealComponent: true,
     sourcePath: 'lib/ui/developer/stories/studio/studio_chat_story.dart',
-    builder: story_17.buildStudioChatStory,
+    builder: story_18.buildStudioChatStory,
   ),
   DevStoryEntry(
     id: 'studio.inpaint',
@@ -301,7 +316,7 @@ const List<DevStoryEntry> kGeneratedDevStories = <DevStoryEntry>[
     order: 20,
     isRealComponent: true,
     sourcePath: 'lib/ui/developer/stories/studio/studio_inpaint_story.dart',
-    builder: story_19.buildStudioInpaintStory,
+    builder: story_20.buildStudioInpaintStory,
   ),
   DevStoryEntry(
     id: 'studio.rewind_graph',
@@ -314,7 +329,7 @@ const List<DevStoryEntry> kGeneratedDevStories = <DevStoryEntry>[
     order: 30,
     isRealComponent: true,
     sourcePath: 'lib/ui/developer/stories/studio/studio_rewind_story.dart',
-    builder: story_20.buildStudioRewindStory,
+    builder: story_21.buildStudioRewindStory,
   ),
   DevStoryEntry(
     id: 'studio.controls_library',
@@ -328,7 +343,7 @@ const List<DevStoryEntry> kGeneratedDevStories = <DevStoryEntry>[
     isRealComponent: true,
     sourcePath:
         'lib/ui/developer/stories/studio/studio_controls_library_story.dart',
-    builder: story_18.buildStudioControlsLibraryStory,
+    builder: story_19.buildStudioControlsLibraryStory,
   ),
   DevStoryEntry(
     id: 'studio.session_board',
@@ -342,6 +357,6 @@ const List<DevStoryEntry> kGeneratedDevStories = <DevStoryEntry>[
     isRealComponent: true,
     sourcePath:
         'lib/ui/developer/stories/studio/studio_session_board_story.dart',
-    builder: story_21.buildStudioSessionBoardStory,
+    builder: story_22.buildStudioSessionBoardStory,
   ),
 ];

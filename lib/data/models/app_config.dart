@@ -80,6 +80,9 @@ class AppConfig {
   /// 语言偏好 (跟随系统/中文/English)，由 AppLocaleController 映射到 MaterialApp
   final AppLocalePreference localePreference;
 
+  /// 是否已完成本机首次使用引导（设备维度状态，不随云同步覆盖）
+  final bool onboardingCompleted;
+
   /// 全局 UI 缩放系数 (浏览器式 Ctrl+=/- 整体缩放)，1.0 = 100%；
   /// 由 AppUiZoomController 在 MaterialApp 根节点 Transform 生效
   final double uiZoom;
@@ -345,6 +348,7 @@ class AppConfig {
     this.showSurfaceBorders = false,
     this.enableGlassEffect = true,
     this.localePreference = AppLocalePreference.system,
+    this.onboardingCompleted = false,
     this.uiZoom = 1.0,
     this.mobileDockConfig = const MobileDockConfig(),
     this.maxFrameRate = 0,
@@ -462,6 +466,7 @@ class AppConfig {
     bool? showSurfaceBorders,
     bool? enableGlassEffect,
     AppLocalePreference? localePreference,
+    bool? onboardingCompleted,
     double? uiZoom,
     MobileDockConfig? mobileDockConfig,
     int? maxFrameRate,
@@ -615,6 +620,7 @@ class AppConfig {
       showSurfaceBorders: showSurfaceBorders ?? this.showSurfaceBorders,
       enableGlassEffect: enableGlassEffect ?? this.enableGlassEffect,
       localePreference: localePreference ?? this.localePreference,
+      onboardingCompleted: onboardingCompleted ?? this.onboardingCompleted,
       uiZoom: uiZoom ?? this.uiZoom,
       mobileDockConfig: mobileDockConfig ?? this.mobileDockConfig,
       maxFrameRate: maxFrameRate ?? this.maxFrameRate,
@@ -779,6 +785,7 @@ class AppConfig {
           showSurfaceBorders == other.showSurfaceBorders &&
           enableGlassEffect == other.enableGlassEffect &&
           localePreference == other.localePreference &&
+          onboardingCompleted == other.onboardingCompleted &&
           uiZoom == other.uiZoom &&
           mobileDockConfig == other.mobileDockConfig &&
           maxFrameRate == other.maxFrameRate &&
@@ -894,6 +901,7 @@ class AppConfig {
     showSurfaceBorders,
     enableGlassEffect,
     localePreference,
+    onboardingCompleted,
     uiZoom,
     mobileDockConfig,
     maxFrameRate,

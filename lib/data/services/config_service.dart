@@ -190,6 +190,8 @@ abstract class _ConfigServiceCore {
       localePreference: parseLocalePreference(
         prefs.getString(ConfigStorageKeys.localePreference),
       ),
+      onboardingCompleted:
+          prefs.getBool(ConfigStorageKeys.onboardingCompleted) ?? false,
       uiZoom: ConfigService.clampUiZoom(
         prefs.getDouble(ConfigStorageKeys.uiZoom) ?? 1.0,
       ),

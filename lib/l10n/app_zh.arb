@@ -4547,5 +4547,136 @@
   "devBoardWorkerStatusUnknown": "未知",
   "devBoardWorkerStatusUpToDate": "最新",
   "devBoardWorkerStatusUpdateAvailable": "有更新",
-  "devBoardWorkerStatusRemoteNewer": "远端更新"
+  "devBoardWorkerStatusRemoteNewer": "远端更新",
+  "onboardingSkipAll": "跳过全部",
+  "onboardingStepWelcome": "外观与语言",
+  "onboardingStepCloudSync": "云同步",
+  "onboardingStepDrawing": "绘图引擎",
+  "onboardingStepLlm": "AI 助手",
+  "onboardingStepProgress": "第 {current} / {total} 步",
+  "@onboardingStepProgress": {
+    "placeholders": {
+      "current": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "onboardingBack": "上一步",
+  "onboardingSkipStep": "跳过此步",
+  "onboardingNext": "下一步",
+  "onboardingFinish": "进入工作台",
+  "onboardingWelcomeTitle": "欢迎使用 SaltToast",
+  "onboardingWelcomeSubtitle": "先选好语言与外观，之后随时可在设置中调整",
+  "onboardingPreviewTitle": "主题预览",
+  "onboardingPreviewAction": "主要按钮",
+  "onboardingPreviewBadge": "强调色",
+  "onboardingCloudSyncTitle": "云同步",
+  "onboardingCloudSyncSubtitle": "通过 Cloudflare Workers + D1 在多设备间同步配置、词库与会话，请先选择你的情况",
+  "onboardingCloudSyncChoiceExistingTitle": "已有云同步",
+  "onboardingCloudSyncChoiceExistingDesc": "填入已有 Worker 地址与同步令牌，一键拉回配置与词库",
+  "onboardingCloudSyncChoiceNewTitle": "新建并自动部署",
+  "onboardingCloudSyncChoiceNewDesc": "按指引获取 Cloudflare API Token，一键创建数据库并部署",
+  "onboardingCloudSyncChoiceSkipTitle": "暂不使用",
+  "onboardingCloudSyncChoiceSkipDesc": "仅本机使用，之后随时可在设置 → 云同步开启",
+  "onboardingCloudSyncGuideTitle": "获取 Cloudflare API Token 指引",
+  "onboardingCloudSyncGuideStep1": "1. 登录 Cloudflare 控制台并打开 API Tokens 页面：",
+  "onboardingCloudSyncGuideStep2": "2. 点击「Create Token」→「Create Custom Token」，添加以下 3 项账户权限：",
+  "onboardingCloudSyncGuideStep3": "3. 复制生成的 API Token，点击下方按钮自动创建 D1 数据库、部署 Worker 并回填地址与密钥。",
+  "onboardingCloudSyncDeployButton": "一键自动部署 Cloudflare Worker",
+  "onboardingCloudSyncDeployedReady": "部署完成并已保存：{endpoint}",
+  "@onboardingCloudSyncDeployedReady": {
+    "placeholders": {
+      "endpoint": {
+        "type": "String"
+      }
+    }
+  },
+  "onboardingCloudSyncSkipNotice": "已选择暂不使用云同步，直接点击下一步即可。",
+  "onboardingCloudSyncEndpointLabel": "Worker 地址",
+  "onboardingCloudSyncTokenLabel": "同步令牌",
+  "onboardingCloudSyncTokenHint": "输入同步 API Token",
+  "onboardingCloudSyncNamespaceLabel": "命名空间",
+  "onboardingCloudSyncRestoreButton": "从云端恢复",
+  "onboardingCloudSyncRestoring": "正在恢复...",
+  "onboardingCloudSyncRestored": "已恢复 {count} 项云端数据",
+  "@onboardingCloudSyncRestored": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "onboardingCloudSyncConnected": "连接正常 · 协议 v{version} · {entries} 条记录",
+  "@onboardingCloudSyncConnected": {
+    "placeholders": {
+      "version": {
+        "type": "int"
+      },
+      "entries": {
+        "type": "int"
+      }
+    }
+  },
+  "onboardingCloudSyncEnterNow": "直接进入工作台",
+  "onboardingCloudSyncMissingFields": "请先填写 Worker 地址与同步令牌",
+  "onboardingDrawingTitle": "配置绘图引擎",
+  "onboardingDrawingSubtitle": "选择 NovelAI 官方接口或本地 ComfyUI Bridge",
+  "onboardingDrawingEngineLabel": "绘图引擎",
+  "onboardingDrawingNovelaiKeyLabel": "NovelAI API Key",
+  "onboardingDrawingNovelaiKeyHint": "粘贴 Persistent API Token（pst-...）",
+  "onboardingDrawingConfiguredBadge": "已配置",
+  "onboardingDrawingVerifyKey": "验证并查询点数",
+  "onboardingDrawingVerifying": "验证中...",
+  "onboardingDrawingNaiVerified": "{tier} · {anlas} Anlas",
+  "@onboardingDrawingNaiVerified": {
+    "placeholders": {
+      "tier": {
+        "type": "String"
+      },
+      "anlas": {
+        "type": "int"
+      }
+    }
+  },
+  "onboardingDrawingComfyVerified": "连接正常 · 提示词 {prompts} / 分辨率 {resolutions} / 参数 {params}",
+  "@onboardingDrawingComfyVerified": {
+    "placeholders": {
+      "prompts": {
+        "type": "int"
+      },
+      "resolutions": {
+        "type": "int"
+      },
+      "params": {
+        "type": "int"
+      }
+    }
+  },
+  "onboardingDrawingKeyEmpty": "请先输入 NovelAI API Key",
+  "onboardingLlmTitle": "配置 AI 助手",
+  "onboardingLlmSubtitle": "连接对话模型，用于提示词编写、词库检索与画布协作",
+  "onboardingLlmQuickPresets": "选择供应商",
+  "onboardingLlmAddCustomProvider": "新增自定义",
+  "onboardingLlmAddModel": "新增模型",
+  "onboardingLlmAddModelConfirm": "添加",
+  "onboardingLlmEmptyModelsHint": "填好接口地址与 API Key 后可点击「拉取模型」，或手动输入模型 ID 添加",
+  "onboardingLlmBaseUrlLabel": "接口地址",
+  "onboardingLlmBaseUrlHint": "https://api.openai.com/v1",
+  "onboardingLlmApiKeyHint": "输入供应商 API Key",
+  "onboardingLlmFetchModels": "拉取模型",
+  "onboardingLlmFetchedCount": "已获取 {count} 个模型",
+  "@onboardingLlmFetchedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "onboardingLlmDefaultModel": "默认对话模型",
+  "onboardingLlmModelIdHint": "输入或选择模型 ID",
+  "onboardingLlmMissingFields": "请先填写接口地址与 API Key",
+  "onboardingReopenTitle": "重新运行首次使用引导"
 }

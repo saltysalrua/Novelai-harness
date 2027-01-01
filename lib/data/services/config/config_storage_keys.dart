@@ -197,6 +197,9 @@ abstract final class ConfigStorageKeys {
   static const String localMcpServerConfig = 'local_mcp_server_config_json';
   static const String localMcpServerAuthToken = 'local_mcp_server_auth_token';
 
+  /// 本机首次使用引导完成状态（设备维度偏好，不纳入云同步）
+  static const String onboardingCompleted = 'novelai_onboarding_completed';
+
   static const String novelAiKeyItemPrefix = 'novelai_api_key_item_';
   static const String llmProviderApiKeyPrefix = 'novelai_llm_provider_api_key_';
   static const String mcpServerHeadersPrefix = 'novelai_mcp_server_headers_';

@@ -336,6 +336,7 @@ abstract final class ConfigSectionCodecs {
       ConfigStorageKeys.localePreference: localePreferenceStorage(
         config.localePreference,
       ),
+      ConfigStorageKeys.onboardingCompleted: config.onboardingCompleted,
       ConfigStorageKeys.uiZoom: clampUiZoomValue(config.uiZoom),
       ConfigStorageKeys.mobileDockConfig: jsonEncode(
         config.mobileDockConfig.toJson(),

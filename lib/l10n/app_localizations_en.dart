@@ -7738,4 +7738,239 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get devBoardWorkerStatusRemoteNewer => 'Remote Newer';
+
+  @override
+  String get onboardingSkipAll => 'Skip all';
+
+  @override
+  String get onboardingStepWelcome => 'Appearance';
+
+  @override
+  String get onboardingStepCloudSync => 'Cloud Sync';
+
+  @override
+  String get onboardingStepDrawing => 'Image Engine';
+
+  @override
+  String get onboardingStepLlm => 'AI Assistant';
+
+  @override
+  String onboardingStepProgress(int current, int total) {
+    return 'Step $current of $total';
+  }
+
+  @override
+  String get onboardingBack => 'Back';
+
+  @override
+  String get onboardingSkipStep => 'Skip';
+
+  @override
+  String get onboardingNext => 'Next';
+
+  @override
+  String get onboardingFinish => 'Open Studio';
+
+  @override
+  String get onboardingWelcomeTitle => 'Welcome to SaltToast';
+
+  @override
+  String get onboardingWelcomeSubtitle =>
+      'Pick your language and look. You can change these anytime in Settings.';
+
+  @override
+  String get onboardingPreviewTitle => 'Theme Preview';
+
+  @override
+  String get onboardingPreviewAction => 'Primary Button';
+
+  @override
+  String get onboardingPreviewBadge => 'Accent';
+
+  @override
+  String get onboardingCloudSyncTitle => 'Cloud Sync';
+
+  @override
+  String get onboardingCloudSyncSubtitle =>
+      'Sync settings, prompt library, and sessions across devices via Cloudflare Workers + D1.';
+
+  @override
+  String get onboardingCloudSyncChoiceExistingTitle =>
+      'I already have Cloud Sync';
+
+  @override
+  String get onboardingCloudSyncChoiceExistingDesc =>
+      'Enter your existing Worker URL and token to restore data';
+
+  @override
+  String get onboardingCloudSyncChoiceNewTitle => 'Set up & auto-deploy';
+
+  @override
+  String get onboardingCloudSyncChoiceNewDesc =>
+      'Get a Cloudflare API Token and auto-deploy a free Worker + D1';
+
+  @override
+  String get onboardingCloudSyncChoiceSkipTitle => 'Not now';
+
+  @override
+  String get onboardingCloudSyncChoiceSkipDesc =>
+      'Use locally for now; enable anytime in Settings → Cloud Sync';
+
+  @override
+  String get onboardingCloudSyncGuideTitle =>
+      'How to get a Cloudflare API Token';
+
+  @override
+  String get onboardingCloudSyncGuideStep1 =>
+      '1. Sign in to the Cloudflare dashboard and open API Tokens:';
+
+  @override
+  String get onboardingCloudSyncGuideStep2 =>
+      '2. Click Create Token → Create Custom Token and add these 3 account permissions:';
+
+  @override
+  String get onboardingCloudSyncGuideStep3 =>
+      '3. Copy the generated token, then click below to create the D1 database, deploy the Worker, and fill in your credentials.';
+
+  @override
+  String get onboardingCloudSyncDeployButton => 'Auto-Deploy Cloudflare Worker';
+
+  @override
+  String onboardingCloudSyncDeployedReady(String endpoint) {
+    return 'Deployed and saved: $endpoint';
+  }
+
+  @override
+  String get onboardingCloudSyncSkipNotice =>
+      'Cloud Sync skipped. Click Next to continue.';
+
+  @override
+  String get onboardingCloudSyncEndpointLabel => 'Worker URL';
+
+  @override
+  String get onboardingCloudSyncTokenLabel => 'Sync Token';
+
+  @override
+  String get onboardingCloudSyncTokenHint => 'Enter sync API token';
+
+  @override
+  String get onboardingCloudSyncNamespaceLabel => 'Namespace';
+
+  @override
+  String get onboardingCloudSyncRestoreButton => 'Restore from Cloud';
+
+  @override
+  String get onboardingCloudSyncRestoring => 'Restoring...';
+
+  @override
+  String onboardingCloudSyncRestored(int count) {
+    return 'Restored $count items from cloud';
+  }
+
+  @override
+  String onboardingCloudSyncConnected(int version, int entries) {
+    return 'Connected · Protocol v$version · $entries entries';
+  }
+
+  @override
+  String get onboardingCloudSyncEnterNow => 'Enter Studio Now';
+
+  @override
+  String get onboardingCloudSyncMissingFields =>
+      'Enter Worker URL and sync token first';
+
+  @override
+  String get onboardingDrawingTitle => 'Image Engine';
+
+  @override
+  String get onboardingDrawingSubtitle =>
+      'Connect NovelAI API or a local ComfyUI Bridge.';
+
+  @override
+  String get onboardingDrawingEngineLabel => 'Engine';
+
+  @override
+  String get onboardingDrawingNovelaiKeyLabel => 'NovelAI API Key';
+
+  @override
+  String get onboardingDrawingNovelaiKeyHint =>
+      'Paste Persistent API Token (pst-...)';
+
+  @override
+  String get onboardingDrawingConfiguredBadge => 'Configured';
+
+  @override
+  String get onboardingDrawingVerifyKey => 'Verify & Check Anlas';
+
+  @override
+  String get onboardingDrawingVerifying => 'Verifying...';
+
+  @override
+  String onboardingDrawingNaiVerified(String tier, int anlas) {
+    return '$tier · $anlas Anlas';
+  }
+
+  @override
+  String onboardingDrawingComfyVerified(
+    int prompts,
+    int resolutions,
+    int params,
+  ) {
+    return 'Connected · Prompts $prompts / Resolutions $resolutions / Params $params';
+  }
+
+  @override
+  String get onboardingDrawingKeyEmpty => 'Enter a NovelAI API Key first';
+
+  @override
+  String get onboardingLlmTitle => 'AI Assistant';
+
+  @override
+  String get onboardingLlmSubtitle =>
+      'Connect a chat model for prompt crafting, library search, and canvas collaboration.';
+
+  @override
+  String get onboardingLlmQuickPresets => 'Choose Provider';
+
+  @override
+  String get onboardingLlmAddCustomProvider => 'New Custom';
+
+  @override
+  String get onboardingLlmAddModel => 'Add Model';
+
+  @override
+  String get onboardingLlmAddModelConfirm => 'Add';
+
+  @override
+  String get onboardingLlmEmptyModelsHint =>
+      'Click Fetch Models after entering Base URL and API Key, or add a model ID manually.';
+
+  @override
+  String get onboardingLlmBaseUrlLabel => 'Base URL';
+
+  @override
+  String get onboardingLlmBaseUrlHint => 'https://api.openai.com/v1';
+
+  @override
+  String get onboardingLlmApiKeyHint => 'Enter provider API Key';
+
+  @override
+  String get onboardingLlmFetchModels => 'Fetch Models';
+
+  @override
+  String onboardingLlmFetchedCount(int count) {
+    return 'Fetched $count models';
+  }
+
+  @override
+  String get onboardingLlmDefaultModel => 'Default Chat Model';
+
+  @override
+  String get onboardingLlmModelIdHint => 'Enter or select model ID';
+
+  @override
+  String get onboardingLlmMissingFields => 'Enter base URL and API Key first';
+
+  @override
+  String get onboardingReopenTitle => 'Re-run Setup Guide';
 }

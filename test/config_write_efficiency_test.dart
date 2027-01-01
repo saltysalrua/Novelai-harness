@@ -81,6 +81,21 @@ void main() {
     expect(prefs.getInt('novelai_steps'), 19);
   });
 
+  test('onboardingCompleted 默认 false，置 true 仅写入单键并可持久化往返', () async {
+    final initial = await service.loadConfigTolerant();
+    expect(initial.onboardingCompleted, isFalse);
+
+    await service.saveConfig(initial);
+    writes.clear();
+
+    final completed = initial.copyWith(onboardingCompleted: true);
+    await service.saveConfig(completed);
+    expect(writes, ['flutter.${ConfigStorageKeys.onboardingCompleted}']);
+
+    final reloaded = await service.loadConfigTolerant();
+    expect(reloaded.onboardingCompleted, isTrue);
+  });
+
   test('空强调色删除旧值，已为空时不重复删除', () async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('novelai_accent_seed_color', '#123456');

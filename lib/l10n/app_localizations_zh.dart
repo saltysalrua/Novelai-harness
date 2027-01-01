@@ -7338,4 +7338,231 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get devBoardWorkerStatusRemoteNewer => '远端更新';
+
+  @override
+  String get onboardingSkipAll => '跳过全部';
+
+  @override
+  String get onboardingStepWelcome => '外观与语言';
+
+  @override
+  String get onboardingStepCloudSync => '云同步';
+
+  @override
+  String get onboardingStepDrawing => '绘图引擎';
+
+  @override
+  String get onboardingStepLlm => 'AI 助手';
+
+  @override
+  String onboardingStepProgress(int current, int total) {
+    return '第 $current / $total 步';
+  }
+
+  @override
+  String get onboardingBack => '上一步';
+
+  @override
+  String get onboardingSkipStep => '跳过此步';
+
+  @override
+  String get onboardingNext => '下一步';
+
+  @override
+  String get onboardingFinish => '进入工作台';
+
+  @override
+  String get onboardingWelcomeTitle => '欢迎使用 SaltToast';
+
+  @override
+  String get onboardingWelcomeSubtitle => '先选好语言与外观，之后随时可在设置中调整';
+
+  @override
+  String get onboardingPreviewTitle => '主题预览';
+
+  @override
+  String get onboardingPreviewAction => '主要按钮';
+
+  @override
+  String get onboardingPreviewBadge => '强调色';
+
+  @override
+  String get onboardingCloudSyncTitle => '云同步';
+
+  @override
+  String get onboardingCloudSyncSubtitle =>
+      '通过 Cloudflare Workers + D1 在多设备间同步配置、词库与会话，请先选择你的情况';
+
+  @override
+  String get onboardingCloudSyncChoiceExistingTitle => '已有云同步';
+
+  @override
+  String get onboardingCloudSyncChoiceExistingDesc =>
+      '填入已有 Worker 地址与同步令牌，一键拉回配置与词库';
+
+  @override
+  String get onboardingCloudSyncChoiceNewTitle => '新建并自动部署';
+
+  @override
+  String get onboardingCloudSyncChoiceNewDesc =>
+      '按指引获取 Cloudflare API Token，一键创建数据库并部署';
+
+  @override
+  String get onboardingCloudSyncChoiceSkipTitle => '暂不使用';
+
+  @override
+  String get onboardingCloudSyncChoiceSkipDesc => '仅本机使用，之后随时可在设置 → 云同步开启';
+
+  @override
+  String get onboardingCloudSyncGuideTitle => '获取 Cloudflare API Token 指引';
+
+  @override
+  String get onboardingCloudSyncGuideStep1 =>
+      '1. 登录 Cloudflare 控制台并打开 API Tokens 页面：';
+
+  @override
+  String get onboardingCloudSyncGuideStep2 =>
+      '2. 点击「Create Token」→「Create Custom Token」，添加以下 3 项账户权限：';
+
+  @override
+  String get onboardingCloudSyncGuideStep3 =>
+      '3. 复制生成的 API Token，点击下方按钮自动创建 D1 数据库、部署 Worker 并回填地址与密钥。';
+
+  @override
+  String get onboardingCloudSyncDeployButton => '一键自动部署 Cloudflare Worker';
+
+  @override
+  String onboardingCloudSyncDeployedReady(String endpoint) {
+    return '部署完成并已保存：$endpoint';
+  }
+
+  @override
+  String get onboardingCloudSyncSkipNotice => '已选择暂不使用云同步，直接点击下一步即可。';
+
+  @override
+  String get onboardingCloudSyncEndpointLabel => 'Worker 地址';
+
+  @override
+  String get onboardingCloudSyncTokenLabel => '同步令牌';
+
+  @override
+  String get onboardingCloudSyncTokenHint => '输入同步 API Token';
+
+  @override
+  String get onboardingCloudSyncNamespaceLabel => '命名空间';
+
+  @override
+  String get onboardingCloudSyncRestoreButton => '从云端恢复';
+
+  @override
+  String get onboardingCloudSyncRestoring => '正在恢复...';
+
+  @override
+  String onboardingCloudSyncRestored(int count) {
+    return '已恢复 $count 项云端数据';
+  }
+
+  @override
+  String onboardingCloudSyncConnected(int version, int entries) {
+    return '连接正常 · 协议 v$version · $entries 条记录';
+  }
+
+  @override
+  String get onboardingCloudSyncEnterNow => '直接进入工作台';
+
+  @override
+  String get onboardingCloudSyncMissingFields => '请先填写 Worker 地址与同步令牌';
+
+  @override
+  String get onboardingDrawingTitle => '配置绘图引擎';
+
+  @override
+  String get onboardingDrawingSubtitle => '选择 NovelAI 官方接口或本地 ComfyUI Bridge';
+
+  @override
+  String get onboardingDrawingEngineLabel => '绘图引擎';
+
+  @override
+  String get onboardingDrawingNovelaiKeyLabel => 'NovelAI API Key';
+
+  @override
+  String get onboardingDrawingNovelaiKeyHint =>
+      '粘贴 Persistent API Token（pst-...）';
+
+  @override
+  String get onboardingDrawingConfiguredBadge => '已配置';
+
+  @override
+  String get onboardingDrawingVerifyKey => '验证并查询点数';
+
+  @override
+  String get onboardingDrawingVerifying => '验证中...';
+
+  @override
+  String onboardingDrawingNaiVerified(String tier, int anlas) {
+    return '$tier · $anlas Anlas';
+  }
+
+  @override
+  String onboardingDrawingComfyVerified(
+    int prompts,
+    int resolutions,
+    int params,
+  ) {
+    return '连接正常 · 提示词 $prompts / 分辨率 $resolutions / 参数 $params';
+  }
+
+  @override
+  String get onboardingDrawingKeyEmpty => '请先输入 NovelAI API Key';
+
+  @override
+  String get onboardingLlmTitle => '配置 AI 助手';
+
+  @override
+  String get onboardingLlmSubtitle => '连接对话模型，用于提示词编写、词库检索与画布协作';
+
+  @override
+  String get onboardingLlmQuickPresets => '选择供应商';
+
+  @override
+  String get onboardingLlmAddCustomProvider => '新增自定义';
+
+  @override
+  String get onboardingLlmAddModel => '新增模型';
+
+  @override
+  String get onboardingLlmAddModelConfirm => '添加';
+
+  @override
+  String get onboardingLlmEmptyModelsHint =>
+      '填好接口地址与 API Key 后可点击「拉取模型」，或手动输入模型 ID 添加';
+
+  @override
+  String get onboardingLlmBaseUrlLabel => '接口地址';
+
+  @override
+  String get onboardingLlmBaseUrlHint => 'https://api.openai.com/v1';
+
+  @override
+  String get onboardingLlmApiKeyHint => '输入供应商 API Key';
+
+  @override
+  String get onboardingLlmFetchModels => '拉取模型';
+
+  @override
+  String onboardingLlmFetchedCount(int count) {
+    return '已获取 $count 个模型';
+  }
+
+  @override
+  String get onboardingLlmDefaultModel => '默认对话模型';
+
+  @override
+  String get onboardingLlmModelIdHint => '输入或选择模型 ID';
+
+  @override
+  String get onboardingLlmMissingFields => '请先填写接口地址与 API Key';
+
+  @override
+  String get onboardingReopenTitle => '重新运行首次使用引导';
 }

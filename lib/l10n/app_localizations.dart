@@ -13441,6 +13441,412 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'远端更新'**
   String get devBoardWorkerStatusRemoteNewer;
+
+  /// No description provided for @onboardingSkipAll.
+  ///
+  /// In zh, this message translates to:
+  /// **'跳过全部'**
+  String get onboardingSkipAll;
+
+  /// No description provided for @onboardingStepWelcome.
+  ///
+  /// In zh, this message translates to:
+  /// **'外观与语言'**
+  String get onboardingStepWelcome;
+
+  /// No description provided for @onboardingStepCloudSync.
+  ///
+  /// In zh, this message translates to:
+  /// **'云同步'**
+  String get onboardingStepCloudSync;
+
+  /// No description provided for @onboardingStepDrawing.
+  ///
+  /// In zh, this message translates to:
+  /// **'绘图引擎'**
+  String get onboardingStepDrawing;
+
+  /// No description provided for @onboardingStepLlm.
+  ///
+  /// In zh, this message translates to:
+  /// **'AI 助手'**
+  String get onboardingStepLlm;
+
+  /// No description provided for @onboardingStepProgress.
+  ///
+  /// In zh, this message translates to:
+  /// **'第 {current} / {total} 步'**
+  String onboardingStepProgress(int current, int total);
+
+  /// No description provided for @onboardingBack.
+  ///
+  /// In zh, this message translates to:
+  /// **'上一步'**
+  String get onboardingBack;
+
+  /// No description provided for @onboardingSkipStep.
+  ///
+  /// In zh, this message translates to:
+  /// **'跳过此步'**
+  String get onboardingSkipStep;
+
+  /// No description provided for @onboardingNext.
+  ///
+  /// In zh, this message translates to:
+  /// **'下一步'**
+  String get onboardingNext;
+
+  /// No description provided for @onboardingFinish.
+  ///
+  /// In zh, this message translates to:
+  /// **'进入工作台'**
+  String get onboardingFinish;
+
+  /// No description provided for @onboardingWelcomeTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'欢迎使用 SaltToast'**
+  String get onboardingWelcomeTitle;
+
+  /// No description provided for @onboardingWelcomeSubtitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'先选好语言与外观，之后随时可在设置中调整'**
+  String get onboardingWelcomeSubtitle;
+
+  /// No description provided for @onboardingPreviewTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'主题预览'**
+  String get onboardingPreviewTitle;
+
+  /// No description provided for @onboardingPreviewAction.
+  ///
+  /// In zh, this message translates to:
+  /// **'主要按钮'**
+  String get onboardingPreviewAction;
+
+  /// No description provided for @onboardingPreviewBadge.
+  ///
+  /// In zh, this message translates to:
+  /// **'强调色'**
+  String get onboardingPreviewBadge;
+
+  /// No description provided for @onboardingCloudSyncTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'云同步'**
+  String get onboardingCloudSyncTitle;
+
+  /// No description provided for @onboardingCloudSyncSubtitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'通过 Cloudflare Workers + D1 在多设备间同步配置、词库与会话，请先选择你的情况'**
+  String get onboardingCloudSyncSubtitle;
+
+  /// No description provided for @onboardingCloudSyncChoiceExistingTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'已有云同步'**
+  String get onboardingCloudSyncChoiceExistingTitle;
+
+  /// No description provided for @onboardingCloudSyncChoiceExistingDesc.
+  ///
+  /// In zh, this message translates to:
+  /// **'填入已有 Worker 地址与同步令牌，一键拉回配置与词库'**
+  String get onboardingCloudSyncChoiceExistingDesc;
+
+  /// No description provided for @onboardingCloudSyncChoiceNewTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'新建并自动部署'**
+  String get onboardingCloudSyncChoiceNewTitle;
+
+  /// No description provided for @onboardingCloudSyncChoiceNewDesc.
+  ///
+  /// In zh, this message translates to:
+  /// **'按指引获取 Cloudflare API Token，一键创建数据库并部署'**
+  String get onboardingCloudSyncChoiceNewDesc;
+
+  /// No description provided for @onboardingCloudSyncChoiceSkipTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'暂不使用'**
+  String get onboardingCloudSyncChoiceSkipTitle;
+
+  /// No description provided for @onboardingCloudSyncChoiceSkipDesc.
+  ///
+  /// In zh, this message translates to:
+  /// **'仅本机使用，之后随时可在设置 → 云同步开启'**
+  String get onboardingCloudSyncChoiceSkipDesc;
+
+  /// No description provided for @onboardingCloudSyncGuideTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'获取 Cloudflare API Token 指引'**
+  String get onboardingCloudSyncGuideTitle;
+
+  /// No description provided for @onboardingCloudSyncGuideStep1.
+  ///
+  /// In zh, this message translates to:
+  /// **'1. 登录 Cloudflare 控制台并打开 API Tokens 页面：'**
+  String get onboardingCloudSyncGuideStep1;
+
+  /// No description provided for @onboardingCloudSyncGuideStep2.
+  ///
+  /// In zh, this message translates to:
+  /// **'2. 点击「Create Token」→「Create Custom Token」，添加以下 3 项账户权限：'**
+  String get onboardingCloudSyncGuideStep2;
+
+  /// No description provided for @onboardingCloudSyncGuideStep3.
+  ///
+  /// In zh, this message translates to:
+  /// **'3. 复制生成的 API Token，点击下方按钮自动创建 D1 数据库、部署 Worker 并回填地址与密钥。'**
+  String get onboardingCloudSyncGuideStep3;
+
+  /// No description provided for @onboardingCloudSyncDeployButton.
+  ///
+  /// In zh, this message translates to:
+  /// **'一键自动部署 Cloudflare Worker'**
+  String get onboardingCloudSyncDeployButton;
+
+  /// No description provided for @onboardingCloudSyncDeployedReady.
+  ///
+  /// In zh, this message translates to:
+  /// **'部署完成并已保存：{endpoint}'**
+  String onboardingCloudSyncDeployedReady(String endpoint);
+
+  /// No description provided for @onboardingCloudSyncSkipNotice.
+  ///
+  /// In zh, this message translates to:
+  /// **'已选择暂不使用云同步，直接点击下一步即可。'**
+  String get onboardingCloudSyncSkipNotice;
+
+  /// No description provided for @onboardingCloudSyncEndpointLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'Worker 地址'**
+  String get onboardingCloudSyncEndpointLabel;
+
+  /// No description provided for @onboardingCloudSyncTokenLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'同步令牌'**
+  String get onboardingCloudSyncTokenLabel;
+
+  /// No description provided for @onboardingCloudSyncTokenHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'输入同步 API Token'**
+  String get onboardingCloudSyncTokenHint;
+
+  /// No description provided for @onboardingCloudSyncNamespaceLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'命名空间'**
+  String get onboardingCloudSyncNamespaceLabel;
+
+  /// No description provided for @onboardingCloudSyncRestoreButton.
+  ///
+  /// In zh, this message translates to:
+  /// **'从云端恢复'**
+  String get onboardingCloudSyncRestoreButton;
+
+  /// No description provided for @onboardingCloudSyncRestoring.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在恢复...'**
+  String get onboardingCloudSyncRestoring;
+
+  /// No description provided for @onboardingCloudSyncRestored.
+  ///
+  /// In zh, this message translates to:
+  /// **'已恢复 {count} 项云端数据'**
+  String onboardingCloudSyncRestored(int count);
+
+  /// No description provided for @onboardingCloudSyncConnected.
+  ///
+  /// In zh, this message translates to:
+  /// **'连接正常 · 协议 v{version} · {entries} 条记录'**
+  String onboardingCloudSyncConnected(int version, int entries);
+
+  /// No description provided for @onboardingCloudSyncEnterNow.
+  ///
+  /// In zh, this message translates to:
+  /// **'直接进入工作台'**
+  String get onboardingCloudSyncEnterNow;
+
+  /// No description provided for @onboardingCloudSyncMissingFields.
+  ///
+  /// In zh, this message translates to:
+  /// **'请先填写 Worker 地址与同步令牌'**
+  String get onboardingCloudSyncMissingFields;
+
+  /// No description provided for @onboardingDrawingTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'配置绘图引擎'**
+  String get onboardingDrawingTitle;
+
+  /// No description provided for @onboardingDrawingSubtitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'选择 NovelAI 官方接口或本地 ComfyUI Bridge'**
+  String get onboardingDrawingSubtitle;
+
+  /// No description provided for @onboardingDrawingEngineLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'绘图引擎'**
+  String get onboardingDrawingEngineLabel;
+
+  /// No description provided for @onboardingDrawingNovelaiKeyLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'NovelAI API Key'**
+  String get onboardingDrawingNovelaiKeyLabel;
+
+  /// No description provided for @onboardingDrawingNovelaiKeyHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'粘贴 Persistent API Token（pst-...）'**
+  String get onboardingDrawingNovelaiKeyHint;
+
+  /// No description provided for @onboardingDrawingConfiguredBadge.
+  ///
+  /// In zh, this message translates to:
+  /// **'已配置'**
+  String get onboardingDrawingConfiguredBadge;
+
+  /// No description provided for @onboardingDrawingVerifyKey.
+  ///
+  /// In zh, this message translates to:
+  /// **'验证并查询点数'**
+  String get onboardingDrawingVerifyKey;
+
+  /// No description provided for @onboardingDrawingVerifying.
+  ///
+  /// In zh, this message translates to:
+  /// **'验证中...'**
+  String get onboardingDrawingVerifying;
+
+  /// No description provided for @onboardingDrawingNaiVerified.
+  ///
+  /// In zh, this message translates to:
+  /// **'{tier} · {anlas} Anlas'**
+  String onboardingDrawingNaiVerified(String tier, int anlas);
+
+  /// No description provided for @onboardingDrawingComfyVerified.
+  ///
+  /// In zh, this message translates to:
+  /// **'连接正常 · 提示词 {prompts} / 分辨率 {resolutions} / 参数 {params}'**
+  String onboardingDrawingComfyVerified(
+    int prompts,
+    int resolutions,
+    int params,
+  );
+
+  /// No description provided for @onboardingDrawingKeyEmpty.
+  ///
+  /// In zh, this message translates to:
+  /// **'请先输入 NovelAI API Key'**
+  String get onboardingDrawingKeyEmpty;
+
+  /// No description provided for @onboardingLlmTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'配置 AI 助手'**
+  String get onboardingLlmTitle;
+
+  /// No description provided for @onboardingLlmSubtitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'连接对话模型，用于提示词编写、词库检索与画布协作'**
+  String get onboardingLlmSubtitle;
+
+  /// No description provided for @onboardingLlmQuickPresets.
+  ///
+  /// In zh, this message translates to:
+  /// **'选择供应商'**
+  String get onboardingLlmQuickPresets;
+
+  /// No description provided for @onboardingLlmAddCustomProvider.
+  ///
+  /// In zh, this message translates to:
+  /// **'新增自定义'**
+  String get onboardingLlmAddCustomProvider;
+
+  /// No description provided for @onboardingLlmAddModel.
+  ///
+  /// In zh, this message translates to:
+  /// **'新增模型'**
+  String get onboardingLlmAddModel;
+
+  /// No description provided for @onboardingLlmAddModelConfirm.
+  ///
+  /// In zh, this message translates to:
+  /// **'添加'**
+  String get onboardingLlmAddModelConfirm;
+
+  /// No description provided for @onboardingLlmEmptyModelsHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'填好接口地址与 API Key 后可点击「拉取模型」，或手动输入模型 ID 添加'**
+  String get onboardingLlmEmptyModelsHint;
+
+  /// No description provided for @onboardingLlmBaseUrlLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'接口地址'**
+  String get onboardingLlmBaseUrlLabel;
+
+  /// No description provided for @onboardingLlmBaseUrlHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'https://api.openai.com/v1'**
+  String get onboardingLlmBaseUrlHint;
+
+  /// No description provided for @onboardingLlmApiKeyHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'输入供应商 API Key'**
+  String get onboardingLlmApiKeyHint;
+
+  /// No description provided for @onboardingLlmFetchModels.
+  ///
+  /// In zh, this message translates to:
+  /// **'拉取模型'**
+  String get onboardingLlmFetchModels;
+
+  /// No description provided for @onboardingLlmFetchedCount.
+  ///
+  /// In zh, this message translates to:
+  /// **'已获取 {count} 个模型'**
+  String onboardingLlmFetchedCount(int count);
+
+  /// No description provided for @onboardingLlmDefaultModel.
+  ///
+  /// In zh, this message translates to:
+  /// **'默认对话模型'**
+  String get onboardingLlmDefaultModel;
+
+  /// No description provided for @onboardingLlmModelIdHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'输入或选择模型 ID'**
+  String get onboardingLlmModelIdHint;
+
+  /// No description provided for @onboardingLlmMissingFields.
+  ///
+  /// In zh, this message translates to:
+  /// **'请先填写接口地址与 API Key'**
+  String get onboardingLlmMissingFields;
+
+  /// No description provided for @onboardingReopenTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'重新运行首次使用引导'**
+  String get onboardingReopenTitle;
 }
 
 class _AppLocalizationsDelegate

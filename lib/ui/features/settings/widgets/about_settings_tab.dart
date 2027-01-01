@@ -7,6 +7,7 @@ import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
 import 'package:novelai_harness/data/models/app_config.dart';
 import 'package:novelai_harness/data/models/app_diagnostics_models.dart';
 import 'package:novelai_harness/ui/core/app_developer_debug_controller.dart';
+import 'package:novelai_harness/ui/core/app_onboarding_controller.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/network/app_network_proxy_controller.dart';
 import 'package:novelai_harness/ui/core/theme/app_haptics.dart';
@@ -689,6 +690,18 @@ class _AboutSettingsTabState extends State<AboutSettingsTab> {
                     showChevron: false,
                     onTap: _handleSecretTap,
                   ),
+                  if (AppOnboardingController.instance.hasReopenHandler)
+                    AppGroupedRowTile(
+                      key: const ValueKey('about_reopen_onboarding_row'),
+                      title: l10n.onboardingReopenTitle,
+                      leadingIcon: Icons.waving_hand_outlined,
+                      onTap: () {
+                        AppHaptics.light();
+                        unawaited(
+                          AppOnboardingController.instance.reopenOnboarding(),
+                        );
+                      },
+                    ),
                 ],
               ),
               const SizedBox(height: AppSpacing.lg),

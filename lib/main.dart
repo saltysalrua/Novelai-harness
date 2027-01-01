@@ -11,6 +11,7 @@ import 'package:novelai_harness/data/services/window_state_service.dart';
 import 'package:novelai_harness/l10n/app_localizations.dart';
 import 'package:novelai_harness/ui/core/app_controllers_sync.dart';
 import 'package:novelai_harness/ui/core/app_developer_debug_controller.dart';
+import 'package:novelai_harness/ui/core/app_onboarding_controller.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/locale/app_locale_controller.dart';
 import 'package:novelai_harness/ui/core/locale/web_document_lang.dart';
@@ -28,6 +29,7 @@ import 'package:novelai_harness/ui/core/widgets/app_viewport_hud.dart';
 import 'package:novelai_harness/ui/core/widgets/custom_title_bar.dart';
 import 'package:novelai_harness/ui/developer/developer_showcase_board_page.dart';
 import 'package:novelai_harness/ui/developer/token_inspector/design_token_inspector_page.dart';
+import 'package:novelai_harness/ui/features/onboarding/views/onboarding_view.dart';
 import 'package:novelai_harness/ui/features/studio/views/studio_view.dart';
 import 'package:window_manager/window_manager.dart';
 
@@ -654,7 +656,7 @@ class NovelAiHarnessApp extends StatelessWidget {
                             }
                             return content;
                           },
-                          home: StudioView(initialConfig: initialConfig),
+                          home: _AppRootShell(initialConfig: initialConfig),
                         );
                       },
                     );
@@ -680,4 +682,85 @@ class _AppScrollBehavior extends MaterialScrollBehavior {
     Widget child,
     ScrollableDetails details,
   ) => child;
+}
+
+/// 根壳层：按本机 [AppConfig.onboardingCompleted] 分流首次使用引导与主工作台，
+/// 并向 [AppOnboardingController] 注册“重新运行首次使用引导”处理器。
+class _AppRootShell extends StatefulWidget {
+  const _AppRootShell({this.initialConfig});
+
+  final AppConfig? initialConfig;
+
+  @override
+  State<_AppRootShell> createState() => _AppRootShellState();
+}
+
+class _AppRootShellState extends State<_AppRootShell> {
+  late AppConfig? _config = widget.initialConfig;
+  late bool _showOnboarding =
+      widget.initialConfig != null &&
+      !widget.initialConfig!.onboardingCompleted;
+  int _studioEpoch = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    AppOnboardingController.instance.registerReopenHandler(_reopenOnboarding);
+  }
+
+  @override
+  void dispose() {
+    AppOnboardingController.instance.registerReopenHandler(null);
+    super.dispose();
+  }
+
+  Future<void> _reopenOnboarding() async {
+    if (!mounted) return;
+    Navigator.of(
+      context,
+      rootNavigator: true,
+    ).popUntil((route) => route.isFirst);
+    AppConfig latest;
+    try {
+      latest = await ConfigService.instance.loadConfig();
+    } catch (error, stackTrace) {
+      DiagnosticLogger.logError(
+        scope: 'AppRootShell',
+        operation: 'reopenOnboardingLoadConfig',
+        error: error,
+        stackTrace: stackTrace,
+      );
+      latest = _config ?? const AppConfig();
+    }
+    if (!mounted) return;
+    setState(() {
+      _config = latest;
+      _showOnboarding = true;
+    });
+  }
+
+  void _handleOnboardingCompleted(AppConfig finalConfig) {
+    if (!mounted) return;
+    setState(() {
+      _config = finalConfig;
+      _showOnboarding = false;
+      _studioEpoch++;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_showOnboarding) {
+      return OnboardingView(
+        key: ValueKey('onboarding_$_studioEpoch'),
+        initialConfig: _config ?? const AppConfig(),
+        onCloseWindow: WindowStateService.instance.closeWindow,
+        onCompleted: _handleOnboardingCompleted,
+      );
+    }
+    return StudioView(
+      key: ValueKey('studio_$_studioEpoch'),
+      initialConfig: _config,
+    );
+  }
 }
