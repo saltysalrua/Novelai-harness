@@ -112,6 +112,25 @@ extension ThemeContextX on BuildContext {
     darkAlpha: AppOpacity.hoverDark,
   );
 
+  /// 毛玻璃胶囊按钮悬停底色：开启毛玻璃时保持半透明以透出实时 BackdropFilter，
+  /// 关闭毛玻璃时回退为实底色阶悬停色。
+  Color get glassPillHoverColor {
+    if (!isGlassEffectEnabled) {
+      return controlHoverOver(
+        isDarkMode ? colors.elevatedBackground : colors.cardBackground,
+      );
+    }
+    final baseGlass = colors.cardBackground.withValues(
+      alpha: AppGlass.pillAlpha(themeBrightness),
+    );
+    return Color.alphaBlend(
+      colors.textPrimary.withValues(
+        alpha: isDarkMode ? AppOpacity.hoverDark : AppOpacity.hoverLight,
+      ),
+      baseGlass,
+    );
+  }
+
   /// 将语义色 [tint] 按指定不透明度 [alpha] 混合到 [surface]（默认 `cardBackground`），
   /// 返回 100% 不透明实色，避免 `AnimatedContainer` 与投影叠加出现脏灰中间帧。
   Color tintSurface(Color tint, {required double alpha, Color? surface}) =>
@@ -206,6 +225,27 @@ extension ThemeContextX on BuildContext {
   /// 模态弹窗阴影 (亮暗自适应)
   List<BoxShadow> get shadowDialog =>
       AppShadows.dialog(_shadowTint, brightness: themeBrightness);
+
+  /// 大画布图片卡片阴影 (亮暗自适应，自动响应「界面阴影」强度)
+  List<BoxShadow> get shadowBoardCard => AppShadows.boardCardScaled(
+    _shadowTint,
+    brightness: themeBrightness,
+    scale: colors.shadowScale,
+  );
+
+  /// 大画布悬浮工具栏阴影 (亮暗自适应，自动响应「界面阴影」强度)
+  List<BoxShadow> get shadowBoardToolbar => AppShadows.boardToolbarScaled(
+    _shadowTint,
+    brightness: themeBrightness,
+    scale: colors.shadowScale,
+  );
+
+  /// 大画布便签卡片阴影 (亮暗自适应，自动响应「界面阴影」强度)
+  List<BoxShadow> get shadowBoardNote => AppShadows.boardNoteScaled(
+    _shadowTint,
+    brightness: themeBrightness,
+    scale: colors.shadowScale,
+  );
 
   /// Danbooru 标签分类语义色 (UI 分类色统一事实源)
   ///

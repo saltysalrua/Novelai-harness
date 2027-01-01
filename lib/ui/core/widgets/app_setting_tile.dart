@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:novelai_harness/ui/core/theme/app_haptics.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
@@ -136,7 +138,7 @@ class AppSettingTile extends StatefulWidget {
   final String title;
   final String? subtitle;
   final Color? subtitleColor;
-  final Widget control;
+  final Widget? control;
   final Widget? bottomChild;
   final EdgeInsets? padding;
 
@@ -160,7 +162,7 @@ class AppSettingTile extends StatefulWidget {
     required this.title,
     this.subtitle,
     this.subtitleColor,
-    required this.control,
+    this.control,
     this.bottomChild,
     this.padding,
     this.margin,
@@ -283,20 +285,38 @@ class _AppSettingTileState extends State<AppSettingTile> {
           ],
         );
 
+        final control = widget.control;
+        final inlineMaxControlWidth = constraints.hasBoundedWidth
+            ? math.max(
+                0.0,
+                math.min(
+                  constraints.maxWidth - AppSpacing.md,
+                  constraints.maxWidth * 0.65,
+                ),
+              )
+            : double.infinity;
+
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (isNarrow && !isSwitchRow && !widget.keepInline) ...[
+            if (control == null)
+              titleColumn
+            else if (isNarrow && !isSwitchRow && !widget.keepInline) ...[
               titleColumn,
               const SizedBox(height: AppSpacing.sm),
-              AppFormStackedScope(child: widget.control),
+              AppFormStackedScope(child: control),
             ] else
               Row(
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
                   Expanded(child: titleColumn),
                   const SizedBox(width: AppSpacing.md),
-                  widget.control,
+                  ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxWidth: inlineMaxControlWidth,
+                    ),
+                    child: control,
+                  ),
                 ],
               ),
             if (widget.bottomChild != null) ...[

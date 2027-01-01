@@ -239,6 +239,33 @@ mixin SlidingPillIndicatorMixin<T extends StatefulWidget>
     _pillSlideController.forward(from: 0.0);
   }
 
+  /// 外部状态变化（禁用拖拽、切换滚动或选项数量变更）导致手势被中断时，
+  /// 安全清理拖拽态并可选地回弹/归位到当前目标槽位。
+  void cancelPillDrag({bool snapToTarget = true}) {
+    if (!_isPillDragging) return;
+    final releaseRect = _dragVisualRect ?? _pillToRect;
+    _isPillDragging = false;
+    _dragVisualRect = null;
+    _dragVelocityPx = 0.0;
+    _dragAnchorOffsetX = 0.0;
+    _pillDragTick.value++;
+
+    if (!snapToTarget) return;
+    final target = _pillToRect;
+    if (target == null) return;
+    if (releaseRect == null || AppMotion.shouldReduceMotion(context)) {
+      _pillSlideController.stop();
+      _pillFromRect = target;
+      _pillToRect = target;
+      _pillSlideController.value = 1.0;
+      return;
+    }
+
+    _pillFromRect = releaseRect;
+    _pillToRect = target;
+    _pillSlideController.forward(from: 0.0);
+  }
+
   Rect _shapeDraggedPill(
     Rect base, {
     required double trackLeft,
@@ -427,6 +454,9 @@ mixin SlidingPillIndicatorMixin<T extends StatefulWidget>
     }
     if (targetRect == null) {
       if (!clearPillOnNullTarget) return;
+      if (_isPillDragging) {
+        cancelPillDrag(snapToTarget: false);
+      }
       if (_pillToRect != null || _pillFromRect != null || hasExtraChange) {
         setState(() {
           onStateUpdate?.call();

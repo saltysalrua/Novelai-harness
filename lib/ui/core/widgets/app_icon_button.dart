@@ -309,12 +309,7 @@ class _AppIconButtonState extends State<AppIconButton> {
       } else {
         floatingBg =
             widget.backgroundColor ??
-            (_isHovered && isInteractive
-                ? context.tintSurface(
-                    colors.mutedBackground,
-                    alpha: AppOpacity.mutedSoft,
-                  )
-                : null);
+            (_isHovered && isInteractive ? context.glassPillHoverColor : null);
       }
       surface = AppFloatingDock(
         surface: isFloating
