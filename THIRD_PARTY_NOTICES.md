@@ -71,4 +71,4 @@
 - **[DanbooruSearch](https://github.com/SuzumiyaAkizuki/DanbooruSearch)**（GPL-3.0）：语义标签检索与 NPMI 画师推荐公开接口及向量检索方案。
 - **[Plana-App](https://github.com/mc5024/Plana-App)**（GPL-3.0）：NovelAI 与 SD 权重语法互转 AST、中文标签别名首段匹配及按分类着色的提示词编辑思路。
 - **[nai-autocomplete](https://github.com/Miint-Sunny/nai-autocomplete)** / **nai5-prompting**（MIT）：悬浮标签自动补全卡片交互与 V5 提示词结构参考。
-- **[PromptToolkit](https://github.com/SaltyFishClub/PromptToolkit)**：ComfyUI AI Bridge HTTP 接口协议。
+- **[PromptToolkit](https://github.com/saltysalrua/PromptToolkit)**：ComfyUI AI Bridge HTTP 接口协议。

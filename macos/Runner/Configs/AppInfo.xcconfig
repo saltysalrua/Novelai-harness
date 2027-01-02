@@ -11,4 +11,4 @@ PRODUCT_NAME = novelai_harness
 PRODUCT_BUNDLE_IDENTIFIER = com.novelai.harness.novelaiHarness
 
 // The copyright displayed in application information
-PRODUCT_COPYRIGHT = Copyright © 2026 com.novelai.harness. All rights reserved.
+PRODUCT_COPYRIGHT = Copyright © 2026-2027 com.novelai.harness. All rights reserved.
