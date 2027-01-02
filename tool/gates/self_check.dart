@@ -545,9 +545,10 @@ Map<String, int> map(Object value) =>
         },
       );
       final extractedFile = File(extractedPath);
+      final expectedExtractedPath =
+          '${prepushTempDir.path}${Platform.pathSeparator}.gitleaks.toml';
       expect(
-        extractedPath ==
-                '${prepushTempDir.path}${Platform.pathSeparator}.gitleaks.toml' &&
+        extractedPath == expectedExtractedPath &&
             extractedFile.existsSync() &&
             extractedFile.readAsStringSync() == commitConfigBody,
         'prepush-commit-gitleaks-config-extracted',
@@ -1815,10 +1816,8 @@ List<String> _extractGitleaksAllowlistPaths(String tomlContent) {
 const Map<String, String> kJustifiedTrackedGitleaksAllowlistPatterns = {};
 
 String? _extractLeadingAllowlistDirPrefix(String pattern) {
-  final match = RegExp(
-    r'^\^([A-Za-z0-9._-]+(?:/[A-Za-z0-9._-]+)*)/',
-  ).firstMatch(pattern);
-  return match?.group(1);
+  final regex = RegExp(r'^\^([A-Za-z0-9._-]+(?:/[A-Za-z0-9._-]+)*)/');
+  return regex.firstMatch(pattern)?.group(1);
 }
 
 bool _isDirIgnoredByGitignore(String dirPrefix, String gitignoreContent) {
@@ -1849,10 +1848,11 @@ bool _isDirIgnoredByGitignore(String dirPrefix, String gitignoreContent) {
 bool _isGitleaksAllowlistPatternCovered({
   required String pattern,
   required String gitignoreContent,
-  Map<String, String> justifiedTrackedPatterns =
-      kJustifiedTrackedGitleaksAllowlistPatterns,
+  Map<String, String>? justifiedTrackedPatterns,
 }) {
-  if (justifiedTrackedPatterns.containsKey(pattern)) {
+  final justified =
+      justifiedTrackedPatterns ?? kJustifiedTrackedGitleaksAllowlistPatterns;
+  if (justified.containsKey(pattern)) {
     return true;
   }
   final dirPrefix = _extractLeadingAllowlistDirPrefix(pattern);

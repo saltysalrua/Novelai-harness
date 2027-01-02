@@ -13,6 +13,16 @@ on:
         type: boolean
         required: false
         default: true
+    outputs:
+      docs_only:
+        description: "Whether only documentation or LICENSE files changed"
+        value: ${{ jobs.changes.outputs.docs_only }}
+      run_flutter:
+        description: "Whether Flutter tests ran"
+        value: ${{ jobs.changes.outputs.run_flutter }}
+      run_static_checks:
+        description: "Whether Dart format and static analysis ran"
+        value: ${{ jobs.changes.outputs.run_static_checks }}
 
 permissions:
   contents: read

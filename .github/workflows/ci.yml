@@ -39,6 +39,9 @@ jobs:
           CI_RUN_ID: ${{ github.run_id }}
           PUSH_BEFORE: ${{ github.event.before }}
           HEAD_SHA: ${{ github.sha }}
+          VERIFY_DOCS_ONLY: ${{ needs.verify.outputs.docs_only }}
+          VERIFY_RAN_FLUTTER: ${{ needs.verify.outputs.run_flutter }}
+          VERIFY_RAN_STATIC_CHECKS: ${{ needs.verify.outputs.run_static_checks }}
         run: |
           python3 tool/prerelease_guard.py record-push-context \
             --event-name "$EVENT_NAME" \
@@ -46,6 +49,9 @@ jobs:
             --ci-run-id "$CI_RUN_ID" \
             --before-sha "$PUSH_BEFORE" \
             --head-sha "$HEAD_SHA" \
+            --verify-docs-only "$VERIFY_DOCS_ONLY" \
+            --verify-ran-flutter "$VERIFY_RAN_FLUTTER" \
+            --verify-ran-static-checks "$VERIFY_RAN_STATIC_CHECKS" \
             --output "$RUNNER_TEMP/prerelease-push-context.json"
 
       - name: Upload push context artifact

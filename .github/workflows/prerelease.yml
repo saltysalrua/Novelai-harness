@@ -47,6 +47,8 @@ jobs:
       build_number: ${{ steps.ver.outputs.build_number }}
       should_run: ${{ steps.ver.outputs.should_run }}
       target_sha: ${{ steps.ver.outputs.target_sha }}
+      require_verify: ${{ steps.ver.outputs.require_verify }}
+      trigger_reason: ${{ steps.ver.outputs.trigger_reason }}
     steps:
       - name: Enforce master branch for publishing pre-release
         if: github.ref != 'refs/heads/master' && !(github.event_name == 'workflow_dispatch' && inputs.build_only == true)
@@ -125,14 +127,16 @@ jobs:
     needs: check
     if: >-
       needs.check.outputs.should_run == 'true' &&
-      github.event_name == 'workflow_dispatch' &&
-      inputs.skip_tests != true
+      (
+        (github.event_name == 'workflow_dispatch' && inputs.skip_tests != true) ||
+        (github.event_name == 'workflow_run' && needs.check.outputs.require_verify == 'true')
+      )
     concurrency:
       group: ${{ (github.event_name == 'workflow_dispatch' && inputs.build_only == true) && 'prerelease-build-only' || 'prerelease-build' }}
       cancel-in-progress: ${{ github.event_name == 'workflow_dispatch' && inputs.build_only == true }}
     uses: ./.github/workflows/_verify.yml
     with:
-      skip_heavy_on_docs_only: true
+      skip_heavy_on_docs_only: false
       include_build_smoke: false
 
   build:
@@ -191,6 +195,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ env.PRERELEASE_TAG }}
           TARGET_SHA: ${{ needs.check.outputs.target_sha }}
+          TARGET_VERSION: ${{ needs.check.outputs.version }}+${{ needs.check.outputs.build_number }}
+          TRIGGER_REASON: ${{ needs.check.outputs.trigger_reason }}
         run: |
           set -euo pipefail
 
@@ -223,7 +229,9 @@ jobs:
             --target-sha "$TARGET_SHA" \
             --github-sha "$GITHUB_SHA" \
             --existing-tag-sha "$EXISTING_TAG_SHA" \
-            --compare-status "$COMPARE_STATUS"
+            --compare-status "$COMPARE_STATUS" \
+            --trigger-reason "$TRIGGER_REASON" \
+            --target-version "$TARGET_VERSION"
 
       - name: Prepare release artifacts
         if: steps.publish_guard.outputs.can_publish == 'true'

@@ -88,6 +88,40 @@ def _git_is_ancestor(
     )
 
 
+def _parse_optional_bool(value: Any) -> bool | None:
+    if value is None:
+        return None
+    if isinstance(value, bool):
+        return value
+    cleaned = str(value).strip().lower()
+    if not cleaned:
+        return None
+    if cleaned == 'true':
+        return True
+    if cleaned == 'false':
+        return False
+    raise ValueError(f'Expected boolean string (true/false/empty), got {value!r}')
+
+
+def read_commit_pubspec_version(
+    commit_sha: str,
+    repo_dir: pathlib.Path,
+    pubspec_relpath: str = 'pubspec.yaml',
+) -> str | None:
+    """Return full version (x.y.z+N) from commit_sha:pubspec.yaml, or None."""
+    sha = commit_sha.strip()
+    if not sha or sha == ZERO_SHA:
+        return None
+    res = _run_git(['show', f'{sha}:{pubspec_relpath}'], repo_dir)
+    if res.returncode != 0:
+        return None
+    try:
+        _, _, full_version = parse_pubspec_version(res.stdout)
+    except ValueError:
+        return None
+    return full_version
+
+
 def compare_version_since_before(
     before_sha: str,
     full_version: str,
@@ -166,6 +200,9 @@ def build_push_context(
     head_sha: str,
     repo_dir: pathlib.Path,
     pubspec_relpath: str = 'pubspec.yaml',
+    verify_docs_only: bool | str | None = None,
+    verify_ran_flutter: bool | str | None = None,
+    verify_ran_static_checks: bool | str | None = None,
 ) -> dict[str, Any]:
     if event_name != 'push':
         raise ValueError(f'Expected push event, got {event_name!r}')
@@ -201,6 +238,11 @@ def build_push_context(
         'previous_version': previous_version,
         'version_changed': version_changed,
         'reason': reason,
+        'verify_docs_only': _parse_optional_bool(verify_docs_only),
+        'verify_ran_flutter': _parse_optional_bool(verify_ran_flutter),
+        'verify_ran_static_checks': _parse_optional_bool(
+            verify_ran_static_checks
+        ),
     }
 
 
@@ -240,6 +282,8 @@ def evaluate_prerelease(
 
     should_run = True
     skip_reason = 'ok'
+    trigger_reason = ''
+    require_verify = False
 
     if event_name == 'workflow_run':
         if context_file is None or not context_file.is_file():
@@ -283,12 +327,19 @@ def evaluate_prerelease(
             )
 
         version_changed = bool(ctx.get('version_changed', False))
-        if not version_changed:
+        verify_docs_only = _parse_optional_bool(ctx.get('verify_docs_only'))
+        verify_ran_flutter = _parse_optional_bool(ctx.get('verify_ran_flutter'))
+        verify_ran_static_checks = _parse_optional_bool(
+            ctx.get('verify_ran_static_checks')
+        )
+
+        if not github_sha_clean or target_sha != github_sha_clean:
             should_run = False
-            skip_reason = 'version_unchanged'
-        elif not github_sha_clean or target_sha != github_sha_clean:
-            should_run = False
-            skip_reason = 'stale_head_provenance_mismatch'
+            skip_reason = (
+                'stale_head_provenance_mismatch'
+                if version_changed
+                else 'version_unchanged'
+            )
         else:
             allowed, tag_reason = evaluate_tag_update(
                 existing_tag_sha=existing_tag_sha,
@@ -299,9 +350,38 @@ def evaluate_prerelease(
             if not allowed:
                 should_run = False
                 skip_reason = tag_reason
+            elif version_changed:
+                should_run = True
+                skip_reason = 'ok'
+                trigger_reason = 'version_changed'
+                require_verify = (
+                    verify_docs_only is True
+                    or verify_ran_flutter is False
+                    or verify_ran_static_checks is False
+                )
+            else:
+                tag_version = (
+                    read_commit_pubspec_version(
+                        existing_tag_sha,
+                        repo_dir,
+                        pubspec_relpath=pubspec_relpath,
+                    )
+                    if tag_reason == 'fast_forward'
+                    else None
+                )
+                if tag_version is not None and tag_version != full_version:
+                    should_run = True
+                    skip_reason = 'unpublished_version_inherited'
+                    trigger_reason = 'unpublished_version_inherited'
+                    require_verify = True
+                else:
+                    should_run = False
+                    skip_reason = 'version_unchanged'
     elif event_name == 'workflow_dispatch':
         should_run = True
         skip_reason = 'workflow_dispatch'
+        trigger_reason = 'workflow_dispatch'
+        require_verify = False
     else:
         raise ValueError(f'Unsupported event_name: {event_name!r}')
 
@@ -312,6 +392,8 @@ def evaluate_prerelease(
         'target_sha': target_sha,
         'should_run': should_run,
         'skip_reason': skip_reason,
+        'trigger_reason': trigger_reason,
+        'require_verify': require_verify,
     }
 
 
@@ -322,6 +404,9 @@ def check_publish_guard(
     existing_tag_sha: str,
     compare_status: str,
     repo_dir: pathlib.Path,
+    trigger_reason: str = '',
+    target_version: str = '',
+    pubspec_relpath: str = 'pubspec.yaml',
 ) -> dict[str, Any]:
     target = target_sha.strip()
     gh_sha = github_sha.strip()
@@ -339,6 +424,21 @@ def check_publish_guard(
         repo_dir=repo_dir,
         compare_status=compare_status,
     )
+    if (
+        allowed
+        and trigger_reason.strip() == 'unpublished_version_inherited'
+        and existing_tag_sha.strip()
+        and target_version.strip()
+    ):
+        tag_version = read_commit_pubspec_version(
+            existing_tag_sha,
+            repo_dir,
+            pubspec_relpath=pubspec_relpath,
+        )
+        if tag_version is not None and tag_version == target_version.strip():
+            allowed = False
+            reason = 'version_already_published'
+
     return {
         'can_publish': allowed,
         'reason': reason,
@@ -369,6 +469,9 @@ def main(argv: list[str] | None = None) -> int:
     p_rec.add_argument('--ci-run-id', required=True)
     p_rec.add_argument('--before-sha', default='')
     p_rec.add_argument('--head-sha', required=True)
+    p_rec.add_argument('--verify-docs-only', default='')
+    p_rec.add_argument('--verify-ran-flutter', default='')
+    p_rec.add_argument('--verify-ran-static-checks', default='')
     p_rec.add_argument('--output', required=True)
     p_rec.add_argument('--repo-dir', default='.')
 
@@ -390,6 +493,8 @@ def main(argv: list[str] | None = None) -> int:
     p_pub.add_argument('--github-sha', required=True)
     p_pub.add_argument('--existing-tag-sha', default='')
     p_pub.add_argument('--compare-status', default='')
+    p_pub.add_argument('--trigger-reason', default='')
+    p_pub.add_argument('--target-version', default='')
     p_pub.add_argument('--repo-dir', default='.')
     p_pub.add_argument(
         '--github-output', default=os.environ.get('GITHUB_OUTPUT', '')
@@ -407,6 +512,9 @@ def main(argv: list[str] | None = None) -> int:
                 before_sha=args.before_sha,
                 head_sha=args.head_sha,
                 repo_dir=repo_dir,
+                verify_docs_only=args.verify_docs_only,
+                verify_ran_flutter=args.verify_ran_flutter,
+                verify_ran_static_checks=args.verify_ran_static_checks,
             )
             out_path = pathlib.Path(args.output)
             out_path.parent.mkdir(parents=True, exist_ok=True)
@@ -420,6 +528,7 @@ def main(argv: list[str] | None = None) -> int:
                 f'version={ctx["full_version"]} '
                 f'previous={ctx["previous_version"] or "<none>"} '
                 f'version_changed={ctx["version_changed"]} '
+                f'verify_docs_only={ctx["verify_docs_only"]} '
                 f'reason={ctx["reason"]}'
             )
             return 0
@@ -444,12 +553,16 @@ def main(argv: list[str] | None = None) -> int:
                     'should_run': result['should_run'],
                     'target_sha': result['target_sha'],
                     'skip_reason': result['skip_reason'],
+                    'trigger_reason': result['trigger_reason'],
+                    'require_verify': result['require_verify'],
                 },
             )
             print(
                 f'Pre-release check: version={result["full_version"]} '
                 f'target_sha={result["target_sha"]} '
                 f'should_run={result["should_run"]} '
+                f'require_verify={result["require_verify"]} '
+                f'trigger_reason={result["trigger_reason"] or "<none>"} '
                 f'reason={result["skip_reason"]}'
             )
             return 0
@@ -461,6 +574,8 @@ def main(argv: list[str] | None = None) -> int:
                 existing_tag_sha=args.existing_tag_sha,
                 compare_status=args.compare_status,
                 repo_dir=repo_dir,
+                trigger_reason=args.trigger_reason,
+                target_version=args.target_version,
             )
             _write_github_output(
                 args.github_output or None,
