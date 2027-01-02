@@ -19,3 +19,45 @@ jobs:
     uses: ./.github/workflows/_verify.yml
     with:
       skip_heavy_on_docs_only: true
+
+  prerelease-context:
+    name: Record Push Context
+    needs: [verify]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Record push baseline and version status
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          GIT_REF: ${{ github.ref }}
+          CI_RUN_ID: ${{ github.run_id }}
+          PUSH_BEFORE: ${{ github.event.before }}
+          HEAD_SHA: ${{ github.sha }}
+          VERIFY_DOCS_ONLY: ${{ needs.verify.outputs.docs_only }}
+          VERIFY_RAN_FLUTTER: ${{ needs.verify.outputs.run_flutter }}
+          VERIFY_RAN_STATIC_CHECKS: ${{ needs.verify.outputs.run_static_checks }}
+        run: |
+          python3 tool/prerelease_guard.py record-push-context \
+            --event-name "$EVENT_NAME" \
+            --ref "$GIT_REF" \
+            --ci-run-id "$CI_RUN_ID" \
+            --before-sha "$PUSH_BEFORE" \
+            --head-sha "$HEAD_SHA" \
+            --verify-docs-only "$VERIFY_DOCS_ONLY" \
+            --verify-ran-flutter "$VERIFY_RAN_FLUTTER" \
+            --verify-ran-static-checks "$VERIFY_RAN_STATIC_CHECKS" \
+            --output "$RUNNER_TEMP/prerelease-push-context.json"
+
+      - name: Upload push context artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: prerelease-push-context
+          path: ${{ runner.temp }}/prerelease-push-context.json
+          if-no-files-found: error
+          retention-days: 1

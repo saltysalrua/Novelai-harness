@@ -217,3 +217,36 @@ String resolveStagedGitleaksConfigPath({
   }
   return fallbackConfigPath;
 }
+
+typedef GitSyncRunner = ProcessResult Function(List<String> args);
+
+/// 从指定提交 [commitSha] 中提取 `.gitleaks.toml` 到 [tempDir] 并返回文件路径；
+/// 若该提交不包含 `.gitleaks.toml`，则回退到 [fallbackConfigPath]（fail-closed 避免绕过扫描）；
+/// 若提交存在 `.gitleaks.toml` 但 `git show` 失败，则抛出 [StateError] 阻断推送。
+String resolveCommitGitleaksConfigPath({
+  required String commitSha,
+  required Directory tempDir,
+  String fallbackConfigPath = '.gitleaks.toml',
+  GitSyncRunner? runGitSync,
+}) {
+  final git =
+      runGitSync ?? ((List<String> args) => Process.runSync('git', args));
+  final blobSpec = '$commitSha:.gitleaks.toml';
+  final existsRes = git(['cat-file', '-e', blobSpec]);
+  if (existsRes.exitCode != 0) {
+    return fallbackConfigPath;
+  }
+  final showRes = git(['show', blobSpec]);
+  if (showRes.exitCode != 0) {
+    final err = showRes.stderr.toString().trim();
+    throw StateError(
+      '无法读取提交 $commitSha 的 .gitleaks.toml'
+      '${err.isEmpty ? '（退出码 ${showRes.exitCode}）' : ': $err'}',
+    );
+  }
+  final extracted = File(
+    '${tempDir.path}${Platform.pathSeparator}.gitleaks.toml',
+  );
+  extracted.writeAsStringSync(showRes.stdout.toString());
+  return extracted.path;
+}
