@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/data/models/prompt_token_models.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
+import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_dropdown.dart';
@@ -16,7 +17,7 @@ import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model
 /// 配置+文本记忆化缓存，以及长提示词 (>160 字符) 150ms 防抖计算。
 class PromptTokenUsageResolver {
   static const int debounceLengthThreshold = 160;
-  static const Duration debounceDelay = Duration(milliseconds: 150);
+  static const Duration debounceDelay = AppMotionDurations.searchDebounce;
 
   final ValueNotifier<int> tick = ValueNotifier<int>(0);
 

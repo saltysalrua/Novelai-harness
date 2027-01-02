@@ -5022,5 +5022,77 @@
         "type": "String"
       }
     }
+  },
+  "diagnosticsCopyEntry": "复制日志",
+  "devBoardSearchStoriesHint": "按标题、ID 或分类搜索故事",
+  "devBoardSearchNoMatches": "没有匹配的故事",
+  "devBoardToggleTheme": "主题",
+  "devBoardToggleLocale": "语言",
+  "devStoryTitleCoreButtons": "核心 · 按钮与操作",
+  "devStoryTitleCoreBadges": "核心 · 徽章与头像",
+  "devStoryTitleCoreForms": "核心 · 表单与输入",
+  "devStoryTitleCoreNavigation": "核心 · 导航与控件",
+  "devStoryTitleCoreContainers": "核心 · 容器与空状态",
+  "devStoryTitleMotionStates": "动效 · 状态过渡",
+  "devStoryTitleMotionReveal": "动效 · 显隐与错落",
+  "devStoryTitleMotionCurves": "动效 · 曲线与弹簧",
+  "devStoryTitleLayoutOverlaysTokens": "布局 · 浮层与令牌",
+  "devStoryTitleLayoutChrome": "布局 · 标题栏与悬浮坞",
+  "devStoryTitleLayoutMediaDialogs": "布局 · 媒体与弹窗",
+  "devStoryTitleLayoutSurfaceDropdowns": "布局 · 材质与下拉框",
+  "devStoryTitleLayoutPanGestures": "布局 · 平移与缩放手势",
+  "devStoryTitleLayoutViewportHud": "布局 · 视口调试浮层",
+  "devStoryTitleSharedCloudSync": "共享 · 云同步与横幅",
+  "devStoryTitleSharedOnboardingSteps": "共享 · 引导步骤轨道",
+  "devStoryTitleSharedOnboardingCloudSync": "引导 · 云同步步骤",
+  "devStoryTitleSharedOnboardingDrawing": "引导 · 绘图引擎步骤",
+  "devStoryTitleSharedOnboardingLlm": "引导 · AI 模型步骤",
+  "devStoryTitleSettingsBillUsage": "设置 · 账单与用量",
+  "devStoryTitleSettingsModelsRailDock": "设置 · 模型、侧栏与底坞",
+  "devStoryTitleSettingsSkillCard": "设置 · 技能卡片",
+  "devStoryTitleSettingsToolCard": "设置 · 工具卡片",
+  "devStoryTitleSettingsImageSaveTemplate": "设置 · 图片保存路径模板",
+  "devStoryTitleStudioChatSurfaces": "工作台 · 对话分支、报错与操作栏",
+  "devStoryTitleStudioAgentProcessTimeline": "工作台 · Agent 过程时间线",
+  "devStoryTitleStudioInpaint": "工作台 · 局部重绘控件",
+  "devStoryTitleStudioRewindGraph": "工作台 · 对话回溯图谱",
+  "devStoryTitleStudioControlsLibrary": "工作台 · 控件与词库",
+  "devStoryTitleStudioPromptInboxCard": "工作台 · 词库待整理卡片",
+  "devStoryTitleStudioTagAutocompleteCard": "工作台 · 标签补全浮卡",
+  "devStoryTitleStudioSessionBoard": "工作台 · 会话与画板",
+  "devStoryTitleStudioTourCoachCard": "工作台 · 新手导览卡片",
+  "tokenInspectorShadowScaleBadge": "阴影 {scale}×",
+  "@tokenInspectorShadowScaleBadge": {
+    "placeholders": {
+      "scale": {
+        "type": "String"
+      }
+    }
+  },
+  "tokenInspectorTapToToggle": "点击切换实时调试覆写",
+  "tokenInspectorWcagFail": "未通过",
+  "tokenInspectorSectionChromeColors": "AppChromeColors 固定铬件色 ({count})",
+  "@tokenInspectorSectionChromeColors": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "tokenInspectorSectionBreakpoints": "响应式布局断点 ({count})",
+  "@tokenInspectorSectionBreakpoints": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "tokenInspectorCurrentViewport": "当前视口宽度：{width}dp",
+  "@tokenInspectorCurrentViewport": {
+    "placeholders": {
+      "width": {
+        "type": "String"
+      }
+    }
   }
 }

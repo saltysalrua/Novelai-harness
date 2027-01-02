@@ -16,29 +16,25 @@ typedef WorkspaceProjectListLoader =
       required String activeProject,
     });
 
-typedef WorkspaceProjectCreator =
-    Future<String> Function({
-      required String workspaceDirectory,
-      required String name,
-    });
+typedef WorkspaceProjectCreator = Future<String> Function({
+  required String workspaceDirectory,
+  required String name,
+});
 
-typedef WorkspaceProjectDeleter =
-    Future<void> Function({
-      required String workspaceDirectory,
-      required String name,
-    });
+typedef WorkspaceProjectDeleter = Future<void> Function({
+  required String workspaceDirectory,
+  required String name,
+});
 
-typedef WorkspaceProjectCleaner =
-    Future<WorkspaceCleanupResult> Function({
-      required String workspaceDirectory,
-      required String name,
-    });
+typedef WorkspaceProjectCleaner = Future<WorkspaceCleanupResult> Function({
+  required String workspaceDirectory,
+  required String name,
+});
 
-typedef WorkspaceActiveProjectPersister =
-    Future<bool> Function({
-      required String workspaceDirectory,
-      required String activeProject,
-    });
+typedef WorkspaceActiveProjectPersister = Future<bool> Function({
+  required String workspaceDirectory,
+  required String activeProject,
+});
 
 /// 管理「编程工作区」设置页的项目列表加载、请求代号防乱序、目录绑定操作与草稿/持久化成对同步。
 class WorkspaceProjectsCoordinator extends ChangeNotifier {

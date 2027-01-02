@@ -146,32 +146,27 @@ extension _ResolutionPadRatioSectionExt on _ResolutionPadPickerState {
                         : colors.borderSubtle,
                     semanticButton: true,
                     semanticSelected: _lockOpusFree,
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          _lockOpusFree
-                              ? Icons.lock_rounded
-                              : Icons.lock_open_rounded,
-                          size: 11.5,
-                          color: _lockOpusFree
-                              ? colors.success
-                              : colors.textMuted,
-                        ),
-                        const SizedBox(width: AppSpacing.xs),
-                        Text(
-                          l10n.opusFree,
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: _lockOpusFree
-                                ? FontWeight.w600
-                                : FontWeight.w500,
-                            color: _lockOpusFree
-                                ? colors.success
-                                : colors.textSecondary,
-                          ),
-                        ),
-                      ],
+                    child: AppIconLabel(
+                      gap: AppSpacing.xs,
+                      leading: Icon(
+                        _lockOpusFree
+                            ? Icons.lock_rounded
+                            : Icons.lock_open_rounded,
+                        size: 11.5,
+                        color: _lockOpusFree
+                            ? colors.success
+                            : colors.textMuted,
+                      ),
+                      label: l10n.opusFree,
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: _lockOpusFree
+                            ? FontWeight.w600
+                            : FontWeight.w500,
+                        color: _lockOpusFree
+                            ? colors.success
+                            : colors.textSecondary,
+                      ),
                     ),
                   ),
                 ],

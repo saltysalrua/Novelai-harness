@@ -109,9 +109,8 @@ class Skill {
 
   static String _yamlValue(Object? value) {
     if (value is String &&
-        RegExp(
-          r'^[a-zA-Z\u4e00-\u9fff][a-zA-Z0-9\u4e00-\u9fff _/-]*$',
-        ).hasMatch(value) &&
+        RegExp(r'^[a-zA-Z\u4e00-\u9fff][a-zA-Z0-9\u4e00-\u9fff _/-]*$')
+            .hasMatch(value) &&
         value.trim() == value &&
         loadYaml(value) == value) {
       return value;
@@ -292,8 +291,7 @@ class BuiltinSkills {
   static const Skill v5PromptArchitect = Skill(
     id: 'v5-architect',
     name: 'NovelAI 提示词与排版',
-    description:
-        'NovelAI (V5/V4.5) 提示词编写规范：标签与自然语言配合、角色/皮肤防冲突、正向占位与负权重、角色槽位文字、漫画分镜与多主体定位。',
+    description: 'NovelAI (V5/V4.5) 提示词编写规范：标签与自然语言配合、角色/皮肤防冲突、正向占位与负权重、角色槽位文字、漫画分镜与多主体定位。',
     systemPrompt: '''将用户构想重构为高精度 NAI (V5/V4.5) 提示词与空间调度方案。
 
 ## 1. 构词分工与格式禁令
@@ -355,8 +353,7 @@ class BuiltinSkills {
   static const Skill inpaintSpecialist = Skill(
     id: 'inpaint-specialist',
     name: '局部修复与图像编辑',
-    description:
-        'NovelAI 局部修复 (novelai_inpaint) 与外部整图编辑 (ai_edit_image) 规范：最小改动保真、批注选区联动、focus/standard 选型与分步修瑕。',
+    description: 'NovelAI 局部修复 (novelai_inpaint) 与外部整图编辑 (ai_edit_image) 规范：最小改动保真、批注选区联动、focus/standard 选型与分步修瑕。',
     systemPrompt: '''以最小必要改动修好画面，严格保留用户未要求改动的画风、角色特征、构图、服饰与光照。
 
 ## 1. 基底保真与最小修改原则
@@ -385,8 +382,7 @@ class BuiltinSkills {
   static const Skill v5PromptArchitectAesthetic = Skill(
     id: 'v5-architect-aesthetic',
     name: 'NovelAI 提示词与排版（美学增强）',
-    description:
-        'NovelAI (V5/V4.5) 美学增强版提示词与排版规范：自然松弛构图、繁简留白与克制色盘、平实白描与克制权重、角色/皮肤防冲突、多主体与排版文字槽位及漫画分镜。',
+    description: 'NovelAI (V5/V4.5) 美学增强版提示词与排版规范：自然松弛构图、繁简留白与克制色盘、平实白描与克制权重、角色/皮肤防冲突、多主体与排版文字槽位及漫画分镜。',
     systemPrompt: '''将用户构想重构为高精度 NAI (V5/V4.5) 提示词与空间调度方案。
 
 ## 1. 构词分工与格式禁令

@@ -1,7 +1,8 @@
 import 'dart:async';
 import 'dart:math' as math;
 
-import 'package:flutter/foundation.dart';
+import 'package:flutter/foundation.dart'
+    show LicenseEntry, LicenseParagraph, LicenseRegistry;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
@@ -422,10 +423,7 @@ class _OpenSourceLicensesPageState extends State<OpenSourceLicensesPage> {
   Widget build(BuildContext context) {
     final colors = context.colors;
     final isNarrow = MediaQuery.sizeOf(context).width < 768;
-    final showCustomTitleBar =
-        !kIsWeb &&
-        (defaultTargetPlatform == TargetPlatform.windows ||
-            defaultTargetPlatform == TargetPlatform.linux);
+    final showCustomTitleBar = context.usesCustomWindowChrome;
 
     return Focus(
       autofocus: true,
@@ -565,7 +563,7 @@ class _OpenSourceLicensesPageState extends State<OpenSourceLicensesPage> {
             controller: _searchController,
             focusNode: _searchFocusNode,
             hintText: l10n.licensesSearchHint,
-            debounceDuration: const Duration(milliseconds: 120),
+            debounceDuration: AppMotionDurations.searchDebounce,
             onChanged: _onSearchChanged,
             onClear: () => _onSearchChanged(''),
           ),
@@ -637,7 +635,7 @@ class _OpenSourceLicensesPageState extends State<OpenSourceLicensesPage> {
             controller: _searchController,
             focusNode: _searchFocusNode,
             hintText: l10n.licensesSearchHint,
-            debounceDuration: const Duration(milliseconds: 120),
+            debounceDuration: AppMotionDurations.searchDebounce,
             onChanged: _onSearchChanged,
             onClear: () => _onSearchChanged(''),
           ),
@@ -697,20 +695,18 @@ class _OpenSourceLicensesPageState extends State<OpenSourceLicensesPage> {
     final colors = context.colors;
 
     if (_isLoading) {
-      return Padding(
+      return ListView(
         padding: const EdgeInsets.symmetric(
           horizontal: AppSpacing.md,
           vertical: AppSpacing.sm,
         ),
-        child: Column(
-          children: [
-            for (var i = 0; i < 8; i++)
-              const Padding(
-                padding: EdgeInsets.only(bottom: AppSpacing.sm),
-                child: AppSkeletonBox(height: 36, radius: AppRadius.lg),
-              ),
-          ],
-        ),
+        children: [
+          for (var i = 0; i < 8; i++)
+            const Padding(
+              padding: EdgeInsets.only(bottom: AppSpacing.sm),
+              child: AppSkeletonBox(height: 36, radius: AppRadius.lg),
+            ),
+        ],
       );
     }
 
@@ -1008,15 +1004,10 @@ class _VirtualizedLicenseDetailItem extends StatelessWidget {
 
   const _VirtualizedLicenseDetailItem({required this.row});
 
-  BorderSide _cardBorderSide(BuildContext context) {
-    final color = context.surfaceBorderColor ?? context.colors.borderSubtle;
-    return BorderSide(color: color, width: 1);
-  }
-
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    final side = _cardBorderSide(context);
+    final side = context.surfaceBorderSide;
 
     return switch (row) {
       _LicenseCardTopRow(
@@ -1042,11 +1033,9 @@ class _VirtualizedLicenseDetailItem extends StatelessWidget {
                   children: [
                     Text(
                       '#$entryIndex',
-                      style: TextStyle(
+                      style: AppTheme.monoStyle(
                         fontSize: 11.5,
                         fontWeight: FontWeight.w600,
-                        fontFamily: AppTheme.monoFontFamily,
-                        fontFamilyFallback: AppTheme.monoFontFamilyFallback,
                         fontFeatures: const [FontFeature.tabularFigures()],
                         color: colors.textMuted,
                       ),

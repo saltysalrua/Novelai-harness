@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
 import 'package:novelai_harness/data/models/tag_models.dart';
@@ -479,44 +480,42 @@ quote_test\t100\t引号测试\t"quoted"\t0
       }
     });
 
-    test(
-      'tryOpenExistingDiskDbForTest logs read schema_version and rejects legacy db when meta table is missing',
-      () async {
-        final logged = <({String scope, String operation})>[];
-        DiagnosticLogger.setSink((
-          message, {
-          required scope,
-          required operation,
-          required sanitizedError,
-          stackTrace,
-        }) {
-          logged.add((scope: scope, operation: operation));
-        });
-        addTearDown(() => DiagnosticLogger.setSink(null));
+    test('tryOpenExistingDiskDbForTest logs read schema_version and rejects legacy db when meta table is missing', () async {
+      final logged = <({String scope, String operation})>[];
+      DiagnosticLogger.setSink((
+        message, {
+        required scope,
+        required operation,
+        required sanitizedError,
+        stackTrace,
+      }) {
+        logged.add((scope: scope, operation: operation));
+      });
+      addTearDown(() => DiagnosticLogger.setSink(null));
 
-        final tempDir = await Directory.systemTemp.createTemp('tagdict_meta_');
-        addTearDown(() => tempDir.deleteSync(recursive: true));
-        final dbPath = p.join(tempDir.path, 'legacy_no_meta.db');
-        final db = sqlite3.open(dbPath);
-        try {
-          buildTagDatabaseFromTsvForTest(db, '1girl\t100\t1个女孩\t\t0\n');
-          db.execute('DROP TABLE IF EXISTS meta');
-        } finally {
-          db.close();
-        }
+      final tempDir = await Directory.systemTemp.createTemp('tagdict_meta_');
+      addTearDown(() => tempDir.deleteSync(recursive: true));
+      final dbPath = p.join(tempDir.path, 'legacy_no_meta.db');
+      final db = sqlite3.open(dbPath);
+      try {
+        buildTagDatabaseFromTsvForTest(db, '1girl\t100\t1个女孩\t\t0\n');
+        db.execute('DROP TABLE IF EXISTS meta');
+      } finally {
+        db.close();
+      }
 
-        final opened = TagDictionaryService.instance
-            .tryOpenExistingDiskDbForTest(dbPath);
-        expect(opened, isFalse);
-        expect(
-          logged,
-          contains((
-            scope: 'TagDictionaryService',
-            operation: 'read schema_version',
-          )),
-        );
-      },
-    );
+      final opened = TagDictionaryService.instance.tryOpenExistingDiskDbForTest(
+        dbPath,
+      );
+      expect(opened, isFalse);
+      expect(
+        logged,
+        contains((
+          scope: 'TagDictionaryService',
+          operation: 'read schema_version',
+        )),
+      );
+    });
 
     test('short-gram EXPLAIN QUERY PLAN 使用 tag_short_grams 主键且不回退全表扫描', () {
       const sampleTsv = '''
@@ -616,46 +615,40 @@ white_dress\t420000\t白裙\t\t0
       }
     });
 
-    test(
-      'queryTagDatabaseForTest logs FTS5 errors via DiagnosticLogger and falls back cleanly',
-      () {
-        final logged = <({String scope, String operation})>[];
-        DiagnosticLogger.setSink((
-          message, {
-          required scope,
-          required operation,
-          required sanitizedError,
-          stackTrace,
-        }) {
-          logged.add((scope: scope, operation: operation));
-        });
-        addTearDown(() => DiagnosticLogger.setSink(null));
+    test('queryTagDatabaseForTest logs FTS5 errors via DiagnosticLogger and falls back cleanly', () {
+      final logged = <({String scope, String operation})>[];
+      DiagnosticLogger.setSink((
+        message, {
+        required scope,
+        required operation,
+        required sanitizedError,
+        stackTrace,
+      }) {
+        logged.add((scope: scope, operation: operation));
+      });
+      addTearDown(() => DiagnosticLogger.setSink(null));
 
-        final db = sqlite3.openInMemory();
-        try {
-          buildTagDatabaseFromTsvForTest(
-            db,
-            'white_hair\t500\t白发\t\t0\nlong_white_hair\t300\t长白发\t\t0\n',
-          );
-          db.execute('DROP TABLE IF EXISTS tags_fts');
+      final db = sqlite3.openInMemory();
+      try {
+        buildTagDatabaseFromTsvForTest(
+          db,
+          'white_hair\t500\t白发\t\t0\nlong_white_hair\t300\t长白发\t\t0\n',
+        );
+        db.execute('DROP TABLE IF EXISTS tags_fts');
 
-          final results = queryTagDatabaseForTest(db, 'white hair', limit: 8);
-          expect(results, isNotEmpty);
-          expect(
-            logged,
-            containsAll([
-              (scope: 'TagDictionaryWorker', operation: 'fts5 trigram query'),
-              (
-                scope: 'TagDictionaryWorker',
-                operation: 'multi-token fts5 query',
-              ),
-            ]),
-          );
-        } finally {
-          db.close();
-        }
-      },
-    );
+        final results = queryTagDatabaseForTest(db, 'white hair', limit: 8);
+        expect(results, isNotEmpty);
+        expect(
+          logged,
+          containsAll([
+            (scope: 'TagDictionaryWorker', operation: 'fts5 trigram query'),
+            (scope: 'TagDictionaryWorker', operation: 'multi-token fts5 query'),
+          ]),
+        );
+      } finally {
+        db.close();
+      }
+    });
   });
 
   group('TopKMinHeap', () {
@@ -736,68 +729,59 @@ white_dress\t420000\t白裙\t\t0
       },
     );
 
-    test(
-      'treats isolate exit during graceful shutdown as expected without onUnexpectedExit',
-      () async {
-        var unexpectedExitCount = 0;
-        final worker = await IsolateRpcWorker.spawn<int>(
-          entryPoint: _testEchoRpcWorkerMain,
-          args: 0,
-          debugName: 'TestExitOnShutdownWorker',
-          onUnexpectedExit: () => unexpectedExitCount++,
-        );
+    test('treats isolate exit during graceful shutdown as expected without onUnexpectedExit', () async {
+      var unexpectedExitCount = 0;
+      final worker = await IsolateRpcWorker.spawn<int>(
+        entryPoint: _testEchoRpcWorkerMain,
+        args: 0,
+        debugName: 'TestExitOnShutdownWorker',
+        onUnexpectedExit: () => unexpectedExitCount++,
+      );
 
-        await worker.shutdown(
-          shutdownRequest: const {'op': 'exitWithoutReply'},
-          gracefulTimeout: const Duration(seconds: 2),
-        );
-        expect(worker.isClosed, isTrue);
-        expect(unexpectedExitCount, 0);
-      },
-    );
+      await worker.shutdown(
+        shutdownRequest: const {'op': 'exitWithoutReply'},
+        gracefulTimeout: const Duration(seconds: 2),
+      );
+      expect(worker.isClosed, isTrue);
+      expect(unexpectedExitCount, 0);
+    });
 
-    test(
-      'propagates startup failure as StateError when worker crashes before handshake',
-      () async {
-        await expectLater(
-          IsolateRpcWorker.spawn<void>(
-            entryPoint: _testCrashingStartupWorkerMain,
-            args: null,
-            debugName: 'TestCrashingStartupWorker',
+    test('propagates startup failure as StateError when worker crashes before handshake', () async {
+      await expectLater(
+        IsolateRpcWorker.spawn<void>(
+          entryPoint: _testCrashingStartupWorkerMain,
+          args: null,
+          debugName: 'TestCrashingStartupWorker',
+        ),
+        throwsA(isA<StateError>()),
+      );
+    });
+
+    test('normalizes uncaught isolate errors to StateError and notifies onUnexpectedExit', () async {
+      final exited = Completer<void>();
+      final worker = await IsolateRpcWorker.spawn<int>(
+        entryPoint: _testEchoRpcWorkerMain,
+        args: 0,
+        debugName: 'TestUncaughtErrorWorker',
+        onUnexpectedExit: () {
+          if (!exited.isCompleted) exited.complete();
+        },
+      );
+
+      final pending = worker.call<int>(const {'op': 'throwUncaught'});
+      await expectLater(
+        pending,
+        throwsA(
+          isA<StateError>().having(
+            (e) => e.message,
+            'message',
+            contains('uncaught worker boom'),
           ),
-          throwsA(isA<StateError>()),
-        );
-      },
-    );
-
-    test(
-      'normalizes uncaught isolate errors to StateError and notifies onUnexpectedExit',
-      () async {
-        final exited = Completer<void>();
-        final worker = await IsolateRpcWorker.spawn<int>(
-          entryPoint: _testEchoRpcWorkerMain,
-          args: 0,
-          debugName: 'TestUncaughtErrorWorker',
-          onUnexpectedExit: () {
-            if (!exited.isCompleted) exited.complete();
-          },
-        );
-
-        final pending = worker.call<int>(const {'op': 'throwUncaught'});
-        await expectLater(
-          pending,
-          throwsA(
-            isA<StateError>().having(
-              (e) => e.message,
-              'message',
-              contains('uncaught worker boom'),
-            ),
-          ),
-        );
-        await exited.future.timeout(const Duration(seconds: 5));
-        expect(worker.isClosed, isTrue);
-      },
-    );
+        ),
+      );
+      await exited.future.timeout(const Duration(seconds: 5));
+      expect(worker.isClosed, isTrue);
+    });
 
     test(
       'notifies onUnexpectedExit and fails pending calls on crash',

@@ -1234,7 +1234,7 @@ class _AppDropdownPopoverSheetState<T>
                 child: AppSearchField(
                   autofocus: isDesktop,
                   focusNode: _searchFocusNode,
-                  debounceDuration: const Duration(milliseconds: 150),
+                  debounceDuration: AppMotionDurations.searchDebounce,
                   hintText: widget.searchHint,
                   onChanged: (q) {
                     final nextQuery = q.trim().toLowerCase();
@@ -1334,9 +1334,8 @@ class _AppDropdownPopoverSheetState<T>
                                   semanticButton: true,
                                   semanticSelected: isSelected,
                                   semanticLabel: item.label,
-                                  onTap: () => Navigator.of(
-                                    context,
-                                  ).pop<({T value})>((value: item.value)),
+                                  onTap: () => Navigator.of(context)
+                                      .pop<({T value})>((value: item.value)),
                                   child: DecoratedBox(
                                     decoration: BoxDecoration(
                                       color: rowBg,

@@ -135,7 +135,6 @@ const Map<String, int> kRawSpacingBaseline = {
   'lib/ui/features/settings/widgets/mobile_dock_settings_section.dart': 5,
   'lib/ui/features/settings/widgets/model_profile_dialog.dart': 4,
   'lib/ui/features/settings/widgets/models/models_settings_sections.dart': 1,
-  'lib/ui/features/settings/widgets/presets/presets_settings_actions.dart': 1,
   'lib/ui/features/settings/widgets/skill_editor_dialog.dart': 2,
   'lib/ui/features/settings/widgets/tool_editor_dialog.dart': 2,
   'lib/ui/features/studio/views/studio_view_mobile_chrome.dart': 4,
@@ -189,8 +188,6 @@ const Map<String, int> kRawSpacingBaseline = {
   'lib/ui/features/studio/widgets/prompt_inbox_organizer_log_panel.dart': 4,
   'lib/ui/features/studio/widgets/prompt_inbox_organizer_settings_dialog.dart':
       3,
-  'lib/ui/features/studio/widgets/prompt_library/prompt_card_primitives.dart':
-      1,
   'lib/ui/features/studio/widgets/prompt_library/prompt_library_toolbar.dart':
       7,
   'lib/ui/features/studio/widgets/prompt_library/prompt_library_toolbar_controls.dart':
@@ -205,13 +202,13 @@ const Map<String, int> kRawSpacingBaseline = {
   'lib/ui/features/studio/widgets/studio_shared.dart': 1,
   'lib/ui/features/studio/widgets/studio_sidebar.dart': 1,
   'lib/ui/features/studio/widgets/studio_status_strip.dart': 5,
-  'lib/ui/features/studio/widgets/tag_autocomplete_card.dart': 5,
+  'lib/ui/features/studio/widgets/tag_autocomplete_card.dart': 4,
   'lib/ui/features/studio/widgets/tag_browser_dialog.dart': 1,
   'lib/ui/features/studio/widgets/tag_suggestion_tile.dart': 1,
   'lib/ui/shared/widgets/cloud_sync/cloud_sync_diff_cards.dart': 6,
   'lib/ui/shared/widgets/cloud_sync/cloud_sync_diff_dialog.dart': 1,
   'lib/ui/shared/widgets/cloud_sync/cloud_sync_history_dialog.dart': 5,
-  'lib/ui/shared/widgets/cloud_sync/cloud_sync_shared.dart': 2,
+  'lib/ui/shared/widgets/cloud_sync/cloud_sync_shared.dart': 1,
   'lib/ui/shared/widgets/prompt_organizer_category_selector.dart': 1,
 };
 
@@ -270,4 +267,20 @@ const Map<String, int> kRawOpacityBaseline = {
   'lib/ui/features/studio/widgets/tag_autocomplete_card.dart': 2,
   'lib/ui/shared/widgets/cloud_sync/cloud_sync_diff_cards.dart': 2,
   'lib/ui/shared/widgets/cloud_sync/cloud_sync_history_dialog.dart': 3,
+};
+
+/// 已审计的非特性层裸数字毫秒时长存量基线 (`Duration(milliseconds: <literal>)`，精确棘轮)。
+/// 业务特性层 (`lib/ui/features/` 视图与组件) 与全仓运行期 `.flipped` 零容忍阻断；
+/// 非特性层基础定时器/演示计时存量仅允许收紧、禁止新增。
+const Map<String, int> kRawMotionDurationBaseline = {
+  'lib/ui/core/models/app_banner_models.dart': 1,
+  'lib/ui/core/widgets/app_copy_feedback_mixin.dart': 1,
+  'lib/ui/core/widgets/app_floating_dock.dart': 1,
+  'lib/ui/core/widgets/app_search_field.dart': 1,
+  'lib/ui/core/widgets/app_toast.dart': 2,
+  'lib/ui/core/widgets/app_tooltip.dart': 3,
+  'lib/ui/core/widgets/stable_scrollbar.dart': 1,
+  'lib/ui/developer/stories/core/buttons_story.dart': 3,
+  'lib/ui/developer/stories/shared/cloud_sync_and_organizer_story.dart': 5,
+  'lib/ui/shared/widgets/cloud_sync/cloud_sync_diff_cards.dart': 1,
 };

@@ -162,7 +162,7 @@ class _ReasoningStreamPreview extends StatefulWidget {
 }
 
 class _ReasoningStreamPreviewState extends State<_ReasoningStreamPreview> {
-  static const Duration _swapCooldown = Duration(milliseconds: 320);
+  static const Duration _swapCooldown = AppMotionDurations.iconMicro;
 
   late _ReasoningTail _tail;
   int _switchEpoch = 0;

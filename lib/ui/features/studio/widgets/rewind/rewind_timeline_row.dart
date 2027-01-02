@@ -61,7 +61,7 @@ class _RewindGraphRowTileState extends State<RewindGraphRowTile>
     _expandCurve = CurvedAnimation(
       parent: _expandController,
       curve: AppMotionCurves.smoothOut,
-      reverseCurve: AppMotionCurves.smoothOut.flipped,
+      reverseCurve: AppMotionCurves.smoothOutReverse,
     );
   }
 

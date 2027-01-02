@@ -1,6 +1,6 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';
+import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_page_stack.dart';
 import 'package:novelai_harness/ui/core/widgets/app_title_bar_trailing_controller.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toast.dart';
@@ -49,7 +49,7 @@ class StudioWideLayout extends StatelessWidget {
     return Column(
       children: [
         // 顶部自定义 Notion 风格标题栏 (支持窗口拖拽、账号/后端状态胶囊与三键控制)
-        if (kIsWeb || defaultTargetPlatform != TargetPlatform.macOS)
+        if (!context.isMacPlatform)
           CustomTitleBar(
             trailing: StudioTourAnchor(
               id: StudioTourAnchorId.accountStatus,

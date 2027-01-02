@@ -67,63 +67,48 @@ class NovelAiUndesiredContentHelper {
     return switch (model) {
       NaiModel.v5Full || NaiModel.v5Curated => switch (preset) {
         'Heavy' => _heavyUcV5,
-        'Light' =>
-          'lowres, bad hands, bad anatomy, artistic error, sepia, white haze, worst quality, very displeasing, jpeg artifacts, 0::ai-generated::',
+        'Light' => 'lowres, bad hands, bad anatomy, artistic error, sepia, white haze, worst quality, very displeasing, jpeg artifacts, 0::ai-generated::',
         'Human Focus' => _humanFocusUcV5,
         'Furry Focus' => _furryFocusUc,
         _ => '',
       },
       NaiModel.v45Full => switch (preset) {
         'Heavy' => _heavyUcV5,
-        'Light' =>
-          'lowres, artistic error, scan artifacts, worst quality, bad quality, jpeg artifacts, multiple views, very displeasing, too many watermarks, negative space, blank page',
+        'Light' => 'lowres, artistic error, scan artifacts, worst quality, bad quality, jpeg artifacts, multiple views, very displeasing, too many watermarks, negative space, blank page',
         'Human Focus' => _humanFocusUcV5,
         'Furry Focus' => _furryFocusUc,
         _ => '',
       },
       NaiModel.v45Curated => switch (preset) {
-        'Heavy' =>
-          'blurry, lowres, upscaled, artistic error, film grain, scan artifacts, worst quality, bad quality, jpeg artifacts, very displeasing, chromatic aberration, halftone, multiple views, logo, too many watermarks, negative space, blank page',
-        'Light' =>
-          'blurry, lowres, upscaled, artistic error, scan artifacts, jpeg artifacts, logo, too many watermarks, negative space, blank page',
-        'Human Focus' =>
-          'blurry, lowres, upscaled, artistic error, film grain, scan artifacts, bad anatomy, bad hands, worst quality, bad quality, jpeg artifacts, very displeasing, chromatic aberration, halftone, multiple views, logo, too many watermarks, @_@, mismatched pupils, glowing eyes, negative space, blank page',
+        'Heavy' => 'blurry, lowres, upscaled, artistic error, film grain, scan artifacts, worst quality, bad quality, jpeg artifacts, very displeasing, chromatic aberration, halftone, multiple views, logo, too many watermarks, negative space, blank page',
+        'Light' => 'blurry, lowres, upscaled, artistic error, scan artifacts, jpeg artifacts, logo, too many watermarks, negative space, blank page',
+        'Human Focus' => 'blurry, lowres, upscaled, artistic error, film grain, scan artifacts, bad anatomy, bad hands, worst quality, bad quality, jpeg artifacts, very displeasing, chromatic aberration, halftone, multiple views, logo, too many watermarks, @_@, mismatched pupils, glowing eyes, negative space, blank page',
         _ => '',
       },
       NaiModel.v4Full => switch (preset) {
-        'Heavy' =>
-          'blurry, lowres, error, film grain, scan artifacts, worst quality, bad quality, jpeg artifacts, very displeasing, chromatic aberration, multiple views, logo, too many watermarks',
-        'Light' =>
-          'blurry, lowres, error, worst quality, bad quality, jpeg artifacts, very displeasing',
-        'Human Focus' =>
-          'blurry, lowres, error, film grain, scan artifacts, worst quality, bad quality, jpeg artifacts, very displeasing, chromatic aberration, multiple views, logo, too many watermarks, bad anatomy, bad hands',
+        'Heavy' => 'blurry, lowres, error, film grain, scan artifacts, worst quality, bad quality, jpeg artifacts, very displeasing, chromatic aberration, multiple views, logo, too many watermarks',
+        'Light' => 'blurry, lowres, error, worst quality, bad quality, jpeg artifacts, very displeasing',
+        'Human Focus' => 'blurry, lowres, error, film grain, scan artifacts, worst quality, bad quality, jpeg artifacts, very displeasing, chromatic aberration, multiple views, logo, too many watermarks, bad anatomy, bad hands',
         'Furry Focus' => _furryFocusUcV4,
         _ => '',
       },
       NaiModel.v4Curated => switch (preset) {
-        'Heavy' =>
-          'blurry, lowres, error, film grain, scan artifacts, worst quality, bad quality, jpeg artifacts, very displeasing, chromatic aberration, logo, dated, signature, multiple views, gigantic breasts',
-        'Light' =>
-          'blurry, lowres, error, worst quality, bad quality, jpeg artifacts, very displeasing, logo, dated, signature',
-        'Human Focus' =>
-          'blurry, lowres, error, film grain, scan artifacts, worst quality, bad quality, jpeg artifacts, very displeasing, chromatic aberration, logo, dated, signature, multiple views, gigantic breasts, bad anatomy, bad hands',
+        'Heavy' => 'blurry, lowres, error, film grain, scan artifacts, worst quality, bad quality, jpeg artifacts, very displeasing, chromatic aberration, logo, dated, signature, multiple views, gigantic breasts',
+        'Light' => 'blurry, lowres, error, worst quality, bad quality, jpeg artifacts, very displeasing, logo, dated, signature',
+        'Human Focus' => 'blurry, lowres, error, film grain, scan artifacts, worst quality, bad quality, jpeg artifacts, very displeasing, chromatic aberration, logo, dated, signature, multiple views, gigantic breasts, bad anatomy, bad hands',
         'Furry Focus' => _furryFocusUcV4,
         _ => '',
       },
       NaiModel.v3 => switch (preset) {
-        'Heavy' =>
-          'lowres, {bad}, error, fewer, extra, missing, worst quality, jpeg artifacts, bad quality, watermark, unfinished, displeasing, chromatic aberration, signature, extra digits, artistic error, username, scan, [abstract]',
-        'Light' =>
-          'lowres, jpeg artifacts, worst quality, watermark, blurry, very displeasing',
-        'Human Focus' =>
-          'lowres, {bad}, error, fewer, extra, missing, worst quality, jpeg artifacts, bad quality, watermark, unfinished, displeasing, chromatic aberration, signature, extra digits, artistic error, username, scan, [abstract], bad anatomy, bad hands, @_@, mismatched pupils, heart-shaped pupils, glowing eyes',
+        'Heavy' => 'lowres, {bad}, error, fewer, extra, missing, worst quality, jpeg artifacts, bad quality, watermark, unfinished, displeasing, chromatic aberration, signature, extra digits, artistic error, username, scan, [abstract]',
+        'Light' => 'lowres, jpeg artifacts, worst quality, watermark, blurry, very displeasing',
+        'Human Focus' => 'lowres, {bad}, error, fewer, extra, missing, worst quality, jpeg artifacts, bad quality, watermark, unfinished, displeasing, chromatic aberration, signature, extra digits, artistic error, username, scan, [abstract], bad anatomy, bad hands, @_@, mismatched pupils, heart-shaped pupils, glowing eyes',
         'Furry Focus' => _furryFocusUcV4,
         _ => '',
       },
       NaiModel.v3Furry => switch (preset) {
         'Heavy' => _furryFocusUcV4,
-        'Light' =>
-          '{worst quality}, guide lines, unfinished, bad, url, tall image, widescreen, compression artifacts, unknown text',
+        'Light' => '{worst quality}, guide lines, unfinished, bad, url, tall image, widescreen, compression artifacts, unknown text',
         'Human Focus' => _furryFocusUcV4,
         'Furry Focus' => _furryFocusUcV4,
         _ => '',

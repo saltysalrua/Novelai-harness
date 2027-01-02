@@ -341,9 +341,8 @@ class TagDictionaryUpdateService {
   }) {
     final inFlight = _inFlightUpdate;
     if (inFlight != null) return inFlight;
-    return _inFlightUpdate = _performUpdate(
-      onStatus: onStatus,
-    ).whenComplete(() => _inFlightUpdate = null);
+    return _inFlightUpdate = _performUpdate(onStatus: onStatus)
+        .whenComplete(() => _inFlightUpdate = null);
   }
 
   Future<TagDictUpdateResult> _performUpdate({

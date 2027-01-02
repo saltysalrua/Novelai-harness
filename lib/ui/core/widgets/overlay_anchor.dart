@@ -84,9 +84,8 @@ Future<T?> showAnchoredPopover<T>({
   );
 
   final themes = InheritedTheme.capture(from: context, to: navigator.context);
-  final barrierLabel = MaterialLocalizations.of(
-    context,
-  ).modalBarrierDismissLabel;
+  final barrierLabel = MaterialLocalizations.of(context)
+      .modalBarrierDismissLabel;
 
   return navigator.push<T>(
     _AnchoredPopoverRoute<T>(
@@ -157,7 +156,7 @@ class _AnchoredPopoverRoute<T> extends PopupRoute<T> {
     final navContext = navigator?.context;
     return navContext != null
         ? AppMotion.shouldReduceMotion(navContext)
-        : AppMotion.reduceMotionOverride;
+        : AppMotion.effectiveReduceMotionOverride;
   }
 
   @override

@@ -97,9 +97,7 @@ extension _GoogleInteractionsParserExt on GoogleInteractionsProvider {
   }
 
   ErrorEvent _buildSseErrorEvent(Map<String, dynamic> json) {
-    final interactionMap = GoogleInteractionsProvider._asMap(
-      json['interaction'],
-    );
+    final interactionMap = asStringMap(json['interaction']);
     final errObj = json['error'] ?? interactionMap?['error'];
     final msg =
         GoogleInteractionsProvider._formatErrorObject(errObj) ??
@@ -119,13 +117,9 @@ extension _GoogleInteractionsParserExt on GoogleInteractionsProvider {
     _InteractionsParseContext ctx,
   ) {
     final usageMap =
-        GoogleInteractionsProvider._asMap(json['usage']) ??
-        GoogleInteractionsProvider._asMap(
-          GoogleInteractionsProvider._asMap(json['interaction'])?['usage'],
-        ) ??
-        GoogleInteractionsProvider._asMap(
-          GoogleInteractionsProvider._asMap(json['metadata'])?['total_usage'],
-        );
+        asStringMap(json['usage']) ??
+        asStringMap(asStringMap(json['interaction'])?['usage']) ??
+        asStringMap(asStringMap(json['metadata'])?['total_usage']);
     if (usageMap != null) {
       ctx.latestUsage = parseInteractionsUsage(usageMap);
     }
@@ -137,9 +131,7 @@ extension _GoogleInteractionsParserExt on GoogleInteractionsProvider {
   ) async* {
     final index = ctx.resolveStepIndex(json, allocate: true);
     ctx.lastActiveStepIndex = index;
-    final stepMap =
-        GoogleInteractionsProvider._asMap(json['step']) ??
-        GoogleInteractionsProvider._asMap(json['content']);
+    final stepMap = asStringMap(json['step']) ?? asStringMap(json['content']);
     final stepType = stepMap?['type'] as String? ?? '';
     final state = ctx.stepStates.putIfAbsent(
       index,
@@ -180,7 +172,7 @@ extension _GoogleInteractionsParserExt on GoogleInteractionsProvider {
     Map<String, dynamic> json,
     _InteractionsParseContext ctx,
   ) async* {
-    final delta = GoogleInteractionsProvider._asMap(json['delta']);
+    final delta = asStringMap(json['delta']);
     if (delta == null) return;
     final deltaType = delta['type'] as String? ?? '';
     final isFunctionDelta =
@@ -305,9 +297,8 @@ extension _GoogleInteractionsParserExt on GoogleInteractionsProvider {
     Map<String, dynamic> json,
     _InteractionsParseContext ctx,
   ) async* {
-    final interactionMap =
-        GoogleInteractionsProvider._asMap(json['interaction']) ?? json;
-    final uMap = GoogleInteractionsProvider._asMap(interactionMap['usage']);
+    final interactionMap = asStringMap(json['interaction']) ?? json;
+    final uMap = asStringMap(interactionMap['usage']);
     if (uMap != null) {
       ctx.latestUsage = parseInteractionsUsage(uMap);
     }
@@ -375,9 +366,8 @@ extension _GoogleInteractionsParserExt on GoogleInteractionsProvider {
         );
         return;
       }
-      final interactionMap =
-          GoogleInteractionsProvider._asMap(decoded['interaction']) ?? decoded;
-      final uMap = GoogleInteractionsProvider._asMap(interactionMap['usage']);
+      final interactionMap = asStringMap(decoded['interaction']) ?? decoded;
+      final uMap = asStringMap(interactionMap['usage']);
       if (uMap != null) {
         ctx.latestUsage = parseInteractionsUsage(uMap);
       }
@@ -514,7 +504,7 @@ extension _GoogleInteractionsParserExt on GoogleInteractionsProvider {
     var currentSignature = latestThoughtSignature;
 
     for (var i = 0; i < outputs.length; i++) {
-      final item = GoogleInteractionsProvider._asMap(outputs[i]);
+      final item = asStringMap(outputs[i]);
       if (item == null) continue;
       final type = item['type'] as String? ?? '';
       switch (type) {
@@ -651,8 +641,8 @@ class _InteractionsParseContext {
     Map<String, dynamic>? delta,
   }) {
     final explicitIndex = (json['index'] as num?)?.toInt();
-    final stepMap = GoogleInteractionsProvider._asMap(json['step']);
-    final contentMap = GoogleInteractionsProvider._asMap(json['content']);
+    final stepMap = asStringMap(json['step']);
+    final contentMap = asStringMap(json['content']);
     final stepId =
         (json['step_id'] as String?) ??
         (stepMap?['id'] as String?) ??

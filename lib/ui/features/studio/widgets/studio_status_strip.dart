@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:novelai_harness/data/models/comfyui_models.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
@@ -184,7 +183,7 @@ class _TitleBarInteractiveChipState extends State<_TitleBarInteractiveChip> {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    final isMacOs = !kIsWeb && defaultTargetPlatform == TargetPlatform.macOS;
+    final isMacOs = context.isMacPlatform;
     final effectiveHovered = _isHovered && !widget.isLoading;
     final refreshColor = effectiveHovered
         ? colors.textPrimary
@@ -328,7 +327,7 @@ class _TitleBarKeySwitchChipState extends State<_TitleBarKeySwitchChip> {
   Widget build(BuildContext context) {
     final colors = context.colors;
     final l10n = context.l10n;
-    final isMacOs = !kIsWeb && defaultTargetPlatform == TargetPlatform.macOS;
+    final isMacOs = context.isMacPlatform;
     final keys = widget.viewModel.config.effectiveNovelAiKeys;
     final activeId = widget.viewModel.config.effectiveActiveNovelAiKeyId;
     final activeIndex = keys.indexWhere((k) => k.id == activeId);

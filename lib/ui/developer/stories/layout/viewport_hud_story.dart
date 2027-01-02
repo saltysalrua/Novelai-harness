@@ -24,27 +24,21 @@ Widget buildLayoutViewportHudStory(
   BuildContext context,
   DevStoryContext storyContext,
 ) {
-  return DeveloperViewportHudShowcase(
-    triggerAllEpoch: storyContext.triggerAllEpoch,
-  );
+  return _ViewportHudStory(triggerAllEpoch: storyContext.triggerAllEpoch);
 }
 
 /// 扩展原子节点 6：AppViewportHud 嵌入式实时预览（支持四角轮换、折叠药丸与缩放预设）
-class DeveloperViewportHudShowcase extends StatefulWidget {
+class _ViewportHudStory extends StatefulWidget {
   final int triggerAllEpoch;
 
-  const DeveloperViewportHudShowcase({
-    super.key,
-    required this.triggerAllEpoch,
-  });
+  const _ViewportHudStory({required this.triggerAllEpoch});
 
   @override
-  State<DeveloperViewportHudShowcase> createState() =>
-      _DeveloperViewportHudShowcaseState();
+  State<_ViewportHudStory> createState() => _ViewportHudStoryState();
 }
 
-class _DeveloperViewportHudShowcaseState
-    extends State<DeveloperViewportHudShowcase> {
+class _ViewportHudStoryState extends State<_ViewportHudStory>
+    with DevStoryTriggerMixin<_ViewportHudStory> {
   final ScrollController _zoomSelectionScrollController = ScrollController();
   AppViewportHudCorner _corner = AppViewportHudCorner.bottomLeft;
   bool _collapsed = false;
@@ -64,15 +58,15 @@ class _DeveloperViewportHudShowcaseState
   }
 
   @override
-  void didUpdateWidget(covariant DeveloperViewportHudShowcase oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (widget.triggerAllEpoch != oldWidget.triggerAllEpoch) {
-      const values = AppViewportHudCorner.values;
-      setState(() {
-        _corner = values[(_corner.index + 1) % values.length];
-        _collapsed = !_collapsed;
-      });
-    }
+  int get storyTriggerAllEpoch => widget.triggerAllEpoch;
+
+  @override
+  void onStoryTriggerAll() {
+    const values = AppViewportHudCorner.values;
+    setState(() {
+      _corner = values[(_corner.index + 1) % values.length];
+      _collapsed = !_collapsed;
+    });
   }
 
   @override

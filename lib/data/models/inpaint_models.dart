@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 import 'dart:ui' show Offset, Rect;
+
 import 'package:flutter/foundation.dart' show immutable, listEquals;
 import 'package:novelai_harness/core/utils/json_read_helpers.dart';
 import 'package:novelai_harness/data/models/nai_catalog.dart';

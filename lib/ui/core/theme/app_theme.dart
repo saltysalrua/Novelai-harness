@@ -373,22 +373,21 @@ class AppTheme {
   ) {
     if (tokens == null) return base;
     return base.copyWith(
-          canvasBackground: tokens.canvasBackground,
-          cardBackground: tokens.cardBackground,
-          elevatedBackground: tokens.elevatedBackground,
-          mutedBackground: tokens.mutedBackground,
-          borderSubtle: tokens.borderSubtle,
-          borderDefault: tokens.borderDefault,
-          borderHover: tokens.borderHover,
-          textPrimary: tokens.textPrimary,
-          textSecondary: tokens.textSecondary,
-          textMuted: tokens.textMuted,
-          errorSurface: Color.alphaBlend(
-            base.error.withValues(alpha: tokens.isDarkSurface ? 0.16 : 0.10),
-            tokens.cardBackground,
-          ),
-        )
-        as AppColorsExtension;
+      canvasBackground: tokens.canvasBackground,
+      cardBackground: tokens.cardBackground,
+      elevatedBackground: tokens.elevatedBackground,
+      mutedBackground: tokens.mutedBackground,
+      borderSubtle: tokens.borderSubtle,
+      borderDefault: tokens.borderDefault,
+      borderHover: tokens.borderHover,
+      textPrimary: tokens.textPrimary,
+      textSecondary: tokens.textSecondary,
+      textMuted: tokens.textMuted,
+      errorSurface: Color.alphaBlend(
+        base.error.withValues(alpha: tokens.isDarkSurface ? 0.16 : 0.10),
+        tokens.cardBackground,
+      ),
+    ) as AppColorsExtension;
   }
 
   /// 将护眼 MD3 强调色令牌覆盖到色板；自定义/微染背景下的默认蓝也同步融合 primaryTint
@@ -401,23 +400,21 @@ class AppTheme {
     if (tokens == null) {
       if (!harmonizeDefaultTint) return base;
       return base.copyWith(
-            primaryTint: Color.alphaBlend(
-              base.primary.withValues(alpha: isDarkSurface ? 0.15 : 0.12),
-              base.cardBackground,
-            ),
-          )
-          as AppColorsExtension;
+        primaryTint: Color.alphaBlend(
+          base.primary.withValues(alpha: isDarkSurface ? 0.15 : 0.12),
+          base.cardBackground,
+        ),
+      ) as AppColorsExtension;
     }
     return base.copyWith(
-          primary: tokens.primary,
-          onPrimary: tokens.onPrimary,
-          primaryLight: tokens.primaryLight,
-          primaryDark: tokens.primaryDark,
-          primaryTint: tokens.primaryTint,
-          accent: tokens.primary,
-          borderFocus: tokens.primary,
-        )
-        as AppColorsExtension;
+      primary: tokens.primary,
+      onPrimary: tokens.onPrimary,
+      primaryLight: tokens.primaryLight,
+      primaryDark: tokens.primaryDark,
+      primaryTint: tokens.primaryTint,
+      accent: tokens.primary,
+      borderFocus: tokens.primary,
+    ) as AppColorsExtension;
   }
 }
 

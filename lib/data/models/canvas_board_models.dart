@@ -1,4 +1,5 @@
 import 'dart:ui' show Color, Offset;
+
 import 'package:flutter/foundation.dart' show immutable;
 import 'package:novelai_harness/core/utils/json_read_helpers.dart';
 import 'package:novelai_harness/data/models/image_annotation.dart';

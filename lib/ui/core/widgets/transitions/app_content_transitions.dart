@@ -544,7 +544,7 @@ class _AppPanelRevealState extends State<AppPanelReveal>
   CurvedAnimation _createCurved() => CurvedAnimation(
     parent: _controller,
     curve: widget.curve,
-    reverseCurve: widget.reverseCurve ?? widget.curve.flipped,
+    reverseCurve: widget.reverseCurve ?? AppMotion.reverseCurve(widget.curve),
   );
 
   void _handleStatusChanged(AnimationStatus status) {

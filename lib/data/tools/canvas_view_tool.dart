@@ -17,8 +17,9 @@ export 'package:novelai_harness/data/models/overlay_render_result.dart'
 typedef CanvasHistoryGetter = List<NaiGeneratedImage> Function();
 
 /// 仓储原图加载器：历史条目可能只保留缩略图，原图需从 LRU/磁盘读取。
-typedef CanvasImageBytesLoader =
-    Future<Uint8List?> Function(NaiGeneratedImage image);
+typedef CanvasImageBytesLoader = Future<Uint8List?> Function(
+  NaiGeneratedImage image,
+);
 
 /// 工具层不自行读盘，统一复用宿主注入的仓储原图加载管线。
 Future<Uint8List?> resolveCanvasImageBytes(
@@ -47,13 +48,12 @@ ToolResult unavailableCanvasImageResult(String toolCallId, int index) =>
 typedef ModelVisionChecker = bool Function();
 
 /// 离屏绘制角色位置覆盖层的回调签名（由数据/渲染层注入，保持 core 纯 Dart）。
-typedef CharacterOverlayRenderFn =
-    Future<OverlayRenderResult> Function(
-      Uint8List imageBytes,
-      NaiGenerationParams params, {
-      int maxDimension,
-      bool whiteBackground,
-    });
+typedef CharacterOverlayRenderFn = Future<OverlayRenderResult> Function(
+  Uint8List imageBytes,
+  NaiGenerationParams params, {
+  int maxDimension,
+  bool whiteBackground,
+});
 
 /// 画板历史图片查看工具：按索引 (0 为最新，从新到旧) 获取已生成的图片 (可叠加角色位置覆盖层) 供 Agent 视觉检查。
 class ViewCanvasImageTool extends AgentTool {
@@ -96,8 +96,7 @@ class ViewCanvasImageTool extends AgentTool {
     if (!isModelMultimodal()) {
       return ToolResult.error(
         toolCallId: toolCallId,
-        content:
-            '当前对话模型不支持图像输入，无法查看图片。请提示用户在设置中切换到具备视觉能力的多模态模型 (如 GPT-4o、Gemini、Claude)。',
+        content: '当前对话模型不支持图像输入，无法查看图片。请提示用户在设置中切换到具备视觉能力的多模态模型 (如 GPT-4o、Gemini、Claude)。',
       );
     }
 

@@ -11,10 +11,8 @@ List<PromptComboEntry> seedLibraryEntries() {
       id: 'seed_char_miku',
       title: '初音未来 (Hatsune Miku)',
       category: PromptComboCategories.character,
-      prompt:
-          '1girl, hatsune miku, vocaloid, aqua eyes, aqua hair, very long hair, twin tails, hair ornament, black sleeveless shirt, teal necktie, pleated skirt, detached sleeves, futuristic headset, masterpiece, best quality',
-      negativePrompt:
-          'worst quality, lowres, bad anatomy, bad hands, extra digits, missing fingers',
+      prompt: '1girl, hatsune miku, vocaloid, aqua eyes, aqua hair, very long hair, twin tails, hair ornament, black sleeveless shirt, teal necktie, pleated skirt, detached sleeves, futuristic headset, masterpiece, best quality',
+      negativePrompt: 'worst quality, lowres, bad anatomy, bad hands, extra digits, missing fingers',
       createdAt: now,
       updatedAt: now,
       tags: ['vocaloid', 'miku', 'twintails', 'anime'],
@@ -23,8 +21,7 @@ List<PromptComboEntry> seedLibraryEntries() {
       id: 'seed_style_watercolor',
       title: '日系二次元水彩风',
       category: PromptComboCategories.style,
-      prompt:
-          'watercolor style, delicate paint splashes, soft pastel colors, loose edges, paper texture, airy atmosphere, artistic illustration, semi-transparent glaze',
+      prompt: 'watercolor style, delicate paint splashes, soft pastel colors, loose edges, paper texture, airy atmosphere, artistic illustration, semi-transparent glaze',
       createdAt: now,
       updatedAt: now,
       tags: ['watercolor', 'artistic', 'pastel'],

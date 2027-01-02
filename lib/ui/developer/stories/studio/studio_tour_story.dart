@@ -32,16 +32,17 @@ class _StudioTourCoachCardStory extends StatefulWidget {
       _StudioTourCoachCardStoryState();
 }
 
-class _StudioTourCoachCardStoryState extends State<_StudioTourCoachCardStory> {
+class _StudioTourCoachCardStoryState extends State<_StudioTourCoachCardStory>
+    with DevStoryTriggerMixin<_StudioTourCoachCardStory> {
   StudioTourStep _step = StudioTourStep.account;
   bool _previewOpened = false;
 
   @override
-  void didUpdateWidget(covariant _StudioTourCoachCardStory oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (widget.triggerAllEpoch != oldWidget.triggerAllEpoch) {
-      _advance(1);
-    }
+  int get storyTriggerAllEpoch => widget.triggerAllEpoch;
+
+  @override
+  void onStoryTriggerAll() {
+    _advance(1);
   }
 
   void _advance(int delta) {

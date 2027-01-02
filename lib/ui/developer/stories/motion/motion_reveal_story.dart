@@ -17,8 +17,7 @@ import 'package:novelai_harness/ui/developer/stories/motion/motion_story_helpers
   id: 'motion.reveal',
   category: DevStoryCategory.motion,
   title: 'Motion Lab · Reveals & Progress',
-  subtitle:
-      'ui/core/widgets/app_{morph_visibility,skeleton,progress_bar,banner_stack}*',
+  subtitle: 'ui/core/widgets/app_{morph_visibility,skeleton,progress_bar,banner_stack}*',
   icon: Icons.auto_awesome_motion_rounded,
   estimatedHeight: 820,
   order: 20,
@@ -27,27 +26,21 @@ Widget buildMotionRevealStory(
   BuildContext context,
   DevStoryContext storyContext,
 ) {
-  return DeveloperMotionRevealShowcase(
-    triggerAllEpoch: storyContext.triggerAllEpoch,
-  );
+  return _MotionRevealStory(triggerAllEpoch: storyContext.triggerAllEpoch);
 }
 
 /// 节点 7：动效实验室 B（卡片自适应 / 面板揭示 / 宽缩显隐 / 交错揭示 / 悬停抬升 / 骨架揭示 / 进度条）
-class DeveloperMotionRevealShowcase extends StatefulWidget {
+class _MotionRevealStory extends StatefulWidget {
   final int triggerAllEpoch;
 
-  const DeveloperMotionRevealShowcase({
-    super.key,
-    required this.triggerAllEpoch,
-  });
+  const _MotionRevealStory({required this.triggerAllEpoch});
 
   @override
-  State<DeveloperMotionRevealShowcase> createState() =>
-      _DeveloperMotionRevealShowcaseState();
+  State<_MotionRevealStory> createState() => _MotionRevealStoryState();
 }
 
-class _DeveloperMotionRevealShowcaseState
-    extends State<DeveloperMotionRevealShowcase> {
+class _MotionRevealStoryState extends State<_MotionRevealStory>
+    with DevStoryTriggerMixin<_MotionRevealStory> {
   bool _cardExpanded = false;
   bool _panelVisible = true;
   bool _panelBlur = false;
@@ -59,21 +52,19 @@ class _DeveloperMotionRevealShowcaseState
   double _progress = 0.68;
 
   @override
-  void didUpdateWidget(covariant DeveloperMotionRevealShowcase oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (widget.triggerAllEpoch != oldWidget.triggerAllEpoch) {
-      setState(() {
-        _cardExpanded = !_cardExpanded;
-        _panelVisible = !_panelVisible;
-        _morphVisible = !_morphVisible;
-        _staggerVisible = true;
-        _staggerKey++;
-        _skeletonLoaded = !_skeletonLoaded;
-        _progress = _progress >= 0.9
-            ? 0.25
-            : (_progress + 0.25).clamp(0.1, 1.0);
-      });
-    }
+  int get storyTriggerAllEpoch => widget.triggerAllEpoch;
+
+  @override
+  void onStoryTriggerAll() {
+    setState(() {
+      _cardExpanded = !_cardExpanded;
+      _panelVisible = !_panelVisible;
+      _morphVisible = !_morphVisible;
+      _staggerVisible = true;
+      _staggerKey++;
+      _skeletonLoaded = !_skeletonLoaded;
+      _progress = _progress >= 0.9 ? 0.25 : (_progress + 0.25).clamp(0.1, 1.0);
+    });
   }
 
   @override

@@ -64,8 +64,7 @@ class SendChatImageTool extends AgentTool {
              'mode': {
                'type': 'string',
                'enum': ['auto', 'video', 'storyboard', 'frames'],
-               'description':
-                   'GIF/视频发送形态：auto（默认：GIF 原样播放、视频直发可播放/可下载的原视频卡片）、video（强制直发原视频卡片）、storyboard（分帧拼图）、frames（最多 4 张单帧）',
+               'description': 'GIF/视频发送形态：auto（默认：GIF 原样播放、视频直发可播放/可下载的原视频卡片）、video（强制直发原视频卡片）、storyboard（分帧拼图）、frames（最多 4 张单帧）',
              },
              'max_frames': {
                'type': 'integer',
@@ -114,9 +113,9 @@ class SendChatImageTool extends AgentTool {
     final mode =
         parseOptionalStringArg(args['mode'])?.trim().toLowerCase() ?? 'auto';
     final maxFrames = parseIntArg(args['max_frames'], 6).clamp(1, 16);
-    final startSec = _parseOptionalDouble(args['start_sec']);
-    final endSec = _parseOptionalDouble(args['end_sec']);
-    final timestamps = _parseDoubleList(args['timestamps']);
+    final startSec = parseNullableDoubleArg(args['start_sec']);
+    final endSec = parseNullableDoubleArg(args['end_sec']);
+    final timestamps = parseNonNegativeDoubleListArg(args['timestamps']);
 
     final workspacePaths = <String>[];
     final singlePath = parseOptionalStringArg(args['path'])?.trim();
@@ -556,23 +555,4 @@ Uint8List? _encodeBmpToPngIsolate(Uint8List bytes) {
   final decoded = img.decodeImage(bytes);
   if (decoded == null) return null;
   return Uint8List.fromList(img.encodePng(decoded));
-}
-
-double? _parseOptionalDouble(Object? raw) => switch (raw) {
-  final double d when d.isFinite => d,
-  final int i => i.toDouble(),
-  final String s => double.tryParse(s.trim()),
-  _ => null,
-};
-
-List<double>? _parseDoubleList(Object? raw) {
-  if (raw is! List<Object?> || raw.isEmpty) return null;
-  final result = <double>[];
-  for (final item in raw) {
-    final v = _parseOptionalDouble(item);
-    if (v != null && v.isFinite && v >= 0) {
-      result.add(v);
-    }
-  }
-  return result.isEmpty ? null : result;
 }

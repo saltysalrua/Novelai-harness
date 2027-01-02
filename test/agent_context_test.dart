@@ -109,9 +109,8 @@ void main() {
         enabledToolNames: [],
       ),
     );
-    final result = await ContextMemoryTool(
-      h,
-    ).execute('x', {'action': 'add_note', 'text': '越权'});
+    final result = await ContextMemoryTool(h)
+        .execute('x', {'action': 'add_note', 'text': '越权'});
     expect(result.isError, isTrue);
     expect(h.memory.notes, isEmpty);
     h.dispose();
@@ -725,214 +724,211 @@ void main() {
     },
   );
 
-  test(
-    '单条 run_pipeline 多图与混合路由在开关 retainedHistoryImages 时均严格受 maxActiveToolImagesPerSend 约束',
-    () async {
-      for (final retained in [0, 3]) {
-        // 场景 A：单条 run_pipeline 连续 5 步各返回 1 张视觉图
-        {
-          final tools = ToolRegistry()..register(const _RoutedStepTool());
-          tools.register(RunPipelineTool(registry: tools));
-          final snapshots = <List<AgentMessage>>[];
-          var round = 0;
-          final provider = MockLlmProvider((messages, _) {
-            snapshots.add(List.of(messages));
-            round++;
-            if (round == 1) {
-              return [
-                ToolCallEvent(
-                  ToolCall(
-                    id: 'pipe_5_imgs',
-                    name: 'run_pipeline',
-                    arguments: {
-                      'steps': [
-                        for (var k = 1; k <= 5; k++)
-                          {
-                            'id': 's$k',
-                            'tool': 'routed_step_tool',
-                            'args': {
-                              'tag': 'PIPE_V$k',
-                              'displayInChat': false,
-                              'sendImageToLlm': true,
-                            },
+  test('单条 run_pipeline 多图与混合路由在开关 retainedHistoryImages 时均严格受 maxActiveToolImagesPerSend 约束', () async {
+    for (final retained in [0, 3]) {
+      // 场景 A：单条 run_pipeline 连续 5 步各返回 1 张视觉图
+      {
+        final tools = ToolRegistry()..register(const _RoutedStepTool());
+        tools.register(RunPipelineTool(registry: tools));
+        final snapshots = <List<AgentMessage>>[];
+        var round = 0;
+        final provider = MockLlmProvider((messages, _) {
+          snapshots.add(List.of(messages));
+          round++;
+          if (round == 1) {
+            return [
+              ToolCallEvent(
+                ToolCall(
+                  id: 'pipe_5_imgs',
+                  name: 'run_pipeline',
+                  arguments: {
+                    'steps': [
+                      for (var k = 1; k <= 5; k++)
+                        {
+                          'id': 's$k',
+                          'tool': 'routed_step_tool',
+                          'args': {
+                            'tag': 'PIPE_V$k',
+                            'displayInChat': false,
+                            'sendImageToLlm': true,
                           },
-                      ],
-                    },
-                  ),
+                        },
+                    ],
+                  },
                 ),
-              ];
-            }
-            return [ContentDeltaEvent('完成')];
-          });
+              ),
+            ];
+          }
+          return [ContentDeltaEvent('完成')];
+        });
 
-          final h =
-              AgentHarness(
-                  tools: tools,
-                  provider: provider,
-                  initialPreset: const AgentPreset(
-                    id: 'test',
-                    name: 'test',
-                    description: '',
-                    systemPrompt: 'system',
-                    enabledSkillIds: [],
-                    enabledToolNames: ['run_pipeline', 'routed_step_tool'],
-                  ),
-                )
-                ..maxActiveToolImagesPerSend = 2
-                ..retainedHistoryImages = retained;
-          addTearDown(h.dispose);
-
-          await h
-              .send(
-                '跑 5 步看图',
-                images: const [
-                  AgentMessageImage(
-                    base64: 'USER_ATTACH_1',
-                    mimeType: 'image/jpeg',
-                  ),
-                ],
+        final h =
+            AgentHarness(
+                tools: tools,
+                provider: provider,
+                initialPreset: const AgentPreset(
+                  id: 'test',
+                  name: 'test',
+                  description: '',
+                  systemPrompt: 'system',
+                  enabledSkillIds: [],
+                  enabledToolNames: ['run_pipeline', 'routed_step_tool'],
+                ),
               )
-              .toList();
+              ..maxActiveToolImagesPerSend = 2
+              ..retainedHistoryImages = retained;
+        addTearDown(h.dispose);
 
-          final transformed = transformMessagesForTarget(
-            snapshots.last,
-            targetProvider: 'anthropic',
-            targetModel: 'claude-sonnet-4-5',
-            supportsVision: true,
-            allowImagesInErrorToolResult: false,
-          );
-          final encoded = AnthropicMessages.encodeMessages(transformed);
-          final allImages = _collectAnthropicImageData(encoded.messages);
-          expect(allImages, [
-            'USER_ATTACH_1',
-            'PIPE_V4',
-            'PIPE_V5',
-          ], reason: 'retainedHistoryImages=$retained');
-
-          final storedToolMsg = h.messages.firstWhere(
-            (m) => m.role == AgentRole.tool && m.toolCallId == 'pipe_5_imgs',
-          );
-          expect(storedToolMsg.resolvedToolImages, hasLength(5));
-          expect(storedToolMsg.visionToolImages, hasLength(5));
-        }
-
-        // 场景 B：单条 run_pipeline 混合路由（视觉图与仅聊天图交错）
-        {
-          final tools = ToolRegistry()..register(const _RoutedStepTool());
-          tools.register(RunPipelineTool(registry: tools));
-          final snapshots = <List<AgentMessage>>[];
-          var round = 0;
-          final provider = MockLlmProvider((messages, _) {
-            snapshots.add(List.of(messages));
-            round++;
-            if (round == 1) {
-              return [
-                ToolCallEvent(
-                  const ToolCall(
-                    id: 'pipe_mixed_5',
-                    name: 'run_pipeline',
-                    arguments: {
-                      'steps': [
-                        {
-                          'id': 's1',
-                          'tool': 'routed_step_tool',
-                          'args': {
-                            'tag': 'MIX_V1',
-                            'displayInChat': false,
-                            'sendImageToLlm': true,
-                          },
-                        },
-                        {
-                          'id': 's2',
-                          'tool': 'routed_step_tool',
-                          'args': {
-                            'tag': 'MIX_CHAT_1',
-                            'displayInChat': true,
-                            'sendImageToLlm': false,
-                          },
-                        },
-                        {
-                          'id': 's3',
-                          'tool': 'routed_step_tool',
-                          'args': {
-                            'tag': 'MIX_V2',
-                            'displayInChat': false,
-                            'sendImageToLlm': true,
-                          },
-                        },
-                        {
-                          'id': 's4',
-                          'tool': 'routed_step_tool',
-                          'args': {
-                            'tag': 'MIX_CHAT_2',
-                            'displayInChat': true,
-                            'sendImageToLlm': false,
-                          },
-                        },
-                        {
-                          'id': 's5',
-                          'tool': 'routed_step_tool',
-                          'args': {
-                            'tag': 'MIX_V3',
-                            'displayInChat': false,
-                            'sendImageToLlm': true,
-                          },
-                        },
-                      ],
-                    },
-                  ),
+        await h
+            .send(
+              '跑 5 步看图',
+              images: const [
+                AgentMessageImage(
+                  base64: 'USER_ATTACH_1',
+                  mimeType: 'image/jpeg',
                 ),
-              ];
-            }
-            return [ContentDeltaEvent('完成')];
-          });
+              ],
+            )
+            .toList();
 
-          final h =
-              AgentHarness(
-                  tools: tools,
-                  provider: provider,
-                  initialPreset: const AgentPreset(
-                    id: 'test',
-                    name: 'test',
-                    description: '',
-                    systemPrompt: 'system',
-                    enabledSkillIds: [],
-                    enabledToolNames: ['run_pipeline', 'routed_step_tool'],
-                  ),
-                )
-                ..maxActiveToolImagesPerSend = 2
-                ..retainedHistoryImages = retained;
-          addTearDown(h.dispose);
+        final transformed = transformMessagesForTarget(
+          snapshots.last,
+          targetProvider: 'anthropic',
+          targetModel: 'claude-sonnet-4-5',
+          supportsVision: true,
+          allowImagesInErrorToolResult: false,
+        );
+        final encoded = AnthropicMessages.encodeMessages(transformed);
+        final allImages = _collectAnthropicImageData(encoded.messages);
+        expect(allImages, [
+          'USER_ATTACH_1',
+          'PIPE_V4',
+          'PIPE_V5',
+        ], reason: 'retainedHistoryImages=$retained');
 
-          await h.send('跑混合路由').toList();
-
-          final transformed = transformMessagesForTarget(
-            snapshots.last,
-            targetProvider: 'anthropic',
-            targetModel: 'claude-sonnet-4-5',
-            supportsVision: true,
-            allowImagesInErrorToolResult: false,
-          );
-          final encoded = AnthropicMessages.encodeMessages(transformed);
-          final allImages = _collectAnthropicImageData(encoded.messages);
-          expect(allImages, [
-            'MIX_V2',
-            'MIX_V3',
-          ], reason: 'retainedHistoryImages=$retained');
-
-          final storedToolMsg = h.messages.firstWhere(
-            (m) => m.role == AgentRole.tool && m.toolCallId == 'pipe_mixed_5',
-          );
-          expect(storedToolMsg.resolvedToolImages, hasLength(5));
-          expect(
-            storedToolMsg.chatDisplayImages.map((img) => img.base64).toList(),
-            ['MIX_CHAT_1', 'MIX_CHAT_2'],
-          );
-          expect(storedToolMsg.visionToolImages, hasLength(3));
-        }
+        final storedToolMsg = h.messages.firstWhere(
+          (m) => m.role == AgentRole.tool && m.toolCallId == 'pipe_5_imgs',
+        );
+        expect(storedToolMsg.resolvedToolImages, hasLength(5));
+        expect(storedToolMsg.visionToolImages, hasLength(5));
       }
-    },
-  );
+
+      // 场景 B：单条 run_pipeline 混合路由（视觉图与仅聊天图交错）
+      {
+        final tools = ToolRegistry()..register(const _RoutedStepTool());
+        tools.register(RunPipelineTool(registry: tools));
+        final snapshots = <List<AgentMessage>>[];
+        var round = 0;
+        final provider = MockLlmProvider((messages, _) {
+          snapshots.add(List.of(messages));
+          round++;
+          if (round == 1) {
+            return [
+              ToolCallEvent(
+                const ToolCall(
+                  id: 'pipe_mixed_5',
+                  name: 'run_pipeline',
+                  arguments: {
+                    'steps': [
+                      {
+                        'id': 's1',
+                        'tool': 'routed_step_tool',
+                        'args': {
+                          'tag': 'MIX_V1',
+                          'displayInChat': false,
+                          'sendImageToLlm': true,
+                        },
+                      },
+                      {
+                        'id': 's2',
+                        'tool': 'routed_step_tool',
+                        'args': {
+                          'tag': 'MIX_CHAT_1',
+                          'displayInChat': true,
+                          'sendImageToLlm': false,
+                        },
+                      },
+                      {
+                        'id': 's3',
+                        'tool': 'routed_step_tool',
+                        'args': {
+                          'tag': 'MIX_V2',
+                          'displayInChat': false,
+                          'sendImageToLlm': true,
+                        },
+                      },
+                      {
+                        'id': 's4',
+                        'tool': 'routed_step_tool',
+                        'args': {
+                          'tag': 'MIX_CHAT_2',
+                          'displayInChat': true,
+                          'sendImageToLlm': false,
+                        },
+                      },
+                      {
+                        'id': 's5',
+                        'tool': 'routed_step_tool',
+                        'args': {
+                          'tag': 'MIX_V3',
+                          'displayInChat': false,
+                          'sendImageToLlm': true,
+                        },
+                      },
+                    ],
+                  },
+                ),
+              ),
+            ];
+          }
+          return [ContentDeltaEvent('完成')];
+        });
+
+        final h =
+            AgentHarness(
+                tools: tools,
+                provider: provider,
+                initialPreset: const AgentPreset(
+                  id: 'test',
+                  name: 'test',
+                  description: '',
+                  systemPrompt: 'system',
+                  enabledSkillIds: [],
+                  enabledToolNames: ['run_pipeline', 'routed_step_tool'],
+                ),
+              )
+              ..maxActiveToolImagesPerSend = 2
+              ..retainedHistoryImages = retained;
+        addTearDown(h.dispose);
+
+        await h.send('跑混合路由').toList();
+
+        final transformed = transformMessagesForTarget(
+          snapshots.last,
+          targetProvider: 'anthropic',
+          targetModel: 'claude-sonnet-4-5',
+          supportsVision: true,
+          allowImagesInErrorToolResult: false,
+        );
+        final encoded = AnthropicMessages.encodeMessages(transformed);
+        final allImages = _collectAnthropicImageData(encoded.messages);
+        expect(allImages, [
+          'MIX_V2',
+          'MIX_V3',
+        ], reason: 'retainedHistoryImages=$retained');
+
+        final storedToolMsg = h.messages.firstWhere(
+          (m) => m.role == AgentRole.tool && m.toolCallId == 'pipe_mixed_5',
+        );
+        expect(storedToolMsg.resolvedToolImages, hasLength(5));
+        expect(
+          storedToolMsg.chatDisplayImages.map((img) => img.base64).toList(),
+          ['MIX_CHAT_1', 'MIX_CHAT_2'],
+        );
+        expect(storedToolMsg.visionToolImages, hasLength(3));
+      }
+    }
+  });
 
   test(
     '多条工具结果共享 maxActiveToolImagesPerSend 预算并支持部分保留（开关 retainedHistoryImages）',
@@ -1172,15 +1168,13 @@ void main() {
       expect(mdNoTools, contains('- Messages: `3`'));
       expect(mdNoTools, isNot(contains('已发送预览图')));
 
-      final jsonDoc =
-          jsonDecode(
-                ContextExportFormatter.formatJson(
-                  byReply,
-                  includeThoughts: false,
-                  includeToolCalls: false,
-                ),
-              )
-              as Map<String, dynamic>;
+      final jsonDoc = jsonDecode(
+        ContextExportFormatter.formatJson(
+          byReply,
+          includeThoughts: false,
+          includeToolCalls: false,
+        ),
+      ) as Map<String, dynamic>;
       expect(jsonDoc['version'], 1);
       expect(jsonDoc['messageCount'], 3);
       final serialized = jsonDoc['messages'] as List<dynamic>;
@@ -1413,9 +1407,8 @@ void main() {
       expect(bundleResult.chatImageCount, 2);
       expect(bundleResult.canvasImageCount, 1);
 
-      final zipBytes = await File(
-        '${tempDir.path}/exports/my_pack.zip',
-      ).readAsBytes();
+      final zipBytes = await File('${tempDir.path}/exports/my_pack.zip')
+          .readAsBytes();
       final decoded = ZipDecoder().decodeBytes(zipBytes);
       final fileNames = decoded.files.map((f) => f.name).toList();
       expect(fileNames, contains('conversation.md'));
@@ -1429,9 +1422,9 @@ void main() {
       expect(mdContent, contains('images/chat_02_'));
 
       final manifestEntry = decoded.findFile('manifest.json')!;
-      final manifestJson =
-          jsonDecode(utf8.decode(manifestEntry.content as List<int>))
-              as Map<String, dynamic>;
+      final manifestJson = jsonDecode(
+        utf8.decode(manifestEntry.content as List<int>),
+      ) as Map<String, dynamic>;
       final canvasEntries = manifestJson['canvasImages'] as List<dynamic>;
       expect(canvasEntries, hasLength(1));
       final firstCanvas = canvasEntries.first as Map<String, dynamic>;

@@ -6,8 +6,10 @@ import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_surface_tone_scope.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 
-typedef AppTactileSurfaceBuilder =
-    Widget Function(BuildContext context, bool isHovered);
+typedef AppTactileSurfaceBuilder = Widget Function(
+  BuildContext context,
+  bool isHovered,
+);
 
 /// 轻量级悬停感知触感表面包装器（组合 [MouseRegion] + [AppTactilePressable]）
 ///

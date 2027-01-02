@@ -22,8 +22,9 @@ class ReferencedSessionRecord {
 }
 
 /// 按 sessionId 只读加载历史会话快照的回调
-typedef SessionHistoryLoader =
-    Future<ReferencedSessionRecord?> Function(String sessionId);
+typedef SessionHistoryLoader = Future<ReferencedSessionRecord?> Function(
+  String sessionId,
+);
 
 /// 笔记写入与请求侧释放统一经 Harness 状态入口，原始历史只读。
 ///

@@ -16,8 +16,8 @@
     "test": "node --test test/*.test.mjs"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.11",
+    "@biomejs/biome": "2.6.12",
     "typescript": "^7.1.2",
-    "wrangler": "^4.0.0"
+    "wrangler": "^4.177.0"
   }
 }

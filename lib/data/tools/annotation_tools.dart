@@ -270,8 +270,10 @@ class ViewImageAnnotationsTool extends AgentTool {
 // ==================== Agent 批注增删改查工具四件套 ====================
 
 /// 批注写入口：全量替换某张历史图片的批注 (由 ViewModel 提供仓库持久化与画布同步)
-typedef ImageAnnotationWriter =
-    Future<bool> Function(String imageId, List<ImageAnnotation> annotations);
+typedef ImageAnnotationWriter = Future<bool> Function(
+  String imageId,
+  List<ImageAnnotation> annotations,
+);
 
 const String _kPreScaledPercentKey = '__pre_scaled_percent';
 

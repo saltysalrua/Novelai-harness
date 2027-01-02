@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:novelai_harness/core/harness/mcp/mcp_models.dart';
 import 'package:novelai_harness/core/harness/skills/skills.dart';
-import 'package:novelai_harness/data/models/picked_file_payload.dart';
 import 'package:novelai_harness/data/models/skill_package.dart';
 import 'package:novelai_harness/l10n/app_localizations.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
@@ -39,7 +38,6 @@ import 'package:novelai_harness/ui/features/settings/widgets/mcp_server_editor_d
 import 'package:novelai_harness/ui/features/settings/widgets/presets_settings_tab.dart';
 import 'package:novelai_harness/ui/features/settings/widgets/settings_shared.dart';
 import 'package:novelai_harness/ui/features/settings/widgets/skill_card.dart';
-import 'package:novelai_harness/ui/features/settings/widgets/skill_editor_dialog.dart';
 import 'package:novelai_harness/ui/features/settings/widgets/skill_settings_actions.dart';
 import 'package:novelai_harness/ui/features/settings/widgets/tool_card.dart';
 import 'package:novelai_harness/ui/features/settings/widgets/tool_editor_dialog.dart';
@@ -144,9 +142,7 @@ class _ExtensionsSettingsTabState extends State<ExtensionsSettingsTab>
     }
   }
 
-  bool get _isDesktop => SkillSettingsActions.isDesktop;
-
-  bool get _isMobile => SkillSettingsActions.isMobile;
+  bool get _isDesktop => context.isDesktopPlatform;
 
   @override
   void initState() {
@@ -206,19 +202,10 @@ class _ExtensionsSettingsTabState extends State<ExtensionsSettingsTab>
   Future<void> _handleDecodedPackages(List<SkillPackage> packages) async {
     if (packages.isEmpty || !mounted) return;
     if (packages.length == 1) {
-      final imported = packages.single;
-      final result = await AppDialogScaffold.show<Skill>(
-        context: context,
-        builder: (ctx) => SkillEditorDialog(
-          skill: imported.skill,
-          isImportMode: true,
-          // 导入压缩包/文件时直接展示直观的结构化预览与可点击资源文件清单
-          initialRawMode: false,
-          previewFiles: imported.files,
-          existingCategories: widget.viewModel.skillCategories,
-          onSave: (skill) =>
-              widget.viewModel.importSkillPackage(imported, skill),
-        ),
+      final result = await SkillSettingsActions.openSinglePackageImportDialog(
+        context,
+        widget.viewModel,
+        packages.single,
       );
       if (result != null && mounted) {
         setState(() {});
@@ -265,30 +252,13 @@ class _ExtensionsSettingsTabState extends State<ExtensionsSettingsTab>
 
   Future<void> _importFromArchiveOrFile() async {
     try {
-      final file = await widget.viewModel.pickLocalFile(
-        type: _isMobile ? PickedFileKind.any : PickedFileKind.custom,
-        loadBytes: _isMobile,
-        allowedExtensions: _isMobile ? null : const ['zip', 'skill', 'md'],
+      final packages = await SkillSettingsActions.pickArchiveOrFilePackages(
+        context,
+        widget.viewModel,
       );
-      if (file == null || !mounted) return;
-      final bytes = file.bytes;
-      final List<SkillPackage> packages;
-      if (bytes != null && bytes.isNotEmpty) {
-        packages = await widget.viewModel.readSkillImportBytesAll(
-          bytes,
-          file.name,
-        );
-      } else {
-        final path = file.path;
-        if (path == null || path.isEmpty) {
-          throw FormatException(context.l10n.skillFileUnreadable);
-        }
-        packages = await widget.viewModel.readSkillImportFileAll(
-          path,
-          filename: file.name,
-        );
+      if (packages != null && mounted) {
+        await _handleDecodedPackages(packages);
       }
-      await _handleDecodedPackages(packages);
     } catch (error) {
       _showSkillError(error);
     }
@@ -296,25 +266,22 @@ class _ExtensionsSettingsTabState extends State<ExtensionsSettingsTab>
 
   Future<void> _importFromFolder() async {
     try {
-      final path = await widget.viewModel.pickLocalDirectory();
-      if (path == null || !mounted) return;
-      final packages = await widget.viewModel.readSkillImportDirectoryAll(path);
-      await _handleDecodedPackages(packages);
+      final packages = await SkillSettingsActions.pickDirectoryPackages(
+        context,
+        widget.viewModel,
+      );
+      if (packages != null && mounted) {
+        await _handleDecodedPackages(packages);
+      }
     } catch (error) {
       _showSkillError(error);
     }
   }
 
   Future<void> _importFromPaste() async {
-    final result = await AppDialogScaffold.show<Skill>(
-      context: context,
-      builder: (ctx) => SkillEditorDialog(
-        isImportMode: true,
-        initialRawMode: true,
-        existingCategories: widget.viewModel.skillCategories,
-        onSave: (skill) =>
-            widget.viewModel.saveCustomSkill(skill, requireNew: true),
-      ),
+    final result = await SkillSettingsActions.openPasteImportDialog(
+      context,
+      widget.viewModel,
     );
     if (result != null && mounted) {
       setState(() {});

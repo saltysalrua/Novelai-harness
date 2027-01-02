@@ -78,7 +78,7 @@ class _AppSwitchState extends State<AppSwitch> with TickerProviderStateMixin {
     _thumbCurve = CurvedAnimation(
       parent: _controller,
       curve: AppMotionCurves.toggleBounce,
-      reverseCurve: AppMotionCurves.toggleBounce.flipped,
+      reverseCurve: AppMotionCurves.toggleBounceReverse,
     );
     _stretchController = AnimationController(
       vsync: this,

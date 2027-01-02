@@ -40,7 +40,7 @@ permissions:
   contents: read
 
 env:
-  FLUTTER_VERSION: "3.47.4"
+  FLUTTER_VERSION: "3.50.4"
   FLUTTER_CHANNEL: "stable"
 
 jobs:

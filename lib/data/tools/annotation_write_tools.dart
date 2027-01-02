@@ -199,8 +199,7 @@ class UpdateImageAnnotationTool extends AgentTool {
              'color_index': {'type': 'integer', 'description': '新的颜色索引 0~5。'},
              'updates': {
                'type': 'array',
-               'description':
-                   '批量修改多条批注：每项用 annotation 或 annotation_id 定位，字段名与顶层同名参数一致，本次调用内一次全部应用',
+               'description': '批量修改多条批注：每项用 annotation 或 annotation_id 定位，字段名与顶层同名参数一致，本次调用内一次全部应用',
                'items': {
                  'type': 'object',
                  'properties': {
@@ -610,8 +609,7 @@ class ImageAnnotationsTool extends AgentTool {
       'clear' => _clearTool.execute(toolCallId, effectiveArgs),
       _ => ToolResult.error(
         toolCallId: toolCallId,
-        content:
-            '错误：image_annotations 的 action 必须是 view / add / update / remove / clear。',
+        content: '错误：image_annotations 的 action 必须是 view / add / update / remove / clear。',
       ),
     };
   }

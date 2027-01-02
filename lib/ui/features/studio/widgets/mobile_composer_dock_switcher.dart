@@ -109,7 +109,7 @@ class _MobileComposerDockSwitcherState extends State<MobileComposerDockSwitcher>
     _openCurve = CurvedAnimation(
       parent: _animController,
       curve: AppMotionCurves.smoothOut,
-      reverseCurve: AppMotionCurves.smoothOut.flipped,
+      reverseCurve: AppMotionCurves.smoothOutReverse,
     );
   }
 

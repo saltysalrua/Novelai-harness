@@ -9,6 +9,17 @@ import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
 import 'package:novelai_harness/ui/core/widgets/app_text_fields.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 
+/// 格式化字节数为人类可读的 B / KB / MB 文本。
+String formatByteSize(int bytes) {
+  if (bytes >= 1024 * 1024) {
+    return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
+  }
+  if (bytes >= 1024) {
+    return '${(bytes / 1024).toStringAsFixed(1)} KB';
+  }
+  return '$bytes B';
+}
+
 /// 统一设置页布局度量：与绘画设置页保持一致的居中宽、左右留白、顶底留白与双列断点。
 abstract final class SettingsPageMetrics {
   static const double compactFormMaxWidth = 780.0;
@@ -35,13 +46,12 @@ abstract final class SettingsPageMetrics {
 }
 
 /// 分段设置页子页面构建器，接收由 [SettingsPageMetrics] 统一计算的水平与顶部留白。
-typedef SettingsSegmentedPageBuilder =
-    Widget Function(
-      BuildContext context,
-      int index,
-      double horizontalPadding,
-      double topPadding,
-    );
+typedef SettingsSegmentedPageBuilder = Widget Function(
+  BuildContext context,
+  int index,
+  double horizontalPadding,
+  double topPadding,
+);
 
 /// 统一分段设置页外壳：封装响应式留白、可选子分段条与 [AppPageStack] 切页容器。
 class SettingsSegmentedTabScaffold<T extends Enum> extends StatelessWidget {

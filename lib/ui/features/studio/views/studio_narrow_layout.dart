@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
@@ -104,10 +103,7 @@ class StudioNarrowLayout extends StatelessWidget {
         !isMobileHistoryOpen &&
         !isChatOverlayOpen;
 
-    final showDesktopTitleBar =
-        !kIsWeb &&
-        (defaultTargetPlatform == TargetPlatform.windows ||
-            defaultTargetPlatform == TargetPlatform.linux);
+    final showDesktopTitleBar = context.usesCustomWindowChrome;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,

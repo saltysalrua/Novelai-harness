@@ -26,35 +26,35 @@ Widget buildCoreBadgesStory(
   BuildContext context,
   DevStoryContext storyContext,
 ) {
-  return DeveloperBadgesShowcase(triggerAllEpoch: storyContext.triggerAllEpoch);
+  return _BadgesStory(triggerAllEpoch: storyContext.triggerAllEpoch);
 }
 
 /// 节点 2：徽章、光学对齐标签、Tooltip、状态条与导航项
-class DeveloperBadgesShowcase extends StatefulWidget {
+class _BadgesStory extends StatefulWidget {
   final int triggerAllEpoch;
 
-  const DeveloperBadgesShowcase({super.key, required this.triggerAllEpoch});
+  const _BadgesStory({required this.triggerAllEpoch});
 
   @override
-  State<DeveloperBadgesShowcase> createState() =>
-      _DeveloperBadgesShowcaseState();
+  State<_BadgesStory> createState() => _BadgesStoryState();
 }
 
-class _DeveloperBadgesShowcaseState extends State<DeveloperBadgesShowcase> {
+class _BadgesStoryState extends State<_BadgesStory>
+    with DevStoryTriggerMixin<_BadgesStory> {
   int _badgeCount = 7;
   int _selectedNavIndex = 0;
   int _logoTapCount = 0;
 
   @override
-  void didUpdateWidget(covariant DeveloperBadgesShowcase oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (widget.triggerAllEpoch != oldWidget.triggerAllEpoch) {
-      setState(() {
-        _badgeCount++;
-        _selectedNavIndex = (_selectedNavIndex + 1) % 2;
-        _logoTapCount++;
-      });
-    }
+  int get storyTriggerAllEpoch => widget.triggerAllEpoch;
+
+  @override
+  void onStoryTriggerAll() {
+    setState(() {
+      _badgeCount++;
+      _selectedNavIndex = (_selectedNavIndex + 1) % 2;
+      _logoTapCount++;
+    });
   }
 
   @override

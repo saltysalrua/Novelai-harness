@@ -49,9 +49,8 @@ void main() {
     srcFiles['constants.js'] = updatedConstants;
   }
 
-  final protoMatch = RegExp(
-    r'export const PROTOCOL_VERSION = (\d+);',
-  ).firstMatch(updatedConstants);
+  final protoMatch = RegExp(r'export const PROTOCOL_VERSION = (\d+);')
+      .firstMatch(updatedConstants);
   final versionMatch = RegExp(
     r'''export const WORKER_VERSION = ['"]([^'"]+)['"];''',
   ).firstMatch(updatedConstants);

@@ -119,8 +119,7 @@ final after = Color.fromRGBO(1, 2, 3, 0.5);''';
       isAllowlistedFlutterDeprecation(
         severity: 'INFO',
         errorCode: 'DEPRECATED_MEMBER_USE',
-        message:
-            "'package:flutter/material.dart' is deprecated and shouldn't be used.",
+        message: "'package:flutter/material.dart' is deprecated and shouldn't be used.",
       ),
       'deprecation-allow-material-dart',
       'expected package:flutter/material.dart INFO notice to be allowlisted',
@@ -129,8 +128,7 @@ final after = Color.fromRGBO(1, 2, 3, 0.5);''';
       isAllowlistedFlutterDeprecation(
         severity: 'INFO',
         errorCode: 'DEPRECATED_MEMBER_USE',
-        message:
-            "'GlobalMaterialLocalizations' is deprecated and shouldn't be used.",
+        message: "'GlobalMaterialLocalizations' is deprecated and shouldn't be used.",
       ),
       'deprecation-allow-global-material-l10n',
       'expected GlobalMaterialLocalizations INFO notice to be allowlisted',
@@ -139,8 +137,7 @@ final after = Color.fromRGBO(1, 2, 3, 0.5);''';
       isAllowlistedFlutterDeprecation(
         severity: 'INFO',
         errorCode: 'DEPRECATED_MEMBER_USE',
-        message:
-            "'GlobalCupertinoLocalizations' is deprecated and shouldn't be used.",
+        message: "'GlobalCupertinoLocalizations' is deprecated and shouldn't be used.",
       ),
       'deprecation-allow-global-cupertino-l10n',
       'expected GlobalCupertinoLocalizations INFO notice to be allowlisted',
@@ -167,8 +164,7 @@ final after = Color.fromRGBO(1, 2, 3, 0.5);''';
       !isAllowlistedFlutterDeprecation(
         severity: 'WARNING',
         errorCode: 'DEPRECATED_MEMBER_USE',
-        message:
-            "'package:flutter/material.dart' is deprecated and shouldn't be used.",
+        message: "'package:flutter/material.dart' is deprecated and shouldn't be used.",
       ),
       'deprecation-block-non-info-severity',
       'expected WARNING severity to never be allowlisted',
@@ -252,8 +248,8 @@ final after = Color.fromRGBO(1, 2, 3, 0.5);''';
       final violationsRoot = Directory('${tempDir.path}/violations');
       final violationsLib = Directory('${violationsRoot.path}/lib')
         ..createSync(recursive: true);
-      File('${violationsLib.path}/multiline_violations.dart').writeAsStringSync(
-        '''
+      File('${violationsLib.path}/multiline_violations.dart')
+          .writeAsStringSync('''
 const accent = Color(
   // Brand
   0xffbbccdd,
@@ -266,8 +262,7 @@ Map<
   dynamic,
   dynamic
 > entries = {};
-''',
-      );
+''');
 
       final colorViolations = <String>[];
       final colorGatePassed = runRawColorLiteralGate(
@@ -391,9 +386,9 @@ Map<String, int> map(Object value) =>
       );
       final libDir = Directory('lib');
       final libDartPaths = libDir.existsSync()
-          ? listDartFilesSorted(
-              libDir,
-            ).map((f) => normalizeRelPath(f.path)).toList()
+          ? listDartFilesSorted(libDir)
+                .map((f) => normalizeRelPath(f.path))
+                .toList()
           : const <String>[];
       for (final pattern in allowlistPaths) {
         expect(
@@ -1187,9 +1182,8 @@ String render(dynamic l10n) => l10n.helloUser('a');
       );
 
       // Missing key in ZH.
-      File(
-        '${l10nDir.path}/app_zh.arb',
-      ).writeAsStringSync('{"@@locale": "zh"}');
+      File('${l10nDir.path}/app_zh.arb')
+          .writeAsStringSync('{"@@locale": "zh"}');
       expect(
         !runL10nHygieneGate(
           'self-check-l10n-missing',
@@ -1313,9 +1307,8 @@ import 'package:novelai_harness/core/a.dart';
       // Baseline ratchet check for data->flutter_ui.
       File('${coreDir.path}/a.dart').writeAsStringSync('const a = 1;\n');
       File('${coreDir.path}/b.dart').deleteSync();
-      File(
-        '${dataDir.path}/d.dart',
-      ).writeAsStringSync("import 'dart:ui';\nconst d = 1;\n");
+      File('${dataDir.path}/d.dart')
+          .writeAsStringSync("import 'dart:ui';\nconst d = 1;\n");
       expect(
         runLayerBoundaryGate(
           'self-check-layer-baseline-pass',
@@ -1341,6 +1334,86 @@ import 'package:novelai_harness/core/a.dart';
         ),
         'layer-gate-baseline-stale-fails',
         'expected stale data->flutter_ui baseline to fail',
+      );
+
+      // Generalized cross-feature isolation across onboarding, studio, settings, and arbitrary features.
+      File('${dataDir.path}/d.dart').writeAsStringSync('const d = 1;\n');
+      final onboardingDir = Directory(
+        '${tempDir.path}/lib/ui/features/onboarding/widgets',
+      )..createSync(recursive: true);
+      final studioDir = Directory(
+        '${tempDir.path}/lib/ui/features/studio/widgets',
+      )..createSync(recursive: true);
+      final settingsDir = Directory(
+        '${tempDir.path}/lib/ui/features/settings/widgets',
+      )..createSync(recursive: true);
+      final alphaDir = Directory('${tempDir.path}/lib/ui/features/alpha/views')
+        ..createSync(recursive: true);
+      final betaDir = Directory('${tempDir.path}/lib/ui/features/beta/views')
+        ..createSync(recursive: true);
+
+      File('${onboardingDir.path}/helper.dart')
+          .writeAsStringSync('const h = 1;\n');
+      File('${onboardingDir.path}/step.dart').writeAsStringSync(
+        "import 'package:novelai_harness/ui/features/onboarding/widgets/helper.dart';\nconst s = h;\n",
+      );
+      File('${studioDir.path}/panel.dart').writeAsStringSync('const p = 1;\n');
+      File('${settingsDir.path}/tab.dart').writeAsStringSync('const t = 1;\n');
+      File('${alphaDir.path}/a_view.dart').writeAsStringSync('const av = 1;\n');
+      File('${betaDir.path}/b_view.dart').writeAsStringSync('const bv = 1;\n');
+
+      expect(
+        runLayerBoundaryGate(
+          'self-check-layer-same-feature-ok',
+          scriptStart,
+          rootDir: tempDir.path,
+          emitOutput: false,
+          dataToFlutterUiBaseline: const {},
+          uiToCoreHarnessBaseline: const {},
+          settingsStudioCrossFeatureBaseline: const {},
+        ),
+        'layer-gate-same-feature-passes',
+        'expected intra-feature onboarding import to pass',
+      );
+
+      File('${onboardingDir.path}/step.dart').writeAsStringSync(
+        "import 'package:novelai_harness/ui/features/studio/widgets/panel.dart';\n"
+        "import 'package:novelai_harness/ui/features/settings/widgets/tab.dart';\n",
+      );
+      File('${studioDir.path}/panel.dart').writeAsStringSync(
+        "import 'package:novelai_harness/ui/features/onboarding/widgets/helper.dart';\n",
+      );
+      File('${alphaDir.path}/a_view.dart').writeAsStringSync(
+        "import 'package:novelai_harness/ui/features/beta/views/b_view.dart';\n",
+      );
+
+      final crossFeatureViolations = <String>[];
+      final okCrossFeature = runLayerBoundaryGate(
+        'self-check-layer-cross-feature-bad',
+        scriptStart,
+        rootDir: tempDir.path,
+        emitOutput: false,
+        dataToFlutterUiBaseline: const {},
+        uiToCoreHarnessBaseline: const {},
+        settingsStudioCrossFeatureBaseline: const {},
+        violationsOut: crossFeatureViolations,
+      );
+      expect(
+        !okCrossFeature &&
+            crossFeatureViolations.any(
+              (v) => v.startsWith('[cross_feature:onboarding->studio]'),
+            ) &&
+            crossFeatureViolations.any(
+              (v) => v.startsWith('[cross_feature:onboarding->settings]'),
+            ) &&
+            crossFeatureViolations.any(
+              (v) => v.startsWith('[cross_feature:studio->onboarding]'),
+            ) &&
+            crossFeatureViolations.any(
+              (v) => v.startsWith('[cross_feature:alpha->beta]'),
+            ),
+        'layer-gate-blocks-generalized-cross-feature-imports',
+        'expected cross_feature violations for onboarding/studio/settings/alpha->beta, got ok=$okCrossFeature violations=$crossFeatureViolations',
       );
     } finally {
       tempDir.deleteSync(recursive: true);
@@ -1513,9 +1586,8 @@ final b = Theme.of(context).brightness;
       final aboutDir = Directory(
         '${tempDir.path}/lib/ui/features/settings/widgets',
       )..createSync(recursive: true);
-      File(
-        '${tempDir.path}/pubspec.yaml',
-      ).writeAsStringSync('name: demo\nversion: 1.2.3+45\n');
+      File('${tempDir.path}/pubspec.yaml')
+          .writeAsStringSync('name: demo\nversion: 1.2.3+45\n');
       File('${aboutDir.path}/about_settings_tab.dart').writeAsStringSync('''
 class AboutSettingsTab {
   static const String appVersion = String.fromEnvironment(
@@ -1614,15 +1686,14 @@ class AboutSettingsTab {
       File('${srcDir.path}/constants.js').writeAsStringSync(cleanConstantsJs);
       File('${assetDir.path}/worker.js').writeAsStringSync(workerJs);
       File('${assetDir.path}/constants.js').writeAsStringSync(cleanConstantsJs);
-      File(
-        '${tempDir.path}/cloudflare/prompt-library-sync/wrangler.toml',
-      ).writeAsStringSync('''
+      File('${tempDir.path}/cloudflare/prompt-library-sync/wrangler.toml')
+          .writeAsStringSync('''
 name = "novelai-prompt-library-sync"
 main = "src/worker.js"
 compatibility_date = "2026-01-01"
 ''');
-      File('${bundleDir.path}/cloudflare_worker_bundle.dart').writeAsStringSync(
-        '''
+      File('${bundleDir.path}/cloudflare_worker_bundle.dart')
+          .writeAsStringSync('''
 abstract final class CloudflareWorkerBundle {
   static const int protocolVersion = 2;
   static const String workerVersion = '2.1.0';
@@ -1631,8 +1702,7 @@ abstract final class CloudflareWorkerBundle {
   static const String mainModule = 'worker.js';
   static const List<String> moduleFiles = <String>['constants.js', 'worker.js'];
 }
-''',
-      );
+''');
 
       expect(
         runCloudflareWorkerSyncGate(
@@ -1671,12 +1741,19 @@ abstract final class CloudflareWorkerBundle {
       storyFile.writeAsStringSync(
         "import 'package:flutter/material.dart';\n"
         "import 'package:novelai_harness/ui/developer/dev_story.dart';\n"
+        '/* outer /* nested @DevStory(id: \'fake.comment\') */ */\n'
+        "const _tripleFake = '''\n"
+        "@DevStory(id: 'fake.triple', category: DevStoryCategory.core, title: 'No', icon: Icons.close)\n"
+        "''';\n"
+        "String _interpFake(String x) => 'prefix \${\"@DevStory(id: 'fake.interp')\"} \$x';\n"
         '@DevStory(\n'
         "  id: 'core.demo',\n"
+        '  /* outer /* nested arg comment */ */\n'
         '  category: DevStoryCategory.core,\n'
         "  title: 'Demo Story',\n"
-        '  icon: Icons.star_rounded,\n'
+        '  icon: /* inline */ Icons.star_rounded,\n'
         ')\n'
+        '/* outer /* nested comment before fn */ */\n'
         'Widget buildDemoStory(BuildContext context, DevStoryContext ctx) =>\n'
         '    const SizedBox.shrink();\n',
       );
@@ -1709,6 +1786,66 @@ abstract final class CloudflareWorkerBundle {
         'dev-story-sync-gate-stale-fails',
         'expected stale story registry to fail',
       );
+
+      final syntaxFile = File('${storiesDir.path}/syntax_story.dart');
+      syntaxFile.writeAsStringSync(
+        "import 'package:flutter/material.dart';\n"
+        "import 'package:novelai_harness/ui/developer/dev_story.dart';\n"
+        '@DevStory(\n'
+        '  /* outer /* nested ) block comment */ still comment */\n'
+        "  id: 'core.syntax',\n"
+        '  category: DevStoryCategory.core,\n'
+        '  title:\n'
+        "      'Adjacent '\n"
+        "      'Multi-line ' r'Raw (Title)',\n"
+        "  subtitle: '''Triple\n"
+        "Quoted ) Subtitle''',\n"
+        '  icon: Icons.code_rounded,\n'
+        '  width: 420,\n'
+        '  estimatedHeight: 510,\n'
+        ')\n'
+        '/* comment before pragma */\n'
+        "@pragma('vm:entry-point')\n"
+        'Widget buildSyntaxStory(BuildContext context, DevStoryContext ctx) =>\n'
+        '    const SizedBox.shrink();\n',
+      );
+      final parsedSyntax = generateDevStoryRegistry(rootDir: tempDir.path);
+      final syntaxStory = parsedSyntax.stories
+          .where((s) => s.id == 'core.syntax')
+          .firstOrNull;
+      expect(
+        parsedSyntax.ok &&
+            syntaxStory != null &&
+            syntaxStory.titleLiteral == "'Adjacent Multi-line Raw (Title)'" &&
+            syntaxStory.subtitleLiteral == r"'Triple\nQuoted ) Subtitle'",
+        'dev-story-codegen-parses-hardened-syntax',
+        'expected hardened syntax to parse cleanly, errors=${parsedSyntax.errors}, story=${syntaxStory?.titleLiteral} / ${syntaxStory?.subtitleLiteral}',
+      );
+      syntaxFile.deleteSync();
+
+      final badDimsFile = File('${storiesDir.path}/bad_dims_story.dart');
+      badDimsFile.writeAsStringSync(
+        "import 'package:flutter/material.dart';\n"
+        "import 'package:novelai_harness/ui/developer/dev_story.dart';\n"
+        '@DevStory(\n'
+        "  id: 'core.bad_dims',\n"
+        '  category: DevStoryCategory.core,\n'
+        "  title: 'Bad Dims',\n"
+        '  icon: Icons.error_outline,\n'
+        '  width: 0,\n'
+        '  estimatedHeight: -10,\n'
+        ')\n'
+        'Widget buildBadDimsStory(BuildContext context, DevStoryContext ctx) =>\n'
+        '    const SizedBox.shrink();\n',
+      );
+      final parsedBadDims = generateDevStoryRegistry(rootDir: tempDir.path);
+      expect(
+        !parsedBadDims.ok &&
+            parsedBadDims.errors.any((e) => e.contains('width')),
+        'dev-story-codegen-rejects-non-positive-dims',
+        'expected non-positive width/estimatedHeight to fail, errors=${parsedBadDims.errors}',
+      );
+      badDimsFile.deleteSync();
 
       final vmFile = File(
         '${tempDir.path}/lib/ui/features/studio/view_models/mock_vm.dart',
@@ -1744,6 +1881,100 @@ abstract final class CloudflareWorkerBundle {
             ),
         'dev-boundary-gate-blocks-vm-and-reverse-import',
         'expected [ui_developer->vm] and [non_dev->ui_developer], got: $boundaryViolations',
+      );
+    } finally {
+      tempDir.deleteSync(recursive: true);
+    }
+  }
+
+  // 26. AppMotion token gate & Opacity(opacity: ...) token check self-check.
+  {
+    final tempDir = Directory.systemTemp.createTempSync('gates_motion_self_');
+    try {
+      final studioDir = Directory(
+        '${tempDir.path}/lib/ui/features/studio/widgets',
+      )..createSync(recursive: true);
+      final themeDir = Directory('${tempDir.path}/lib/ui/core/theme')
+        ..createSync(recursive: true);
+
+      // Theme files are exempt from both gates.
+      File('${themeDir.path}/app_motion.dart').writeAsStringSync(
+        'const d = Duration(milliseconds: 250);\n'
+        'final c = curve.flipped;\n',
+      );
+      File('${studioDir.path}/clean_widget.dart').writeAsStringSync(
+        'const d = AppMotionDurations.fast;\n'
+        'const c = AppMotionCurves.smoothOutReverse;\n'
+        'final o = Opacity(opacity: AppOpacity.mutedHover, child: w);\n'
+        'final oZero = Opacity(opacity: 0.0, child: w);\n',
+      );
+
+      expect(
+        runAppMotionTokenGate(
+          'self-check-motion-clean',
+          scriptStart,
+          rootDir: tempDir.path,
+          emitOutput: false,
+          baseline: const {},
+        ),
+        'motion-gate-clean-passes',
+        'expected clean motion fixture to pass',
+      );
+      expect(
+        runAppOpacityTokenGate(
+          'self-check-opacity-widget-clean',
+          scriptStart,
+          rootDir: tempDir.path,
+          emitOutput: false,
+          baseline: const {},
+        ),
+        'opacity-widget-clean-passes',
+        'expected clean Opacity(opacity: AppOpacity.*) fixture to pass',
+      );
+
+      // Failing motion fixture: raw Duration(milliseconds: ...) + runtime .flipped.
+      File('${studioDir.path}/bad_motion.dart').writeAsStringSync(
+        'final a = const Duration(milliseconds: 180);\n'
+        'final b = AppMotionCurves.smoothOut.flipped;\n',
+      );
+      final motionViolations = <String>[];
+      final okBadMotion = runAppMotionTokenGate(
+        'self-check-motion-bad',
+        scriptStart,
+        rootDir: tempDir.path,
+        emitOutput: false,
+        baseline: const {},
+        violationsOut: motionViolations,
+      );
+      expect(
+        !okBadMotion &&
+            motionViolations.any((v) => v.startsWith('[raw_duration]')) &&
+            motionViolations.any((v) => v.startsWith('[flipped_curve]')),
+        'motion-gate-catches-raw-duration-and-flipped',
+        'expected raw_duration and flipped_curve violations, got ok=$okBadMotion violations=$motionViolations',
+      );
+
+      // Failing Opacity(opacity: ...) fixture: exact-scale 0.60 and off-scale 0.58.
+      File('${studioDir.path}/bad_opacity.dart').writeAsStringSync(
+        'final exact = Opacity(opacity: 0.60, child: w);\n'
+        'final offScale = Opacity(opacity: 0.58, child: w);\n',
+      );
+      final opacityExactViolations = <String>[];
+      final okBadOpacity = runAppOpacityTokenGate(
+        'self-check-opacity-widget-bad',
+        scriptStart,
+        rootDir: tempDir.path,
+        emitOutput: false,
+        baseline: const {},
+        exactViolationsOut: opacityExactViolations,
+      );
+      expect(
+        !okBadOpacity &&
+            opacityExactViolations.any(
+              (v) => v.contains('AppOpacity.mutedHover'),
+            ),
+        'opacity-gate-catches-opacity-widget-literals',
+        'expected Opacity(opacity: 0.60/0.58) to fail with AppOpacity.mutedHover suggestion, got ok=$okBadOpacity exact=$opacityExactViolations',
       );
     } finally {
       tempDir.deleteSync(recursive: true);

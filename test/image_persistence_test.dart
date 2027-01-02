@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -147,62 +148,57 @@ void main() {
       }
     });
 
-    test(
-      'savePersistedHistory and loadPersistedHistory round-trip with file reading',
-      () async {
-        final repo = NovelAiRepository();
-        const params = NaiGenerationParams(prompt: 'persisted test');
+    test('savePersistedHistory and loadPersistedHistory round-trip with file reading', () async {
+      final repo = NovelAiRepository();
+      const params = NaiGenerationParams(prompt: 'persisted test');
 
-        final imgPath1 = p.join(tempDir.path, 'img1.png');
-        final imgPath2 = p.join(tempDir.path, 'img2.png');
-        File(imgPath1).writeAsBytesSync([10, 20, 30]);
-        File(imgPath2).writeAsBytesSync([40, 50, 60]);
+      final imgPath1 = p.join(tempDir.path, 'img1.png');
+      final imgPath2 = p.join(tempDir.path, 'img2.png');
+      File(imgPath1).writeAsBytesSync([10, 20, 30]);
+      File(imgPath2).writeAsBytesSync([40, 50, 60]);
 
-        final img1 = NaiGeneratedImage(
-          id: 'img1',
-          bytes: Uint8List.fromList([10, 20, 30]),
-          localFilePath: imgPath1,
-          params: params,
-          createdAt: DateTime.now(),
-          seed: 100,
-          isOpusFree: true,
-        );
-        final img2 = NaiGeneratedImage(
-          id: 'img2',
-          bytes: Uint8List.fromList([40, 50, 60]),
-          localFilePath: imgPath2,
-          params: params,
-          createdAt: DateTime.now(),
-          seed: 200,
-          isOpusFree: true,
-        );
+      final img1 = NaiGeneratedImage(
+        id: 'img1',
+        bytes: Uint8List.fromList([10, 20, 30]),
+        localFilePath: imgPath1,
+        params: params,
+        createdAt: DateTime.now(),
+        seed: 100,
+        isOpusFree: true,
+      );
+      final img2 = NaiGeneratedImage(
+        id: 'img2',
+        bytes: Uint8List.fromList([40, 50, 60]),
+        localFilePath: imgPath2,
+        params: params,
+        createdAt: DateTime.now(),
+        seed: 200,
+        isOpusFree: true,
+      );
 
-        final repo2 = NovelAiRepository();
-        await repo2.loadPersistedHistory(saveDir: tempDir.path);
-        expect(repo2.history.isEmpty, isTrue);
+      final repo2 = NovelAiRepository();
+      await repo2.loadPersistedHistory(saveDir: tempDir.path);
+      expect(repo2.history.isEmpty, isTrue);
 
-        final historyFile = File(p.join(tempDir.path, 'image_history.json'));
-        historyFile.writeAsStringSync(
-          jsonEncode([img2.toJson(), img1.toJson()]),
-        );
+      final historyFile = File(p.join(tempDir.path, 'image_history.json'));
+      historyFile.writeAsStringSync(jsonEncode([img2.toJson(), img1.toJson()]));
 
-        final loaded = await repo.loadPersistedHistory(
-          saveDir: tempDir.path,
-          maxImages: 50,
-        );
+      final loaded = await repo.loadPersistedHistory(
+        saveDir: tempDir.path,
+        maxImages: 50,
+      );
 
-        expect(loaded.length, equals(2));
-        expect(loaded[0].id, equals('img2'));
-        expect(loaded[0].bytes.isEmpty, isTrue);
-        final bytes2 = await repo.loadHistoryImageBytes(loaded[0]);
-        expect(bytes2, equals([40, 50, 60]));
+      expect(loaded.length, equals(2));
+      expect(loaded[0].id, equals('img2'));
+      expect(loaded[0].bytes.isEmpty, isTrue);
+      final bytes2 = await repo.loadHistoryImageBytes(loaded[0]);
+      expect(bytes2, equals([40, 50, 60]));
 
-        expect(loaded[1].id, equals('img1'));
-        expect(loaded[1].bytes.isEmpty, isTrue);
-        final bytes1 = await repo.loadHistoryImageBytes(loaded[1]);
-        expect(bytes1, equals([10, 20, 30]));
-      },
-    );
+      expect(loaded[1].id, equals('img1'));
+      expect(loaded[1].bytes.isEmpty, isTrue);
+      final bytes1 = await repo.loadHistoryImageBytes(loaded[1]);
+      expect(bytes1, equals([10, 20, 30]));
+    });
 
     test(
       'loadPersistedHistory skips missing local files without throwing',
@@ -284,66 +280,62 @@ void main() {
       expect(savedJson.length, equals(2));
     });
 
-    test(
-      'deleteImage removes image from history, deletes file, and updates persistence',
-      () async {
-        final repo = NovelAiRepository();
-        const params = NaiGenerationParams(prompt: 'delete test');
+    test('deleteImage removes image from history, deletes file, and updates persistence', () async {
+      final repo = NovelAiRepository();
+      const params = NaiGenerationParams(prompt: 'delete test');
 
-        final imgPath1 = p.join(tempDir.path, 'img1.png');
-        final imgPath2 = p.join(tempDir.path, 'img2.png');
-        final file1 = File(imgPath1)..writeAsBytesSync([10, 20, 30]);
-        final file2 = File(imgPath2)..writeAsBytesSync([40, 50, 60]);
+      final imgPath1 = p.join(tempDir.path, 'img1.png');
+      final imgPath2 = p.join(tempDir.path, 'img2.png');
+      final file1 = File(imgPath1)..writeAsBytesSync([10, 20, 30]);
+      final file2 = File(imgPath2)..writeAsBytesSync([40, 50, 60]);
 
-        final img1 = NaiGeneratedImage(
-          id: 'img1',
-          bytes: Uint8List.fromList([10, 20, 30]),
-          localFilePath: imgPath1,
-          params: params,
-          createdAt: DateTime.now(),
-          seed: 100,
-          isOpusFree: true,
-        );
-        final img2 = NaiGeneratedImage(
-          id: 'img2',
-          bytes: Uint8List.fromList([40, 50, 60]),
-          localFilePath: imgPath2,
-          params: params,
-          createdAt: DateTime.now(),
-          seed: 200,
-          isOpusFree: true,
-        );
+      final img1 = NaiGeneratedImage(
+        id: 'img1',
+        bytes: Uint8List.fromList([10, 20, 30]),
+        localFilePath: imgPath1,
+        params: params,
+        createdAt: DateTime.now(),
+        seed: 100,
+        isOpusFree: true,
+      );
+      final img2 = NaiGeneratedImage(
+        id: 'img2',
+        bytes: Uint8List.fromList([40, 50, 60]),
+        localFilePath: imgPath2,
+        params: params,
+        createdAt: DateTime.now(),
+        seed: 200,
+        isOpusFree: true,
+      );
 
-        repo.addImageForTesting(img1);
-        repo.addImageForTesting(img2);
-        expect(repo.history.length, equals(2));
+      repo.addImageForTesting(img1);
+      repo.addImageForTesting(img2);
+      expect(repo.history.length, equals(2));
 
-        await repo.savePersistedHistory(saveDir: tempDir.path);
-        final historyFile = File(p.join(tempDir.path, 'image_history.json'));
-        expect(historyFile.existsSync(), isTrue);
+      await repo.savePersistedHistory(saveDir: tempDir.path);
+      final historyFile = File(p.join(tempDir.path, 'image_history.json'));
+      expect(historyFile.existsSync(), isTrue);
 
-        final deleted = await repo.deleteImage(
-          imageId: 'img1',
-          saveDir: tempDir.path,
-        );
-        expect(deleted, isTrue);
-        expect(repo.history.length, equals(1));
-        expect(repo.history.first.id, equals('img2'));
-        expect(file1.existsSync(), isFalse);
-        expect(file2.existsSync(), isTrue);
+      final deleted = await repo.deleteImage(
+        imageId: 'img1',
+        saveDir: tempDir.path,
+      );
+      expect(deleted, isTrue);
+      expect(repo.history.length, equals(1));
+      expect(repo.history.first.id, equals('img2'));
+      expect(file1.existsSync(), isFalse);
+      expect(file2.existsSync(), isTrue);
 
-        final persistedList =
-            jsonDecode(historyFile.readAsStringSync()) as List;
-        expect(persistedList.length, equals(1));
-        expect(persistedList.first['id'], equals('img2'));
+      final persistedList = jsonDecode(historyFile.readAsStringSync()) as List;
+      expect(persistedList.length, equals(1));
+      expect(persistedList.first['id'], equals('img2'));
 
-        final deletedNonExistent = await repo.deleteImage(
-          imageId: 'non_existent',
-          saveDir: tempDir.path,
-        );
-        expect(deletedNonExistent, isFalse);
-      },
-    );
+      final deletedNonExistent = await repo.deleteImage(
+        imageId: 'non_existent',
+        saveDir: tempDir.path,
+      );
+      expect(deletedNonExistent, isFalse);
+    });
 
     test(
       'clearHistory removes image_history.json file when saveDir provided',

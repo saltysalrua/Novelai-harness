@@ -305,51 +305,48 @@ void main() {
     );
   });
 
-  test(
-    'ModelsSettingsDraft.applyFetchResult drops deleted models and revalidates selections',
-    () {
-      final draft = ModelsSettingsDraft(
-        const AppConfig(
-          activeLlmProviderId: 'p1',
-          imageEditProviderId: 'p1',
-          imageEditModelId: 'deleted-img',
-          llmProviders: [
-            LlmProviderConfig(
-              id: 'p1',
-              name: 'Relay',
-              activeModelId: 'deleted-chat',
-              models: [
-                LlmModelConfig(id: 'deleted-chat', name: 'Deleted Chat'),
-                LlmModelConfig(
-                  id: 'deleted-img',
-                  name: 'Deleted Image',
-                  imageOutput: true,
-                ),
-                LlmModelConfig(id: 'kept-chat', name: 'Kept Chat'),
-              ],
-            ),
-          ],
-        ),
-      );
+  test('ModelsSettingsDraft.applyFetchResult drops deleted models and revalidates selections', () {
+    final draft = ModelsSettingsDraft(
+      const AppConfig(
+        activeLlmProviderId: 'p1',
+        imageEditProviderId: 'p1',
+        imageEditModelId: 'deleted-img',
+        llmProviders: [
+          LlmProviderConfig(
+            id: 'p1',
+            name: 'Relay',
+            activeModelId: 'deleted-chat',
+            models: [
+              LlmModelConfig(id: 'deleted-chat', name: 'Deleted Chat'),
+              LlmModelConfig(
+                id: 'deleted-img',
+                name: 'Deleted Image',
+                imageOutput: true,
+              ),
+              LlmModelConfig(id: 'kept-chat', name: 'Kept Chat'),
+            ],
+          ),
+        ],
+      ),
+    );
 
-      draft.applyFetchResult(
-        const RemoteModelFetchResult(
-          models: [
-            LlmModelConfig(id: 'kept-chat', name: 'Kept Chat'),
-            LlmModelConfig(id: 'new-img', name: 'New Image', imageOutput: true),
-          ],
-          enrichedCount: 0,
-        ),
-      );
+    draft.applyFetchResult(
+      const RemoteModelFetchResult(
+        models: [
+          LlmModelConfig(id: 'kept-chat', name: 'Kept Chat'),
+          LlmModelConfig(id: 'new-img', name: 'New Image', imageOutput: true),
+        ],
+        enrichedCount: 0,
+      ),
+    );
 
-      expect(draft.currentProvider.models.map((m) => m.id), [
-        'kept-chat',
-        'new-img',
-      ]);
-      expect(draft.currentProvider.activeModelId, 'kept-chat');
-      expect(draft.imageEditModelId, 'new-img');
-    },
-  );
+    expect(draft.currentProvider.models.map((m) => m.id), [
+      'kept-chat',
+      'new-img',
+    ]);
+    expect(draft.currentProvider.activeModelId, 'kept-chat');
+    expect(draft.imageEditModelId, 'new-img');
+  });
 
   testWidgets(
     'ModelsSettingsTab keeps normal cards compact while expanding multi-row badge cards without overflow',

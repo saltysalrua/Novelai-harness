@@ -15,8 +15,7 @@ class NovelAiInpaintGeometryTool extends AgentTool {
           'type': 'object',
           'properties': {
             'rect': {
-              'description':
-                  '待修复选区坐标，自动识别三种坐标系：归一化数组 [ymin, xmin, ymax, xmax] (0.0~1.0，推荐)、百分比数组 (0~100)、像素坐标；对象写法支持 left/top/width/height 或 left/top/right/bottom',
+              'description': '待修复选区坐标，自动识别三种坐标系：归一化数组 [ymin, xmin, ymax, xmax] (0.0~1.0，推荐)、百分比数组 (0~100)、像素坐标；对象写法支持 left/top/width/height 或 left/top/right/bottom',
             },
             'annotation_id': {
               'type': 'string',
@@ -163,8 +162,7 @@ class NovelAiInpaintGeometryTool extends AgentTool {
           formatNote: null,
           error: ToolResult.error(
             toolCallId: toolCallId,
-            content:
-                '错误：rect 参数格式无法解析。支持 [ymin, xmin, ymax, xmax] 归一化数组 (0~1)、百分比数组 (0~100)、像素坐标，或包含 left/top/width/height (或 left/top/right/bottom) 的对象。',
+            content: '错误：rect 参数格式无法解析。支持 [ymin, xmin, ymax, xmax] 归一化数组 (0~1)、百分比数组 (0~100)、像素坐标，或包含 left/top/width/height (或 left/top/right/bottom) 的对象。',
           ),
         );
       }

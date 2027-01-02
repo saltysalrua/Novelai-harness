@@ -24,27 +24,21 @@ Widget buildMotionStatesStory(
   BuildContext context,
   DevStoryContext storyContext,
 ) {
-  return DeveloperMotionStatesShowcase(
-    triggerAllEpoch: storyContext.triggerAllEpoch,
-  );
+  return _MotionStatesStory(triggerAllEpoch: storyContext.triggerAllEpoch);
 }
 
 /// 节点 6：动效实验室 A（图标切换 / 文本切换 / 数字弹出 / 成功勾选 / 错误晃动 / 流光 / 思考状态 / 点阵加载器）
-class DeveloperMotionStatesShowcase extends StatefulWidget {
+class _MotionStatesStory extends StatefulWidget {
   final int triggerAllEpoch;
 
-  const DeveloperMotionStatesShowcase({
-    super.key,
-    required this.triggerAllEpoch,
-  });
+  const _MotionStatesStory({required this.triggerAllEpoch});
 
   @override
-  State<DeveloperMotionStatesShowcase> createState() =>
-      _DeveloperMotionStatesShowcaseState();
+  State<_MotionStatesStory> createState() => _MotionStatesStoryState();
 }
 
-class _DeveloperMotionStatesShowcaseState
-    extends State<DeveloperMotionStatesShowcase> {
+class _MotionStatesStoryState extends State<_MotionStatesStory>
+    with DevStoryTriggerMixin<_MotionStatesStory> {
   static const List<IconData> _swapIcons = [
     Icons.play_arrow_rounded,
     Icons.pause_rounded,
@@ -64,11 +58,11 @@ class _DeveloperMotionStatesShowcaseState
   bool _shimmerEnabled = true;
 
   @override
-  void didUpdateWidget(covariant DeveloperMotionStatesShowcase oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (widget.triggerAllEpoch != oldWidget.triggerAllEpoch) {
-      _replayAll();
-    }
+  int get storyTriggerAllEpoch => widget.triggerAllEpoch;
+
+  @override
+  void onStoryTriggerAll() {
+    _replayAll();
   }
 
   @override

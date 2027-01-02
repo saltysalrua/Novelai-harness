@@ -4,6 +4,7 @@ import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_action_button.dart';
+import 'package:novelai_harness/ui/core/widgets/app_form_chrome.dart';
 import 'package:novelai_harness/ui/core/widgets/app_logo.dart';
 import 'package:novelai_harness/ui/core/widgets/app_nav_tile.dart';
 import 'package:novelai_harness/ui/core/widgets/app_progress_bar.dart';
@@ -343,59 +344,27 @@ class OnboardingStatusNotice extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    final (IconData icon, Color fg, Color bg, Color border) = switch (tone) {
-      OnboardingNoticeTone.success => (
-        Icons.check_circle_outline_rounded,
-        colors.success,
-        colors.success.withValues(alpha: AppOpacity.tintSubtle),
-        colors.success.withValues(alpha: AppOpacity.borderSubtle),
-      ),
-      OnboardingNoticeTone.error => (
-        Icons.error_outline_rounded,
-        colors.error,
-        colors.errorSurface,
-        colors.error.withValues(alpha: AppOpacity.borderSubtle),
-      ),
-      OnboardingNoticeTone.info => (
-        Icons.info_outline_rounded,
-        colors.primary,
-        colors.primaryTint,
-        colors.primary.withValues(alpha: AppOpacity.borderSubtle),
-      ),
+    final (AppNoticeTone bannerTone, Color fg) = switch (tone) {
+      OnboardingNoticeTone.success => (AppNoticeTone.success, colors.success),
+      OnboardingNoticeTone.error => (AppNoticeTone.error, colors.error),
+      OnboardingNoticeTone.info => (AppNoticeTone.info, colors.primary),
     };
 
-    return Container(
+    return AppNoticeBanner(
+      tone: bannerTone,
+      message: message,
+      trailing: trailing,
+      selectable: true,
       padding: const EdgeInsets.symmetric(
         horizontal: AppSpacing.md,
         vertical: AppSpacing.smMd,
       ),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(AppRadius.md),
-        border: Border.all(color: border, width: 1),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          Icon(icon, size: 16, color: fg),
-          const SizedBox(width: AppSpacing.sm),
-          Expanded(
-            child: SelectableText(
-              message,
-              style: TextStyle(
-                fontSize: 12.5,
-                height: 1.4,
-                fontWeight: FontWeight.w500,
-                color: fg,
-              ),
-            ),
-          ),
-          if (trailing != null) ...[
-            const SizedBox(width: AppSpacing.sm),
-            trailing!,
-          ],
-        ],
-      ),
+      iconSize: 16,
+      fontSize: 12.5,
+      lineHeight: 1.4,
+      fontWeight: FontWeight.w500,
+      textColor: fg,
+      borderColor: fg.withValues(alpha: AppOpacity.borderSubtle),
     );
   }
 }

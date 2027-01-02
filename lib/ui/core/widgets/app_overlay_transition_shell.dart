@@ -51,7 +51,7 @@ class _AppOverlayTransitionShellState extends State<AppOverlayTransitionShell>
     _curved = CurvedAnimation(
       parent: _controller,
       curve: AppMotionCurves.smoothOut,
-      reverseCurve: AppMotionCurves.closeEase.flipped,
+      reverseCurve: AppMotionCurves.closeEaseReverse,
     );
     _controller.addStatusListener(_handleStatus);
   }

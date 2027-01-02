@@ -4,11 +4,10 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:novelai_harness/ui/core/theme/app_ui_zoom_controller.dart';
 
-typedef DeveloperPageLauncher =
-    Future<void> Function(
-      BuildContext context, {
-      Future<void> Function()? onCloseWindow,
-    });
+typedef DeveloperPageLauncher = Future<void> Function(
+  BuildContext context, {
+  Future<void> Function()? onCloseWindow,
+});
 
 /// Corner anchor options for the floating developer [AppViewportHud].
 enum AppViewportHudCorner {
@@ -145,11 +144,14 @@ class AppDeveloperDebugController {
     viewportHudCollapsed.value = !viewportHudCollapsed.value;
   }
 
+  late final Listenable viewportHudListenable = Listenable.merge([
+    viewportHudCorner,
+    viewportHudCollapsed,
+  ]);
+
   late final Listenable listenable = Listenable.merge([
     showPerformanceOverlay,
     showViewportHud,
-    viewportHudCorner,
-    viewportHudCollapsed,
     debugRepaintRainbow,
     debugPaintSize,
     reduceMotionOverride,

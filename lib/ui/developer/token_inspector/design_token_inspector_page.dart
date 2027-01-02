@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
+import 'package:novelai_harness/ui/core/app_developer_debug_controller.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_haptics.dart';
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';
@@ -19,6 +20,7 @@ import 'package:novelai_harness/ui/core/widgets/app_segmented_controls.dart';
 import 'package:novelai_harness/ui/core/widgets/app_surface_containers.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toast.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tooltip.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 import 'package:novelai_harness/ui/core/widgets/custom_title_bar.dart';
 import 'package:novelai_harness/ui/core/widgets/smooth_wheel_scroll_controller.dart';
@@ -122,6 +124,42 @@ class _DesignTokenInspectorPageState extends State<DesignTokenInspectorPage> {
     }
   }
 
+  void _cycleThemeModeOverride() {
+    AppHaptics.selection();
+    final notifier = AppDeveloperDebugController.instance.themeModeOverride;
+    notifier.value = switch (notifier.value) {
+      null => ThemeMode.light,
+      ThemeMode.light => ThemeMode.dark,
+      ThemeMode.dark => null,
+      ThemeMode.system => null,
+    };
+  }
+
+  void _cycleShadowScaleOverride() {
+    AppHaptics.selection();
+    final notifier = AppDeveloperDebugController.instance.shadowScaleOverride;
+    final current = notifier.value;
+    notifier.value = switch (current) {
+      null => 0.0,
+      <= 0.0 => 1.0,
+      < 1.5 => 1.75,
+      _ => null,
+    };
+  }
+
+  void _toggleGlassEffectOverride(BuildContext context) {
+    AppHaptics.selection();
+    final notifier = AppDeveloperDebugController.instance.glassEffectOverride;
+    notifier.value = !context.isGlassEffectEnabled;
+  }
+
+  void _toggleSurfaceBordersOverride(BuildContext context) {
+    AppHaptics.selection();
+    final notifier =
+        AppDeveloperDebugController.instance.surfaceBordersOverride;
+    notifier.value = !context.showSurfaceBorders;
+  }
+
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
@@ -173,6 +211,89 @@ class _DesignTokenInspectorPageState extends State<DesignTokenInspectorPage> {
         (name: 'tagMeta', color: colors.tagMeta),
       ],
     };
+
+    const chromeColors = <({String name, Color color})>[
+      (
+        name: 'bootFailureBackground',
+        color: AppChromeColors.bootFailureBackground,
+      ),
+      (
+        name: 'bootFailureWarningIcon',
+        color: AppChromeColors.bootFailureWarningIcon,
+      ),
+      (
+        name: 'bootFailureTitleText',
+        color: AppChromeColors.bootFailureTitleText,
+      ),
+      (name: 'bootFailureHintText', color: AppChromeColors.bootFailureHintText),
+      (
+        name: 'bootFailureCardBackground',
+        color: AppChromeColors.bootFailureCardBackground,
+      ),
+      (
+        name: 'bootFailureCardBorder',
+        color: AppChromeColors.bootFailureCardBorder,
+      ),
+      (
+        name: 'bootFailureErrorText',
+        color: AppChromeColors.bootFailureErrorText,
+      ),
+      (name: 'white', color: AppChromeColors.white),
+      (name: 'white70', color: AppChromeColors.white70),
+      (name: 'white24', color: AppChromeColors.white24),
+      (name: 'black', color: AppChromeColors.black),
+      (name: 'black26', color: AppChromeColors.black26),
+      (name: 'black38', color: AppChromeColors.black38),
+      (name: 'black54', color: AppChromeColors.black54),
+      (name: 'black87', color: AppChromeColors.black87),
+      (name: 'modalBarrier', color: AppChromeColors.modalBarrier),
+      (name: 'lightboxBarrier', color: AppChromeColors.lightboxBarrier),
+      (
+        name: 'overlayBadgeBackdrop',
+        color: AppChromeColors.overlayBadgeBackdrop,
+      ),
+      (name: 'overlayPillBackdrop', color: AppChromeColors.overlayPillBackdrop),
+      (
+        name: 'overlayGlassHighlight',
+        color: AppChromeColors.overlayGlassHighlight,
+      ),
+      (name: 'overlaySubtleBorder', color: AppChromeColors.overlaySubtleBorder),
+      (name: 'overlayGridLine', color: AppChromeColors.overlayGridLine),
+      (name: 'overlayGuideLine', color: AppChromeColors.overlayGuideLine),
+      (name: 'overlayHudBorder', color: AppChromeColors.overlayHudBorder),
+      (name: 'onDarkOverlayMuted', color: AppChromeColors.onDarkOverlayMuted),
+      (name: 'overlayScrim', color: AppChromeColors.overlayScrim),
+      (
+        name: 'overlayHudBackground',
+        color: AppChromeColors.overlayHudBackground,
+      ),
+      (name: 'overlayHandleShadow', color: AppChromeColors.overlayHandleShadow),
+      (name: 'genderFemale', color: AppChromeColors.genderFemale),
+      (name: 'genderMale', color: AppChromeColors.genderMale),
+      (name: 'genderOther', color: AppChromeColors.genderOther),
+      (name: 'windowsCloseHover', color: AppChromeColors.windowsCloseHover),
+      (name: 'windowsClosePressed', color: AppChromeColors.windowsClosePressed),
+      (
+        name: 'boardLightReferenceChrome',
+        color: AppChromeColors.boardLightReferenceChrome,
+      ),
+      (name: 'boardImageLink', color: AppChromeColors.boardImageLink),
+    ];
+
+    const breakpointTokens = <({String name, double width})>[
+      (
+        name: 'compactSplitMinWidth',
+        width: AppLayoutBreakpoints.compactSplitMinWidth,
+      ),
+      (
+        name: 'onboardingWideMinWidth',
+        width: AppLayoutBreakpoints.onboardingWideMinWidth,
+      ),
+      (
+        name: 'studioWideMinWidth',
+        width: AppLayoutBreakpoints.studioWideMinWidth,
+      ),
+    ];
 
     final contrastPairs = <({String label, Color fg, Color bg})>[
       (
@@ -287,9 +408,9 @@ class _DesignTokenInspectorPageState extends State<DesignTokenInspectorPage> {
       (name: 'avatarHover', value: AppMotionDurations.avatarHover),
       (name: 'iconMicro', value: AppMotionDurations.iconMicro),
       (name: 'segmentGlide', value: AppMotionDurations.segmentGlide),
-      (name: 'elasticPillGlide', value: AppMotionDurations.elasticPillGlide),
       (name: 'medium', value: AppMotionDurations.medium),
       (name: 'tactileRelease', value: AppMotionDurations.tactileRelease),
+      (name: 'elasticPillGlide', value: AppMotionDurations.elasticPillGlide),
       (name: 'slow', value: AppMotionDurations.slow),
       (
         name: 'iconSemanticRefresh',
@@ -500,69 +621,156 @@ class _DesignTokenInspectorPageState extends State<DesignTokenInspectorPage> {
                       AppSpacing.lg,
                       AppSpacing.sm,
                     ),
-                    child: Row(
-                      children: [
-                        AppIconButton(
-                          icon: Icons.arrow_back_rounded,
-                          size: 32,
-                          iconSize: 18,
-                          radius: AppRadius.pill,
-                          variant: AppIconButtonVariant.outlined,
-                          tooltip: l10n.close,
-                          onPressed: () => Navigator.of(context).pop(),
-                        ),
-                        const SizedBox(width: AppSpacing.smMd),
-                        Expanded(
-                          child: Text(
-                            l10n.aboutDesignTokenInspectorTitle,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 18,
-                              fontWeight: FontWeight.w700,
-                              color: colors.textPrimary,
-                              letterSpacing: -0.3,
+                    child: LayoutBuilder(
+                      builder: (context, constraints) {
+                        final isNarrowHeader = constraints.maxWidth < 640;
+                        final debug = AppDeveloperDebugController.instance;
+                        final statusBadges = ListenableBuilder(
+                          listenable: debug.listenable,
+                          builder: (context, _) {
+                            final themeLabel = context.isDarkMode
+                                ? l10n.themeModeDark
+                                : l10n.themeModeLight;
+                            final shadowLabel = l10n
+                                .tokenInspectorShadowScaleBadge(
+                                  colors.shadowScale.toStringAsFixed(2),
+                                );
+                            return Wrap(
+                              spacing: AppSpacing.xs,
+                              runSpacing: AppSpacing.xs,
+                              alignment: isNarrowHeader
+                                  ? WrapAlignment.start
+                                  : WrapAlignment.end,
+                              children: [
+                                AppTooltip(
+                                  message: l10n.tokenInspectorTapToToggle,
+                                  child: AppTactilePressable(
+                                    tier: AppTactileTier.row,
+                                    focusBorderRadius: BorderRadius.circular(
+                                      AppRadius.pill,
+                                    ),
+                                    onTap: _cycleThemeModeOverride,
+                                    child: AppBadge(
+                                      label: themeLabel,
+                                      variant:
+                                          debug.themeModeOverride.value != null
+                                          ? AppBadgeVariant.primary
+                                          : AppBadgeVariant.neutral,
+                                      shape: AppBadgeShape.pill,
+                                      animate: false,
+                                    ),
+                                  ),
+                                ),
+                                AppTooltip(
+                                  message: l10n.tokenInspectorTapToToggle,
+                                  child: AppTactilePressable(
+                                    tier: AppTactileTier.row,
+                                    focusBorderRadius: BorderRadius.circular(
+                                      AppRadius.pill,
+                                    ),
+                                    onTap: _cycleShadowScaleOverride,
+                                    child: AppBadge(
+                                      label: shadowLabel,
+                                      variant:
+                                          debug.shadowScaleOverride.value !=
+                                              null
+                                          ? AppBadgeVariant.primary
+                                          : AppBadgeVariant.neutral,
+                                      shape: AppBadgeShape.pill,
+                                      animate: false,
+                                    ),
+                                  ),
+                                ),
+                                AppTooltip(
+                                  message: l10n.tokenInspectorTapToToggle,
+                                  child: AppTactilePressable(
+                                    tier: AppTactileTier.row,
+                                    focusBorderRadius: BorderRadius.circular(
+                                      AppRadius.pill,
+                                    ),
+                                    onTap: () =>
+                                        _toggleGlassEffectOverride(context),
+                                    child: AppBadge(
+                                      label: context.isGlassEffectEnabled
+                                          ? l10n.tokenInspectorGlassOn
+                                          : l10n.tokenInspectorGlassOff,
+                                      variant: context.isGlassEffectEnabled
+                                          ? AppBadgeVariant.primary
+                                          : AppBadgeVariant.neutral,
+                                      shape: AppBadgeShape.pill,
+                                      animate: false,
+                                    ),
+                                  ),
+                                ),
+                                AppTooltip(
+                                  message: l10n.tokenInspectorTapToToggle,
+                                  child: AppTactilePressable(
+                                    tier: AppTactileTier.row,
+                                    focusBorderRadius: BorderRadius.circular(
+                                      AppRadius.pill,
+                                    ),
+                                    onTap: () =>
+                                        _toggleSurfaceBordersOverride(context),
+                                    child: AppBadge(
+                                      label: context.showSurfaceBorders
+                                          ? l10n.tokenInspectorBordersOn
+                                          : l10n.tokenInspectorBordersOff,
+                                      variant: context.showSurfaceBorders
+                                          ? AppBadgeVariant.primary
+                                          : AppBadgeVariant.neutral,
+                                      shape: AppBadgeShape.pill,
+                                      animate: false,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            );
+                          },
+                        );
+
+                        final titleRow = Row(
+                          children: [
+                            AppIconButton(
+                              icon: Icons.arrow_back_rounded,
+                              size: 32,
+                              iconSize: 18,
+                              radius: AppRadius.pill,
+                              variant: AppIconButtonVariant.outlined,
+                              tooltip: l10n.close,
+                              onPressed: () => Navigator.of(context).pop(),
                             ),
-                          ),
-                        ),
-                        const SizedBox(width: AppSpacing.smMd),
-                        Flexible(
-                          child: Wrap(
-                            spacing: AppSpacing.xs,
-                            runSpacing: AppSpacing.xs,
-                            alignment: WrapAlignment.end,
-                            children: [
-                              AppBadge(
-                                label:
-                                    '${context.isDarkMode ? l10n.themeModeDark : l10n.themeModeLight} · shadowScale=${colors.shadowScale.toStringAsFixed(2)}',
-                                variant: AppBadgeVariant.primary,
-                                shape: AppBadgeShape.pill,
-                                animate: false,
+                            const SizedBox(width: AppSpacing.smMd),
+                            Expanded(
+                              child: Text(
+                                l10n.aboutDesignTokenInspectorTitle,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.w700,
+                                  color: colors.textPrimary,
+                                  letterSpacing: -0.3,
+                                ),
                               ),
-                              AppBadge(
-                                label: context.isGlassEffectEnabled
-                                    ? l10n.tokenInspectorGlassOn
-                                    : l10n.tokenInspectorGlassOff,
-                                variant: context.isGlassEffectEnabled
-                                    ? AppBadgeVariant.primary
-                                    : AppBadgeVariant.neutral,
-                                shape: AppBadgeShape.pill,
-                                animate: false,
-                              ),
-                              AppBadge(
-                                label: context.showSurfaceBorders
-                                    ? l10n.tokenInspectorBordersOn
-                                    : l10n.tokenInspectorBordersOff,
-                                variant: context.showSurfaceBorders
-                                    ? AppBadgeVariant.primary
-                                    : AppBadgeVariant.neutral,
-                                shape: AppBadgeShape.pill,
-                                animate: false,
-                              ),
+                            ),
+                            if (!isNarrowHeader) ...[
+                              const SizedBox(width: AppSpacing.smMd),
+                              Flexible(child: statusBadges),
                             ],
-                          ),
-                        ),
-                      ],
+                          ],
+                        );
+
+                        if (!isNarrowHeader) return titleRow;
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            titleRow,
+                            const SizedBox(height: AppSpacing.sm),
+                            statusBadges,
+                          ],
+                        );
+                      },
                     ),
                   ),
                   Padding(
@@ -645,6 +853,31 @@ class _DesignTokenInspectorPageState extends State<DesignTokenInspectorPage> {
                                   ),
                                   const SizedBox(height: AppSpacing.lg),
                                 ],
+
+                                // 1b. AppChromeColors static chrome & overlay tokens
+                                _InspectorSection(
+                                  title: l10n.tokenInspectorSectionChromeColors(
+                                    chromeColors.length,
+                                  ),
+                                  child: Wrap(
+                                    spacing: AppSpacing.sm,
+                                    runSpacing: AppSpacing.sm,
+                                    children: [
+                                      for (final token in chromeColors)
+                                        _ColorSwatchTile(
+                                          name: token.name,
+                                          color: token.color,
+                                          hex: _hexOf(token.color),
+                                          onTap: () => unawaited(
+                                            _copyTokenValue(
+                                              _hexOf(token.color),
+                                            ),
+                                          ),
+                                        ),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(height: AppSpacing.lg),
 
                                 // 2. Live WCAG 2.1 Contrast Ratios
                                 _InspectorSection(
@@ -760,40 +993,84 @@ class _DesignTokenInspectorPageState extends State<DesignTokenInspectorPage> {
                                           padding: const EdgeInsets.only(
                                             bottom: AppSpacing.xsSm,
                                           ),
-                                          child: Row(
-                                            children: [
-                                              SizedBox(
-                                                width: 64,
-                                                child: Text(
-                                                  step.name,
-                                                  style: AppTheme.monoStyle(
-                                                    fontSize: 11.5,
-                                                    color: colors.textPrimary,
+                                          child: AppTactilePressable(
+                                            tier: AppTactileTier.row,
+                                            focusBorderRadius:
+                                                BorderRadius.circular(
+                                                  AppRadius.sm,
+                                                ),
+                                            onTap: () => unawaited(
+                                              _copyTokenValue(
+                                                'AppSpacing.${step.name} (${_formatDp(step.value)})',
+                                              ),
+                                            ),
+                                            child: Padding(
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                    vertical: AppSpacing.xxs,
                                                   ),
-                                                ),
-                                              ),
-                                              Container(
-                                                width: step.value * 4,
-                                                height: 12,
-                                                decoration: BoxDecoration(
-                                                  color: colors.primary,
-                                                  borderRadius:
-                                                      BorderRadius.circular(
-                                                        AppRadius.xs,
+                                              child: Row(
+                                                children: [
+                                                  SizedBox(
+                                                    width: 64,
+                                                    child: Text(
+                                                      step.name,
+                                                      maxLines: 1,
+                                                      overflow:
+                                                          TextOverflow.ellipsis,
+                                                      style: AppTheme.monoStyle(
+                                                        fontSize: 11.5,
+                                                        color:
+                                                            colors.textPrimary,
                                                       ),
-                                                ),
+                                                    ),
+                                                  ),
+                                                  Expanded(
+                                                    child: LayoutBuilder(
+                                                      builder: (context, barConstraints) {
+                                                        final barWidth = math
+                                                            .min(
+                                                              step.value * 4,
+                                                              barConstraints
+                                                                  .maxWidth,
+                                                            );
+                                                        return Align(
+                                                          alignment: Alignment
+                                                              .centerLeft,
+                                                          child: Container(
+                                                            width: barWidth,
+                                                            height: 12,
+                                                            decoration:
+                                                                BoxDecoration(
+                                                                  color: colors
+                                                                      .primary,
+                                                                  borderRadius:
+                                                                      BorderRadius.circular(
+                                                                        AppRadius
+                                                                            .xs,
+                                                                      ),
+                                                                ),
+                                                          ),
+                                                        );
+                                                      },
+                                                    ),
+                                                  ),
+                                                  const SizedBox(
+                                                    width: AppSpacing.sm,
+                                                  ),
+                                                  Text(
+                                                    '${step.value.toStringAsFixed(0)} dp',
+                                                    maxLines: 1,
+                                                    overflow:
+                                                        TextOverflow.ellipsis,
+                                                    style: AppTheme.monoStyle(
+                                                      fontSize: 11,
+                                                      color: colors.textMuted,
+                                                    ),
+                                                  ),
+                                                ],
                                               ),
-                                              const SizedBox(
-                                                width: AppSpacing.sm,
-                                              ),
-                                              Text(
-                                                '${step.value.toStringAsFixed(0)} dp',
-                                                style: AppTheme.monoStyle(
-                                                  fontSize: 11,
-                                                  color: colors.textMuted,
-                                                ),
-                                              ),
-                                            ],
+                                            ),
                                           ),
                                         ),
                                     ],
@@ -810,42 +1087,108 @@ class _DesignTokenInspectorPageState extends State<DesignTokenInspectorPage> {
                                     runSpacing: AppSpacing.smMd,
                                     children: [
                                       for (final step in radiusSteps)
-                                        Container(
-                                          width: 84,
-                                          padding: const EdgeInsets.all(
-                                            AppSpacing.sm,
-                                          ),
-                                          decoration: BoxDecoration(
-                                            color: colors.elevatedBackground,
-                                            borderRadius: BorderRadius.circular(
-                                              step.value,
-                                            ),
-                                            border: Border.all(
-                                              color: colors.borderDefault,
+                                        AppTactilePressable(
+                                          tier: AppTactileTier.row,
+                                          focusBorderRadius:
+                                              BorderRadius.circular(step.value),
+                                          onTap: () => unawaited(
+                                            _copyTokenValue(
+                                              'AppRadius.${step.name} (${_formatDp(step.value)})',
                                             ),
                                           ),
-                                          child: Column(
-                                            mainAxisSize: MainAxisSize.min,
-                                            children: [
-                                              Text(
-                                                step.name,
-                                                style: AppTheme.monoStyle(
-                                                  fontSize: 11,
-                                                  fontWeight: FontWeight.w600,
-                                                  color: colors.textPrimary,
-                                                ),
+                                          child: Container(
+                                            width: 84,
+                                            padding: const EdgeInsets.all(
+                                              AppSpacing.sm,
+                                            ),
+                                            decoration: BoxDecoration(
+                                              color: colors.elevatedBackground,
+                                              borderRadius:
+                                                  BorderRadius.circular(
+                                                    step.value,
+                                                  ),
+                                              border: Border.all(
+                                                color: colors.borderDefault,
                                               ),
-                                              Text(
-                                                _formatDp(step.value),
-                                                style: AppTheme.monoStyle(
-                                                  fontSize: 10,
-                                                  color: colors.textMuted,
+                                            ),
+                                            child: Column(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                Text(
+                                                  step.name,
+                                                  maxLines: 1,
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
+                                                  style: AppTheme.monoStyle(
+                                                    fontSize: 11,
+                                                    fontWeight: FontWeight.w600,
+                                                    color: colors.textPrimary,
+                                                  ),
                                                 ),
-                                              ),
-                                            ],
+                                                Text(
+                                                  _formatDp(step.value),
+                                                  maxLines: 1,
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
+                                                  style: AppTheme.monoStyle(
+                                                    fontSize: 10,
+                                                    color: colors.textMuted,
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
                                           ),
                                         ),
                                     ],
+                                  ),
+                                ),
+                                const SizedBox(height: AppSpacing.lg),
+
+                                _InspectorSection(
+                                  title: l10n.tokenInspectorSectionBreakpoints(
+                                    breakpointTokens.length,
+                                  ),
+                                  child: Builder(
+                                    builder: (context) {
+                                      final viewportWidth = MediaQuery.sizeOf(
+                                        context,
+                                      ).width;
+                                      return Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            l10n.tokenInspectorCurrentViewport(
+                                              viewportWidth.toStringAsFixed(0),
+                                            ),
+                                            style: AppTheme.monoStyle(
+                                              fontSize: 11,
+                                              color: colors.textSecondary,
+                                            ),
+                                          ),
+                                          const SizedBox(height: AppSpacing.sm),
+                                          Wrap(
+                                            spacing: AppSpacing.sm,
+                                            runSpacing: AppSpacing.sm,
+                                            children: [
+                                              for (final bp in breakpointTokens)
+                                                _TokenChipTile(
+                                                  name: bp.name,
+                                                  value:
+                                                      '${_formatDp(bp.width)}${viewportWidth >= bp.width ? ' ✓' : ''}',
+                                                  highlightWarning:
+                                                      viewportWidth >= bp.width,
+                                                  onTap: () => unawaited(
+                                                    _copyTokenValue(
+                                                      'AppLayoutBreakpoints.${bp.name} (${_formatDp(bp.width)})',
+                                                    ),
+                                                  ),
+                                                ),
+                                            ],
+                                          ),
+                                        ],
+                                      );
+                                    },
                                   ),
                                 ),
                                 const SizedBox(height: AppSpacing.lg),

@@ -121,12 +121,12 @@ class _AppCollapsibleSectionState extends State<AppCollapsibleSection>
     _bodyCurved = CurvedAnimation(
       parent: _controller,
       curve: AppMotionCurves.morphOut,
-      reverseCurve: AppMotionCurves.morphOut.flipped,
+      reverseCurve: AppMotionCurves.morphOutReverse,
     );
     _arrowCurved = CurvedAnimation(
       parent: _controller,
       curve: AppMotionCurves.segmentSnap,
-      reverseCurve: AppMotionCurves.smoothOut.flipped,
+      reverseCurve: AppMotionCurves.smoothOutReverse,
     );
 
     if (_isEffectiveExpanded) {

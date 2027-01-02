@@ -34,16 +34,13 @@ void main() {
     ).single;
     expect(imported.toJson(), sample.toJson());
   });
-  test(
-    'duplicates append independently and imported builtin flags cannot replace existing presets',
-    () {
-      final old = sample.copyWith(isBuiltin: true);
-      final imported = decode([old.toJson(), old.toJson()], [old]);
-      expect(imported.map((p) => p.id), ['custom-2', 'custom-3']);
-      expect(imported.every((p) => !p.isBuiltin), isTrue);
-      expect(old.toJson(), sample.copyWith(isBuiltin: true).toJson());
-    },
-  );
+  test('duplicates append independently and imported builtin flags cannot replace existing presets', () {
+    final old = sample.copyWith(isBuiltin: true);
+    final imported = decode([old.toJson(), old.toJson()], [old]);
+    expect(imported.map((p) => p.id), ['custom-2', 'custom-3']);
+    expect(imported.every((p) => !p.isBuiltin), isTrue);
+    expect(old.toJson(), sample.copyWith(isBuiltin: true).toJson());
+  });
   test('missing or malformed permissions never gain legacy full access', () {
     for (final key in [
       'enabledSkillIds',

@@ -311,13 +311,8 @@ class _StudioViewState extends State<StudioView> with WidgetsBindingObserver {
             _cachedOuterBuildSeq = _outerBuildSeq;
             // 系统返回键 (Android 手势/物理键) 先在层内消费，无可消费层时交还系统。
             // canPop 由判态驱动：无层内动作时保持 true，交由系统正常退出/回桌面。
-            final showCustomTitleBar =
-                kIsWeb || defaultTargetPlatform != TargetPlatform.macOS;
-            final isDesktop =
-                !kIsWeb &&
-                (defaultTargetPlatform == TargetPlatform.windows ||
-                    defaultTargetPlatform == TargetPlatform.linux ||
-                    defaultTargetPlatform == TargetPlatform.macOS);
+            final showCustomTitleBar = !context.isMacPlatform;
+            final isDesktop = context.isDesktopPlatform;
             final bannerTop = !isNarrow
                 ? (showCustomTitleBar ? 46.0 : 12.0)
                 : (isDesktop ? 42.0 : 50.0);

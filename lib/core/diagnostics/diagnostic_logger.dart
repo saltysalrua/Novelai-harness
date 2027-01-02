@@ -50,27 +50,25 @@ final class DiagnosticLogEntry {
 
 /// Optional error sink callback invoked by [DiagnosticLogger.logError] when
 /// bound (for example, wired to Flutter's `debugPrint` in `lib/main.dart`).
-typedef DiagnosticLogSink =
-    void Function(
-      String message, {
-      required String scope,
-      required String operation,
-      required String sanitizedError,
-      StackTrace? stackTrace,
-    });
+typedef DiagnosticLogSink = void Function(
+  String message, {
+  required String scope,
+  required String operation,
+  required String sanitizedError,
+  StackTrace? stackTrace,
+});
 
 /// Optional informational sink callback invoked by [DiagnosticLogger.logInfo]
 /// when bound (for example, wired to Flutter's `debugPrint` in `lib/main.dart`).
 ///
 /// Kept separate from [DiagnosticLogSink] so telemetry or error sinks never
 /// receive informational notices disguised as errors.
-typedef DiagnosticInfoLogSink =
-    void Function(
-      String message, {
-      required String scope,
-      required String operation,
-      required String sanitizedMessage,
-    });
+typedef DiagnosticInfoLogSink = void Function(
+  String message, {
+  required String scope,
+  required String operation,
+  required String sanitizedMessage,
+});
 
 /// Pure-Dart diagnostic reporter shared by `lib/core/harness/`, data services,
 /// repositories, and UI view models.
@@ -111,7 +109,7 @@ abstract final class DiagnosticLogger {
   );
 
   static final RegExp _jsonSensitiveFieldPattern = RegExp(
-    r'("(?:api[_-]?key|access[_-]?token|refresh[_-]?token|sync[_-]?token|auth[_-]?token|token|secret|password|passphrase|proxy-authorization|authorization|x-goog-api-key|x-api-key|x-auth-token|set-cookie|cookie)"\s*:\s*")([^"]*)(")',
+    r'("(?:(?:[a-z0-9]+[_-])*(?:api[_-]?key|access[_-]?token|refresh[_-]?token|sync[_-]?token|auth[_-]?token|token|secret|password|passphrase)|proxy-authorization|authorization|x-goog-api-key|x-api-key|x-auth-token|set-cookie|cookie)"\s*:\s*")([^"]*)(")',
     caseSensitive: false,
   );
 
@@ -127,12 +125,12 @@ abstract final class DiagnosticLogger {
   );
 
   static final RegExp _kvSensitivePattern = RegExp(
-    r'(\b(?:api[_-]?key|access[_-]?token|refresh[_-]?token|sync[_-]?token|auth[_-]?token|x-goog-api-key|proxy-authorization|x-auth-token|token|secret|password|passphrase)\s*[=:]\s*)(?:(?:\[REDACTED\]|[^\s&;,}\]])+)',
+    r'(\b(?:(?:[a-z0-9]+[_-])*(?:api[_-]?key|access[_-]?token|refresh[_-]?token|sync[_-]?token|auth[_-]?token|token|secret|password|passphrase)|x-goog-api-key|proxy-authorization|x-auth-token)\s*[=:]\s*)(?:(?:\[REDACTED\]|[^\s&;,}\]])+)',
     caseSensitive: false,
   );
 
   static final RegExp _knownTokenPrefixPattern = RegExp(
-    r'\b(?:pst-[A-Za-z0-9_-]{8,}|sk-(?:ant-|proj-)?[A-Za-z0-9_-]{12,}|AIza[A-Za-z0-9_-]{16,}|gh[pousr]_[A-Za-z0-9_]{16,})',
+    r'\b(?:pst-[A-Za-z0-9_-]{8,}|sk-(?:ant-|proj-)?[A-Za-z0-9_-]{12,}|AIza[A-Za-z0-9_-]{16,}|gh[pousr]_[A-Za-z0-9_]{16,}|st_mcp_[A-Za-z0-9_-]{16,})',
   );
 
   /// Binds (or clears when `null`) a custom error log sink such as `debugPrint`.

@@ -145,8 +145,10 @@ void main() {
         ),
         getAccountInfo: () => NaiAccountInfo.fromJson({}),
         onBeforeGenerate: () => beforeCalled = true,
-        onConfirmPaidGeneration:
-            ({required params, required estimatedCost}) async => false,
+        onConfirmPaidGeneration: ({
+          required params,
+          required estimatedCost,
+        }) async => false,
       );
       expect((await tool.execute('cancel', {})).isError, isTrue);
       expect(beforeCalled, isFalse);

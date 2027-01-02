@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:novelai_harness/core/harness/agent_harness.dart';
 import 'package:novelai_harness/core/harness/providers/llm_provider.dart';
@@ -588,89 +589,84 @@ void main() {
     },
   );
 
-  test(
-    'rewindToMessageCount keeps old entries and appends new ones as sibling branches',
-    () async {
-      service.recordMessage(userMsg('第一轮提问'));
-      service.recordMessage(assistantMsg(content: '第一轮回答'));
-      service.recordMessage(userMsg('第二轮提问'));
-      service.recordMessage(assistantMsg(content: '第二轮回答'));
-      await service.flush();
+  test('rewindToMessageCount keeps old entries and appends new ones as sibling branches', () async {
+    service.recordMessage(userMsg('第一轮提问'));
+    service.recordMessage(assistantMsg(content: '第一轮回答'));
+    service.recordMessage(userMsg('第二轮提问'));
+    service.recordMessage(assistantMsg(content: '第二轮回答'));
+    await service.flush();
 
-      expect(service.loadLatestSession()!.messages.length, equals(4));
-      final secondQuestionEntry = service.entryIdForMessage(2)!;
+    expect(service.loadLatestSession()!.messages.length, equals(4));
+    final secondQuestionEntry = service.entryIdForMessage(2)!;
 
-      // 回溯至保留前 2 条消息：文件不截断，只是叶子移到「第一轮回答」
-      service.rewindToMessageCount(2);
-      await service.flush();
+    // 回溯至保留前 2 条消息：文件不截断，只是叶子移到「第一轮回答」
+    service.rewindToMessageCount(2);
+    await service.flush();
 
-      final lines = service.currentSessionFile!.readAsLinesSync();
-      expect(lines.length, equals(5));
-      final snapshot = service.loadLatestSession();
-      expect(snapshot, isNotNull);
-      expect(snapshot!.messages.length, equals(2));
-      expect(snapshot.messages[0].content, equals('第一轮提问'));
-      expect(snapshot.messages[1].content, equals('第一轮回答'));
+    final lines = service.currentSessionFile!.readAsLinesSync();
+    expect(lines.length, equals(5));
+    final snapshot = service.loadLatestSession();
+    expect(snapshot, isNotNull);
+    expect(snapshot!.messages.length, equals(2));
+    expect(snapshot.messages[0].content, equals('第一轮提问'));
+    expect(snapshot.messages[1].content, equals('第一轮回答'));
 
-      // 在回溯后的位置写入新消息：它与旧「第二轮提问」同父，互为版本分支
-      service.recordMessage(userMsg('新的第二轮提问'));
-      service.recordMessage(assistantMsg(content: '新的第二轮回答'));
-      await service.flush();
-      expect(service.currentSessionFile!.readAsLinesSync().length, equals(7));
+    // 在回溯后的位置写入新消息：它与旧「第二轮提问」同父，互为版本分支
+    service.recordMessage(userMsg('新的第二轮提问'));
+    service.recordMessage(assistantMsg(content: '新的第二轮回答'));
+    await service.flush();
+    expect(service.currentSessionFile!.readAsLinesSync().length, equals(7));
 
-      final updatedSnapshot = service.loadLatestSession();
-      expect(updatedSnapshot!.messages.length, equals(4));
-      expect(updatedSnapshot.messages[2].content, equals('新的第二轮提问'));
-      expect(updatedSnapshot.messages[3].content, equals('新的第二轮回答'));
+    final updatedSnapshot = service.loadLatestSession();
+    expect(updatedSnapshot!.messages.length, equals(4));
+    expect(updatedSnapshot.messages[2].content, equals('新的第二轮提问'));
+    expect(updatedSnapshot.messages[3].content, equals('新的第二轮回答'));
 
-      final branch = service.branchInfoForMessage(2)!;
-      expect(branch.hasSiblings, isTrue);
-      expect(branch.count, equals(2));
-      expect(branch.index, equals(1));
-      expect(branch.siblingPreviews[0], equals('第二轮提问'));
-      expect(branch.siblingEntryIds[0], equals(secondQuestionEntry));
-      // 助手回复跟随所属的用户消息，其兄弟由各自的父节点决定
-      expect(service.branchInfoForMessage(0)!.hasSiblings, isFalse);
+    final branch = service.branchInfoForMessage(2)!;
+    expect(branch.hasSiblings, isTrue);
+    expect(branch.count, equals(2));
+    expect(branch.index, equals(1));
+    expect(branch.siblingPreviews[0], equals('第二轮提问'));
+    expect(branch.siblingEntryIds[0], equals(secondQuestionEntry));
+    // 助手回复跟随所属的用户消息，其兄弟由各自的父节点决定
+    expect(service.branchInfoForMessage(0)!.hasSiblings, isFalse);
 
-      // 切回旧分支：叶子落到该子树最近一条路径的末端，后续对话一并恢复
-      expect(service.switchLeafToEntry(secondQuestionEntry), isNotNull);
-      await service.flush();
-      final switched = service.loadLatestSession()!;
-      expect(switched.messages.map((m) => m.content).toList(), [
-        '第一轮提问',
-        '第一轮回答',
-        '第二轮提问',
-        '第二轮回答',
-      ]);
+    // 切回旧分支：叶子落到该子树最近一条路径的末端，后续对话一并恢复
+    expect(service.switchLeafToEntry(secondQuestionEntry), isNotNull);
+    await service.flush();
+    final switched = service.loadLatestSession()!;
+    expect(switched.messages.map((m) => m.content).toList(), [
+      '第一轮提问',
+      '第一轮回答',
+      '第二轮提问',
+      '第二轮回答',
+    ]);
 
-      // 重启后叶子指针随 .context.json 恢复，仍停留在切换后的分支
-      service.saveContextState({'marker': 'x'});
-      await service.flush();
-      final restarted = SessionLogService();
-      final restored = await restarted.initAndLoadLatest(baseDir: tempDir.path);
-      expect(restored.contextState, equals({'marker': 'x'}));
-      expect(restored.snapshot!.messages.length, equals(4));
-      expect(restored.snapshot!.messages[2].content, equals('第二轮提问'));
+    // 重启后叶子指针随 .context.json 恢复，仍停留在切换后的分支
+    service.saveContextState({'marker': 'x'});
+    await service.flush();
+    final restarted = SessionLogService();
+    final restored = await restarted.initAndLoadLatest(baseDir: tempDir.path);
+    expect(restored.contextState, equals({'marker': 'x'}));
+    expect(restored.snapshot!.messages.length, equals(4));
+    expect(restored.snapshot!.messages[2].content, equals('第二轮提问'));
 
-      // 编辑首条消息（保留 0 条）后重启：叶子停留在根之前，不得回退到文件末尾；
-      // 随后发送的新消息成为新的根
-      service.rewindToMessageCount(0);
-      await service.flush();
-      final restartedAgain = SessionLogService();
-      final empty = await restartedAgain.initAndLoadLatest(
-        baseDir: tempDir.path,
-      );
-      expect(empty.snapshot, isNull);
-      expect(restartedAgain.activePathEntries, isEmpty);
-      restartedAgain.recordMessage(userMsg('重新开头'));
-      await restartedAgain.flush();
-      expect(
-        restartedAgain.loadLatestSession()!.messages.single.content,
-        equals('重新开头'),
-      );
-      await restartedAgain.flush();
-    },
-  );
+    // 编辑首条消息（保留 0 条）后重启：叶子停留在根之前，不得回退到文件末尾；
+    // 随后发送的新消息成为新的根
+    service.rewindToMessageCount(0);
+    await service.flush();
+    final restartedAgain = SessionLogService();
+    final empty = await restartedAgain.initAndLoadLatest(baseDir: tempDir.path);
+    expect(empty.snapshot, isNull);
+    expect(restartedAgain.activePathEntries, isEmpty);
+    restartedAgain.recordMessage(userMsg('重新开头'));
+    await restartedAgain.flush();
+    expect(
+      restartedAgain.loadLatestSession()!.messages.single.content,
+      equals('重新开头'),
+    );
+    await restartedAgain.flush();
+  });
 
   test('模型和思考强度条目不隔断首条及中途编辑的消息版本', () async {
     service.recordModelChange('local', 'first');
@@ -912,9 +908,9 @@ void main() {
         '第一轮回答',
         '第二轮提问',
       ]);
-      final header =
-          jsonDecode(service.currentSessionFile!.readAsLinesSync().first)
-              as Map<String, dynamic>;
+      final header = jsonDecode(
+        service.currentSessionFile!.readAsLinesSync().first,
+      ) as Map<String, dynamic>;
       expect(header['parentSession'], isNotNull);
       expect((await service.listSessions()).length, equals(2));
 
@@ -932,817 +928,753 @@ void main() {
     },
   );
 
-  test(
-    'deduplicates consecutive identical model_change and thinking_level_change across restarts',
-    () async {
-      service.recordModelChange('yuukarin', 'google/gemini-4-carbon');
-      service.recordModelChange('yuukarin', 'google/gemini-4-carbon');
-      service.recordThinkingLevelChange('medium');
-      service.recordThinkingLevelChange('medium');
-      service.recordMessage(userMsg('测试去重'));
-      await service.flush();
+  test('deduplicates consecutive identical model_change and thinking_level_change across restarts', () async {
+    service.recordModelChange('yuukarin', 'google/gemini-4-carbon');
+    service.recordModelChange('yuukarin', 'google/gemini-4-carbon');
+    service.recordThinkingLevelChange('medium');
+    service.recordThinkingLevelChange('medium');
+    service.recordMessage(userMsg('测试去重'));
+    await service.flush();
 
-      // 模拟应用重启后接管同一会话，再次上报相同模型与思考强度不应追加重复条目
-      final restarted = SessionLogService();
-      await restarted.init(baseDir: tempDir.path);
-      restarted.recordModelChange('yuukarin', 'google/gemini-4-carbon');
-      restarted.recordThinkingLevelChange('medium');
-      // 真正变化时必须正常落盘
-      restarted.recordModelChange('yuukarin', 'gemini-4-hydrogen');
-      restarted.recordThinkingLevelChange('high');
-      await restarted.flush();
+    // 模拟应用重启后接管同一会话，再次上报相同模型与思考强度不应追加重复条目
+    final restarted = SessionLogService();
+    await restarted.init(baseDir: tempDir.path);
+    restarted.recordModelChange('yuukarin', 'google/gemini-4-carbon');
+    restarted.recordThinkingLevelChange('medium');
+    // 真正变化时必须正常落盘
+    restarted.recordModelChange('yuukarin', 'gemini-4-hydrogen');
+    restarted.recordThinkingLevelChange('high');
+    await restarted.flush();
 
-      final lines = restarted.currentSessionFile!.readAsLinesSync();
-      final entries = lines
-          .skip(1)
-          .map((l) => jsonDecode(l) as Map<String, dynamic>)
-          .toList();
-      final modelChanges = entries
-          .where((e) => e['type'] == 'model_change')
-          .toList();
-      final thinkingChanges = entries
-          .where((e) => e['type'] == 'thinking_level_change')
-          .toList();
-      expect(modelChanges.length, equals(2));
-      expect(modelChanges[0]['modelId'], equals('google/gemini-4-carbon'));
-      expect(modelChanges[1]['modelId'], equals('gemini-4-hydrogen'));
-      expect(thinkingChanges.length, equals(2));
-      expect(thinkingChanges[0]['thinkingLevel'], equals('medium'));
-      expect(thinkingChanges[1]['thinkingLevel'], equals('high'));
-    },
-  );
+    final lines = restarted.currentSessionFile!.readAsLinesSync();
+    final entries = lines
+        .skip(1)
+        .map((l) => jsonDecode(l) as Map<String, dynamic>)
+        .toList();
+    final modelChanges = entries
+        .where((e) => e['type'] == 'model_change')
+        .toList();
+    final thinkingChanges = entries
+        .where((e) => e['type'] == 'thinking_level_change')
+        .toList();
+    expect(modelChanges.length, equals(2));
+    expect(modelChanges[0]['modelId'], equals('google/gemini-4-carbon'));
+    expect(modelChanges[1]['modelId'], equals('gemini-4-hydrogen'));
+    expect(thinkingChanges.length, equals(2));
+    expect(thinkingChanges[0]['thinkingLevel'], equals('medium'));
+    expect(thinkingChanges[1]['thinkingLevel'], equals('high'));
+  });
 
-  test(
-    'persists and restores user /sys mid-conversation instructions while skipping internal system prompts',
-    () async {
-      service.recordMessage(
-        AgentMessage(
-          id: 'system_prompt',
-          role: AgentRole.system,
-          content: 'Internal base prompt',
-        ),
-      );
-      service.recordMessage(userMsg('第一问'));
-      service.recordMessage(
-        AgentMessage(
-          id: 'sys_user_12345',
-          role: AgentRole.system,
-          content: '后续全部用简洁中文回复',
-        ),
-      );
-      service.recordMessage(userMsg('第二问'));
-      await service.flush();
+  test('persists and restores user /sys mid-conversation instructions while skipping internal system prompts', () async {
+    service.recordMessage(
+      AgentMessage(
+        id: 'system_prompt',
+        role: AgentRole.system,
+        content: 'Internal base prompt',
+      ),
+    );
+    service.recordMessage(userMsg('第一问'));
+    service.recordMessage(
+      AgentMessage(
+        id: 'sys_user_12345',
+        role: AgentRole.system,
+        content: '后续全部用简洁中文回复',
+      ),
+    );
+    service.recordMessage(userMsg('第二问'));
+    await service.flush();
 
-      final snap = service.loadLatestSession();
-      expect(snap, isNotNull);
-      expect(snap!.messages.length, equals(3));
-      expect(snap.messages[0].role, equals(AgentRole.user));
-      expect(snap.messages[1].id, equals('sys_user_12345'));
-      expect(snap.messages[1].role, equals(AgentRole.system));
-      expect(snap.messages[1].isUserSystemInstruction, isTrue);
-      expect(snap.messages[1].content, equals('后续全部用简洁中文回复'));
-      expect(snap.messages[2].content, equals('第二问'));
+    final snap = service.loadLatestSession();
+    expect(snap, isNotNull);
+    expect(snap!.messages.length, equals(3));
+    expect(snap.messages[0].role, equals(AgentRole.user));
+    expect(snap.messages[1].id, equals('sys_user_12345'));
+    expect(snap.messages[1].role, equals(AgentRole.system));
+    expect(snap.messages[1].isUserSystemInstruction, isTrue);
+    expect(snap.messages[1].content, equals('后续全部用简洁中文回复'));
+    expect(snap.messages[2].content, equals('第二问'));
 
-      // 回溯到前 1 条消息应同步截断 /sys 与第二问
-      service.rewindToMessageCount(1);
-      await service.flush();
-      final rewound = service.loadLatestSession();
-      expect(rewound!.messages.length, equals(1));
-      expect(rewound.messages.first.content, equals('第一问'));
-    },
-  );
+    // 回溯到前 1 条消息应同步截断 /sys 与第二问
+    service.rewindToMessageCount(1);
+    await service.flush();
+    final rewound = service.loadLatestSession();
+    expect(rewound!.messages.length, equals(1));
+    expect(rewound.messages.first.content, equals('第一问'));
+  });
 
-  test(
-    'deleteSession prunes orphaned external attachments while preserving shared ones, and cleanupStaleTempFiles sweeps .tmp',
-    () async {
-      final largeImgA = base64Encode(List<int>.filled(10 * 1024, 65));
-      final largeImgB = base64Encode(List<int>.filled(10 * 1024, 66));
+  test('deleteSession prunes orphaned external attachments while preserving shared ones, and cleanupStaleTempFiles sweeps .tmp', () async {
+    final largeImgA = base64Encode(List<int>.filled(10 * 1024, 65));
+    final largeImgB = base64Encode(List<int>.filled(10 * 1024, 66));
 
-      final s1 = await service.createSession(title: 's1');
-      service.recordMessage(
-        AgentMessage(
-          id: 'u1',
-          role: AgentRole.user,
-          content: 'with two images',
-          images: [
-            AgentMessageImage(base64: largeImgA, mimeType: 'image/png'),
-            AgentMessageImage(base64: largeImgB, mimeType: 'image/png'),
-          ],
-        ),
-      );
-      await service.flush();
+    final s1 = await service.createSession(title: 's1');
+    service.recordMessage(
+      AgentMessage(
+        id: 'u1',
+        role: AgentRole.user,
+        content: 'with two images',
+        images: [
+          AgentMessageImage(base64: largeImgA, mimeType: 'image/png'),
+          AgentMessageImage(base64: largeImgB, mimeType: 'image/png'),
+        ],
+      ),
+    );
+    await service.flush();
 
-      await service.createSession(title: 's2');
-      service.recordMessage(
-        AgentMessage(
-          id: 'u2',
-          role: AgentRole.user,
-          content: 'shares img B',
-          images: [AgentMessageImage(base64: largeImgB, mimeType: 'image/png')],
-        ),
-      );
-      await service.flush();
+    await service.createSession(title: 's2');
+    service.recordMessage(
+      AgentMessage(
+        id: 'u2',
+        role: AgentRole.user,
+        content: 'shares img B',
+        images: [AgentMessageImage(base64: largeImgB, mimeType: 'image/png')],
+      ),
+    );
+    await service.flush();
 
-      final attDir = Directory(
-        '${tempDir.path}/${SessionLogService.kAttachmentsDirName}',
-      );
-      expect(attDir.existsSync(), isTrue);
-      expect(attDir.listSync().whereType<File>().length, equals(2));
+    final attDir = Directory(
+      '${tempDir.path}/${SessionLogService.kAttachmentsDirName}',
+    );
+    expect(attDir.existsSync(), isTrue);
+    expect(attDir.listSync().whereType<File>().length, equals(2));
 
-      // 删除 s1：仅属于 s1 的 imgA 应被回收，仍被 s2 引用的 imgB 必须保留
-      expect(await service.deleteSession(s1.id), isTrue);
-      await service.flush();
-      final remaining = attDir.listSync().whereType<File>().toList();
-      expect(remaining.length, equals(1));
+    // 删除 s1：仅属于 s1 的 imgA 应被回收，仍被 s2 引用的 imgB 必须保留
+    expect(await service.deleteSession(s1.id), isTrue);
+    await service.flush();
+    final remaining = attDir.listSync().whereType<File>().toList();
+    expect(remaining.length, equals(1));
 
-      // 残留临时文件清理
-      final staleCtxTmp = File('${tempDir.path}/foo.jsonl.context.json.tmp')
-        ..writeAsStringSync('stale');
-      final staleSyncTmp = File('${tempDir.path}/foo.jsonl.sync.tmp')
-        ..writeAsStringSync('stale');
-      final removedTmp = await service.cleanupStaleTempFiles(
-        minAge: Duration.zero,
-      );
-      expect(removedTmp, equals(2));
-      expect(staleCtxTmp.existsSync(), isFalse);
-      expect(staleSyncTmp.existsSync(), isFalse);
-    },
-  );
+    // 残留临时文件清理
+    final staleCtxTmp = File('${tempDir.path}/foo.jsonl.context.json.tmp')
+      ..writeAsStringSync('stale');
+    final staleSyncTmp = File('${tempDir.path}/foo.jsonl.sync.tmp')
+      ..writeAsStringSync('stale');
+    final removedTmp = await service.cleanupStaleTempFiles(
+      minAge: Duration.zero,
+    );
+    expect(removedTmp, equals(2));
+    expect(staleCtxTmp.existsSync(), isFalse);
+    expect(staleSyncTmp.existsSync(), isFalse);
+  });
 
-  test(
-    'switching to an empty session updates currentSessionId and does not append into previous session',
-    () async {
-      final sessionA = await service.createSession();
-      service.recordMessage(userMsg('同样的开场白'));
-      service.recordMessage(assistantMsg(content: 'A 的回复'));
-      await service.flush();
+  test('switching to an empty session updates currentSessionId and does not append into previous session', () async {
+    final sessionA = await service.createSession();
+    service.recordMessage(userMsg('同样的开场白'));
+    service.recordMessage(assistantMsg(content: 'A 的回复'));
+    await service.flush();
 
-      final sessionB = await service.createSession();
-      expect(service.currentSessionId, equals(sessionB.id));
+    final sessionB = await service.createSession();
+    expect(service.currentSessionId, equals(sessionB.id));
 
-      // 先切回 A，再切回空会话 B（模拟点击历史中的空会话）
-      await service.loadSessionAsync(sessionA.id);
-      expect(service.currentSessionId, equals(sessionA.id));
+    // 先切回 A，再切回空会话 B（模拟点击历史中的空会话）
+    await service.loadSessionAsync(sessionA.id);
+    expect(service.currentSessionId, equals(sessionA.id));
 
-      final emptySnap = await service.loadSessionAsync(sessionB.id);
-      expect(emptySnap, isNull);
-      expect(service.currentSessionId, equals(sessionB.id));
+    final emptySnap = await service.loadSessionAsync(sessionB.id);
+    expect(emptySnap, isNull);
+    expect(service.currentSessionId, equals(sessionB.id));
 
-      // 在 B 中发送同样开场白，绝不能串写拼接到 A 里
-      service.recordMessage(userMsg('同样的开场白'));
-      service.recordMessage(assistantMsg(content: 'B 的回复'));
-      await service.flush();
+    // 在 B 中发送同样开场白，绝不能串写拼接到 A 里
+    service.recordMessage(userMsg('同样的开场白'));
+    service.recordMessage(assistantMsg(content: 'B 的回复'));
+    await service.flush();
 
-      final snapA = await service.loadSessionAsync(sessionA.id);
-      final snapB = await service.loadSessionAsync(sessionB.id);
-      expect(snapA!.messages.map((m) => m.content).toList(), [
-        '同样的开场白',
-        'A 的回复',
-      ]);
-      expect(snapB!.messages.map((m) => m.content).toList(), [
-        '同样的开场白',
-        'B 的回复',
-      ]);
-    },
-  );
+    final snapA = await service.loadSessionAsync(sessionA.id);
+    final snapB = await service.loadSessionAsync(sessionB.id);
+    expect(snapA!.messages.map((m) => m.content).toList(), ['同样的开场白', 'A 的回复']);
+    expect(snapB!.messages.map((m) => m.content).toList(), ['同样的开场白', 'B 的回复']);
+  });
 
-  test(
-    'initAndLoadLatest restores preferredSessionId instead of newest file, falling back if missing',
-    () async {
-      final older = await service.createSession(title: '较早会话');
-      service.recordMessage(userMsg('旧会话内容'));
-      await service.flush();
+  test('initAndLoadLatest restores preferredSessionId instead of newest file, falling back if missing', () async {
+    final older = await service.createSession(title: '较早会话');
+    service.recordMessage(userMsg('旧会话内容'));
+    await service.flush();
 
-      await Future<void>.delayed(const Duration(milliseconds: 20));
-      final newer = await service.createSession(title: '最新会话');
-      service.recordMessage(userMsg('新会话内容'));
-      await service.flush();
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    final newer = await service.createSession(title: '最新会话');
+    service.recordMessage(userMsg('新会话内容'));
+    await service.flush();
 
-      final restarted = SessionLogService();
-      final restored = await restarted.initAndLoadLatest(
-        baseDir: tempDir.path,
-        preferredSessionId: older.id,
-      );
-      expect(restarted.currentSessionId, equals(older.id));
-      expect(restored.snapshot!.messages.single.content, equals('旧会话内容'));
+    final restarted = SessionLogService();
+    final restored = await restarted.initAndLoadLatest(
+      baseDir: tempDir.path,
+      preferredSessionId: older.id,
+    );
+    expect(restarted.currentSessionId, equals(older.id));
+    expect(restored.snapshot!.messages.single.content, equals('旧会话内容'));
 
-      // 首选会话已被删除时回退到最新会话
-      final fallbackSvc = SessionLogService();
-      final fallback = await fallbackSvc.initAndLoadLatest(
-        baseDir: tempDir.path,
-        preferredSessionId: 'deleted-session-id',
-      );
-      expect(fallbackSvc.currentSessionId, equals(newer.id));
-      expect(fallback.snapshot!.messages.single.content, equals('新会话内容'));
-    },
-  );
+    // 首选会话已被删除时回退到最新会话
+    final fallbackSvc = SessionLogService();
+    final fallback = await fallbackSvc.initAndLoadLatest(
+      baseDir: tempDir.path,
+      preferredSessionId: 'deleted-session-id',
+    );
+    expect(fallbackSvc.currentSessionId, equals(newer.id));
+    expect(fallback.snapshot!.messages.single.content, equals('新会话内容'));
+  });
 
-  test(
-    'deleteSessions removes multiple sessions in one batch and prunes orphaned attachments on flush',
-    () async {
-      final img1 = base64Encode(List<int>.filled(10 * 1024, 71));
-      final imgKeep = base64Encode(List<int>.filled(10 * 1024, 72));
+  test('deleteSessions removes multiple sessions in one batch and prunes orphaned attachments on flush', () async {
+    final img1 = base64Encode(List<int>.filled(10 * 1024, 71));
+    final imgKeep = base64Encode(List<int>.filled(10 * 1024, 72));
 
-      final toDelete = <String>[];
-      for (var i = 0; i < 6; i++) {
-        final s = await service.createSession(title: 'batch_$i');
-        if (i == 0) {
-          service.recordMessage(
-            AgentMessage(
-              id: 'u_batch_$i',
-              role: AgentRole.user,
-              content: 'img',
-              images: [AgentMessageImage(base64: img1, mimeType: 'image/png')],
-            ),
-          );
-        }
-        toDelete.add(s.id);
-      }
-      final keep = await service.createSession(title: 'keep_session');
-      service.recordMessage(
-        AgentMessage(
-          id: 'u_keep',
-          role: AgentRole.user,
-          content: 'keep',
-          images: [AgentMessageImage(base64: imgKeep, mimeType: 'image/png')],
-        ),
-      );
-      await service.flush();
-
-      final removedCount = await service.deleteSessions(toDelete);
-      expect(removedCount, equals(toDelete.length));
-      final remaining = await service.listSessions();
-      expect(remaining.map((s) => s.id).toList(), equals([keep.id]));
-
-      await service.flush();
-      final attDir = Directory(
-        '${tempDir.path}/${SessionLogService.kAttachmentsDirName}',
-      );
-      expect(attDir.listSync().whereType<File>().length, equals(1));
-    },
-  );
-
-  test(
-    'recordMessage defers attachment disk writes to async queue, preserves FIFO order, and completes on flushWrites',
-    () async {
-      final largeBytes = List<int>.generate(256 * 1024, (i) => (i * 31) & 0xFF);
-      final largeB64 = base64Encode(largeBytes);
-      final attDir = Directory(
-        '${tempDir.path}/${SessionLogService.kAttachmentsDirName}',
-      );
-
-      final sw = Stopwatch()..start();
-      service.recordMessage(
-        AgentMessage(
-          id: 'u_async_1',
-          role: AgentRole.user,
-          content: 'first with image',
-          images: [AgentMessageImage(base64: largeB64, mimeType: 'image/png')],
-        ),
-      );
-      service.recordMessage(assistantMsg(content: 'second text reply'));
-      service.recordMessage(
-        AgentMessage(
-          id: 't_async_3',
-          role: AgentRole.tool,
-          toolCallId: 'tc_1',
-          toolName: 'view_canvas_image',
-          content: 'third tool image',
-          imageBase64: largeB64,
-          imageMimeType: 'image/png',
-        ),
-      );
-      sw.stop();
-
-      // 主线程 recordMessage 不再同步解码/哈希/fsync，应瞬时返回且尚未在同步调用栈上落盘
-      expect(sw.elapsedMilliseconds, lessThan(50));
-      expect(attDir.existsSync(), isFalse);
-
-      // flushWrites 等待附件落盘与 JSONL 写入全部完成
-      await service.flushWrites();
-      expect(attDir.existsSync(), isTrue);
-      expect(attDir.listSync().whereType<File>().length, equals(1));
-
-      final snap = service.loadLatestSession();
-      expect(snap, isNotNull);
-      expect(snap!.messages.length, equals(3));
-      expect(snap.messages[0].content, equals('first with image'));
-      expect(snap.messages[0].images.single.filePath, isNotNull);
-      expect(snap.messages[1].content, equals('second text reply'));
-      expect(snap.messages[2].content, equals('third tool image'));
-      expect(snap.messages[2].imageFilePath, isNotNull);
-    },
-  );
-
-  test(
-    'importSessionFiles rejects path traversal sessionIds and writes nothing outside baseDir',
-    () async {
-      final sandboxDir = await Directory.systemTemp.createTemp(
-        'nai_session_traversal_',
-      );
-      final sessionsDir = Directory(p.join(sandboxDir.path, 'sessions'))
-        ..createSync(recursive: true);
-      final isolatedService = SessionLogService();
-      await isolatedService.init(baseDir: sessionsDir.path);
-      addTearDown(() async {
-        await isolatedService.flush();
-        if (sandboxDir.existsSync()) {
-          sandboxDir.deleteSync(recursive: true);
-        }
-      });
-
-      final maliciousIds = [
-        'a/../../canary_session',
-        '../escape',
-        r'..\win_escape',
-        '..',
-        '.',
-        'nested/sub_id',
-      ];
-      for (final badId in maliciousIds) {
-        await expectLater(
-          isolatedService.importSessionFiles(
-            sessionId: badId,
-            fileName: '$badId.jsonl',
-            jsonlContent: '{"type":"session","id":"canary"}\n',
-            contextJsonContent: '{"canary":true}',
+    final toDelete = <String>[];
+    for (var i = 0; i < 6; i++) {
+      final s = await service.createSession(title: 'batch_$i');
+      if (i == 0) {
+        service.recordMessage(
+          AgentMessage(
+            id: 'u_batch_$i',
+            role: AgentRole.user,
+            content: 'img',
+            images: [AgentMessageImage(base64: img1, mimeType: 'image/png')],
           ),
-          throwsArgumentError,
         );
       }
+      toDelete.add(s.id);
+    }
+    final keep = await service.createSession(title: 'keep_session');
+    service.recordMessage(
+      AgentMessage(
+        id: 'u_keep',
+        role: AgentRole.user,
+        content: 'keep',
+        images: [AgentMessageImage(base64: imgKeep, mimeType: 'image/png')],
+      ),
+    );
+    await service.flush();
+
+    final removedCount = await service.deleteSessions(toDelete);
+    expect(removedCount, equals(toDelete.length));
+    final remaining = await service.listSessions();
+    expect(remaining.map((s) => s.id).toList(), equals([keep.id]));
+
+    await service.flush();
+    final attDir = Directory(
+      '${tempDir.path}/${SessionLogService.kAttachmentsDirName}',
+    );
+    expect(attDir.listSync().whereType<File>().length, equals(1));
+  });
+
+  test('recordMessage defers attachment disk writes to async queue, preserves FIFO order, and completes on flushWrites', () async {
+    final largeBytes = List<int>.generate(256 * 1024, (i) => (i * 31) & 0xFF);
+    final largeB64 = base64Encode(largeBytes);
+    final attDir = Directory(
+      '${tempDir.path}/${SessionLogService.kAttachmentsDirName}',
+    );
+
+    final sw = Stopwatch()..start();
+    service.recordMessage(
+      AgentMessage(
+        id: 'u_async_1',
+        role: AgentRole.user,
+        content: 'first with image',
+        images: [AgentMessageImage(base64: largeB64, mimeType: 'image/png')],
+      ),
+    );
+    service.recordMessage(assistantMsg(content: 'second text reply'));
+    service.recordMessage(
+      AgentMessage(
+        id: 't_async_3',
+        role: AgentRole.tool,
+        toolCallId: 'tc_1',
+        toolName: 'view_canvas_image',
+        content: 'third tool image',
+        imageBase64: largeB64,
+        imageMimeType: 'image/png',
+      ),
+    );
+    sw.stop();
+
+    // 主线程 recordMessage 不再同步解码/哈希/fsync，应瞬时返回且尚未在同步调用栈上落盘
+    expect(sw.elapsedMilliseconds, lessThan(50));
+    expect(attDir.existsSync(), isFalse);
+
+    // flushWrites 等待附件落盘与 JSONL 写入全部完成
+    await service.flushWrites();
+    expect(attDir.existsSync(), isTrue);
+    expect(attDir.listSync().whereType<File>().length, equals(1));
+
+    final snap = service.loadLatestSession();
+    expect(snap, isNotNull);
+    expect(snap!.messages.length, equals(3));
+    expect(snap.messages[0].content, equals('first with image'));
+    expect(snap.messages[0].images.single.filePath, isNotNull);
+    expect(snap.messages[1].content, equals('second text reply'));
+    expect(snap.messages[2].content, equals('third tool image'));
+    expect(snap.messages[2].imageFilePath, isNotNull);
+  });
+
+  test('importSessionFiles rejects path traversal sessionIds and writes nothing outside baseDir', () async {
+    final sandboxDir = await Directory.systemTemp.createTemp(
+      'nai_session_traversal_',
+    );
+    final sessionsDir = Directory(p.join(sandboxDir.path, 'sessions'))
+      ..createSync(recursive: true);
+    final isolatedService = SessionLogService();
+    await isolatedService.init(baseDir: sessionsDir.path);
+    addTearDown(() async {
       await isolatedService.flush();
+      if (sandboxDir.existsSync()) {
+        sandboxDir.deleteSync(recursive: true);
+      }
+    });
 
-      expect(
-        File(p.join(sandboxDir.path, 'canary_session.jsonl')).existsSync(),
-        isFalse,
+    final maliciousIds = [
+      'a/../../canary_session',
+      '../escape',
+      r'..\win_escape',
+      '..',
+      '.',
+      'nested/sub_id',
+    ];
+    for (final badId in maliciousIds) {
+      await expectLater(
+        isolatedService.importSessionFiles(
+          sessionId: badId,
+          fileName: '$badId.jsonl',
+          jsonlContent: '{"type":"session","id":"canary"}\n',
+          contextJsonContent: '{"canary":true}',
+        ),
+        throwsArgumentError,
       );
-      expect(
-        File(
-          p.join(sandboxDir.path, 'canary_session.jsonl.context.json'),
-        ).existsSync(),
-        isFalse,
-      );
-      expect(
-        File(p.join(sandboxDir.path, 'escape.jsonl')).existsSync(),
-        isFalse,
-      );
-      expect(sessionsDir.listSync(), isEmpty);
+    }
+    await isolatedService.flush();
 
-      // Valid UUID session ID still imports normally inside sessionsDir.
-      const validId = '550e8400-e29b-41d4-a716-446655440000';
-      await isolatedService.importSessionFiles(
-        sessionId: validId,
-        fileName: '2026-12-20_$validId.jsonl',
-        jsonlContent:
-            '{"type":"session","id":"$validId","timestamp":"2026-12-20T00:00:00Z"}\n',
-        contextJsonContent: '{"ok":true}',
-      );
-      await isolatedService.flush();
+    expect(
+      File(p.join(sandboxDir.path, 'canary_session.jsonl')).existsSync(),
+      isFalse,
+    );
+    expect(
+      File(p.join(sandboxDir.path, 'canary_session.jsonl.context.json'))
+          .existsSync(),
+      isFalse,
+    );
+    expect(File(p.join(sandboxDir.path, 'escape.jsonl')).existsSync(), isFalse);
+    expect(sessionsDir.listSync(), isEmpty);
 
-      expect(
-        File(
-          p.join(sessionsDir.path, '2026-12-20_$validId.jsonl'),
-        ).existsSync(),
-        isTrue,
-      );
-      expect(
-        File(
-          p.join(sessionsDir.path, '2026-12-20_$validId.jsonl.context.json'),
-        ).existsSync(),
-        isTrue,
-      );
-    },
-  );
+    // Valid UUID session ID still imports normally inside sessionsDir.
+    const validId = '550e8400-e29b-41d4-a716-446655440000';
+    await isolatedService.importSessionFiles(
+      sessionId: validId,
+      fileName: '2026-12-20_$validId.jsonl',
+      jsonlContent:
+          '{"type":"session","id":"$validId","timestamp":"2026-12-20T00:00:00Z"}\n',
+      contextJsonContent: '{"ok":true}',
+    );
+    await isolatedService.flush();
+
+    expect(
+      File(p.join(sessionsDir.path, '2026-12-20_$validId.jsonl')).existsSync(),
+      isTrue,
+    );
+    expect(
+      File(p.join(sessionsDir.path, '2026-12-20_$validId.jsonl.context.json'))
+          .existsSync(),
+      isTrue,
+    );
+  });
 
   group('Live chat image externalization & bounded decoded byte LRU cache', () {
     setUp(resetDecodedImageByteCacheForTesting);
     tearDown(resetDecodedImageByteCacheForTesting);
 
-    test(
-      '40 user JPEGs and 10 tool PNGs release inline base64 after flush and keep decoded byte cache bounded',
-      () async {
-        // Configure a tight 256 KB byte cap to verify LRU eviction deterministically.
-        setDecodedImageByteCacheMaxBytesForTesting(256 * 1024);
-        var contextChanges = 0;
-        var messageUpdates = 0;
+    test('40 user JPEGs and 10 tool PNGs release inline base64 after flush and keep decoded byte cache bounded', () async {
+      // Configure a tight 256 KB byte cap to verify LRU eviction deterministically.
+      setDecodedImageByteCacheMaxBytesForTesting(256 * 1024);
+      var contextChanges = 0;
+      var messageUpdates = 0;
 
-        final toolPngBytes = Uint8List.fromList(
-          List<int>.generate(16 * 1024, (i) => (i * 17 + 3) & 0xFF),
+      final toolPngBytes = Uint8List.fromList(
+        List<int>.generate(16 * 1024, (i) => (i * 17 + 3) & 0xFF),
+      );
+      final toolRegistry = ToolRegistry()
+        ..register(
+          _ImageReturningTool(base64Payload: base64Encode(toolPngBytes)),
         );
-        final toolRegistry = ToolRegistry()
-          ..register(
-            _ImageReturningTool(base64Payload: base64Encode(toolPngBytes)),
-          );
 
-        final harness = AgentHarness(tools: toolRegistry, recorder: service)
-          ..onContextChanged = () {
-            contextChanges++;
-          }
-          ..onMessagesUpdated = () {
-            messageUpdates++;
-          };
-
-        // 40 user messages with >8 KB JPEGs
-        for (var i = 0; i < 40; i++) {
-          harness.provider = _ToolTriggerProvider(triggerTool: false);
-          final jpegBytes = Uint8List.fromList(
-            List<int>.generate(12 * 1024, (j) => ((j + i * 13) * 7) & 0xFF),
-          );
-          final img = AgentMessageImage.fromBytes(
-            bytes: jpegBytes,
-            mimeType: 'image/jpeg',
-          );
-          await harness.send('user img $i', images: [img]).drain<void>();
+      final harness = AgentHarness(tools: toolRegistry, recorder: service)
+        ..onContextChanged = () {
+          contextChanges++;
         }
+        ..onMessagesUpdated = () {
+          messageUpdates++;
+        };
 
-        // 10 tool turns returning >8 KB PNGs
-        for (var i = 0; i < 10; i++) {
-          harness.provider = _ToolTriggerProvider(triggerTool: true);
-          await harness.send('inspect canvas $i').drain<void>();
-        }
-
-        final contextChangesBeforeFlush = contextChanges;
-        await service.flushWrites();
-        // Attachment externalization notifies UI via onMessagesUpdated without
-        // firing onContextChanged (avoiding redundant saveContextState writes).
-        expect(contextChanges, equals(contextChangesBeforeFlush));
-        expect(messageUpdates, equals(50));
-
-        final userImageMessages = harness.messages
-            .where((m) => m.role == AgentRole.user && m.images.isNotEmpty)
-            .toList();
-        final toolImageMessages = harness.messages
-            .where((m) => m.role == AgentRole.tool && m.hasToolImage)
-            .toList();
-
-        expect(userImageMessages, hasLength(40));
-        expect(toolImageMessages, hasLength(10));
-
-        for (final msg in userImageMessages) {
-          expect(msg.images.single.hasInlineBase64, isFalse);
-          expect(msg.images.single.filePath, isNotNull);
-          expect(File(msg.images.single.filePath!).existsSync(), isTrue);
-        }
-        for (final msg in toolImageMessages) {
-          expect(msg.hasInlineImageBase64, isFalse);
-          expect(msg.imageFilePath, isNotNull);
-          expect(File(msg.imageFilePath!).existsSync(), isTrue);
-        }
-
-        expect(contextChanges, greaterThan(0));
-        expect(
-          debugDecodedImageByteCacheTotalBytes,
-          lessThanOrEqualTo(debugDecodedImageByteCacheMaxBytes),
+      // 40 user messages with >8 KB JPEGs
+      for (var i = 0; i < 40; i++) {
+        harness.provider = _ToolTriggerProvider(triggerTool: false);
+        final jpegBytes = Uint8List.fromList(
+          List<int>.generate(12 * 1024, (j) => ((j + i * 13) * 7) & 0xFF),
         );
-      },
-    );
-
-    test(
-      'reading 50 disk-backed images through loadBytes/bytes/loadImageBytes/imageBytes evicts old entries and reloads cleanly',
-      () async {
-        const capBytes = 64 * 1024;
-        setDecodedImageByteCacheMaxBytesForTesting(capBytes);
-
-        final userImages = <AgentMessageImage>[];
-        final toolMessages = <AgentMessage>[];
-        final expectedPayloads = <Uint8List>[];
-
-        for (var i = 0; i < 50; i++) {
-          final raw = Uint8List.fromList(
-            List<int>.generate(10 * 1024, (j) => (i + j) & 0xFF),
-          );
-          expectedPayloads.add(raw);
-          final file = File(p.join(tempDir.path, 'disk_img_$i.png'));
-          await file.writeAsBytes(raw);
-          if (i < 25) {
-            userImages.add(AgentMessageImage(base64: '', filePath: file.path));
-          } else {
-            toolMessages.add(
-              AgentMessage(
-                id: 'tool_disk_$i',
-                role: AgentRole.tool,
-                imageFilePath: file.path,
-              ),
-            );
-          }
-        }
-
-        // Read all 50 images via sync & async accessors
-        for (var i = 0; i < 25; i++) {
-          final loaded = i.isEven
-              ? await userImages[i].loadBytes()
-              : userImages[i].bytes;
-          expect(loaded, equals(expectedPayloads[i]));
-          expect(
-            debugDecodedImageByteCacheTotalBytes,
-            lessThanOrEqualTo(capBytes),
-          );
-        }
-        for (var i = 0; i < 25; i++) {
-          final loaded = i.isEven
-              ? await toolMessages[i].loadImageBytes()
-              : toolMessages[i].imageBytes;
-          expect(loaded, equals(expectedPayloads[25 + i]));
-          expect(
-            debugDecodedImageByteCacheTotalBytes,
-            lessThanOrEqualTo(capBytes),
-          );
-        }
-
-        // Oldest entries must have been evicted, and re-reading reloads cleanly from disk.
-        expect(userImages.first.cachedBytes, isNull);
-        final reloadedUser = await userImages.first.loadBytes();
-        expect(reloadedUser, equals(expectedPayloads.first));
-        expect(
-          debugDecodedImageByteCacheTotalBytes,
-          lessThanOrEqualTo(capBytes),
+        final img = AgentMessageImage.fromBytes(
+          bytes: jpegBytes,
+          mimeType: 'image/jpeg',
         );
+        await harness.send('user img $i', images: [img]).drain<void>();
+      }
 
-        expect(toolMessages.first.cachedImageBytes, isNull);
-        final reloadedTool = await toolMessages.first.loadImageBytes();
-        expect(reloadedTool, equals(expectedPayloads[25]));
-        expect(
-          debugDecodedImageByteCacheTotalBytes,
-          lessThanOrEqualTo(capBytes),
+      // 10 tool turns returning >8 KB PNGs
+      for (var i = 0; i < 10; i++) {
+        harness.provider = _ToolTriggerProvider(triggerTool: true);
+        await harness.send('inspect canvas $i').drain<void>();
+      }
+
+      final contextChangesBeforeFlush = contextChanges;
+      await service.flushWrites();
+      // Attachment externalization notifies UI via onMessagesUpdated without
+      // firing onContextChanged (avoiding redundant saveContextState writes).
+      expect(contextChanges, equals(contextChangesBeforeFlush));
+      expect(messageUpdates, equals(50));
+
+      final userImageMessages = harness.messages
+          .where((m) => m.role == AgentRole.user && m.images.isNotEmpty)
+          .toList();
+      final toolImageMessages = harness.messages
+          .where((m) => m.role == AgentRole.tool && m.hasToolImage)
+          .toList();
+
+      expect(userImageMessages, hasLength(40));
+      expect(toolImageMessages, hasLength(10));
+
+      for (final msg in userImageMessages) {
+        expect(msg.images.single.hasInlineBase64, isFalse);
+        expect(msg.images.single.filePath, isNotNull);
+        expect(File(msg.images.single.filePath!).existsSync(), isTrue);
+      }
+      for (final msg in toolImageMessages) {
+        expect(msg.hasInlineImageBase64, isFalse);
+        expect(msg.imageFilePath, isNotNull);
+        expect(File(msg.imageFilePath!).existsSync(), isTrue);
+      }
+
+      expect(contextChanges, greaterThan(0));
+      expect(
+        debugDecodedImageByteCacheTotalBytes,
+        lessThanOrEqualTo(debugDecodedImageByteCacheMaxBytes),
+      );
+    });
+
+    test('reading 50 disk-backed images through loadBytes/bytes/loadImageBytes/imageBytes evicts old entries and reloads cleanly', () async {
+      const capBytes = 64 * 1024;
+      setDecodedImageByteCacheMaxBytesForTesting(capBytes);
+
+      final userImages = <AgentMessageImage>[];
+      final toolMessages = <AgentMessage>[];
+      final expectedPayloads = <Uint8List>[];
+
+      for (var i = 0; i < 50; i++) {
+        final raw = Uint8List.fromList(
+          List<int>.generate(10 * 1024, (j) => (i + j) & 0xFF),
         );
-      },
-    );
-
-    test(
-      'stale externalization callbacks after /clear or rewind do not mutate _messages',
-      () async {
-        final deferredRecorder = _DeferredExternalizationRecorder();
-        final harness = AgentHarness(
-          tools: ToolRegistry(),
-          provider: _ToolTriggerProvider(triggerTool: false),
-          recorder: deferredRecorder,
-        );
-
-        final largeImg = AgentMessageImage.fromBytes(
-          bytes: Uint8List.fromList(List<int>.filled(12 * 1024, 42)),
-          mimeType: 'image/png',
-        );
-
-        await harness.send('first', images: [largeImg]).drain<void>();
-        expect(deferredRecorder.pendingCallbacks, hasLength(1));
-        final firstCallback = deferredRecorder.pendingCallbacks.removeAt(0);
-
-        // /clear before callback fires
-        harness.clearMessages();
-        firstCallback(
-          const ExternalizedMessageAttachments(
-            userImagePaths: {0: '/tmp/stale_after_clear.png'},
-          ),
-        );
-        expect(harness.messages, isEmpty);
-
-        // Send two turns, then rewind before the second turn's callback fires
-        await harness.send('turn 1', images: [largeImg]).drain<void>();
-        final turn1Id = harness.messages.first.id;
-        await harness.send('turn 2', images: [largeImg]).drain<void>();
-        expect(deferredRecorder.pendingCallbacks, hasLength(2));
-        final turn2Callback = deferredRecorder.pendingCallbacks.last;
-
-        expect(harness.rewindToMessage(turn1Id), isTrue);
-        expect(harness.messages, hasLength(1));
-
-        // Firing stale callback after rewind must not throw or mutate _messages
-        turn2Callback(
-          const ExternalizedMessageAttachments(
-            userImagePaths: {0: '/tmp/stale_after_rewind.png'},
-          ),
-        );
-        expect(harness.messages, hasLength(1));
-        expect(harness.messages.single.id, equals(turn1Id));
-        expect(harness.messages.single.images.single.filePath, isNull);
-      },
-    );
-
-    test(
-      'inline AgentMessageImage uses lightweight cache token (not this) and AgentHarness evicts caches on clear/set/rewind',
-      () {
-        final imgA = AgentMessageImage.fromBytes(
-          bytes: Uint8List.fromList(List<int>.filled(4 * 1024, 1)),
-          mimeType: 'image/png',
-        );
-        final imgB = AgentMessageImage.fromBytes(
-          bytes: Uint8List.fromList(List<int>.filled(4 * 1024, 2)),
-          mimeType: 'image/png',
-        );
-        expect(imgA.cachedBytes, isNotNull);
-        expect(debugDecodedImageByteCacheContainsKey(imgA), isFalse);
-
-        final toolMsg = AgentMessage(
-          id: 'tool_inline',
-          role: AgentRole.tool,
-          imageBase64: base64Encode(List<int>.filled(4 * 1024, 3)),
-        );
-        expect(toolMsg.imageBytes, isNotNull);
-        expect(toolMsg.cachedImageBytes, isNotNull);
-
-        final msg1 = AgentMessage(
-          id: 'u1',
-          role: AgentRole.user,
-          content: 'first',
-          images: [imgA],
-        );
-        final msg2 = AgentMessage(
-          id: 'u2',
-          role: AgentRole.user,
-          content: 'second',
-          images: [imgB],
-        );
-
-        final harness = AgentHarness(tools: ToolRegistry());
-        harness.setMessages([msg1, msg2, toolMsg]);
-        expect(imgA.cachedBytes, isNotNull);
-        expect(imgB.cachedBytes, isNotNull);
-        expect(toolMsg.cachedImageBytes, isNotNull);
-
-        // Rewind keeping only msg1 evicts msg2 and toolMsg but preserves msg1
-        expect(harness.rewindToMessage('u1'), isTrue);
-        expect(imgA.cachedBytes, isNotNull);
-        expect(imgB.cachedBytes, isNull);
-        expect(toolMsg.cachedImageBytes, isNull);
-
-        // setMessages replacing msg1 with a new message evicts msg1
-        final imgC = AgentMessageImage.fromBytes(
-          bytes: Uint8List.fromList(List<int>.filled(4 * 1024, 4)),
-          mimeType: 'image/png',
-        );
-        final msg3 = AgentMessage(
-          id: 'u3',
-          role: AgentRole.user,
-          content: 'third',
-          images: [imgC],
-        );
-        harness.setMessages([msg3]);
-        expect(imgA.cachedBytes, isNull);
-        expect(imgC.cachedBytes, isNotNull);
-
-        // clearMessages evicts remaining cached entries
-        harness.clearMessages();
-        expect(imgC.cachedBytes, isNull);
-        expect(debugDecodedImageByteCacheLength, 0);
-      },
-    );
-
-    test(
-      'coalesces rapid messages and context saves into a single .context.json write on flush',
-      () async {
-        final dir = await Directory.systemTemp.createTemp('session_coalesce_');
-        addTearDown(() async {
-          if (await dir.exists()) await dir.delete(recursive: true);
-        });
-        final log = SessionLogService();
-        await log.init(baseDir: dir.path);
-        final beforeWrites = SessionLogService.debugContextWriteCount;
-
-        for (var i = 0; i < 10; i++) {
-          log.recordMessage(
+        expectedPayloads.add(raw);
+        final file = File(p.join(tempDir.path, 'disk_img_$i.png'));
+        await file.writeAsBytes(raw);
+        if (i < 25) {
+          userImages.add(AgentMessageImage(base64: '', filePath: file.path));
+        } else {
+          toolMessages.add(
             AgentMessage(
-              id: 'm_$i',
-              role: i.isEven ? AgentRole.user : AgentRole.assistant,
-              content: 'turn $i',
+              id: 'tool_disk_$i',
+              role: AgentRole.tool,
+              imageFilePath: file.path,
             ),
           );
         }
-        log.saveContextState({'prompt': 'v1'});
-        log.saveContextState({'prompt': 'v2'});
-        log.saveContextState({'prompt': 'v3'});
+      }
 
-        await log.flush();
+      // Read all 50 images via sync & async accessors
+      for (var i = 0; i < 25; i++) {
+        final loaded = i.isEven
+            ? await userImages[i].loadBytes()
+            : userImages[i].bytes;
+        expect(loaded, equals(expectedPayloads[i]));
         expect(
-          SessionLogService.debugContextWriteCount - beforeWrites,
-          equals(1),
+          debugDecodedImageByteCacheTotalBytes,
+          lessThanOrEqualTo(capBytes),
         );
-
-        final restored = SessionLogService();
-        await restored.init(baseDir: dir.path);
-        final snapshot = await restored.loadSessionAsync(log.currentSessionId!);
-        final contextState = restored.loadContextState();
-        expect(snapshot?.messages, hasLength(10));
-        expect(contextState['prompt'], equals('v3'));
-      },
-    );
-
-    test(
-      'prunes superseded context checkpoints to maxSavedCheckpoints while keeping active branch tips',
-      () async {
-        final dir = await Directory.systemTemp.createTemp('session_prune_');
-        addTearDown(() async {
-          if (await dir.exists()) await dir.delete(recursive: true);
-        });
-        final log = SessionLogService();
-        await log.init(baseDir: dir.path);
-
-        // Create a branch early so we have a protected branch tip.
-        log.recordMessage(
-          AgentMessage(id: 'root_u', role: AgentRole.user, content: 'root'),
+      }
+      for (var i = 0; i < 25; i++) {
+        final loaded = i.isEven
+            ? await toolMessages[i].loadImageBytes()
+            : toolMessages[i].imageBytes;
+        expect(loaded, equals(expectedPayloads[25 + i]));
+        expect(
+          debugDecodedImageByteCacheTotalBytes,
+          lessThanOrEqualTo(capBytes),
         );
-        log.saveContextState({'branch': 'base'});
+      }
+
+      // Oldest entries must have been evicted, and re-reading reloads cleanly from disk.
+      expect(userImages.first.cachedBytes, isNull);
+      final reloadedUser = await userImages.first.loadBytes();
+      expect(reloadedUser, equals(expectedPayloads.first));
+      expect(debugDecodedImageByteCacheTotalBytes, lessThanOrEqualTo(capBytes));
+
+      expect(toolMessages.first.cachedImageBytes, isNull);
+      final reloadedTool = await toolMessages.first.loadImageBytes();
+      expect(reloadedTool, equals(expectedPayloads[25]));
+      expect(debugDecodedImageByteCacheTotalBytes, lessThanOrEqualTo(capBytes));
+    });
+
+    test('stale externalization callbacks after /clear or rewind do not mutate _messages', () async {
+      final deferredRecorder = _DeferredExternalizationRecorder();
+      final harness = AgentHarness(
+        tools: ToolRegistry(),
+        provider: _ToolTriggerProvider(triggerTool: false),
+        recorder: deferredRecorder,
+      );
+
+      final largeImg = AgentMessageImage.fromBytes(
+        bytes: Uint8List.fromList(List<int>.filled(12 * 1024, 42)),
+        mimeType: 'image/png',
+      );
+
+      await harness.send('first', images: [largeImg]).drain<void>();
+      expect(deferredRecorder.pendingCallbacks, hasLength(1));
+      final firstCallback = deferredRecorder.pendingCallbacks.removeAt(0);
+
+      // /clear before callback fires
+      harness.clearMessages();
+      firstCallback(
+        const ExternalizedMessageAttachments(
+          userImagePaths: {0: '/tmp/stale_after_clear.png'},
+        ),
+      );
+      expect(harness.messages, isEmpty);
+
+      // Send two turns, then rewind before the second turn's callback fires
+      await harness.send('turn 1', images: [largeImg]).drain<void>();
+      final turn1Id = harness.messages.first.id;
+      await harness.send('turn 2', images: [largeImg]).drain<void>();
+      expect(deferredRecorder.pendingCallbacks, hasLength(2));
+      final turn2Callback = deferredRecorder.pendingCallbacks.last;
+
+      expect(harness.rewindToMessage(turn1Id), isTrue);
+      expect(harness.messages, hasLength(1));
+
+      // Firing stale callback after rewind must not throw or mutate _messages
+      turn2Callback(
+        const ExternalizedMessageAttachments(
+          userImagePaths: {0: '/tmp/stale_after_rewind.png'},
+        ),
+      );
+      expect(harness.messages, hasLength(1));
+      expect(harness.messages.single.id, equals(turn1Id));
+      expect(harness.messages.single.images.single.filePath, isNull);
+    });
+
+    test('inline AgentMessageImage uses lightweight cache token (not this) and AgentHarness evicts caches on clear/set/rewind', () {
+      final imgA = AgentMessageImage.fromBytes(
+        bytes: Uint8List.fromList(List<int>.filled(4 * 1024, 1)),
+        mimeType: 'image/png',
+      );
+      final imgB = AgentMessageImage.fromBytes(
+        bytes: Uint8List.fromList(List<int>.filled(4 * 1024, 2)),
+        mimeType: 'image/png',
+      );
+      expect(imgA.cachedBytes, isNotNull);
+      expect(debugDecodedImageByteCacheContainsKey(imgA), isFalse);
+
+      final toolMsg = AgentMessage(
+        id: 'tool_inline',
+        role: AgentRole.tool,
+        imageBase64: base64Encode(List<int>.filled(4 * 1024, 3)),
+      );
+      expect(toolMsg.imageBytes, isNotNull);
+      expect(toolMsg.cachedImageBytes, isNotNull);
+
+      final msg1 = AgentMessage(
+        id: 'u1',
+        role: AgentRole.user,
+        content: 'first',
+        images: [imgA],
+      );
+      final msg2 = AgentMessage(
+        id: 'u2',
+        role: AgentRole.user,
+        content: 'second',
+        images: [imgB],
+      );
+
+      final harness = AgentHarness(tools: ToolRegistry());
+      harness.setMessages([msg1, msg2, toolMsg]);
+      expect(imgA.cachedBytes, isNotNull);
+      expect(imgB.cachedBytes, isNotNull);
+      expect(toolMsg.cachedImageBytes, isNotNull);
+
+      // Rewind keeping only msg1 evicts msg2 and toolMsg but preserves msg1
+      expect(harness.rewindToMessage('u1'), isTrue);
+      expect(imgA.cachedBytes, isNotNull);
+      expect(imgB.cachedBytes, isNull);
+      expect(toolMsg.cachedImageBytes, isNull);
+
+      // setMessages replacing msg1 with a new message evicts msg1
+      final imgC = AgentMessageImage.fromBytes(
+        bytes: Uint8List.fromList(List<int>.filled(4 * 1024, 4)),
+        mimeType: 'image/png',
+      );
+      final msg3 = AgentMessage(
+        id: 'u3',
+        role: AgentRole.user,
+        content: 'third',
+        images: [imgC],
+      );
+      harness.setMessages([msg3]);
+      expect(imgA.cachedBytes, isNull);
+      expect(imgC.cachedBytes, isNotNull);
+
+      // clearMessages evicts remaining cached entries
+      harness.clearMessages();
+      expect(imgC.cachedBytes, isNull);
+      expect(debugDecodedImageByteCacheLength, 0);
+    });
+
+    test('coalesces rapid messages and context saves into a single .context.json write on flush', () async {
+      final dir = await Directory.systemTemp.createTemp('session_coalesce_');
+      addTearDown(() async {
+        if (await dir.exists()) await dir.delete(recursive: true);
+      });
+      final log = SessionLogService();
+      await log.init(baseDir: dir.path);
+      final beforeWrites = SessionLogService.debugContextWriteCount;
+
+      for (var i = 0; i < 10; i++) {
         log.recordMessage(
           AgentMessage(
-            id: 'side_a',
-            role: AgentRole.assistant,
-            content: 'side branch tip',
+            id: 'm_$i',
+            role: i.isEven ? AgentRole.user : AgentRole.assistant,
+            content: 'turn $i',
           ),
         );
-        log.saveContextState({'branch': 'side'});
+      }
+      log.saveContextState({'prompt': 'v1'});
+      log.saveContextState({'prompt': 'v2'});
+      log.saveContextState({'prompt': 'v3'});
+
+      await log.flush();
+      expect(
+        SessionLogService.debugContextWriteCount - beforeWrites,
+        equals(1),
+      );
+
+      final restored = SessionLogService();
+      await restored.init(baseDir: dir.path);
+      final snapshot = await restored.loadSessionAsync(log.currentSessionId!);
+      final contextState = restored.loadContextState();
+      expect(snapshot?.messages, hasLength(10));
+      expect(contextState['prompt'], equals('v3'));
+    });
+
+    test('prunes superseded context checkpoints to maxSavedCheckpoints while keeping active branch tips', () async {
+      final dir = await Directory.systemTemp.createTemp('session_prune_');
+      addTearDown(() async {
+        if (await dir.exists()) await dir.delete(recursive: true);
+      });
+      final log = SessionLogService();
+      await log.init(baseDir: dir.path);
+
+      // Create a branch early so we have a protected branch tip.
+      log.recordMessage(
+        AgentMessage(id: 'root_u', role: AgentRole.user, content: 'root'),
+      );
+      log.saveContextState({'branch': 'base'});
+      log.recordMessage(
+        AgentMessage(
+          id: 'side_a',
+          role: AgentRole.assistant,
+          content: 'side branch tip',
+        ),
+      );
+      log.saveContextState({'branch': 'side'});
+      await log.flush();
+      final sideLeafId = log.currentLeafEntryId!;
+
+      // Rewind to root and push 40 linear checkpoints (> 32 limit).
+      log.rewindToMessageCount(1);
+      for (var i = 0; i < 40; i++) {
+        log.recordMessage(
+          AgentMessage(
+            id: 'main_$i',
+            role: i.isEven ? AgentRole.assistant : AgentRole.user,
+            content: 'step $i',
+          ),
+        );
+        log.saveContextState({'step': i});
+      }
+      await log.flush();
+
+      final ctxFile = dir
+          .listSync(recursive: true)
+          .whereType<File>()
+          .firstWhere((f) => f.path.endsWith('.context.json'));
+      final decoded =
+          jsonDecode(await ctxFile.readAsString()) as Map<String, dynamic>;
+      final checkpoints =
+          decoded[r'harness$branchCheckpoints'] as Map<String, dynamic>;
+      expect(checkpoints.length, lessThanOrEqualTo(32));
+      expect(checkpoints.containsKey(sideLeafId), isTrue);
+      expect(checkpoints.containsKey(log.currentLeafEntryId), isTrue);
+    });
+
+    test('turnGraph builds multi-lane Git Graph with active spine on lane 0 and dashed continuation below HEAD', () async {
+      final dir = await Directory.systemTemp.createTemp('session_graph_');
+      final log = SessionLogService();
+      addTearDown(() async {
         await log.flush();
-        final sideLeafId = log.currentLeafEntryId!;
+        if (await dir.exists()) await dir.delete(recursive: true);
+      });
+      await log.init(baseDir: dir.path);
 
-        // Rewind to root and push 40 linear checkpoints (> 32 limit).
-        log.rewindToMessageCount(1);
-        for (var i = 0; i < 40; i++) {
-          log.recordMessage(
-            AgentMessage(
-              id: 'main_$i',
-              role: i.isEven ? AgentRole.assistant : AgentRole.user,
-              content: 'step $i',
-            ),
-          );
-          log.saveContextState({'step': i});
-        }
-        await log.flush();
+      log.recordMessage(userMsg('根提问'));
+      log.recordMessage(assistantMsg(content: '根回答'));
+      log.recordMessage(userMsg('支线一提问'));
+      log.recordMessage(assistantMsg(content: '支线一回答'));
+      await log.flush();
 
-        final ctxFile = dir
-            .listSync(recursive: true)
-            .whereType<File>()
-            .firstWhere((f) => f.path.endsWith('.context.json'));
-        final decoded =
-            jsonDecode(await ctxFile.readAsString()) as Map<String, dynamic>;
-        final checkpoints =
-            decoded[r'harness$branchCheckpoints'] as Map<String, dynamic>;
-        expect(checkpoints.length, lessThanOrEqualTo(32));
-        expect(checkpoints.containsKey(sideLeafId), isTrue);
-        expect(checkpoints.containsKey(log.currentLeafEntryId), isTrue);
-      },
-    );
+      // 回退到根回答后开启主线二
+      log.rewindToMessageCount(2);
+      log.recordMessage(userMsg('主线二提问'));
+      log.recordMessage(assistantMsg(content: '主线二回答'));
+      log.recordMessage(userMsg('主线三提问'));
+      log.recordMessage(assistantMsg(content: '主线三回答'));
+      await log.flush();
 
-    test(
-      'turnGraph builds multi-lane Git Graph with active spine on lane 0 and dashed continuation below HEAD',
-      () async {
-        final dir = await Directory.systemTemp.createTemp('session_graph_');
-        final log = SessionLogService();
-        addTearDown(() async {
-          await log.flush();
-          if (await dir.exists()) await dir.delete(recursive: true);
-        });
-        await log.init(baseDir: dir.path);
+      // 再回退到主线二回答后，使主线三成为 HEAD 下方的虚线延续
+      log.rewindToMessageCount(4);
+      final graph = log.turnGraph();
 
-        log.recordMessage(userMsg('根提问'));
-        log.recordMessage(assistantMsg(content: '根回答'));
-        log.recordMessage(userMsg('支线一提问'));
-        log.recordMessage(assistantMsg(content: '支线一回答'));
-        await log.flush();
+      expect(graph.laneCount, 2);
+      expect(graph.branchCount, 2);
+      expect(graph.rows.map((r) => r.node.userPreview).toList(), [
+        '根提问',
+        '支线一提问',
+        '主线二提问',
+        '主线三提问',
+      ]);
+      // 根提问 -> Lane 0 活跃
+      expect(graph.rows[0].lane, 0);
+      expect(graph.rows[0].node.isOnActivePath, isTrue);
+      expect(graph.rows[0].hasBottomEdge, isTrue);
+      expect(graph.rows[0].bottomEdgeActive, isTrue);
 
-        // 回退到根回答后开启主线二
-        log.rewindToMessageCount(2);
-        log.recordMessage(userMsg('主线二提问'));
-        log.recordMessage(assistantMsg(content: '主线二回答'));
-        log.recordMessage(userMsg('主线三提问'));
-        log.recordMessage(assistantMsg(content: '主线三回答'));
-        await log.flush();
+      // 支线一提问 -> Lane 1 从 Lane 0 拐出，同时 Lane 0 实线贯穿
+      expect(graph.rows[1].lane, 1);
+      expect(graph.rows[1].parentLane, 0);
+      expect(graph.rows[1].node.isOnActivePath, isFalse);
+      expect(graph.rows[1].passThroughLanes.length, 1);
+      expect(graph.rows[1].passThroughLanes.first.lane, 0);
+      expect(graph.rows[1].passThroughLanes.first.isActive, isTrue);
 
-        // 再回退到主线二回答后，使主线三成为 HEAD 下方的虚线延续
-        log.rewindToMessageCount(4);
-        final graph = log.turnGraph();
+      // 主线二提问 -> Lane 0 HEAD，底部向主线三延伸虚线
+      expect(graph.headRowIndex, 2);
+      expect(graph.rows[2].lane, 0);
+      expect(graph.rows[2].node.isHead, isTrue);
+      expect(graph.rows[2].hasBottomEdge, isTrue);
+      expect(graph.rows[2].bottomEdgeDashed, isTrue);
 
-        expect(graph.laneCount, 2);
-        expect(graph.branchCount, 2);
-        expect(graph.rows.map((r) => r.node.userPreview).toList(), [
-          '根提问',
-          '支线一提问',
-          '主线二提问',
-          '主线三提问',
-        ]);
-        // 根提问 -> Lane 0 活跃
-        expect(graph.rows[0].lane, 0);
-        expect(graph.rows[0].node.isOnActivePath, isTrue);
-        expect(graph.rows[0].hasBottomEdge, isTrue);
-        expect(graph.rows[0].bottomEdgeActive, isTrue);
-
-        // 支线一提问 -> Lane 1 从 Lane 0 拐出，同时 Lane 0 实线贯穿
-        expect(graph.rows[1].lane, 1);
-        expect(graph.rows[1].parentLane, 0);
-        expect(graph.rows[1].node.isOnActivePath, isFalse);
-        expect(graph.rows[1].passThroughLanes.length, 1);
-        expect(graph.rows[1].passThroughLanes.first.lane, 0);
-        expect(graph.rows[1].passThroughLanes.first.isActive, isTrue);
-
-        // 主线二提问 -> Lane 0 HEAD，底部向主线三延伸虚线
-        expect(graph.headRowIndex, 2);
-        expect(graph.rows[2].lane, 0);
-        expect(graph.rows[2].node.isHead, isTrue);
-        expect(graph.rows[2].hasBottomEdge, isTrue);
-        expect(graph.rows[2].bottomEdgeDashed, isTrue);
-
-        // 主线三提问 -> Lane 0 HEAD 下方虚线延续
-        expect(graph.rows[3].lane, 0);
-        expect(graph.rows[3].parentEdgeDashed, isTrue);
-        expect(graph.rows[3].node.isHeadContinuation, isTrue);
-      },
-    );
+      // 主线三提问 -> Lane 0 HEAD 下方虚线延续
+      expect(graph.rows[3].lane, 0);
+      expect(graph.rows[3].parentEdgeDashed, isTrue);
+      expect(graph.rows[3].node.isHeadContinuation, isTrue);
+    });
   });
 }

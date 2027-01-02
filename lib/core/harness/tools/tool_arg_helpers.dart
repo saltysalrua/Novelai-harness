@@ -71,6 +71,19 @@ double? parseNullableDoubleArg(Object? raw) {
 double parseDoubleArg(Object? raw, double fallback) =>
     parseNullableDoubleArg(raw) ?? fallback;
 
+/// 安全读取非负有限浮点数组参数（非列表或无有效项时返回 `null`）。
+List<double>? parseNonNegativeDoubleListArg(Object? raw) {
+  if (raw is! List<Object?> || raw.isEmpty) return null;
+  final result = <double>[];
+  for (final item in raw) {
+    final value = parseNullableDoubleArg(item);
+    if (value != null && value.isFinite && value >= 0) {
+      result.add(value);
+    }
+  }
+  return result.isEmpty ? null : result;
+}
+
 /// 安全读取可选布尔参数（兼容 bool / num / "true"/"false"/"1"/"0"/"yes"/"no"/"on"/"off"）。
 bool? parseNullableBoolArg(Object? raw) {
   return switch (raw) {

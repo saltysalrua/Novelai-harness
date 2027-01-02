@@ -341,25 +341,20 @@ class InpaintCompactZoomResetPill extends StatelessWidget {
                       normalHorizontal: AppSpacing.sm,
                       leadingIconSize: 13.5,
                     ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          Icons.fit_screen_rounded,
-                          size: 13.5,
-                          color: colors.primary,
-                        ),
-                        const SizedBox(width: AppSpacing.xs),
-                        Text(
-                          '${(scale * 100).round()}%',
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
-                            fontFeatures: const [FontFeature.tabularFigures()],
-                            color: colors.primary,
-                          ),
-                        ),
-                      ],
+                    child: AppIconLabel(
+                      gap: AppSpacing.xs,
+                      leading: Icon(
+                        Icons.fit_screen_rounded,
+                        size: 13.5,
+                        color: colors.primary,
+                      ),
+                      label: '${(scale * 100).round()}%',
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                        color: colors.primary,
+                      ),
                     ),
                   ),
                 ),

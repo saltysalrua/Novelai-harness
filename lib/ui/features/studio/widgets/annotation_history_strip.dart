@@ -237,7 +237,7 @@ class AnnotationHistoryStrip extends StatelessWidget {
                                 ),
                               ),
                               childWhenDragging: Opacity(
-                                opacity: 0.35,
+                                opacity: AppOpacity.borderActive,
                                 child: buildThumbnail(),
                               ),
                               child: AppTactileSurface(

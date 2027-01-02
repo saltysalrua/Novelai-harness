@@ -41,7 +41,8 @@ class _SettingsModelsDockStory extends StatefulWidget {
       _SettingsModelsDockStoryState();
 }
 
-class _SettingsModelsDockStoryState extends State<_SettingsModelsDockStory> {
+class _SettingsModelsDockStoryState extends State<_SettingsModelsDockStory>
+    with DevStoryTriggerMixin<_SettingsModelsDockStory> {
   String _selectedModelId = 'claude-sonnet-4';
   String _selectedRailId = 'anthropic';
   int _addedProviderSeq = 0;
@@ -110,27 +111,26 @@ class _SettingsModelsDockStoryState extends State<_SettingsModelsDockStory> {
   }
 
   @override
-  void didUpdateWidget(covariant _SettingsModelsDockStory oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (widget.triggerAllEpoch != oldWidget.triggerAllEpoch) {
-      setState(() {
-        _selectedModelId = _selectedModelId == 'claude-sonnet-4'
-            ? 'gpt-4o-mini'
-            : 'claude-sonnet-4';
-        final nextRailIdx =
-            (_railProviders.indexOf(_selectedRailId) + 1) %
-            _railProviders.length;
-        _selectedRailId = _railProviders[nextRailIdx];
-        final nextComposerMode =
-            _mobileDockConfig.composerMode == MobileDockComposerMode.merged
-            ? MobileDockComposerMode.expanded
-            : MobileDockComposerMode.merged;
-        _mobileDockConfig = MobileDockConfig(
-          composerMode: nextComposerMode,
-          items: _mobileDockConfig.items,
-        ).normalized();
-      });
-    }
+  int get storyTriggerAllEpoch => widget.triggerAllEpoch;
+
+  @override
+  void onStoryTriggerAll() {
+    setState(() {
+      _selectedModelId = _selectedModelId == 'claude-sonnet-4'
+          ? 'gpt-4o-mini'
+          : 'claude-sonnet-4';
+      final nextRailIdx =
+          (_railProviders.indexOf(_selectedRailId) + 1) % _railProviders.length;
+      _selectedRailId = _railProviders[nextRailIdx];
+      final nextComposerMode =
+          _mobileDockConfig.composerMode == MobileDockComposerMode.merged
+          ? MobileDockComposerMode.expanded
+          : MobileDockComposerMode.merged;
+      _mobileDockConfig = MobileDockConfig(
+        composerMode: nextComposerMode,
+        items: _mobileDockConfig.items,
+      ).normalized();
+    });
   }
 
   @override

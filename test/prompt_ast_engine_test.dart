@@ -423,15 +423,12 @@ void main() {
       expect(naiPrompt, '1.2::masterpiece::, {best quality}, {{highres}}');
     });
 
-    test(
-      'formatAndBeautify normalizes full-width commas and removes duplicate commas',
-      () {
-        const messy = '1girl， solo,,  (masterpiece:1.2) ； long hair, ';
-        final clean = PromptAstEngine.formatAndBeautify(messy);
+    test('formatAndBeautify normalizes full-width commas and removes duplicate commas', () {
+      const messy = '1girl， solo,,  (masterpiece:1.2) ； long hair, ';
+      final clean = PromptAstEngine.formatAndBeautify(messy);
 
-        expect(clean, '1girl, solo, 1.2::masterpiece::, long hair');
-      },
-    );
+      expect(clean, '1girl, solo, 1.2::masterpiece::, long hair');
+    });
 
     test('formatAndBeautify preserves multi-character pipe separators', () {
       const multiRole = 'masterpiece，| 1girl, smile | solo,,';

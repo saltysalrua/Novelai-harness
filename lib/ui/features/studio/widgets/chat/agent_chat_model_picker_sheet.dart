@@ -365,7 +365,7 @@ class _ModelThinkingPickerSheetState extends State<_ModelThinkingPickerSheet> {
                           hintText: isPresetsSection
                               ? l10n.assistantSegmentPresets
                               : l10n.settingsSearchModelHint,
-                          debounceDuration: const Duration(milliseconds: 150),
+                          debounceDuration: AppMotionDurations.searchDebounce,
                           onChanged: _handleQueryChanged,
                         ),
                       ),

@@ -247,9 +247,8 @@ bool runAppRadiusTokenGate(
 }) {
   final reporter = GateReporter(title, scriptStart, emitOutput: emitOutput);
 
-  final normalizedRoot = normalizeRelPath(
-    rootDir,
-  ).replaceAll(RegExp(r'/+$'), '');
+  final normalizedRoot = normalizeRelPath(rootDir)
+      .replaceAll(RegExp(r'/+$'), '');
   final uiPath = normalizedRoot == '.' ? 'lib/ui' : '$normalizedRoot/lib/ui';
   final rootPrefix = normalizedRoot == '.' ? null : '$normalizedRoot/';
   final uiDir = Directory(uiPath);
@@ -314,9 +313,8 @@ bool runMonospaceTokenGate(
 }) {
   final reporter = GateReporter(title, scriptStart, emitOutput: emitOutput);
 
-  final normalizedRoot = normalizeRelPath(
-    rootDir,
-  ).replaceAll(RegExp(r'/+$'), '');
+  final normalizedRoot = normalizeRelPath(rootDir)
+      .replaceAll(RegExp(r'/+$'), '');
   final uiPath = normalizedRoot == '.' ? 'lib/ui' : '$normalizedRoot/lib/ui';
   final rootPrefix = normalizedRoot == '.' ? null : '$normalizedRoot/';
   final uiDir = Directory(uiPath);
@@ -399,9 +397,8 @@ bool runL10nHygieneGate(
 }) {
   final reporter = GateReporter(title, scriptStart, emitOutput: emitOutput);
 
-  final normalizedRoot = normalizeRelPath(
-    rootDir,
-  ).replaceAll(RegExp(r'/+$'), '');
+  final normalizedRoot = normalizeRelPath(rootDir)
+      .replaceAll(RegExp(r'/+$'), '');
   String resolvePath(String rel) =>
       normalizedRoot == '.' ? rel : '$normalizedRoot/$rel';
 
@@ -658,7 +655,8 @@ List<List<String>> _findImportCycles(
 /// 4. 对称精确存量棘轮基线（新增或陈旧未收紧均阻断）：
 ///    - `lib/data/` -> Flutter UI / `dart:ui`；
 ///    - 非控制器 `lib/ui/` -> `core/harness/`；
-///    - `settings` <-> `studio` 跨特性依赖。
+///    - 全量 `lib/ui/features/<feature>/` 跨特性隔离（其中 `settings` <-> `studio` 历史存量走基线棘轮，
+///      其余任意特性对零容忍阻断）。
 bool runLayerBoundaryGate(
   String title,
   DateTime scriptStart, {
@@ -672,9 +670,8 @@ bool runLayerBoundaryGate(
 }) {
   final reporter = GateReporter(title, scriptStart, emitOutput: emitOutput);
 
-  final normalizedRoot = normalizeRelPath(
-    rootDir,
-  ).replaceAll(RegExp(r'/+$'), '');
+  final normalizedRoot = normalizeRelPath(rootDir)
+      .replaceAll(RegExp(r'/+$'), '');
   final libPath = normalizedRoot == '.' ? 'lib' : '$normalizedRoot/lib';
   final rootPrefix = normalizedRoot == '.' ? null : '$normalizedRoot/';
   final libDir = Directory(libPath);
@@ -809,12 +806,23 @@ bool runLayerBoundaryGate(
         hardViolations.add('[ui_shared->ui_features] $loc');
       }
 
-      if (target != null &&
-          ((relPath.startsWith('lib/ui/features/studio/') &&
-                  target.startsWith('lib/ui/features/settings/')) ||
-              (relPath.startsWith('lib/ui/features/settings/') &&
-                  target.startsWith('lib/ui/features/studio/')))) {
-        crossFeatureHits.putIfAbsent(relPath, () => <String>[]).add(loc);
+      if (target != null) {
+        final sourceFeature = _extractUiFeatureName(relPath);
+        final targetFeature = _extractUiFeatureName(target);
+        if (sourceFeature != null &&
+            targetFeature != null &&
+            sourceFeature != targetFeature) {
+          final isLegacySettingsStudioPair =
+              (sourceFeature == 'studio' && targetFeature == 'settings') ||
+              (sourceFeature == 'settings' && targetFeature == 'studio');
+          if (isLegacySettingsStudioPair) {
+            crossFeatureHits.putIfAbsent(relPath, () => <String>[]).add(loc);
+          } else {
+            hardViolations.add(
+              '[cross_feature:$sourceFeature->$targetFeature] $loc',
+            );
+          }
+        }
       }
     }
   }
@@ -925,9 +933,8 @@ bool runEmptyCatchGate(
 }) {
   final reporter = GateReporter(title, scriptStart, emitOutput: emitOutput);
 
-  final normalizedRoot = normalizeRelPath(
-    rootDir,
-  ).replaceAll(RegExp(r'/+$'), '');
+  final normalizedRoot = normalizeRelPath(rootDir)
+      .replaceAll(RegExp(r'/+$'), '');
   final libPath = normalizedRoot == '.' ? 'lib' : '$normalizedRoot/lib';
   final rootPrefix = normalizedRoot == '.' ? null : '$normalizedRoot/';
   final libDir = Directory(libPath);
@@ -1107,7 +1114,18 @@ const Set<String> _rawColorAllowlist = {
   'lib/data/models/image_annotation.dart',
 };
 
-int _findBalancedParenEnd(String source, int openParenIdx) {
+String? _extractUiFeatureName(String path) {
+  const prefix = 'lib/ui/features/';
+  if (!path.startsWith(prefix)) return null;
+  final rest = path.substring(prefix.length);
+  final slash = rest.indexOf('/');
+  if (slash <= 0) return null;
+  return rest.substring(0, slash);
+}
+
+/// 在已完成词法脱敏（字符串/注释已替换为空格）的 Dart 源码 [source] 中，
+/// 从左括号下标 [openParenIdx] 向右扫描并返回匹配右括号之后的下标；未闭合时返回 `-1`。
+int findBalancedParenEnd(String source, int openParenIdx) {
   var depth = 1;
   var i = openParenIdx + 1;
   while (i < source.length && depth > 0) {
@@ -1134,9 +1152,8 @@ bool runDebugPrintGate(
 }) {
   final reporter = GateReporter(title, scriptStart, emitOutput: emitOutput);
 
-  final normalizedRoot = normalizeRelPath(
-    rootDir,
-  ).replaceAll(RegExp(r'/+$'), '');
+  final normalizedRoot = normalizeRelPath(rootDir)
+      .replaceAll(RegExp(r'/+$'), '');
   final libPath = normalizedRoot == '.' ? 'lib' : '$normalizedRoot/lib';
   final rootPrefix = normalizedRoot == '.' ? null : '$normalizedRoot/';
   final libDir = Directory(libPath);
@@ -1166,7 +1183,7 @@ bool runDebugPrintGate(
       for (final sinkMatch in _diagnosticSetSinkPattern.allMatches(
         maskedSource,
       )) {
-        final endIdx = _findBalancedParenEnd(maskedSource, sinkMatch.end - 1);
+        final endIdx = findBalancedParenEnd(maskedSource, sinkMatch.end - 1);
         if (endIdx != -1) {
           allowedSinkSpans.add((start: sinkMatch.start, end: endIdx));
         }
@@ -1216,9 +1233,8 @@ bool runRawColorLiteralGate(
 }) {
   final reporter = GateReporter(title, scriptStart, emitOutput: emitOutput);
 
-  final normalizedRoot = normalizeRelPath(
-    rootDir,
-  ).replaceAll(RegExp(r'/+$'), '');
+  final normalizedRoot = normalizeRelPath(rootDir)
+      .replaceAll(RegExp(r'/+$'), '');
   final libPath = normalizedRoot == '.' ? 'lib' : '$normalizedRoot/lib';
   final rootPrefix = normalizedRoot == '.' ? null : '$normalizedRoot/';
   final libDir = Directory(libPath);
@@ -1294,9 +1310,8 @@ bool runUiHapticsAndTooltipTokenGate(
 }) {
   final reporter = GateReporter(title, scriptStart, emitOutput: emitOutput);
 
-  final normalizedRoot = normalizeRelPath(
-    rootDir,
-  ).replaceAll(RegExp(r'/+$'), '');
+  final normalizedRoot = normalizeRelPath(rootDir)
+      .replaceAll(RegExp(r'/+$'), '');
   final uiPath = normalizedRoot == '.' ? 'lib/ui' : '$normalizedRoot/lib/ui';
   final rootPrefix = normalizedRoot == '.' ? null : '$normalizedRoot/';
   final uiDir = Directory(uiPath);
@@ -1385,9 +1400,8 @@ bool runRawCollectionCastGate(
 }) {
   final reporter = GateReporter(title, scriptStart, emitOutput: emitOutput);
 
-  final normalizedRoot = normalizeRelPath(
-    rootDir,
-  ).replaceAll(RegExp(r'/+$'), '');
+  final normalizedRoot = normalizeRelPath(rootDir)
+      .replaceAll(RegExp(r'/+$'), '');
   final libPath = normalizedRoot == '.' ? 'lib' : '$normalizedRoot/lib';
   final rootPrefix = normalizedRoot == '.' ? null : '$normalizedRoot/';
   final libDir = Directory(libPath);
@@ -1455,9 +1469,8 @@ bool runDataNumericCastGate(
 }) {
   final reporter = GateReporter(title, scriptStart, emitOutput: emitOutput);
 
-  final normalizedRoot = normalizeRelPath(
-    rootDir,
-  ).replaceAll(RegExp(r'/+$'), '');
+  final normalizedRoot = normalizeRelPath(rootDir)
+      .replaceAll(RegExp(r'/+$'), '');
   final dataPath = normalizedRoot == '.'
       ? 'lib/data'
       : '$normalizedRoot/lib/data';
@@ -1521,9 +1534,8 @@ bool runUiChromeTokenGate(
 }) {
   final reporter = GateReporter(title, scriptStart, emitOutput: emitOutput);
 
-  final normalizedRoot = normalizeRelPath(
-    rootDir,
-  ).replaceAll(RegExp(r'/+$'), '');
+  final normalizedRoot = normalizeRelPath(rootDir)
+      .replaceAll(RegExp(r'/+$'), '');
   final uiPath = normalizedRoot == '.' ? 'lib/ui' : '$normalizedRoot/lib/ui';
   final rootPrefix = normalizedRoot == '.' ? null : '$normalizedRoot/';
   final uiDir = Directory(uiPath);
@@ -1594,10 +1606,11 @@ bool runUiChromeTokenGate(
   return reporter.pass();
 }
 
-List<String> _splitTopLevelArgs(String inner) {
-  final args = <String>[];
+/// 按顶层逗号切分已脱敏参数列表 [inner]，返回每个片段的 `(start, end)` 字符偏移区间。
+List<(int, int)> splitTopLevelArgRanges(String inner) {
+  final ranges = <(int, int)>[];
   var depth = 0;
-  final buf = StringBuffer();
+  var segStart = 0;
   for (var i = 0; i < inner.length; i++) {
     final ch = inner[i];
     if (ch == '(' || ch == '[' || ch == '{') {
@@ -1606,16 +1619,21 @@ List<String> _splitTopLevelArgs(String inner) {
       depth--;
     }
     if (ch == ',' && depth == 0) {
-      args.add(buf.toString().trim());
-      buf.clear();
-    } else {
-      buf.write(ch);
+      ranges.add((segStart, i));
+      segStart = i + 1;
     }
   }
-  if (buf.isNotEmpty) {
-    args.add(buf.toString().trim());
+  if (segStart < inner.length) {
+    ranges.add((segStart, inner.length));
   }
-  return args;
+  return ranges;
+}
+
+List<String> _splitTopLevelArgs(String inner) {
+  return <String>[
+    for (final (start, end) in splitTopLevelArgRanges(inner))
+      inner.substring(start, end).trim(),
+  ];
 }
 
 /// 静态间距 Token 门禁：
@@ -1635,9 +1653,8 @@ bool runAppSpacingTokenGate(
 }) {
   final reporter = GateReporter(title, scriptStart, emitOutput: emitOutput);
 
-  final normalizedRoot = normalizeRelPath(
-    rootDir,
-  ).replaceAll(RegExp(r'/+$'), '');
+  final normalizedRoot = normalizeRelPath(rootDir)
+      .replaceAll(RegExp(r'/+$'), '');
   final uiPath = normalizedRoot == '.' ? 'lib/ui' : '$normalizedRoot/lib/ui';
   final rootPrefix = normalizedRoot == '.' ? null : '$normalizedRoot/';
   final uiDir = Directory(uiPath);
@@ -1671,7 +1688,7 @@ bool runAppSpacingTokenGate(
 
     for (final match in _rawEdgeInsetsCallPattern.allMatches(maskedSource)) {
       final openIdx = match.end - 1;
-      final endIdx = _findBalancedParenEnd(maskedSource, openIdx);
+      final endIdx = findBalancedParenEnd(maskedSource, openIdx);
       if (endIdx == -1) continue;
       final inner = maskedSource.substring(openIdx + 1, endIdx - 1);
       final args = _splitTopLevelArgs(inner);
@@ -1706,7 +1723,7 @@ bool runAppSpacingTokenGate(
 
     for (final match in _rawSizedBoxCallPattern.allMatches(maskedSource)) {
       final openIdx = match.end - 1;
-      final endIdx = _findBalancedParenEnd(maskedSource, openIdx);
+      final endIdx = findBalancedParenEnd(maskedSource, openIdx);
       if (endIdx == -1) continue;
       final inner = maskedSource.substring(openIdx + 1, endIdx - 1);
       final args = _splitTopLevelArgs(inner);
@@ -1819,10 +1836,14 @@ final Map<double, String> _exactOpacityScaleTokens = {
   0.72: 'AppOpacity.mutedHoverStrong',
 };
 
+final RegExp _rawOpacityWidgetPattern = RegExp(
+  r'(?<![A-Za-z0-9_])Opacity\s*\(',
+);
+
 /// 静态透明度 Token 门禁：
 /// 1. 零容忍阻断 `lib/ui/` 下（`lib/ui/core/theme/` 之外）命中 `AppOpacity` 18 个语义令牌
-///    的裸数字 `.withValues(alpha: <literal>)` 调用，并输出建议令牌名；
-/// 2. 允许 `alpha: 0` / `0.0` / `1` / `1.0`；
+///    的裸数字 `.withValues(alpha: <literal>)` 与 `Opacity(opacity: <literal>)` 调用，并输出建议令牌名；
+/// 2. 允许 `0` / `0.0` / `1` / `1.0`；
 /// 3. 对非标尺存量裸数字透明度调用执行对称精确棘轮 (`kRawOpacityBaseline`)，
 ///    禁止新增并在清理存量时要求同步收紧基线。
 bool runAppOpacityTokenGate(
@@ -1835,9 +1856,8 @@ bool runAppOpacityTokenGate(
 }) {
   final reporter = GateReporter(title, scriptStart, emitOutput: emitOutput);
 
-  final normalizedRoot = normalizeRelPath(
-    rootDir,
-  ).replaceAll(RegExp(r'/+$'), '');
+  final normalizedRoot = normalizeRelPath(rootDir)
+      .replaceAll(RegExp(r'/+$'), '');
   final uiPath = normalizedRoot == '.' ? 'lib/ui' : '$normalizedRoot/lib/ui';
   final rootPrefix = normalizedRoot == '.' ? null : '$normalizedRoot/';
   final uiDir = Directory(uiPath);
@@ -1869,36 +1889,41 @@ bool runAppOpacityTokenGate(
 
     var offScaleInFile = 0;
 
-    for (final match in _rawWithValuesCallPattern.allMatches(maskedSource)) {
-      final openIdx = match.end - 1;
-      final endIdx = _findBalancedParenEnd(maskedSource, openIdx);
-      if (endIdx == -1) continue;
-      final inner = maskedSource.substring(openIdx + 1, endIdx - 1);
-      final args = _splitTopLevelArgs(inner);
-      for (final arg in args) {
-        if (arg.isEmpty) continue;
-        final colonIdx = arg.indexOf(':');
-        if (colonIdx == -1) continue;
-        final key = arg.substring(0, colonIdx).trim();
-        if (key != 'alpha') continue;
-        final val = arg.substring(colonIdx + 1).trim().replaceAll('_', '');
-        if (!_opacityLiteralPattern.hasMatch(val)) continue;
-        final numVal = double.tryParse(val);
-        if (numVal == null || numVal == 0.0 || numVal == 1.0) continue;
-        final token = _exactOpacityScaleTokens[numVal];
-        if (token != null) {
-          final lineIdx = _lineIndexAtOffset(maskedSource, match.start);
-          final displayLine = lineIdx < rawLines.length
-              ? rawLines[lineIdx].trim()
-              : '';
-          exactMatchViolations.add(
-            '$relPath:${lineIdx + 1}: $displayLine (建议改用 $token)',
-          );
-        } else {
-          offScaleInFile++;
+    void inspectNamedOpacityCalls(RegExp pattern, String paramName) {
+      for (final match in pattern.allMatches(maskedSource)) {
+        final openIdx = match.end - 1;
+        final endIdx = findBalancedParenEnd(maskedSource, openIdx);
+        if (endIdx == -1) continue;
+        final inner = maskedSource.substring(openIdx + 1, endIdx - 1);
+        final args = _splitTopLevelArgs(inner);
+        for (final arg in args) {
+          if (arg.isEmpty) continue;
+          final colonIdx = arg.indexOf(':');
+          if (colonIdx == -1) continue;
+          final key = arg.substring(0, colonIdx).trim();
+          if (key != paramName) continue;
+          final val = arg.substring(colonIdx + 1).trim().replaceAll('_', '');
+          if (!_opacityLiteralPattern.hasMatch(val)) continue;
+          final numVal = double.tryParse(val);
+          if (numVal == null || numVal == 0.0 || numVal == 1.0) continue;
+          final token = _exactOpacityScaleTokens[numVal];
+          if (token != null) {
+            final lineIdx = _lineIndexAtOffset(maskedSource, match.start);
+            final displayLine = lineIdx < rawLines.length
+                ? rawLines[lineIdx].trim()
+                : '';
+            exactMatchViolations.add(
+              '$relPath:${lineIdx + 1}: $displayLine (建议改用 $token)',
+            );
+          } else {
+            offScaleInFile++;
+          }
         }
       }
     }
+
+    inspectNamedOpacityCalls(_rawWithValuesCallPattern, 'alpha');
+    inspectNamedOpacityCalls(_rawOpacityWidgetPattern, 'opacity');
 
     if (offScaleInFile > 0) {
       actualOffScaleCounts[relPath] = offScaleInFile;
@@ -1951,6 +1976,141 @@ bool runAppOpacityTokenGate(
   return reporter.pass();
 }
 
+final RegExp _rawMotionDurationPattern = RegExp(
+  r'(?<![A-Za-z0-9_])Duration\s*\(\s*milliseconds\s*:\s*[0-9_]+\s*,?\s*\)',
+);
+final RegExp _runtimeFlippedCurvePattern = RegExp(r'\.flipped\b');
+
+/// 静态动效 Token 门禁：
+/// 1. 零容忍阻断 `lib/ui/` 下（`lib/ui/core/theme/` 之外）的运行期 `.flipped` 曲线分配，
+///    要求改用 `AppMotionCurves.*Reverse` 编译期常量或 `AppMotion.reverseCurve(...)`；
+/// 2. 零容忍阻断 `lib/ui/features/`（非 `view_models/` / `controllers/`）中的裸
+///    `Duration(milliseconds: <literal>)` 字面量，要求统一使用 `AppMotionDurations.*`；
+/// 3. 对非特性层 (`lib/ui/core/` / `lib/ui/shared/` / `lib/ui/developer/`) 的存量裸毫秒时长
+///    执行对称精确棘轮 (`kRawMotionDurationBaseline`)。
+bool runAppMotionTokenGate(
+  String title,
+  DateTime scriptStart, {
+  String rootDir = '.',
+  bool emitOutput = true,
+  Map<String, int> baseline = kRawMotionDurationBaseline,
+  List<String>? violationsOut,
+}) {
+  final reporter = GateReporter(title, scriptStart, emitOutput: emitOutput);
+
+  final normalizedRoot = normalizeRelPath(rootDir)
+      .replaceAll(RegExp(r'/+$'), '');
+  final uiPath = normalizedRoot == '.' ? 'lib/ui' : '$normalizedRoot/lib/ui';
+  final rootPrefix = normalizedRoot == '.' ? null : '$normalizedRoot/';
+  final uiDir = Directory(uiPath);
+  if (!uiDir.existsSync()) {
+    reporter.error('[gates] 未找到 lib/ui/ 目录，无法执行 AppMotion 令牌检查。');
+    return reporter.fail();
+  }
+
+  final dartFiles = listDartFilesSorted(uiDir);
+  final hardViolations = <String>[];
+  final actualNonFeatureCounts = <String, int>{};
+  var scannedFiles = 0;
+  var totalBaselineDurations = 0;
+
+  for (final file in dartFiles) {
+    final relPath = normalizeRelPath(file.path, rootPrefix: rootPrefix);
+    if (relPath.startsWith('lib/ui/core/theme/') ||
+        relPath.contains('/view_models/') ||
+        relPath.contains('/controllers/') ||
+        isGeneratedDartFile(relPath)) {
+      continue;
+    }
+    scannedFiles++;
+
+    final rawSource = file.readAsStringSync();
+    final rawLines = const LineSplitter().convert(rawSource);
+    final maskedSource = stripDartSourcePreservingLines(
+      rawSource,
+      maskStrings: true,
+    );
+
+    for (final match in _runtimeFlippedCurvePattern.allMatches(maskedSource)) {
+      final lineIdx = _lineIndexAtOffset(maskedSource, match.start);
+      final displayLine = lineIdx < rawLines.length
+          ? rawLines[lineIdx].trim()
+          : '';
+      hardViolations.add(
+        '[flipped_curve] $relPath:${lineIdx + 1}: $displayLine (请改用 AppMotionCurves.*Reverse 或 AppMotion.reverseCurve)',
+      );
+    }
+
+    final isFeatureUi = relPath.startsWith('lib/ui/features/');
+    var nonFeatureDurationsInFile = 0;
+    for (final match in _rawMotionDurationPattern.allMatches(maskedSource)) {
+      if (isFeatureUi) {
+        final lineIdx = _lineIndexAtOffset(maskedSource, match.start);
+        final displayLine = lineIdx < rawLines.length
+            ? rawLines[lineIdx].trim()
+            : '';
+        hardViolations.add(
+          '[raw_duration] $relPath:${lineIdx + 1}: $displayLine (请改用 AppMotionDurations.*)',
+        );
+      } else {
+        nonFeatureDurationsInFile++;
+      }
+    }
+
+    if (nonFeatureDurationsInFile > 0) {
+      actualNonFeatureCounts[relPath] = nonFeatureDurationsInFile;
+      totalBaselineDurations += nonFeatureDurationsInFile;
+    }
+  }
+
+  final ratchet = evaluateSymmetricRatchet(
+    actualCounts: actualNonFeatureCounts,
+    baseline: baseline,
+    formatRegression: (path, actual, allowed) =>
+        '$path: 非特性层裸毫秒时长超出基线 (actual=$actual, baseline=$allowed)',
+    formatStale: (path, actual, allowed) =>
+        '$path: 裸毫秒时长基线陈旧，请同步收紧 kRawMotionDurationBaseline (actual=$actual, baseline=$allowed)',
+  );
+
+  violationsOut
+    ?..addAll(hardViolations)
+    ..addAll(ratchet.regressions)
+    ..addAll(ratchet.staleEntries);
+
+  if (hardViolations.isNotEmpty || ratchet.hasFailures) {
+    if (hardViolations.isNotEmpty) {
+      reporter.error('[gates] 检测到 ${hardViolations.length} 处动效令牌违规：');
+      for (final v in hardViolations) {
+        reporter.error('  - $v');
+      }
+    }
+    if (ratchet.regressions.isNotEmpty) {
+      reporter.error('[gates] 检测到新增非特性层裸毫秒时长（请优先使用 AppMotionDurations.*）：');
+      for (final v in ratchet.regressions) {
+        reporter.error('  - $v');
+      }
+    }
+    if (ratchet.staleEntries.isNotEmpty) {
+      reporter.error(
+        '[gates] 检测到陈旧的 kRawMotionDurationBaseline 基线条目（棘轮要求同步收紧或删除）：',
+      );
+      for (final v in ratchet.staleEntries) {
+        reporter.error('  - $v');
+      }
+    }
+    final totalFailures =
+        hardViolations.length +
+        ratchet.regressions.length +
+        ratchet.staleEntries.length;
+    return reporter.fail('$totalFailures 处违规');
+  }
+
+  reporter.info(
+    '[gates] 已扫描 $scannedFiles 个非主题 UI 文件，0 处运行期 .flipped 或特性层裸时长违规，共 $totalBaselineDurations 处基线内非特性层计时，0 处新增回归，0 处陈旧基线。',
+  );
+  return reporter.pass();
+}
+
 /// 静态版本同步门禁：
 /// 校验 `lib/ui/features/settings/widgets/about_settings_tab.dart` 中的
 /// `APP_VERSION` / `APP_BUILD_NUMBER` 兜底常量与 `pubspec.yaml` 的 `version: x.y.z+N` 一致。
@@ -1962,9 +2122,8 @@ bool runAboutVersionSyncGate(
 }) {
   final reporter = GateReporter(title, scriptStart, emitOutput: emitOutput);
 
-  final normalizedRoot = normalizeRelPath(
-    rootDir,
-  ).replaceAll(RegExp(r'/+$'), '');
+  final normalizedRoot = normalizeRelPath(rootDir)
+      .replaceAll(RegExp(r'/+$'), '');
   final pubspecPath = normalizedRoot == '.'
       ? 'pubspec.yaml'
       : '$normalizedRoot/pubspec.yaml';
@@ -2067,9 +2226,8 @@ bool runCloudflareWorkerSyncGate(
 }) {
   final reporter = GateReporter(title, scriptStart, emitOutput: emitOutput);
 
-  final normalizedRoot = normalizeRelPath(
-    rootDir,
-  ).replaceAll(RegExp(r'/+$'), '');
+  final normalizedRoot = normalizeRelPath(rootDir)
+      .replaceAll(RegExp(r'/+$'), '');
   String joinRoot(String rel) =>
       normalizedRoot == '.' ? rel : '$normalizedRoot/$rel';
 
@@ -2128,9 +2286,8 @@ bool runCloudflareWorkerSyncGate(
   }
 
   final constantsSource = srcFiles['constants.js'] ?? '';
-  final protoMatch = RegExp(
-    r'export const PROTOCOL_VERSION = (\d+);',
-  ).firstMatch(constantsSource);
+  final protoMatch = RegExp(r'export const PROTOCOL_VERSION = (\d+);')
+      .firstMatch(constantsSource);
   final versionMatch = RegExp(
     r'''export const WORKER_VERSION = ['"]([^'"]+)['"];''',
   ).firstMatch(constantsSource);
@@ -2170,9 +2327,9 @@ bool runCloudflareWorkerSyncGate(
     }
 
     final bundleSource = bundleFile.readAsStringSync();
-    final dartProto = RegExp(
-      r'static const int protocolVersion = (\d+);',
-    ).firstMatch(bundleSource)?.group(1);
+    final dartProto = RegExp(r'static const int protocolVersion = (\d+);')
+        .firstMatch(bundleSource)
+        ?.group(1);
     final dartVersion = RegExp(
       r'''static const String workerVersion = ['"]([^'"]+)['"];''',
     ).firstMatch(bundleSource)?.group(1);
@@ -2255,9 +2412,8 @@ bool runDevStoryRegistrySyncGate(
   bool emitOutput = true,
 }) {
   final reporter = GateReporter(title, scriptStart, emitOutput: emitOutput);
-  final normalizedRoot = normalizeRelPath(
-    rootDir,
-  ).replaceAll(RegExp(r'/+$'), '');
+  final normalizedRoot = normalizeRelPath(rootDir)
+      .replaceAll(RegExp(r'/+$'), '');
   final registryPath = normalizedRoot == '.'
       ? kDevStoryRegistryRelPath
       : '$normalizedRoot/$kDevStoryRegistryRelPath';

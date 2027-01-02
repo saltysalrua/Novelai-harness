@@ -22,28 +22,23 @@ Widget buildMotionCurvesStory(
   BuildContext context,
   DevStoryContext storyContext,
 ) {
-  return DeveloperMotionCurvesShowcase(
-    triggerAllEpoch: storyContext.triggerAllEpoch,
-  );
+  return _MotionCurvesStory(triggerAllEpoch: storyContext.triggerAllEpoch);
 }
 
 /// 扩展原子节点 3：动效曲线与反向翻转曲线巡检器（仅使用几何位移，避免过冲曲线进入透明/模糊通道）
-class DeveloperMotionCurvesShowcase extends StatefulWidget {
+class _MotionCurvesStory extends StatefulWidget {
   final int triggerAllEpoch;
 
-  const DeveloperMotionCurvesShowcase({
-    super.key,
-    required this.triggerAllEpoch,
-  });
+  const _MotionCurvesStory({required this.triggerAllEpoch});
 
   @override
-  State<DeveloperMotionCurvesShowcase> createState() =>
-      _DeveloperMotionCurvesShowcaseState();
+  State<_MotionCurvesStory> createState() => _MotionCurvesStoryState();
 }
 
-class _DeveloperMotionCurvesShowcaseState
-    extends State<DeveloperMotionCurvesShowcase>
-    with SingleTickerProviderStateMixin {
+class _MotionCurvesStoryState extends State<_MotionCurvesStory>
+    with
+        SingleTickerProviderStateMixin,
+        DevStoryTriggerMixin<_MotionCurvesStory> {
   late final AnimationController _controller = AnimationController(
     vsync: this,
     duration: AppMotionDurations.verySlow,
@@ -83,11 +78,11 @@ class _DeveloperMotionCurvesShowcaseState
   ];
 
   @override
-  void didUpdateWidget(covariant DeveloperMotionCurvesShowcase oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (widget.triggerAllEpoch != oldWidget.triggerAllEpoch) {
-      _replay();
-    }
+  int get storyTriggerAllEpoch => widget.triggerAllEpoch;
+
+  @override
+  void onStoryTriggerAll() {
+    _replay();
   }
 
   @override

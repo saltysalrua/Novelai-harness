@@ -554,50 +554,47 @@ Paragraph two''',
       },
     );
 
-    test(
-      'activeQuestionView round-trips submitActiveQuestion and cancelActiveQuestion',
-      () async {
-        final chat = viewModel.chat;
-        expect(chat.activeQuestionView, isNull);
-        // Safe no-ops when no question is active.
-        chat.submitActiveQuestion(const ['ignored']);
-        chat.cancelActiveQuestion();
+    test('activeQuestionView round-trips submitActiveQuestion and cancelActiveQuestion', () async {
+      final chat = viewModel.chat;
+      expect(chat.activeQuestionView, isNull);
+      // Safe no-ops when no question is active.
+      chat.submitActiveQuestion(const ['ignored']);
+      chat.cancelActiveQuestion();
 
-        final submitFuture = chat.presentQuestionsToUser(const [
-          AgentQuestion(
-            question: '选择风格',
-            header: '风格确认',
-            options: [
-              AgentQuestionOption(label: '赛璐璐', description: '明快上色'),
-              AgentQuestionOption(label: '厚涂', description: '层次丰富'),
-            ],
-          ),
-        ]);
+      final submitFuture = chat.presentQuestionsToUser(const [
+        AgentQuestion(
+          question: '选择风格',
+          header: '风格确认',
+          options: [
+            AgentQuestionOption(label: '赛璐璐', description: '明快上色'),
+            AgentQuestionOption(label: '厚涂', description: '层次丰富'),
+          ],
+        ),
+      ]);
 
-        final view = chat.activeQuestionView;
-        expect(view, isNotNull);
-        expect(view!.isPayment, isFalse);
-        expect(view.questions, hasLength(1));
-        expect(view.questions.first.header, '风格确认');
-        expect(view.questions.first.options.map((o) => o.label), ['赛璐璐', '厚涂']);
+      final view = chat.activeQuestionView;
+      expect(view, isNotNull);
+      expect(view!.isPayment, isFalse);
+      expect(view.questions, hasLength(1));
+      expect(view.questions.first.header, '风格确认');
+      expect(view.questions.first.options.map((o) => o.label), ['赛璐璐', '厚涂']);
 
-        chat.submitActiveQuestion(const ['赛璐璐']);
-        expect(await submitFuture, equals(['赛璐璐']));
-        expect(chat.activeQuestionView, isNull);
+      chat.submitActiveQuestion(const ['赛璐璐']);
+      expect(await submitFuture, equals(['赛璐璐']));
+      expect(chat.activeQuestionView, isNull);
 
-        final cancelFuture = chat.presentQuestionsToUser(const [
-          AgentQuestion(
-            question: '是否继续？',
-            header: '确认',
-            options: [AgentQuestionOption(label: '继续')],
-          ),
-        ], isPayment: true);
+      final cancelFuture = chat.presentQuestionsToUser(const [
+        AgentQuestion(
+          question: '是否继续？',
+          header: '确认',
+          options: [AgentQuestionOption(label: '继续')],
+        ),
+      ], isPayment: true);
 
-        expect(chat.activeQuestionView?.isPayment, isTrue);
-        chat.cancelActiveQuestion();
-        expect(await cancelFuture, isNull);
-        expect(chat.activeQuestionView, isNull);
-      },
-    );
+      expect(chat.activeQuestionView?.isPayment, isTrue);
+      chat.cancelActiveQuestion();
+      expect(await cancelFuture, isNull);
+      expect(chat.activeQuestionView, isNull);
+    });
   });
 }

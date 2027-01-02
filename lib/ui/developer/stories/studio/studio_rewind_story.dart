@@ -34,7 +34,8 @@ class _StudioRewindStory extends StatefulWidget {
   State<_StudioRewindStory> createState() => _StudioRewindStoryState();
 }
 
-class _StudioRewindStoryState extends State<_StudioRewindStory> {
+class _StudioRewindStoryState extends State<_StudioRewindStory>
+    with DevStoryTriggerMixin<_StudioRewindStory> {
   static final List<SessionGraphRow> _demoRows = <SessionGraphRow>[
     SessionGraphRow(
       rowIndex: 0,
@@ -108,11 +109,11 @@ class _StudioRewindStoryState extends State<_StudioRewindStory> {
   int _selectedIndex = 1;
 
   @override
-  void didUpdateWidget(covariant _StudioRewindStory oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (widget.triggerAllEpoch != oldWidget.triggerAllEpoch) {
-      setState(() => _selectedIndex = (_selectedIndex + 1) % _demoRows.length);
-    }
+  int get storyTriggerAllEpoch => widget.triggerAllEpoch;
+
+  @override
+  void onStoryTriggerAll() {
+    setState(() => _selectedIndex = (_selectedIndex + 1) % _demoRows.length);
   }
 
   @override

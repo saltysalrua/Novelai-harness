@@ -11,6 +11,7 @@ import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_empty_state.dart';
 import 'package:novelai_harness/ui/core/widgets/app_floating_header_scrim.dart';
+import 'package:novelai_harness/ui/core/widgets/app_icon_label.dart';
 import 'package:novelai_harness/ui/core/widgets/app_popover_list_view.dart';
 import 'package:novelai_harness/ui/core/widgets/app_segmented_controls.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
@@ -224,9 +225,8 @@ List<SlashSuggestion> buildSlashSuggestions({
 
   if (def.name == '/nai') {
     final trimmedLeft = afterCmd.trimLeft();
-    final lastTokenMatch = RegExp(
-      r'(?:^|\s)(--[a-zA-Z-]*)$',
-    ).firstMatch(trimmedLeft);
+    final lastTokenMatch = RegExp(r'(?:^|\s)(--[a-zA-Z-]*)$')
+        .firstMatch(trimmedLeft);
     if (lastTokenMatch == null) return const [];
     final flagQuery = lastTokenMatch.group(1)!.toLowerCase();
     return _buildNaiFlagSuggestions(flagQuery, l10n: l10n);
@@ -729,24 +729,19 @@ class _SlashSuggestionPanelState extends State<SlashSuggestionPanel> {
             ),
             semanticLabel: l10n?.commonBack ?? '返回',
             semanticButton: true,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  Icons.arrow_back_rounded,
-                  size: 14,
-                  color: colors.textSecondary,
-                ),
-                const SizedBox(width: AppSpacing.xs),
-                Text(
-                  l10n?.commonBack ?? '返回',
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w500,
-                    color: colors.textSecondary,
-                  ),
-                ),
-              ],
+            child: AppIconLabel(
+              gap: AppSpacing.xs,
+              leading: Icon(
+                Icons.arrow_back_rounded,
+                size: 14,
+                color: colors.textSecondary,
+              ),
+              label: l10n?.commonBack ?? '返回',
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w500,
+                color: colors.textSecondary,
+              ),
             ),
           ),
           const SizedBox(width: AppSpacing.sm),

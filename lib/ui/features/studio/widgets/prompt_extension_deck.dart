@@ -14,6 +14,7 @@ import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_card.dart';
 import 'package:novelai_harness/ui/core/widgets/app_empty_state.dart';
+import 'package:novelai_harness/ui/core/widgets/app_icon_label.dart';
 import 'package:novelai_harness/ui/core/widgets/app_segmented_controls.dart';
 import 'package:novelai_harness/ui/core/widgets/app_surface_containers.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
@@ -749,39 +750,34 @@ class _AddCharacterMenuButtonState extends State<_AddCharacterMenuButton> {
           borderColor: context.surfaceBorderColor,
           boxShadow: context.shadowControl,
           semanticButton: true,
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
+          child: AppIconLabel(
             mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(Icons.add_rounded, size: 15, color: colors.primary),
-              const SizedBox(width: AppSpacing.xs),
-              Text(
-                l10n.charPromptAddCharacter,
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: colors.primary,
-                ),
+            gap: AppSpacing.xs,
+            trailingGap: AppSpacing.xxs,
+            leading: Icon(Icons.add_rounded, size: 15, color: colors.primary),
+            label: l10n.charPromptAddCharacter,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: colors.primary,
+            ),
+            trailing: TweenAnimationBuilder<double>(
+              tween: Tween<double>(end: _isOpen ? -1.0 : 1.0),
+              duration: chevronDuration,
+              curve: AppMotionCurves.smoothOut,
+              builder: (context, scaleY, child) {
+                return Transform(
+                  alignment: Alignment.center,
+                  transform: Matrix4.diagonal3Values(1.0, scaleY, 1.0),
+                  child: child,
+                );
+              },
+              child: Icon(
+                Icons.keyboard_arrow_down_rounded,
+                size: 16,
+                color: colors.primary,
               ),
-              const SizedBox(width: AppSpacing.xxs),
-              TweenAnimationBuilder<double>(
-                tween: Tween<double>(end: _isOpen ? -1.0 : 1.0),
-                duration: chevronDuration,
-                curve: AppMotionCurves.smoothOut,
-                builder: (context, scaleY, child) {
-                  return Transform(
-                    alignment: Alignment.center,
-                    transform: Matrix4.diagonal3Values(1.0, scaleY, 1.0),
-                    child: child,
-                  );
-                },
-                child: Icon(
-                  Icons.keyboard_arrow_down_rounded,
-                  size: 16,
-                  color: colors.primary,
-                ),
-              ),
-            ],
+            ),
           ),
         ),
       ),
@@ -807,21 +803,20 @@ class _AddCharacterLimitChip extends StatelessWidget {
         border: context.surfaceBorder,
         boxShadow: context.shadowControl,
       ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
+      child: AppIconLabel(
         mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(Icons.person_add_alt_rounded, size: 14, color: colors.textMuted),
-          const SizedBox(width: AppSpacing.xs),
-          Text(
-            l10n.charPromptLimitReached,
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w500,
-              color: colors.textMuted,
-            ),
-          ),
-        ],
+        gap: AppSpacing.xs,
+        leading: Icon(
+          Icons.person_add_alt_rounded,
+          size: 14,
+          color: colors.textMuted,
+        ),
+        label: l10n.charPromptLimitReached,
+        style: TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w500,
+          color: colors.textMuted,
+        ),
       ),
     );
   }

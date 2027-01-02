@@ -1,5 +1,3 @@
-import 'package:flutter/foundation.dart'
-    show TargetPlatform, defaultTargetPlatform, kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:markdown/markdown.dart' as md;
@@ -502,6 +500,10 @@ class _AgentMarkdownBodyState extends State<AgentMarkdownBody> {
     return MarkdownBody(
       data: text,
       selectable: false,
+      // 禁用 flutter_markdown_plus >= 1.2.0 内置的 _MarkdownSelectionContainer，
+      // 避免其内部原生 SelectionContainer 绕过外层 _KeepAliveSafeSelectionScope 的
+      // 离屏布局门控，导致离屏保活消息主题重建时在帧末排序读取未布局 RenderParagraph.size。
+      joinSelectedBlocks: false,
       softLineBreak: true,
       builders: {
         'pre': isStreamingTail
@@ -563,10 +565,7 @@ class _AgentMarkdownBodyState extends State<AgentMarkdownBody> {
     // SelectionRegistrar.add/remove 与整表 didChangeSelectables 重排序；
     // 已提交块与流式终态均完整支持划选。
     final isolated = SelectionContainer.disabled(child: inner);
-    final isMobile =
-        !kIsWeb &&
-        (defaultTargetPlatform == TargetPlatform.android ||
-            defaultTargetPlatform == TargetPlatform.iOS);
+    final isMobile = context.isMobilePlatform;
     if (isMobile || _committedWidgets.isEmpty) {
       return isolated;
     }
