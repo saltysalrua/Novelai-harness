@@ -4088,6 +4088,8 @@
   "aboutSectionEnvironment": "Environment",
   "aboutSectionLegal": "Licenses & Diagnostics",
   "aboutVersionLabel": "Version",
+  "aboutAuthorLabel": "Author",
+  "aboutCopyrightLabel": "Copyright",
   "aboutPlatformLabel": "Platform",
   "aboutBuildModeLabel": "Build Mode",
   "aboutFrameworkLabel": "UI Framework",

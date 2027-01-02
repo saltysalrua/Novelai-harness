@@ -29,10 +29,12 @@ import 'package:novelai_harness/ui/features/settings/widgets/open_source_license
 import 'package:novelai_harness/ui/features/settings/widgets/settings_shared.dart';
 
 /// 设置页「关于」标签页：
-/// 展示应用版本、运行环境、诊断复制、诊断日志与存储巡检以及开源许可；
+/// 展示应用版本、作者与版权信息、运行环境、诊断复制、诊断日志与存储巡检、开源许可及使用引导；
 /// 连续点击版本行或顶部徽标 7 次可在当前会话内解锁开发者画板、设计令牌巡检器与运行时调试工具。
 class AboutSettingsTab extends StatefulWidget {
   static const String appName = 'SaltToast';
+  static const String appAuthor = 'saltysalrua';
+  static const String appCopyright = '© 2026-2027 saltysalrua · MIT';
   static const String appVersion = String.fromEnvironment(
     'APP_VERSION',
     defaultValue: '0.9.6',
@@ -681,7 +683,7 @@ class _AboutSettingsTabState extends State<AboutSettingsTab> {
               ),
               const SizedBox(height: AppSpacing.lg),
 
-              // 应用信息与运行环境（版本行即隐藏的连点 7 次触发器）
+              // 应用信息（版本行即隐藏的连点 7 次触发器）
               AppSettingGroup(
                 title: l10n.aboutSectionAppInfo,
                 padding: const EdgeInsets.all(AppSpacing.xs),
@@ -694,49 +696,23 @@ class _AboutSettingsTabState extends State<AboutSettingsTab> {
                     showChevron: false,
                     onTap: _handleSecretTap,
                   ),
+                  AppGroupedRowTile(
+                    title: l10n.aboutAuthorLabel,
+                    leadingIcon: Icons.person_outline_rounded,
+                    valueText: AboutSettingsTab.appAuthor,
+                    valueMonospace: false,
+                    showChevron: false,
+                  ),
+                  AppGroupedRowTile(
+                    title: l10n.aboutCopyrightLabel,
+                    leadingIcon: Icons.copyright_rounded,
+                    valueText: AboutSettingsTab.appCopyright,
+                    valueMonospace: false,
+                    showChevron: false,
+                  ),
                 ],
               ),
               const SizedBox(height: AppSpacing.lg),
-
-              // 使用引导（独立分组：首次配置引导 / 工作台与助手导览）
-              if (AppOnboardingController.instance.hasReopenHandler ||
-                  AppOnboardingController
-                      .instance
-                      .hasStartStudioTourHandler) ...[
-                AppSettingGroup(
-                  title: l10n.aboutSectionGuides,
-                  padding: const EdgeInsets.all(AppSpacing.xs),
-                  children: [
-                    if (AppOnboardingController.instance.hasReopenHandler)
-                      AppGroupedRowTile(
-                        key: const ValueKey('about_reopen_onboarding_row'),
-                        title: l10n.onboardingReopenTitle,
-                        leadingIcon: Icons.waving_hand_outlined,
-                        onTap: () {
-                          AppHaptics.light();
-                          unawaited(
-                            AppOnboardingController.instance.reopenOnboarding(),
-                          );
-                        },
-                      ),
-                    if (AppOnboardingController
-                        .instance
-                        .hasStartStudioTourHandler)
-                      AppGroupedRowTile(
-                        key: const ValueKey('about_start_studio_tour_row'),
-                        title: l10n.studioTourReopenTitle,
-                        leadingIcon: Icons.explore_outlined,
-                        onTap: () {
-                          AppHaptics.light();
-                          unawaited(
-                            AppOnboardingController.instance.startStudioTour(),
-                          );
-                        },
-                      ),
-                  ],
-                ),
-                const SizedBox(height: AppSpacing.lg),
-              ],
 
               AppSettingGroup(
                 title: l10n.aboutSectionEnvironment,
@@ -790,6 +766,46 @@ class _AboutSettingsTabState extends State<AboutSettingsTab> {
                   ),
                 ],
               ),
+
+              // 使用引导（独立分组：首次配置引导 / 工作台与助手导览）
+              if (AppOnboardingController.instance.hasReopenHandler ||
+                  AppOnboardingController
+                      .instance
+                      .hasStartStudioTourHandler) ...[
+                const SizedBox(height: AppSpacing.lg),
+                AppSettingGroup(
+                  title: l10n.aboutSectionGuides,
+                  padding: const EdgeInsets.all(AppSpacing.xs),
+                  children: [
+                    if (AppOnboardingController.instance.hasReopenHandler)
+                      AppGroupedRowTile(
+                        key: const ValueKey('about_reopen_onboarding_row'),
+                        title: l10n.onboardingReopenTitle,
+                        leadingIcon: Icons.waving_hand_outlined,
+                        onTap: () {
+                          AppHaptics.light();
+                          unawaited(
+                            AppOnboardingController.instance.reopenOnboarding(),
+                          );
+                        },
+                      ),
+                    if (AppOnboardingController
+                        .instance
+                        .hasStartStudioTourHandler)
+                      AppGroupedRowTile(
+                        key: const ValueKey('about_start_studio_tour_row'),
+                        title: l10n.studioTourReopenTitle,
+                        leadingIcon: Icons.explore_outlined,
+                        onTap: () {
+                          AppHaptics.light();
+                          unawaited(
+                            AppOnboardingController.instance.startStudioTour(),
+                          );
+                        },
+                      ),
+                  ],
+                ),
+              ],
 
               // 连点 7 次解锁后在当前会话内持久浮现的开发者工具区
               ValueListenableBuilder<bool>(

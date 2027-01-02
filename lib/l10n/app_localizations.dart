@@ -11641,6 +11641,18 @@ abstract class AppLocalizations {
   /// **'版本'**
   String get aboutVersionLabel;
 
+  /// No description provided for @aboutAuthorLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'作者'**
+  String get aboutAuthorLabel;
+
+  /// No description provided for @aboutCopyrightLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'版权'**
+  String get aboutCopyrightLabel;
+
   /// No description provided for @aboutPlatformLabel.
   ///
   /// In zh, this message translates to:

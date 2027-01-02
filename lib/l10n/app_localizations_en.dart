@@ -6728,6 +6728,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get aboutVersionLabel => 'Version';
 
   @override
+  String get aboutAuthorLabel => 'Author';
+
+  @override
+  String get aboutCopyrightLabel => 'Copyright';
+
+  @override
   String get aboutPlatformLabel => 'Platform';
 
   @override

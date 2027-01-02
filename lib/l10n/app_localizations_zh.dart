@@ -6387,6 +6387,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get aboutVersionLabel => '版本';
 
   @override
+  String get aboutAuthorLabel => '作者';
+
+  @override
+  String get aboutCopyrightLabel => '版权';
+
+  @override
   String get aboutPlatformLabel => '平台';
 
   @override

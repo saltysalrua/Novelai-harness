@@ -4088,6 +4088,8 @@
   "aboutSectionEnvironment": "运行环境",
   "aboutSectionLegal": "许可与诊断",
   "aboutVersionLabel": "版本",
+  "aboutAuthorLabel": "作者",
+  "aboutCopyrightLabel": "版权",
   "aboutPlatformLabel": "平台",
   "aboutBuildModeLabel": "构建模式",
   "aboutFrameworkLabel": "界面框架",
