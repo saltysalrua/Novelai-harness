@@ -16,6 +16,7 @@ import 'package:novelai_harness/ui/core/widgets/app_badge.dart';
 import 'package:novelai_harness/ui/core/widgets/app_context_menu_region.dart';
 import 'package:novelai_harness/ui/core/widgets/app_dropdown.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
+import 'package:novelai_harness/ui/core/widgets/app_icon_label.dart';
 import 'package:novelai_harness/ui/core/widgets/app_number_slider.dart';
 import 'package:novelai_harness/ui/core/widgets/app_numeric_input_frame.dart';
 import 'package:novelai_harness/ui/core/widgets/app_pan_gesture_region.dart';
@@ -382,18 +383,7 @@ class _ResolutionPadPickerState extends State<ResolutionPadPicker> {
     BuildContext context,
     String text,
     TextStyle style,
-  ) {
-    final effectiveStyle = DefaultTextStyle.of(context).style.merge(style);
-    final painter = TextPainter(
-      text: TextSpan(text: text, style: effectiveStyle),
-      maxLines: 1,
-      textDirection: Directionality.of(context),
-      textScaler: MediaQuery.textScalerOf(context),
-    )..layout();
-    final width = painter.width;
-    painter.dispose();
-    return width;
-  }
+  ) => AppIconLabel.measureMaxTextWidth(context, labels: [text], style: style);
 
   @override
   Widget build(BuildContext context) {

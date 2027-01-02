@@ -1,6 +1,5 @@
 import 'dart:async' show unawaited;
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
 import 'package:novelai_harness/data/models/app_config.dart';
@@ -21,6 +20,8 @@ import 'package:novelai_harness/ui/features/onboarding/widgets/onboarding_llm_st
 import 'package:novelai_harness/ui/features/onboarding/widgets/onboarding_step_rail.dart';
 import 'package:novelai_harness/ui/features/onboarding/widgets/onboarding_welcome_step.dart';
 import 'package:novelai_harness/ui/shared/widgets/cloud_sync/cloudflare_worker_manager_dialog.dart';
+
+part 'onboarding_form_drafts.dart';
 
 /// 全屏独立首次使用分步引导页。
 ///
@@ -59,6 +60,7 @@ class _OnboardingViewState extends State<OnboardingView> {
   late final OnboardingController _controller;
   late final bool _ownsController;
   late final List<SmoothWheelScrollController> _stepScrollControllers;
+  late final _OnboardingFormDrafts _drafts;
 
   OnboardingStep _currentStep = OnboardingStep.welcome;
   final Set<OnboardingStep> _completedSteps = <OnboardingStep>{};
@@ -72,10 +74,6 @@ class _OnboardingViewState extends State<OnboardingView> {
 
   // Step 2: 云同步
   OnboardingCloudSyncIntent? _cloudSyncIntent;
-  late final TextEditingController _syncEndpointController;
-  late final TextEditingController _syncTokenController;
-  late final TextEditingController _syncNamespaceController;
-  late final TextEditingController _syncE2eePassphraseController;
   late bool _syncSecretsE2ee;
   bool _isTestingCloudSync = false;
   bool _isRestoringCloudSync = false;
@@ -86,9 +84,7 @@ class _OnboardingViewState extends State<OnboardingView> {
 
   // Step 3: 绘图引擎
   late bool _comfyUiEnabled;
-  late final TextEditingController _novelAiKeyController;
   late bool _opusFreeMode;
-  late final TextEditingController _comfyUiBaseUrlController;
   bool _drawingDirty = false;
   bool _isVerifyingDrawing = false;
   String? _drawingStatusMessage;
@@ -98,21 +94,12 @@ class _OnboardingViewState extends State<OnboardingView> {
   String? _editingLlmProviderId;
   String? _selectedLlmPresetId;
   bool _isCustomLlmProvider = false;
-  late final TextEditingController _llmNameController;
   late LlmProtocol _llmProtocol;
-  late final TextEditingController _llmBaseUrlController;
-  late final TextEditingController _llmApiKeyController;
-  late final TextEditingController _llmModelIdController;
   late List<LlmModelConfig> _llmAvailableModels;
   bool _llmDirty = false;
   bool _isFetchingLlmModels = false;
   String? _llmStatusMessage;
   OnboardingNoticeTone _llmStatusTone = OnboardingNoticeTone.info;
-
-  bool get _needsInlineWindowTitleBar =>
-      !kIsWeb &&
-      (defaultTargetPlatform == TargetPlatform.windows ||
-          defaultTargetPlatform == TargetPlatform.linux);
 
   bool get _isBusy =>
       _isFinishing ||
@@ -139,26 +126,14 @@ class _OnboardingViewState extends State<OnboardingView> {
       OnboardingStep.values.length,
       (_) => SmoothWheelScrollController(),
     );
-
-    _syncEndpointController = TextEditingController();
-    _syncTokenController = TextEditingController();
-    _syncNamespaceController = TextEditingController();
-    _syncE2eePassphraseController = TextEditingController();
-    _novelAiKeyController = TextEditingController();
-    _comfyUiBaseUrlController = TextEditingController();
-    _llmNameController = TextEditingController();
-    _llmBaseUrlController = TextEditingController();
-    _llmApiKeyController = TextEditingController();
-    _llmModelIdController = TextEditingController();
+    _drafts = _OnboardingFormDrafts();
 
     _hydrateFormFromConfig(_controller.config);
 
-    _novelAiKeyController.addListener(_markDrawingDirty);
-    _comfyUiBaseUrlController.addListener(_markDrawingDirty);
-    _llmNameController.addListener(_markLlmDirty);
-    _llmBaseUrlController.addListener(_markLlmDirty);
-    _llmApiKeyController.addListener(_markLlmDirty);
-    _llmModelIdController.addListener(_markLlmDirty);
+    _drafts.attachListeners(
+      onDrawingChanged: _markDrawingDirty,
+      onLlmChanged: _markLlmDirty,
+    );
   }
 
   void _hydrateFormFromConfig(AppConfig cfg) {
@@ -167,22 +142,14 @@ class _OnboardingViewState extends State<OnboardingView> {
     _accentMode = cfg.accentMode;
     _accentSeedColor = cfg.accentSeedColor;
 
-    _syncEndpointController.text = cfg.promptSyncEndpoint;
-    _syncTokenController.text = cfg.promptSyncToken;
-    _syncNamespaceController.text = cfg.promptSyncNamespace.trim().isEmpty
-        ? 'default'
-        : cfg.promptSyncNamespace;
     _syncSecretsE2ee = cfg.cloudSyncSecretsE2ee;
-    _syncE2eePassphraseController.text = cfg.cloudSyncE2eePassphrase;
     if (cfg.promptSyncEndpoint.trim().isNotEmpty ||
         cfg.promptSyncToken.trim().isNotEmpty) {
       _cloudSyncIntent ??= OnboardingCloudSyncIntent.existing;
     }
 
     _comfyUiEnabled = cfg.comfyUiEnabled;
-    _novelAiKeyController.text = cfg.novelAiKey;
     _opusFreeMode = cfg.opusFreeMode;
-    _comfyUiBaseUrlController.text = cfg.comfyUiBaseUrl;
     _drawingDirty = false;
 
     final providers = cfg.llmProviders.isNotEmpty
@@ -193,19 +160,13 @@ class _OnboardingViewState extends State<OnboardingView> {
       orElse: () => providers.first,
     );
     _editingLlmProviderId = activeProvider.id;
-    _llmNameController.text = activeProvider.name;
     _llmProtocol = activeProvider.protocol;
-    _llmBaseUrlController.text = activeProvider.baseUrl;
-    _llmApiKeyController.text = activeProvider.apiKey;
     _llmAvailableModels = List<LlmModelConfig>.of(activeProvider.models);
-    _llmModelIdController.text = activeProvider.activeModelId.isNotEmpty
-        ? activeProvider.activeModelId
-        : (activeProvider.models.isNotEmpty
-              ? activeProvider.models.first.id
-              : '');
     _selectedLlmPresetId = _matchPresetId(activeProvider);
     _isCustomLlmProvider = _selectedLlmPresetId == null;
     _llmDirty = false;
+
+    _drafts.hydrateFromConfig(cfg, activeProvider);
 
     if (cfg.novelAiKey.trim().isNotEmpty || cfg.comfyUiEnabled) {
       _completedSteps.add(OnboardingStep.drawing);
@@ -236,23 +197,7 @@ class _OnboardingViewState extends State<OnboardingView> {
 
   @override
   void dispose() {
-    _novelAiKeyController.removeListener(_markDrawingDirty);
-    _comfyUiBaseUrlController.removeListener(_markDrawingDirty);
-    _llmNameController.removeListener(_markLlmDirty);
-    _llmBaseUrlController.removeListener(_markLlmDirty);
-    _llmApiKeyController.removeListener(_markLlmDirty);
-    _llmModelIdController.removeListener(_markLlmDirty);
-
-    _syncEndpointController.dispose();
-    _syncTokenController.dispose();
-    _syncNamespaceController.dispose();
-    _syncE2eePassphraseController.dispose();
-    _novelAiKeyController.dispose();
-    _comfyUiBaseUrlController.dispose();
-    _llmNameController.dispose();
-    _llmBaseUrlController.dispose();
-    _llmApiKeyController.dispose();
-    _llmModelIdController.dispose();
+    _drafts.dispose();
 
     for (final scrollController in _stepScrollControllers) {
       scrollController.dispose();
@@ -261,6 +206,59 @@ class _OnboardingViewState extends State<OnboardingView> {
       _controller.dispose();
     }
     super.dispose();
+  }
+
+  void _setCloudSyncStatus(OnboardingNoticeTone tone, String? message) {
+    _cloudSyncStatusTone = tone;
+    _cloudSyncStatusMessage = message;
+  }
+
+  void _setDrawingStatus(OnboardingNoticeTone tone, String? message) {
+    _drawingStatusTone = tone;
+    _drawingStatusMessage = message;
+  }
+
+  void _setLlmStatus(OnboardingNoticeTone tone, String? message) {
+    _llmStatusTone = tone;
+    _llmStatusMessage = message;
+  }
+
+  /// Runs an async step verification/fetch action with unified busy state,
+  /// diagnostic logging, sanitized error reporting, and mounted guards.
+  Future<void> _runStepAction({
+    required String operation,
+    required void Function(bool busy) setBusy,
+    required void Function(OnboardingNoticeTone tone, String? message)
+    setStatus,
+    required Future<void> Function() action,
+    VoidCallback? onStart,
+  }) async {
+    setState(() {
+      setBusy(true);
+      setStatus(OnboardingNoticeTone.info, null);
+      onStart?.call();
+    });
+    try {
+      await action();
+    } catch (error, stackTrace) {
+      DiagnosticLogger.logError(
+        scope: 'OnboardingView',
+        operation: operation,
+        error: error,
+        stackTrace: stackTrace,
+      );
+      if (!mounted) return;
+      setState(() {
+        setStatus(
+          OnboardingNoticeTone.error,
+          DiagnosticLogger.sanitizeError(error),
+        );
+      });
+    } finally {
+      if (mounted) {
+        setState(() => setBusy(false));
+      }
+    }
   }
 
   // ---------------------------------------------------------------------------
@@ -303,136 +301,115 @@ class _OnboardingViewState extends State<OnboardingView> {
 
   Future<void> _handleTestCloudSync() async {
     final l10n = context.l10n;
-    final endpoint = _syncEndpointController.text.trim();
-    final token = _syncTokenController.text.trim();
+    final endpoint = _drafts.syncEndpoint.text.trim();
+    final token = _drafts.syncToken.text.trim();
     if (endpoint.isEmpty || token.isEmpty) {
-      setState(() {
-        _cloudSyncStatusTone = OnboardingNoticeTone.error;
-        _cloudSyncStatusMessage = l10n.onboardingCloudSyncMissingFields;
-      });
+      setState(
+        () => _setCloudSyncStatus(
+          OnboardingNoticeTone.error,
+          l10n.onboardingCloudSyncMissingFields,
+        ),
+      );
       return;
     }
 
-    setState(() {
-      _isTestingCloudSync = true;
-      _cloudSyncStatusMessage = null;
-    });
-    try {
-      final health = await _controller.testCloudSyncConnection(
-        endpoint: endpoint,
-        token: token,
-        namespace: _syncNamespaceController.text,
-        secretsE2ee: _syncSecretsE2ee,
-        e2eePassphrase: _syncE2eePassphraseController.text,
-      );
-      if (!mounted) return;
-      setState(() {
-        _cloudSyncStatusTone = OnboardingNoticeTone.success;
-        _cloudSyncStatusMessage = l10n.onboardingCloudSyncConnected(
-          health.protocolVersion,
-          health.activeEntries,
+    await _runStepAction(
+      operation: 'testCloudSync',
+      setBusy: (busy) => _isTestingCloudSync = busy,
+      setStatus: _setCloudSyncStatus,
+      action: () async {
+        final health = await _controller.testCloudSyncConnection(
+          endpoint: endpoint,
+          token: token,
+          namespace: _drafts.syncNamespace.text,
+          secretsE2ee: _syncSecretsE2ee,
+          e2eePassphrase: _drafts.syncE2eePassphrase.text,
         );
-      });
-    } catch (error, stackTrace) {
-      DiagnosticLogger.logError(
-        scope: 'OnboardingView',
-        operation: 'testCloudSync',
-        error: error,
-        stackTrace: stackTrace,
-      );
-      if (!mounted) return;
-      setState(() {
-        _cloudSyncStatusTone = OnboardingNoticeTone.error;
-        _cloudSyncStatusMessage = DiagnosticLogger.sanitizeError(error);
-      });
-    } finally {
-      if (mounted) {
-        setState(() => _isTestingCloudSync = false);
-      }
-    }
+        if (!mounted) return;
+        setState(
+          () => _setCloudSyncStatus(
+            OnboardingNoticeTone.success,
+            l10n.onboardingCloudSyncConnected(
+              health.protocolVersion,
+              health.activeEntries,
+            ),
+          ),
+        );
+      },
+    );
   }
 
   Future<void> _handleRestoreFromCloud() async {
     final l10n = context.l10n;
-    final endpoint = _syncEndpointController.text.trim();
-    final token = _syncTokenController.text.trim();
+    final endpoint = _drafts.syncEndpoint.text.trim();
+    final token = _drafts.syncToken.text.trim();
     if (endpoint.isEmpty || token.isEmpty) {
-      setState(() {
-        _cloudSyncStatusTone = OnboardingNoticeTone.error;
-        _cloudSyncStatusMessage = l10n.onboardingCloudSyncMissingFields;
-      });
+      setState(
+        () => _setCloudSyncStatus(
+          OnboardingNoticeTone.error,
+          l10n.onboardingCloudSyncMissingFields,
+        ),
+      );
       return;
     }
 
-    setState(() {
-      _isRestoringCloudSync = true;
-      _cloudRestoredSuccessfully = false;
-      _cloudSyncStatusTone = OnboardingNoticeTone.info;
-      _cloudSyncStatusMessage = l10n.onboardingCloudSyncRestoring;
-    });
-
-    try {
-      final result = await _controller.restoreFromCloud(
-        endpoint: endpoint,
-        token: token,
-        namespace: _syncNamespaceController.text,
-        secretsE2ee: _syncSecretsE2ee,
-        e2eePassphrase: _syncE2eePassphraseController.text,
-        onStatus: (stage) {
-          if (!mounted) return;
-          setState(() {
-            _cloudSyncStatusTone = OnboardingNoticeTone.info;
-            _cloudSyncStatusMessage = stage;
-          });
-        },
-      );
-      if (!mounted) return;
-
-      var restoredCount = 0;
-      for (final summary in result.scopes.values) {
-        restoredCount += summary.pulled;
-      }
-      if (restoredCount == 0) {
-        restoredCount = result.items.length;
-      }
-
-      setState(() {
-        _hydrateFormFromConfig(_controller.config);
-        _cloudRestoredSuccessfully = true;
-        _completedSteps.add(OnboardingStep.cloudSync);
-        _cloudSyncStatusTone = OnboardingNoticeTone.success;
-        _cloudSyncStatusMessage = l10n.onboardingCloudSyncRestored(
-          restoredCount,
+    await _runStepAction(
+      operation: 'restoreFromCloud',
+      setBusy: (busy) => _isRestoringCloudSync = busy,
+      setStatus: _setCloudSyncStatus,
+      onStart: () {
+        _cloudRestoredSuccessfully = false;
+        _setCloudSyncStatus(
+          OnboardingNoticeTone.info,
+          l10n.onboardingCloudSyncRestoring,
         );
-      });
-    } catch (error, stackTrace) {
-      DiagnosticLogger.logError(
-        scope: 'OnboardingView',
-        operation: 'restoreFromCloud',
-        error: error,
-        stackTrace: stackTrace,
-      );
-      if (!mounted) return;
-      setState(() {
-        _cloudSyncStatusTone = OnboardingNoticeTone.error;
-        _cloudSyncStatusMessage = DiagnosticLogger.sanitizeError(error);
-      });
-    } finally {
-      if (mounted) {
-        setState(() => _isRestoringCloudSync = false);
-      }
-    }
+      },
+      action: () async {
+        final result = await _controller.restoreFromCloud(
+          endpoint: endpoint,
+          token: token,
+          namespace: _drafts.syncNamespace.text,
+          secretsE2ee: _syncSecretsE2ee,
+          e2eePassphrase: _drafts.syncE2eePassphrase.text,
+          onStatus: (stage) {
+            if (!mounted) return;
+            setState(
+              () => _setCloudSyncStatus(OnboardingNoticeTone.info, stage),
+            );
+          },
+        );
+        if (!mounted) return;
+
+        var restoredCount = 0;
+        for (final summary in result.scopes.values) {
+          restoredCount += summary.pulled;
+        }
+        if (restoredCount == 0) {
+          restoredCount = result.items.length;
+        }
+
+        setState(() {
+          _hydrateFormFromConfig(_controller.config);
+          _cloudRestoredSuccessfully = true;
+          _completedSteps.add(OnboardingStep.cloudSync);
+          _setCloudSyncStatus(
+            OnboardingNoticeTone.success,
+            l10n.onboardingCloudSyncRestored(restoredCount),
+          );
+        });
+      },
+    );
   }
 
   Future<void> _handleOpenAutoDeploy() async {
     final l10n = context.l10n;
-    final endpoint = _syncEndpointController.text.trim();
-    final namespace = _syncNamespaceController.text.trim().isEmpty
+    final endpoint = _drafts.syncEndpoint.text.trim();
+    final namespace = _drafts.syncNamespace.text.trim().isEmpty
         ? 'default'
-        : _syncNamespaceController.text.trim();
+        : _drafts.syncNamespace.text.trim();
     final inferredScriptName = _controller.inferWorkerScriptName(endpoint);
     final canCheckRemote =
-        endpoint.isNotEmpty && _syncTokenController.text.trim().isNotEmpty;
+        endpoint.isNotEmpty && _drafts.syncToken.text.trim().isNotEmpty;
 
     await CloudflareWorkerManagerDialog.show(
       context,
@@ -452,11 +429,11 @@ class _OnboardingViewState extends State<OnboardingView> {
       onClearSavedToken: _controller.clearSavedDeployToken,
       onCheckVersion: canCheckRemote
           ? () => _controller.testCloudSyncConnection(
-              endpoint: _syncEndpointController.text,
-              token: _syncTokenController.text,
-              namespace: _syncNamespaceController.text,
+              endpoint: _drafts.syncEndpoint.text,
+              token: _drafts.syncToken.text,
+              namespace: _drafts.syncNamespace.text,
               secretsE2ee: _syncSecretsE2ee,
-              e2eePassphrase: _syncE2eePassphraseController.text,
+              e2eePassphrase: _drafts.syncE2eePassphrase.text,
             )
           : null,
       onLoadAccounts: _controller.fetchCloudflareAccounts,
@@ -471,9 +448,9 @@ class _OnboardingViewState extends State<OnboardingView> {
             apiToken: apiToken,
             accountId: accountId,
             scriptName: scriptName,
-            endpoint: _syncEndpointController.text,
-            token: _syncTokenController.text,
-            namespace: _syncNamespaceController.text,
+            endpoint: _drafts.syncEndpoint.text,
+            token: _drafts.syncToken.text,
+            namespace: _drafts.syncNamespace.text,
             onStage: onStage,
           ),
       onBootstrapWorker:
@@ -494,7 +471,7 @@ class _OnboardingViewState extends State<OnboardingView> {
             databaseName: databaseName,
             existingDatabaseId: existingDatabaseId,
             registerSubdomain: registerSubdomain,
-            namespace: _syncNamespaceController.text,
+            namespace: _drafts.syncNamespace.text,
             onStage: onStage,
           ),
       onGenerateSyncToken: _controller.generateSyncToken,
@@ -502,27 +479,29 @@ class _OnboardingViewState extends State<OnboardingView> {
         final deployedEndpoint = result.endpoint?.trim() ?? '';
         final deployedToken = result.syncToken?.trim() ?? '';
         if (deployedEndpoint.isNotEmpty) {
-          _syncEndpointController.text = deployedEndpoint;
+          _drafts.syncEndpoint.text = deployedEndpoint;
         }
         if (deployedToken.isNotEmpty) {
-          _syncTokenController.text = deployedToken;
+          _drafts.syncToken.text = deployedToken;
         }
         await _controller.saveCloudSyncCredentials(
-          endpoint: _syncEndpointController.text,
-          token: _syncTokenController.text,
-          namespace: _syncNamespaceController.text,
+          endpoint: _drafts.syncEndpoint.text,
+          token: _drafts.syncToken.text,
+          namespace: _drafts.syncNamespace.text,
           secretsE2ee: _syncSecretsE2ee,
-          e2eePassphrase: _syncE2eePassphraseController.text,
+          e2eePassphrase: _drafts.syncE2eePassphrase.text,
         );
         if (!mounted) return;
         setState(() {
           _cloudDeployedSuccessfully = true;
           _completedSteps.add(OnboardingStep.cloudSync);
-          _cloudSyncStatusTone = OnboardingNoticeTone.success;
-          _cloudSyncStatusMessage = l10n.onboardingCloudSyncDeployedReady(
-            deployedEndpoint.isNotEmpty
-                ? deployedEndpoint
-                : _syncEndpointController.text.trim(),
+          _setCloudSyncStatus(
+            OnboardingNoticeTone.success,
+            l10n.onboardingCloudSyncDeployedReady(
+              deployedEndpoint.isNotEmpty
+                  ? deployedEndpoint
+                  : _drafts.syncEndpoint.text.trim(),
+            ),
           );
         });
       },
@@ -536,71 +515,58 @@ class _OnboardingViewState extends State<OnboardingView> {
   Future<void> _handleVerifyDrawing() async {
     final l10n = context.l10n;
     if (!_comfyUiEnabled) {
-      final key = _novelAiKeyController.text.trim();
+      final key = _drafts.novelAiKey.text.trim();
       if (key.isEmpty) {
-        setState(() {
-          _drawingStatusTone = OnboardingNoticeTone.error;
-          _drawingStatusMessage = l10n.onboardingDrawingKeyEmpty;
-        });
+        setState(
+          () => _setDrawingStatus(
+            OnboardingNoticeTone.error,
+            l10n.onboardingDrawingKeyEmpty,
+          ),
+        );
         return;
       }
     }
 
-    setState(() {
-      _isVerifyingDrawing = true;
-      _drawingStatusMessage = null;
-    });
-
-    try {
-      if (_comfyUiEnabled) {
-        final state = await _controller.verifyComfyUiBridge(
-          _comfyUiBaseUrlController.text,
-        );
-        if (!mounted) return;
-        await _persistDrawingStep();
-        if (!mounted) return;
-        setState(() {
-          _completedSteps.add(OnboardingStep.drawing);
-          _drawingStatusTone = OnboardingNoticeTone.success;
-          _drawingStatusMessage = l10n.onboardingDrawingComfyVerified(
-            state.promptNodeIds.length,
-            state.resolutionNodeIds.length,
-            state.paramsNodeIds.length,
+    await _runStepAction(
+      operation: 'verifyDrawingEngine',
+      setBusy: (busy) => _isVerifyingDrawing = busy,
+      setStatus: _setDrawingStatus,
+      action: () async {
+        if (_comfyUiEnabled) {
+          final state = await _controller.verifyComfyUiBridge(
+            _drafts.comfyUiBaseUrl.text,
           );
-        });
-      } else {
-        final info = await _controller.verifyNovelAiKey(
-          _novelAiKeyController.text,
-        );
-        if (!mounted) return;
-        await _persistDrawingStep();
-        if (!mounted) return;
-        setState(() {
-          _completedSteps.add(OnboardingStep.drawing);
-          _drawingStatusTone = OnboardingNoticeTone.success;
-          _drawingStatusMessage = l10n.onboardingDrawingNaiVerified(
-            info.tierName,
-            info.totalAnlas,
+          if (!mounted) return;
+          await _persistDrawingStep();
+          if (!mounted) return;
+          setState(() {
+            _completedSteps.add(OnboardingStep.drawing);
+            _setDrawingStatus(
+              OnboardingNoticeTone.success,
+              l10n.onboardingDrawingComfyVerified(
+                state.promptNodeIds.length,
+                state.resolutionNodeIds.length,
+                state.paramsNodeIds.length,
+              ),
+            );
+          });
+        } else {
+          final info = await _controller.verifyNovelAiKey(
+            _drafts.novelAiKey.text,
           );
-        });
-      }
-    } catch (error, stackTrace) {
-      DiagnosticLogger.logError(
-        scope: 'OnboardingView',
-        operation: 'verifyDrawingEngine',
-        error: error,
-        stackTrace: stackTrace,
-      );
-      if (!mounted) return;
-      setState(() {
-        _drawingStatusTone = OnboardingNoticeTone.error;
-        _drawingStatusMessage = DiagnosticLogger.sanitizeError(error);
-      });
-    } finally {
-      if (mounted) {
-        setState(() => _isVerifyingDrawing = false);
-      }
-    }
+          if (!mounted) return;
+          await _persistDrawingStep();
+          if (!mounted) return;
+          setState(() {
+            _completedSteps.add(OnboardingStep.drawing);
+            _setDrawingStatus(
+              OnboardingNoticeTone.success,
+              l10n.onboardingDrawingNaiVerified(info.tierName, info.totalAnlas),
+            );
+          });
+        }
+      },
+    );
   }
 
   Future<void> _persistDrawingStep() async {
@@ -608,12 +574,12 @@ class _OnboardingViewState extends State<OnboardingView> {
     try {
       await _controller.saveDrawingConfig(
         comfyUiEnabled: _comfyUiEnabled,
-        novelAiKey: _novelAiKeyController.text,
+        novelAiKey: _drafts.novelAiKey.text,
         opusFreeMode: _opusFreeMode,
-        comfyUiBaseUrl: _comfyUiBaseUrlController.text,
+        comfyUiBaseUrl: _drafts.comfyUiBaseUrl.text,
       );
       _drawingDirty = false;
-      if (_novelAiKeyController.text.trim().isNotEmpty || _comfyUiEnabled) {
+      if (_drafts.novelAiKey.text.trim().isNotEmpty || _comfyUiEnabled) {
         _completedSteps.add(OnboardingStep.drawing);
       }
     } catch (error, stackTrace) {
@@ -636,12 +602,9 @@ class _OnboardingViewState extends State<OnboardingView> {
       _selectedLlmPresetId = null;
       _isCustomLlmProvider = true;
       _llmStatusMessage = null;
-      _llmNameController.text = '';
       _llmProtocol = LlmProtocol.openAiChat;
-      _llmBaseUrlController.text = '';
-      _llmApiKeyController.text = '';
       _llmAvailableModels = <LlmModelConfig>[];
-      _llmModelIdController.text = '';
+      _drafts.clearLlmDraft();
       _llmDirty = true;
     });
   }
@@ -654,7 +617,7 @@ class _OnboardingViewState extends State<OnboardingView> {
       } else {
         _llmAvailableModels = <LlmModelConfig>[model, ..._llmAvailableModels];
       }
-      _llmModelIdController.text = model.id;
+      _drafts.llmModelId.text = model.id;
       _llmDirty = true;
     });
   }
@@ -669,107 +632,86 @@ class _OnboardingViewState extends State<OnboardingView> {
       _llmStatusMessage = null;
       if (existing != null) {
         _editingLlmProviderId = existing.id;
-        _llmNameController.text = existing.name;
         _llmProtocol = existing.protocol;
-        _llmBaseUrlController.text = existing.baseUrl;
-        _llmApiKeyController.text = existing.apiKey;
         _llmAvailableModels = List<LlmModelConfig>.of(existing.models);
-        _llmModelIdController.text = existing.activeModelId.isNotEmpty
-            ? existing.activeModelId
-            : preset.defaultModelId;
       } else {
         _editingLlmProviderId = preset.id;
-        _llmNameController.text = preset.displayName;
         _llmProtocol = preset.protocol;
-        _llmBaseUrlController.text = preset.baseUrl;
-        _llmApiKeyController.text = '';
         _llmAvailableModels = <LlmModelConfig>[
           LlmModelConfig(
             id: preset.defaultModelId,
             name: preset.defaultModelName,
           ),
         ];
-        _llmModelIdController.text = preset.defaultModelId;
       }
+      _drafts.applyLlmPreset(preset, existing: existing);
       _llmDirty = true;
     });
   }
 
   Future<void> _handleFetchLlmModels() async {
     final l10n = context.l10n;
-    final baseUrl = _llmBaseUrlController.text.trim();
-    final apiKey = _llmApiKeyController.text.trim();
+    final baseUrl = _drafts.llmBaseUrl.text.trim();
+    final apiKey = _drafts.llmApiKey.text.trim();
     if (baseUrl.isEmpty || apiKey.isEmpty) {
-      setState(() {
-        _llmStatusTone = OnboardingNoticeTone.error;
-        _llmStatusMessage = l10n.onboardingLlmMissingFields;
-      });
+      setState(
+        () => _setLlmStatus(
+          OnboardingNoticeTone.error,
+          l10n.onboardingLlmMissingFields,
+        ),
+      );
       return;
     }
 
-    setState(() {
-      _isFetchingLlmModels = true;
-      _llmStatusMessage = null;
-    });
-
-    try {
-      final result = await _controller.fetchLlmModels(
-        baseUrl: baseUrl,
-        protocol: _llmProtocol,
-        apiKey: apiKey,
-        existingModels: _llmAvailableModels,
-      );
-      if (!mounted) return;
-      final fetched = result.models;
-      setState(() {
-        _llmAvailableModels = List<LlmModelConfig>.of(fetched);
-        final currentId = _llmModelIdController.text.trim();
-        if (fetched.isNotEmpty && !fetched.any((m) => m.id == currentId)) {
-          _llmModelIdController.text = fetched.first.id;
-        }
-        _llmDirty = true;
-        _completedSteps.add(OnboardingStep.llm);
-        _llmStatusTone = OnboardingNoticeTone.success;
-        _llmStatusMessage = l10n.onboardingLlmFetchedCount(fetched.length);
-      });
-      await _persistLlmStep();
-    } catch (error, stackTrace) {
-      DiagnosticLogger.logError(
-        scope: 'OnboardingView',
-        operation: 'fetchLlmModels',
-        error: error,
-        stackTrace: stackTrace,
-      );
-      if (!mounted) return;
-      setState(() {
-        _llmStatusTone = OnboardingNoticeTone.error;
-        _llmStatusMessage = DiagnosticLogger.sanitizeError(error);
-      });
-    } finally {
-      if (mounted) {
-        setState(() => _isFetchingLlmModels = false);
-      }
-    }
+    await _runStepAction(
+      operation: 'fetchLlmModels',
+      setBusy: (busy) => _isFetchingLlmModels = busy,
+      setStatus: _setLlmStatus,
+      action: () async {
+        final result = await _controller.fetchLlmModels(
+          baseUrl: baseUrl,
+          protocol: _llmProtocol,
+          apiKey: apiKey,
+          existingModels: _llmAvailableModels,
+        );
+        if (!mounted) return;
+        final fetched = result.models;
+        setState(() {
+          _llmAvailableModels = List<LlmModelConfig>.of(fetched);
+          final currentId = _drafts.llmModelId.text.trim();
+          if (fetched.isNotEmpty && !fetched.any((m) => m.id == currentId)) {
+            _drafts.llmModelId.text = fetched.first.id;
+          }
+          _llmDirty = true;
+          _completedSteps.add(OnboardingStep.llm);
+          _setLlmStatus(
+            OnboardingNoticeTone.success,
+            l10n.onboardingLlmFetchedCount(fetched.length),
+          );
+        });
+        await _persistLlmStep();
+      },
+    );
   }
 
   Future<void> _persistLlmStep() async {
     if (!_llmDirty) return;
     final hasInput =
-        _llmApiKeyController.text.trim().isNotEmpty ||
-        _llmModelIdController.text.trim().isNotEmpty;
+        _drafts.llmApiKey.text.trim().isNotEmpty ||
+        _drafts.llmModelId.text.trim().isNotEmpty;
     if (!hasInput) return;
     try {
       await _controller.saveLlmConfig(
         editingProviderId: _editingLlmProviderId,
-        name: _llmNameController.text,
+        name: _drafts.llmName.text,
         protocol: _llmProtocol,
-        baseUrl: _llmBaseUrlController.text,
-        apiKey: _llmApiKeyController.text,
+        baseUrl: _drafts.llmBaseUrl.text,
+        apiKey: _drafts.llmApiKey.text,
         models: _llmAvailableModels,
-        activeModelId: _llmModelIdController.text,
+        activeModelId: _drafts.llmModelId.text,
       );
       _llmDirty = false;
-      if (_llmApiKeyController.text.trim().isNotEmpty) {
+      if (_drafts.llmApiKey.text.trim().isNotEmpty) {
         _completedSteps.add(OnboardingStep.llm);
       }
     } catch (error, stackTrace) {
@@ -883,10 +825,10 @@ class _OnboardingViewState extends State<OnboardingView> {
       ),
       OnboardingStep.cloudSync => OnboardingCloudSyncStep(
         intent: _cloudSyncIntent,
-        endpointController: _syncEndpointController,
-        tokenController: _syncTokenController,
-        namespaceController: _syncNamespaceController,
-        e2eePassphraseController: _syncE2eePassphraseController,
+        endpointController: _drafts.syncEndpoint,
+        tokenController: _drafts.syncToken,
+        namespaceController: _drafts.syncNamespace,
+        e2eePassphraseController: _drafts.syncE2eePassphrase,
         secretsE2ee: _syncSecretsE2ee,
         isTesting: _isTestingCloudSync,
         isRestoring: _isRestoringCloudSync,
@@ -908,9 +850,9 @@ class _OnboardingViewState extends State<OnboardingView> {
       OnboardingStep.drawing => OnboardingDrawingStep(
         comfyUiEnabled: _comfyUiEnabled,
         hasExistingConfig: _hasExistingDrawingConfig,
-        novelAiKeyController: _novelAiKeyController,
+        novelAiKeyController: _drafts.novelAiKey,
         opusFreeMode: _opusFreeMode,
-        comfyUiBaseUrlController: _comfyUiBaseUrlController,
+        comfyUiBaseUrlController: _drafts.comfyUiBaseUrl,
         isVerifying: _isVerifyingDrawing,
         statusMessage: _drawingStatusMessage,
         statusTone: _drawingStatusTone,
@@ -929,12 +871,12 @@ class _OnboardingViewState extends State<OnboardingView> {
         hasExistingConfig: _hasExistingLlmConfig,
         isCustomProvider: _isCustomLlmProvider,
         selectedPresetId: _selectedLlmPresetId,
-        nameController: _llmNameController,
+        nameController: _drafts.llmName,
         protocol: _llmProtocol,
-        baseUrlController: _llmBaseUrlController,
-        apiKeyController: _llmApiKeyController,
+        baseUrlController: _drafts.llmBaseUrl,
+        apiKeyController: _drafts.llmApiKey,
         availableModels: _llmAvailableModels,
-        modelIdController: _llmModelIdController,
+        modelIdController: _drafts.llmModelId,
         isFetchingModels: _isFetchingLlmModels,
         statusMessage: _llmStatusMessage,
         statusTone: _llmStatusTone,
@@ -945,7 +887,7 @@ class _OnboardingViewState extends State<OnboardingView> {
           _llmDirty = true;
         }),
         onModelSelected: (id) => setState(() {
-          _llmModelIdController.text = id;
+          _drafts.llmModelId.text = id;
           _llmDirty = true;
         }),
         onAddCustomModel: _handleAddCustomLlmModel,
@@ -1040,12 +982,13 @@ class _OnboardingViewState extends State<OnboardingView> {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
+    final needsInlineWindowTitleBar = context.usesCustomWindowChrome;
 
     return Scaffold(
       backgroundColor: colors.canvasBackground,
       body: Column(
         children: [
-          if (_needsInlineWindowTitleBar)
+          if (needsInlineWindowTitleBar)
             CustomTitleBar(onCloseWindow: widget.onCloseWindow),
           Expanded(
             child: LayoutBuilder(
@@ -1062,7 +1005,7 @@ class _OnboardingViewState extends State<OnboardingView> {
 
                 if (isNarrow) {
                   return SafeArea(
-                    top: !_needsInlineWindowTitleBar,
+                    top: !needsInlineWindowTitleBar,
                     bottom: false,
                     child: AppSoftContainer(
                       margin: const EdgeInsets.all(AppSpacing.sm),

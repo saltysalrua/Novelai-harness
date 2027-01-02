@@ -145,7 +145,7 @@ class _TagAutocompleteAnchorState extends State<TagAutocompleteAnchor> {
       _debounceTimer?.cancel();
       _searchEpoch++;
       // 延迟 120ms 检查失焦，避免鼠标点击建议项瞬间被隐藏阻断
-      Future.delayed(const Duration(milliseconds: 120), () {
+      Future.delayed(AppMotionDurations.tagFocusDismissDelay, () {
         if (mounted && !widget.focusNode.hasFocus && _overlayEntry != null) {
           _hideOverlay();
         }
@@ -201,7 +201,7 @@ class _TagAutocompleteAnchorState extends State<TagAutocompleteAnchor> {
     _activeQuery = q;
     final epoch = ++_searchEpoch;
     _debounceTimer?.cancel();
-    _debounceTimer = Timer(const Duration(milliseconds: 80), () {
+    _debounceTimer = Timer(AppMotionDurations.micro, () {
       unawaited(_searchAndShow(q, epoch));
     });
   }
@@ -252,7 +252,7 @@ class _TagAutocompleteAnchorState extends State<TagAutocompleteAnchor> {
 
     // 在线慢路径防抖：等用户停止输入 400ms 再发请求，
     // 避免连续击键时每个中间态都打一发 10~30s 的语义检索
-    await Future<void>.delayed(const Duration(milliseconds: 400));
+    await Future<void>.delayed(AppMotionDurations.slow);
     if (!_isCurrentSearch(epoch)) return;
 
     // 3) 在线语义搜索：结果到达后与离线合并去重 (在线优先)

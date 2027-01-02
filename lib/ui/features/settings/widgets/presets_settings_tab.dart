@@ -9,7 +9,6 @@ import 'package:novelai_harness/core/harness/tools/agent_tool.dart';
 import 'package:novelai_harness/data/models/app_config.dart';
 import 'package:novelai_harness/data/models/picked_file_payload.dart';
 import 'package:novelai_harness/data/models/preset_transfer_models.dart';
-import 'package:novelai_harness/data/models/skill_package.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_theme.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
@@ -17,7 +16,6 @@ import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_action_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_badge.dart';
 import 'package:novelai_harness/ui/core/widgets/app_bottom_sheet.dart';
-import 'package:novelai_harness/ui/core/widgets/app_card.dart';
 import 'package:novelai_harness/ui/core/widgets/app_confirm_dialog.dart';
 import 'package:novelai_harness/ui/core/widgets/app_context_menu_region.dart';
 import 'package:novelai_harness/ui/core/widgets/app_control_flow.dart';
@@ -42,7 +40,6 @@ import 'package:novelai_harness/ui/features/settings/view_models/settings_contro
 import 'package:novelai_harness/ui/features/settings/widgets/settings_shared.dart';
 import 'package:novelai_harness/ui/features/settings/widgets/shared/settings_master_rail.dart';
 import 'package:novelai_harness/ui/features/settings/widgets/skill_card.dart';
-import 'package:novelai_harness/ui/features/settings/widgets/skill_editor_dialog.dart';
 import 'package:novelai_harness/ui/features/settings/widgets/skill_settings_actions.dart';
 import 'package:novelai_harness/ui/features/settings/widgets/tool_card.dart';
 import 'package:novelai_harness/ui/features/settings/widgets/tool_editor_dialog.dart';
@@ -75,8 +72,6 @@ class PresetsSettingsTab extends StatefulWidget {
   State<PresetsSettingsTab> createState() => _PresetsSettingsTabState();
 }
 
-enum _SkillImportSource { file, folder, paste }
-
 class _PresetsSettingsTabState extends State<PresetsSettingsTab>
     with AppCopyFeedbackMixin {
   PresetsSettingsDraft get _draft => widget.draft;
@@ -105,13 +100,6 @@ class _PresetsSettingsTabState extends State<PresetsSettingsTab>
     _toolSearchQueryNotifier.dispose();
     super.dispose();
   }
-
-  bool get _isDesktop => SkillSettingsActions.isDesktop;
-
-  bool get _isMobile => SkillSettingsActions.isMobile;
-
-  void _showSkillError(Object error) =>
-      SkillSettingsActions.showSkillError(context, error);
 
   void _mutateState(VoidCallback fn) => setState(fn);
 

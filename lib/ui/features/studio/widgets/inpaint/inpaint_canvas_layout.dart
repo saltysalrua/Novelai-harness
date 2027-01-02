@@ -782,11 +782,7 @@ extension _InpaintCanvasLayout on _InpaintRepairCanvasState {
     final diskPath = image.displayFilePath;
     final useDiskFirst =
         image.bytes.isEmpty && diskPath != null && diskPath.isNotEmpty;
-    final isDesktop =
-        !kIsWeb &&
-        (defaultTargetPlatform == TargetPlatform.windows ||
-            defaultTargetPlatform == TargetPlatform.linux ||
-            defaultTargetPlatform == TargetPlatform.macOS);
+    final isDesktop = context.isDesktopPlatform;
     final effectiveDpr = isDesktop ? dpr : math.min(dpr, 2.0);
     // 统一按平台设上限 (桌面 4096px / 移动 2048px)，不在原图/结果/分屏模式切换时动态降档触发重解码。
     final maxDecodeSide = isDesktop ? 4096 : 2048;

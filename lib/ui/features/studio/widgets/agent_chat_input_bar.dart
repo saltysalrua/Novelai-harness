@@ -342,7 +342,8 @@ class _AgentChatInputBarState extends State<AgentChatInputBar> {
     super.dispose();
   }
 
-  static const Duration _implicitMatchDebounce = Duration(milliseconds: 150);
+  static const Duration _implicitMatchDebounce =
+      AppMotionDurations.searchDebounce;
 
   String? _lastSerializedDraft;
 

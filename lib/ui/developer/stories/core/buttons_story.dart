@@ -26,23 +26,21 @@ Widget buildCoreButtonsStory(
   BuildContext context,
   DevStoryContext storyContext,
 ) {
-  return DeveloperButtonsShowcase(
-    triggerAllEpoch: storyContext.triggerAllEpoch,
-  );
+  return _ButtonsStory(triggerAllEpoch: storyContext.triggerAllEpoch);
 }
 
 /// 节点 1：按钮、工具胶囊、触感按压层级与图标语义微动
-class DeveloperButtonsShowcase extends StatefulWidget {
+class _ButtonsStory extends StatefulWidget {
   final int triggerAllEpoch;
 
-  const DeveloperButtonsShowcase({super.key, required this.triggerAllEpoch});
+  const _ButtonsStory({required this.triggerAllEpoch});
 
   @override
-  State<DeveloperButtonsShowcase> createState() =>
-      _DeveloperButtonsShowcaseState();
+  State<_ButtonsStory> createState() => _ButtonsStoryState();
 }
 
-class _DeveloperButtonsShowcaseState extends State<DeveloperButtonsShowcase> {
+class _ButtonsStoryState extends State<_ButtonsStory>
+    with DevStoryTriggerMixin<_ButtonsStory> {
   bool _buttonLoading = false;
   bool _asyncLoading = false;
   bool _asyncSuccess = false;
@@ -61,13 +59,13 @@ class _DeveloperButtonsShowcaseState extends State<DeveloperButtonsShowcase> {
   Timer? _successTimer;
 
   @override
-  void didUpdateWidget(covariant DeveloperButtonsShowcase oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (widget.triggerAllEpoch != oldWidget.triggerAllEpoch) {
-      _triggerAllIconMotions();
-      _runButtonLoadDemo();
-      _runAsyncButtonDemo();
-    }
+  int get storyTriggerAllEpoch => widget.triggerAllEpoch;
+
+  @override
+  void onStoryTriggerAll() {
+    _triggerAllIconMotions();
+    _runButtonLoadDemo();
+    _runAsyncButtonDemo();
   }
 
   @override

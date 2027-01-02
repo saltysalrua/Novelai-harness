@@ -113,7 +113,7 @@ class _PromptInboxOrganizerSettingsDialogState
 
   void _scheduleInstructionsPersist() {
     _instructionsSaveTimer?.cancel();
-    _instructionsSaveTimer = Timer(const Duration(milliseconds: 300), () {
+    _instructionsSaveTimer = Timer(AppMotionDurations.cardResize, () {
       _instructionsSaveTimer = null;
       if (mounted) unawaited(_persist());
     });

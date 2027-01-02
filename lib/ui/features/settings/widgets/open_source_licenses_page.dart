@@ -1,7 +1,8 @@
 import 'dart:async';
 import 'dart:math' as math;
 
-import 'package:flutter/foundation.dart';
+import 'package:flutter/foundation.dart'
+    show LicenseEntry, LicenseParagraph, LicenseRegistry;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
@@ -422,10 +423,7 @@ class _OpenSourceLicensesPageState extends State<OpenSourceLicensesPage> {
   Widget build(BuildContext context) {
     final colors = context.colors;
     final isNarrow = MediaQuery.sizeOf(context).width < 768;
-    final showCustomTitleBar =
-        !kIsWeb &&
-        (defaultTargetPlatform == TargetPlatform.windows ||
-            defaultTargetPlatform == TargetPlatform.linux);
+    final showCustomTitleBar = context.usesCustomWindowChrome;
 
     return Focus(
       autofocus: true,
@@ -565,7 +563,7 @@ class _OpenSourceLicensesPageState extends State<OpenSourceLicensesPage> {
             controller: _searchController,
             focusNode: _searchFocusNode,
             hintText: l10n.licensesSearchHint,
-            debounceDuration: const Duration(milliseconds: 120),
+            debounceDuration: AppMotionDurations.searchDebounce,
             onChanged: _onSearchChanged,
             onClear: () => _onSearchChanged(''),
           ),
@@ -637,7 +635,7 @@ class _OpenSourceLicensesPageState extends State<OpenSourceLicensesPage> {
             controller: _searchController,
             focusNode: _searchFocusNode,
             hintText: l10n.licensesSearchHint,
-            debounceDuration: const Duration(milliseconds: 120),
+            debounceDuration: AppMotionDurations.searchDebounce,
             onChanged: _onSearchChanged,
             onClear: () => _onSearchChanged(''),
           ),

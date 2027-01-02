@@ -262,7 +262,7 @@ class _AppHoverLiftState extends State<AppHoverLift>
     _curved = CurvedAnimation(
       parent: _controller,
       curve: widget.easeIn,
-      reverseCurve: widget.easeOut.flipped,
+      reverseCurve: AppMotion.reverseCurve(widget.easeOut),
     );
   }
 

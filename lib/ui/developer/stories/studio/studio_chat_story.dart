@@ -38,7 +38,8 @@ class _StudioChatStory extends StatefulWidget {
   State<_StudioChatStory> createState() => _StudioChatStoryState();
 }
 
-class _StudioChatStoryState extends State<_StudioChatStory> {
+class _StudioChatStoryState extends State<_StudioChatStory>
+    with DevStoryTriggerMixin<_StudioChatStory> {
   static const List<String> _siblingIds = <String>[
     'msg_v1',
     'msg_v2',
@@ -78,14 +79,14 @@ class _StudioChatStoryState extends State<_StudioChatStory> {
       ];
 
   @override
-  void didUpdateWidget(covariant _StudioChatStory oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (widget.triggerAllEpoch != oldWidget.triggerAllEpoch) {
-      setState(() {
-        _branchIndex = (_branchIndex + 1) % _siblingIds.length;
-        _showErrorCard = true;
-      });
-    }
+  int get storyTriggerAllEpoch => widget.triggerAllEpoch;
+
+  @override
+  void onStoryTriggerAll() {
+    setState(() {
+      _branchIndex = (_branchIndex + 1) % _siblingIds.length;
+      _showErrorCard = true;
+    });
   }
 
   void _toast(String msg) {

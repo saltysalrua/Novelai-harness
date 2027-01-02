@@ -542,19 +542,14 @@ class _MobileStatusPillState extends State<_MobileStatusPill> {
     if (candidates.length <= 1 || !maxWidth.isFinite) {
       return label(candidates.first);
     }
-    final textScaler = MediaQuery.textScalerOf(context);
-    final textDirection = Directionality.of(context);
 
     for (var i = 0; i < candidates.length - 1; i++) {
-      final painter = TextPainter(
-        text: label(candidates[i], measure: true),
-        maxLines: 1,
-        textDirection: textDirection,
-        textScaler: textScaler,
-      )..layout();
-      final fits = painter.width <= maxWidth + 0.5;
-      painter.dispose();
-      if (fits) return label(candidates[i]);
+      final candidateWidth = AppIconLabel.measureMaxTextWidth(
+        context,
+        labels: [label(candidates[i], measure: true).toPlainText()],
+        style: baseStyle,
+      );
+      if (candidateWidth <= maxWidth + 0.5) return label(candidates[i]);
     }
     return label(candidates.last);
   }

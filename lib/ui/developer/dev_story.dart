@@ -23,10 +23,69 @@ enum DevStoryCategory {
 /// 传递给每个开发者故事的运行期上下文。
 @immutable
 class DevStoryContext {
-  /// 全局“触发全部动画”递增代次，故事组件可在 `didUpdateWidget` 中响应。
+  /// 全局“触发全部动画”递增代次，故事组件可通过 [DevStoryTriggerMixin] 或
+  /// [DevStoryTriggerListener] 响应。
   final int triggerAllEpoch;
 
   const DevStoryContext({required this.triggerAllEpoch});
+}
+
+/// 开发者故事“触发全部动画”状态混入，自动追踪 [storyTriggerAllEpoch] 变化并在变更时
+/// 调用 [onStoryTriggerAll]，避免在每个故事中手写 `didUpdateWidget` 代次比对样板。
+mixin DevStoryTriggerMixin<T extends StatefulWidget> on State<T> {
+  int _lastStoryTriggerAllEpoch = 0;
+
+  /// 当前组件收到的全局触发代次（通常返回 `widget.triggerAllEpoch`）。
+  int get storyTriggerAllEpoch;
+
+  /// 当全局触发代次递增时回调。
+  void onStoryTriggerAll();
+
+  @override
+  void initState() {
+    super.initState();
+    _lastStoryTriggerAllEpoch = storyTriggerAllEpoch;
+  }
+
+  @override
+  void didUpdateWidget(covariant T oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final currentEpoch = storyTriggerAllEpoch;
+    if (currentEpoch != _lastStoryTriggerAllEpoch) {
+      _lastStoryTriggerAllEpoch = currentEpoch;
+      onStoryTriggerAll();
+    }
+  }
+}
+
+/// 轻量级触发代次监听包装器，适用于无须自定义 [State] 的故事节点。
+class DevStoryTriggerListener extends StatefulWidget {
+  final int triggerAllEpoch;
+  final VoidCallback onTriggerAll;
+  final Widget child;
+
+  const DevStoryTriggerListener({
+    super.key,
+    required this.triggerAllEpoch,
+    required this.onTriggerAll,
+    required this.child,
+  });
+
+  @override
+  State<DevStoryTriggerListener> createState() =>
+      _DevStoryTriggerListenerState();
+}
+
+class _DevStoryTriggerListenerState extends State<DevStoryTriggerListener>
+    with DevStoryTriggerMixin<DevStoryTriggerListener> {
+  @override
+  int get storyTriggerAllEpoch => widget.triggerAllEpoch;
+
+  @override
+  void onStoryTriggerAll() => widget.onTriggerAll();
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }
 
 typedef DevStoryBuilder =

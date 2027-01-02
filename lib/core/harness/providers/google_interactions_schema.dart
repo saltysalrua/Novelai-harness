@@ -117,7 +117,7 @@ abstract final class GoogleInteractionsSchemaAdapter {
         final adaptedProps = <String, dynamic>{};
         for (final prop in value.entries) {
           final propName = '${prop.key}';
-          final propSchema = _asSchemaMap(prop.value);
+          final propSchema = asStringMap(prop.value);
           adaptedProps[propName] = propSchema != null
               ? _adaptSchemaNode(propSchema, isRoot: false)
               : prop.value;
@@ -125,7 +125,7 @@ abstract final class GoogleInteractionsSchemaAdapter {
         result[key] = adaptedProps;
       } else if ((key == 'items' || key == 'additionalProperties') &&
           value is Map) {
-        final subSchema = _asSchemaMap(value);
+        final subSchema = asStringMap(value);
         result[key] = subSchema != null
             ? _adaptSchemaNode(subSchema, isRoot: false)
             : value;
@@ -133,7 +133,7 @@ abstract final class GoogleInteractionsSchemaAdapter {
           value is List) {
         result[key] = [
           for (final branch in value)
-            switch (_asSchemaMap(branch)) {
+            switch (asStringMap(branch)) {
               final Map<String, dynamic> sub => _adaptSchemaNode(
                 sub,
                 isRoot: false,
@@ -171,14 +171,14 @@ abstract final class GoogleInteractionsSchemaAdapter {
     }
 
     if (value is Map) {
-      final props = _asSchemaMap(schema['properties']);
-      final additionalSchema = _asSchemaMap(schema['additionalProperties']);
+      final props = asStringMap(schema['properties']);
+      final additionalSchema = asStringMap(schema['additionalProperties']);
       if (props == null && additionalSchema == null) return value;
       final out = <String, dynamic>{};
       for (final entry in value.entries) {
         final key = '${entry.key}';
         final propSchema =
-            (props != null ? _asSchemaMap(props[key]) : null) ??
+            (props != null ? asStringMap(props[key]) : null) ??
             additionalSchema;
         out[key] = propSchema != null
             ? _decodeNode(entry.value, propSchema, isRoot: false)
@@ -188,7 +188,7 @@ abstract final class GoogleInteractionsSchemaAdapter {
     }
 
     if (value is List) {
-      final itemSchema = _asSchemaMap(schema['items']);
+      final itemSchema = asStringMap(schema['items']);
       if (itemSchema == null) return value;
       return [
         for (final item in value) _decodeNode(item, itemSchema, isRoot: false),
@@ -212,14 +212,14 @@ abstract final class GoogleInteractionsSchemaAdapter {
     }
 
     if (value is Map) {
-      final props = _asSchemaMap(schema['properties']);
-      final additionalSchema = _asSchemaMap(schema['additionalProperties']);
+      final props = asStringMap(schema['properties']);
+      final additionalSchema = asStringMap(schema['additionalProperties']);
       if (props == null && additionalSchema == null) return value;
       final out = <String, dynamic>{};
       for (final entry in value.entries) {
         final key = '${entry.key}';
         final propSchema =
-            (props != null ? _asSchemaMap(props[key]) : null) ??
+            (props != null ? asStringMap(props[key]) : null) ??
             additionalSchema;
         out[key] = propSchema != null
             ? _encodeNode(entry.value, propSchema, isRoot: false)
@@ -229,7 +229,7 @@ abstract final class GoogleInteractionsSchemaAdapter {
     }
 
     if (value is List) {
-      final itemSchema = _asSchemaMap(schema['items']);
+      final itemSchema = asStringMap(schema['items']);
       if (itemSchema == null) return value;
       return [
         for (final item in value) _encodeNode(item, itemSchema, isRoot: false),
@@ -237,11 +237,5 @@ abstract final class GoogleInteractionsSchemaAdapter {
     }
 
     return value;
-  }
-
-  static Map<String, dynamic>? _asSchemaMap(Object? raw) {
-    if (raw is Map<String, dynamic>) return raw;
-    if (raw is Map) return Map<String, dynamic>.from(raw);
-    return null;
   }
 }

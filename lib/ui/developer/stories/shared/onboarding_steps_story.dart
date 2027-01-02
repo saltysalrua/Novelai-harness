@@ -32,7 +32,8 @@ class _OnboardingStepsStory extends StatefulWidget {
   State<_OnboardingStepsStory> createState() => _OnboardingStepsStoryState();
 }
 
-class _OnboardingStepsStoryState extends State<_OnboardingStepsStory> {
+class _OnboardingStepsStoryState extends State<_OnboardingStepsStory>
+    with DevStoryTriggerMixin<_OnboardingStepsStory> {
   OnboardingStep _step = OnboardingStep.welcome;
   AppLocalePreference _locale = AppLocalePreference.system;
   AppThemeModePreference _themeMode = AppThemeModePreference.system;
@@ -40,14 +41,14 @@ class _OnboardingStepsStoryState extends State<_OnboardingStepsStory> {
   String? _seedColor;
 
   @override
-  void didUpdateWidget(covariant _OnboardingStepsStory oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (widget.triggerAllEpoch != oldWidget.triggerAllEpoch) {
-      setState(() {
-        _step = OnboardingStep
-            .values[(_step.index + 1) % OnboardingStep.values.length];
-      });
-    }
+  int get storyTriggerAllEpoch => widget.triggerAllEpoch;
+
+  @override
+  void onStoryTriggerAll() {
+    setState(() {
+      _step = OnboardingStep
+          .values[(_step.index + 1) % OnboardingStep.values.length];
+    });
   }
 
   @override

@@ -14,8 +14,8 @@ commands:
   l10n: flutter gen-l10n      # 修改 lib/l10n/app_zh.arb 或 app_en.arb 后重新生成 AppLocalizations
   format: dart format lib test tool # 格式化 Dart 代码 (Worker 代码在 cloudflare/prompt-library-sync 执行 npm run format)
   format_check: dart run tool/gates.dart format # 格式与 lint 门禁 (dart format + cloudflare worker npm run check，含 Biome 与 tsc -p jsconfig.json；首次需先在 cloudflare/prompt-library-sync 执行 npm ci)
-  analyze: dart run tool/gates.dart analyze # 18 合 1 静态门禁 (gates self-check 词法与配置自检 + dart analyze 0 阻断诊断 + empty catch 基线棘轮 + MVVM 分层/零循环依赖门禁 + AppRadius / AppSpacing / AppOpacity / monospace / l10n / debugPrint / 裸 Color / UI shadow & brightness / UI haptics & tooltip / 裸集合强转 / lib/data/ 数值强转 / About 版本号同步 / Cloudflare Worker 资产同步 / 开发者画板 @DevStory 注册表同步门禁)
-  dev_stories: dart run tool/gen_dev_stories.dart # 扫描 lib/ui/developer/stories/ 下的 @DevStory 注解并生成 lib/ui/developer/generated_story_registry.g.dart (满足 Gate 18/18 同步门禁)
+  analyze: dart run tool/gates.dart analyze # 19 合 1 静态门禁 (gates self-check 词法与配置自检 + dart analyze 0 阻断诊断 + empty catch 基线棘轮 + MVVM 分层/全特性隔离/零循环依赖门禁 + AppRadius / AppSpacing / AppOpacity / AppMotion / monospace / l10n / debugPrint / 裸 Color / UI shadow & brightness / UI haptics & tooltip / 裸集合强转 / lib/data/ 数值强转 / About 版本号同步 / Cloudflare Worker 资产同步 / 开发者画板 @DevStory 注册表同步门禁)
+  dev_stories: dart run tool/gen_dev_stories.dart # 扫描 lib/ui/developer/stories/ 下的 @DevStory 注解并生成 lib/ui/developer/generated_story_registry.g.dart (满足 Gate 19/19 同步门禁)
   self_check: dart run tool/gates.dart self-check # 单独运行 tool/gates/ 词法器、规则与 .gitleaks.toml 配置自检 (已内嵌于 analyze / pre-commit / CI)
   test_target: dart run tool/gates.dart test test/<target_test>.dart # 跑改动相关的单测 (隔绝本机凭据可加 --dart-define=HARNESS_AUTO_IMPORT_CREDENTIALS=false；复现 CI 分片可传 --total-shards=4 --shard-index=0)
   test_all: dart run tool/gates.dart test # 全量 Flutter 测试 (仅核心架构改动或发布前跑；支持 --total-shards=<N> --shard-index=<I>)
@@ -24,7 +24,7 @@ commands:
   android_lint: ORG_GRADLE_PROJECT_requireReleaseSigning=false gradle -p android -Ptarget-platform=android-arm64 :app:lintRelease # Android Lint 与 Kotlin 告警阻断检查 (与 CI android-lint 一致；需先执行 flutter pub get 生成 android/local.properties，并安装与 android/gradle/wrapper/gradle-wrapper.properties 匹配的 Gradle 9.9.4)
   cloudflare: dart run tool/gates.dart cloudflare # Cloudflare Worker 云同步门禁 (npm run bundle:check 干跑打包 + node --test 单测，与 CI 一致)
   cloudflare_bundle: npm --prefix cloudflare/prompt-library-sync run bundle:check # Cloudflare Worker Wrangler 打包与配置离线干跑检查 (wrangler deploy --dry-run，与 CI 一致)
-  cloudflare_sync: dart run tool/sync_cloudflare_worker_assets.dart # 同步 Cloudflare Worker 源码与 wrangler.toml 到 assets/cloudflare_worker/ 与 lib/data/models/cloud_sync/cloudflare_worker_bundle.dart (满足 Gate 17/17 资产同步门禁)
+  cloudflare_sync: dart run tool/sync_cloudflare_worker_assets.dart # 同步 Cloudflare Worker 源码与 wrangler.toml 到 assets/cloudflare_worker/ 与 lib/data/models/cloud_sync/cloudflare_worker_bundle.dart (满足 Gate 18/19 资产同步门禁)
   workflow_lint: dart run tool/gates.dart workflow-lint # GitHub Actions 工作流、Shell 钩子、Python 脚本与 composite actions 静态检查 (actionlint + shellcheck + py_compile + unittest tool/test_*.py + tool/workflow_lint.py，与 CI workflow-lint 一致；缺本地工具时默认 fail-closed 阻断，本地临时跳过缺失工具并仅运行已安装子检查需显式设置 GATES_ALLOW_MISSING_WORKFLOW_LINT=1，GATES_REQUIRE_WORKFLOW_LINT=1 优先级更高)
   secret_scan: gitleaks git --config .gitleaks.toml --no-banner --redact && gitleaks dir --config .gitleaks.toml --no-banner --redact . # 本地密钥扫描 (与 CI secret-scan 一致；pre-commit / pre-push 要求 PATH 中存在 gitleaks，缺失默认 fail-closed，本地临时跳过需显式设置 GATES_ALLOW_MISSING_GITLEAKS=1)
   install_hooks: dart run tool/gates.dart install-hooks # 一次性安装受版本控制的本地 Git hooks (core.hooksPath = .githooks)
@@ -38,7 +38,7 @@ when_to_do:
     - 查既有组件与令牌: 动笔写 UI 前先查 lib/ui/core/widgets/、lib/ui/shared/widgets/、lib/ui/core/theme/ (AppTokens / AppMotion / AppHaptics)、studio_shared.dart、settings_shared.dart，优先复用
   during_coding:
     - 分层实现: View 纯写布局和事件传递；业务状态收敛在 StudioViewModel / Scoped 领域控制器 / SettingsController；底层计算与数据收敛在 lib/data/ Service 与 Repository
-    - 遵守架构硬边界: lib/core/ 零容忍不依赖 data/、ui/、package:flutter/ 与 dart:ui；view_models/ 不依赖 widgets/；非控制器 lib/ui/ 不直接依赖 data/services/ 或 data/repositories/；lib/ui/core/ 不依赖 lib/ui/shared/ 或 lib/ui/features/；lib/ui/shared/ 不依赖 lib/ui/features/；lib/ui/developer/ 作为顶层只读聚合宿主仅可单向导入纯展示组件（禁止导入 view_models/、data/services/、data/repositories/ 与 dart:io），且除 lib/main.dart 外任何业务模块禁止反向导入 lib/ui/developer/；不新增跨层或 settings <-> studio 跨特性依赖，保持零循环依赖
+    - 遵守架构硬边界: lib/core/ 零容忍不依赖 data/、ui/、package:flutter/ 与 dart:ui；view_models/ 不依赖 widgets/；非控制器 lib/ui/ 不直接依赖 data/services/ 或 data/repositories/；lib/ui/core/ 不依赖 lib/ui/shared/ 或 lib/ui/features/；lib/ui/shared/ 不依赖 lib/ui/features/；lib/ui/developer/ 作为顶层只读聚合宿主仅可单向导入纯展示组件（禁止导入 view_models/、data/services/、data/repositories/ 与 dart:io），且除 lib/main.dart 外任何业务模块禁止反向导入 lib/ui/developer/；全量 lib/ui/features/<feature>/ 目录（含 onboarding、settings、studio 及未来特性）保持严格跨特性隔离（仅保留 settings <-> studio 历史基线棘轮），禁止新增任何跨层或跨特性依赖，保持零循环依赖
     - 核心业务调用单一服务:
         点数与免费判定: AnlasCalculator
         局部修复与几何回贴: InpaintService
@@ -52,7 +52,7 @@ when_to_do:
     - 界面文案与本地化: 一律用官方大白话 (生成图片、开始修复、Opus 免费、需点数)，不加营销修饰后缀；**非必要不加说明性文字** (自解释标题/开关/控件不附加引导副标题或内部机制科普，仅保留必要动态状态、计费提示与破坏性确认)；新增用户可见文案须同步更新 lib/l10n/app_zh.arb 与 app_en.arb、执行 flutter gen-l10n，通过 context.l10n (原子件容错用 context.maybeL10n) 读取
   after_coding:
     - 格式检查: 执行 dart format lib test tool (改了 Worker 同步在 cloudflare/prompt-library-sync 执行 npm run format)，并运行 dart run tool/gates.dart format 确保格式门禁通过
-    - 静态与架构门禁: 执行 dart run tool/gates.dart analyze，必须 18 项全绿 (0 自检失败、0 阻断诊断、0 空 catch 违规/陈旧基线、0 分层与循环依赖违规、0 裸数字圆角违规、0 AppSpacing 标尺/存量基线违规、0 AppOpacity 标尺/存量基线违规、0 裸 monospace 字面量违规、0 l10n 键对称与未使用违规、0 未受控 debugPrint 违规、0 裸 Color 字面量违规、0 UI 阴影与亮度硬编码违规、0 UI 触感与 Tooltip 违规、0 裸集合强转违规、0 lib/data/ 内联 as num 强转违规、0 About 版本号同步违规、0 Cloudflare Worker 资产同步违规、0 开发者画板 @DevStory 注册表同步违规)
+    - 静态与架构门禁: 执行 dart run tool/gates.dart analyze，必须 19 项全绿 (0 自检失败、0 阻断诊断、0 空 catch 违规/陈旧基线、0 分层与跨特性/循环依赖违规、0 裸数字圆角违规、0 AppSpacing 标尺/存量基线违规、0 AppOpacity 标尺/存量基线违规、0 AppMotion 裸时长/运行期 .flipped 违规、0 裸 monospace 字面量违规、0 l10n 键对称与未使用违规、0 未受控 debugPrint 违规、0 裸 Color 字面量违规、0 UI 阴影与亮度硬编码违规、0 UI 触感与 Tooltip 违规、0 裸集合强转违规、0 lib/data/ 内联 as num 强转违规、0 About 版本号同步违规、0 Cloudflare Worker 资产同步违规、0 开发者画板 @DevStory 注册表同步违规)
     - 针对性验证: 若改动涉及既有测试或 Cloudflare Worker，跑对应的门禁确保绿灯即可，不强求每次全量跑
 
 ## 怎么做 (How)
@@ -61,7 +61,7 @@ how_to_do:
     - 严格静态类型: analysis_options.yaml 已启用 strict-casts / strict-inference / strict-raw-types，严禁无理由 dynamic 或隐式强转 (仅外部原始 JSON 边界除外)
     - 遵守项目 Lint: 统一使用 package:novelai_harness/... 导入 (always_use_package_imports，零相对路径 export)，并满足 always_declare_return_types、avoid_dynamic_calls、avoid_void_async、cancel_subscriptions、close_sinks、directives_ordering、discarded_futures、only_throw_errors、prefer_const_declarations、prefer_final_locals、prefer_single_quotes、unawaited_futures、unnecessary_await_in_return、unnecessary_breaks、unnecessary_lambdas、unnecessary_parenthesis、use_colored_box、use_decorated_box、use_super_parameters
     - 条件分流优先使用 Pattern Matching 与 switch 表达式；私有变量与内部方法严格以 _ 开头，命名清晰直接
-    - 错误处理与诊断: 禁止新增静默空 catch (...) {}，统一通过 DiagnosticLogger.logError(...) 记录错误、DiagnosticLogger.logInfo(...) 记录结构化运行信息（禁止在 DiagnosticLogger.setSink / setInfoSink 之外直接调用 debugPrint）；若删减了既有存量命中，须同步收紧 tool/gates/baselines.dart 中对应的 8 张对称精确棘轮基线表 (kEmptyCatchBaseline / kEmptyOnClauseBaseline / kEmptyCatchErrorBaseline / kDataToFlutterUiBaseline / kUiToCoreHarnessBaseline / kSettingsStudioCrossFeatureBaseline / kRawSpacingBaseline / kRawOpacityBaseline)
+    - 错误处理与诊断: 禁止新增静默空 catch (...) {}，统一通过 DiagnosticLogger.logError(...) 记录错误、DiagnosticLogger.logInfo(...) 记录结构化运行信息（禁止在 DiagnosticLogger.setSink / setInfoSink 之外直接调用 debugPrint）；若删减了既有存量命中，须同步收紧 tool/gates/baselines.dart 中对应的 9 张对称精确棘轮基线表 (kEmptyCatchBaseline / kEmptyOnClauseBaseline / kEmptyCatchErrorBaseline / kDataToFlutterUiBaseline / kUiToCoreHarnessBaseline / kSettingsStudioCrossFeatureBaseline / kRawSpacingBaseline / kRawOpacityBaseline / kRawMotionDurationBaseline)
     - 杜绝废弃 API: 统一使用 withValues(alpha: ...) 替代 withOpacity；使用 CardThemeData 替代 CardTheme
   ui_components:
     - 原子组件保持纯粹: 无业务状态，不耦合 StudioViewModel / SettingsController，纯靠参数与事件回调驱动

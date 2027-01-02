@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
@@ -9,6 +8,7 @@ import 'package:novelai_harness/data/models/app_diagnostics_models.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/network/app_network_proxy_controller.dart';
 import 'package:novelai_harness/ui/core/theme/app_haptics.dart';
+import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_theme.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
@@ -345,10 +345,7 @@ class _DiagnosticLogViewerPageState extends State<DiagnosticLogViewerPage> {
     final colors = context.colors;
     final l10n = context.l10n;
     final filtered = _filteredEntries;
-    final showCustomTitleBar =
-        !kIsWeb &&
-        (defaultTargetPlatform == TargetPlatform.windows ||
-            defaultTargetPlatform == TargetPlatform.linux);
+    final showCustomTitleBar = context.usesCustomWindowChrome;
 
     return Focus(
       autofocus: true,
@@ -696,9 +693,8 @@ class _DiagnosticLogViewerPageState extends State<DiagnosticLogViewerPage> {
                                         controller: _searchController,
                                         focusNode: _searchFocusNode,
                                         hintText: l10n.diagnosticsSearchHint,
-                                        debounceDuration: const Duration(
-                                          milliseconds: 100,
-                                        ),
+                                        debounceDuration:
+                                            AppMotionDurations.searchDebounce,
                                         onChanged: (v) =>
                                             setState(() => _query = v),
                                         onClear: () =>

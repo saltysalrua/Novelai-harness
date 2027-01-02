@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
@@ -119,7 +118,7 @@ class ParameterCard extends StatelessWidget {
     return ExcludeSemantics(
       // The root is not the only exclusion: expose the active workstation
       // page to macOS assistive technology as well.
-      excluding: kIsWeb || defaultTargetPlatform != TargetPlatform.macOS,
+      excluding: !context.isMacPlatform,
       child: compact
           ? ColoredBox(color: colors.canvasBackground, child: panelContent)
           : StudioWorkspacePanel(

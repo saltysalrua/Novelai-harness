@@ -1,6 +1,11 @@
 import 'dart:convert';
 
+import 'package:meta/meta.dart';
+
 export 'package:novelai_harness/core/harness/mcp/local_mcp_server_models.dart';
+
+/// 默认协商的 MCP 协议版本（客户端与本机 MCP Server 共用）。
+const String kMcpProtocolVersion = '2025-03-26';
 
 /// MCP 客户端与管理器运行时异常（HTTP 错误、JSON-RPC 错误、Stdio 进程或未连接状态）。
 class McpException implements Exception {
@@ -38,6 +43,7 @@ String mcpTransportTypeStorage(McpTransportType type) => switch (type) {
 };
 
 /// 单个 MCP Server 配置（持久化于 AppConfig）
+@immutable
 class McpServerConfig {
   final String id;
   final String name;
@@ -271,9 +277,60 @@ class McpServerConfig {
     }
     return const JsonEncoder.withIndent('  ').convert({'mcpServers': map});
   }
+
+  static bool _stringMapEquals(Map<String, String> a, Map<String, String> b) {
+    if (identical(a, b)) return true;
+    if (a.length != b.length) return false;
+    for (final entry in a.entries) {
+      if (!b.containsKey(entry.key) || b[entry.key] != entry.value) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  static int _stringMapHash(Map<String, String> map) => Object.hashAllUnordered(
+    map.entries.map((e) => Object.hash(e.key, e.value)),
+  );
+
+  @override
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    if (other is! McpServerConfig) return false;
+    if (id != other.id ||
+        name != other.name ||
+        transport != other.transport ||
+        enabled != other.enabled ||
+        url != other.url ||
+        command != other.command ||
+        timeoutSeconds != other.timeoutSeconds ||
+        args.length != other.args.length) {
+      return false;
+    }
+    for (var i = 0; i < args.length; i++) {
+      if (args[i] != other.args[i]) return false;
+    }
+    return _stringMapEquals(headers, other.headers) &&
+        _stringMapEquals(env, other.env);
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    name,
+    transport,
+    enabled,
+    url,
+    _stringMapHash(headers),
+    command,
+    Object.hashAll(args),
+    _stringMapHash(env),
+    timeoutSeconds,
+  );
 }
 
 /// MCP 远程/本地工具描述符
+@immutable
 class McpToolDescriptor {
   final String serverId;
   final String serverName;
@@ -305,6 +362,7 @@ class McpToolDescriptor {
 enum McpConnectionStatus { disconnected, connecting, connected, error }
 
 /// 单台 MCP 服务的运行时快照
+@immutable
 class McpServerRuntimeState {
   final String serverId;
   final McpConnectionStatus status;

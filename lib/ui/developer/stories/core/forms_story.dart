@@ -22,20 +22,21 @@ import 'package:novelai_harness/ui/developer/developer_board_canvas.dart';
   order: 30,
 )
 Widget buildCoreFormsStory(BuildContext context, DevStoryContext storyContext) {
-  return DeveloperFormsShowcase(triggerAllEpoch: storyContext.triggerAllEpoch);
+  return _FormsStory(triggerAllEpoch: storyContext.triggerAllEpoch);
 }
 
 /// 节点 3：表单输入框、搜索溶散框、下拉选择、双向滑块与开关勾选
-class DeveloperFormsShowcase extends StatefulWidget {
+class _FormsStory extends StatefulWidget {
   final int triggerAllEpoch;
 
-  const DeveloperFormsShowcase({super.key, required this.triggerAllEpoch});
+  const _FormsStory({required this.triggerAllEpoch});
 
   @override
-  State<DeveloperFormsShowcase> createState() => _DeveloperFormsShowcaseState();
+  State<_FormsStory> createState() => _FormsStoryState();
 }
 
-class _DeveloperFormsShowcaseState extends State<DeveloperFormsShowcase> {
+class _FormsStoryState extends State<_FormsStory>
+    with DevStoryTriggerMixin<_FormsStory> {
   final TextEditingController _textController = TextEditingController(
     text: '1girl, white_stockings, masterpiece',
   );
@@ -58,16 +59,16 @@ class _DeveloperFormsShowcaseState extends State<DeveloperFormsShowcase> {
   int _contextMenuCount = 0;
 
   @override
-  void didUpdateWidget(covariant DeveloperFormsShowcase oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (widget.triggerAllEpoch != oldWidget.triggerAllEpoch) {
-      setState(() {
-        _switchA = !_switchA;
-        _switchB = !_switchB;
-        _checkA = !_checkA;
-        _checkB = !_checkB;
-      });
-    }
+  int get storyTriggerAllEpoch => widget.triggerAllEpoch;
+
+  @override
+  void onStoryTriggerAll() {
+    setState(() {
+      _switchA = !_switchA;
+      _switchB = !_switchB;
+      _checkA = !_checkA;
+      _checkB = !_checkB;
+    });
   }
 
   @override

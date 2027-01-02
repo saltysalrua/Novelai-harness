@@ -65,7 +65,7 @@ extension _PromptLibraryToolbar on _PromptLibraryViewState {
           final searchField = AppSearchField(
             controller: _searchController,
             hintText: l10n.librarySearchHint,
-            debounceDuration: const Duration(milliseconds: 150),
+            debounceDuration: AppMotionDurations.searchDebounce,
             onChanged: _applySearchQuery,
             onClear: () => _applySearchQuery(''),
           );
@@ -78,7 +78,7 @@ extension _PromptLibraryToolbar on _PromptLibraryViewState {
               hintText: l10n.librarySearchHint,
               height: 36,
               radius: AppRadius.pill,
-              debounceDuration: const Duration(milliseconds: 150),
+              debounceDuration: AppMotionDurations.searchDebounce,
               onChanged: _applySearchQuery,
               onClear: () => _applySearchQuery(''),
             );

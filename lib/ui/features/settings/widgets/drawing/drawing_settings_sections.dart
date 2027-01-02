@@ -82,7 +82,7 @@ class _NovelAiSectionState extends State<_NovelAiSection>
           _showFetchSuccess = allSucceeded;
         });
         if (allSucceeded) {
-          _fetchSuccessTimer = Timer(const Duration(milliseconds: 1600), () {
+          _fetchSuccessTimer = Timer(AppMotionDurations.feedbackHold, () {
             if (!mounted || epoch != _fetchEpoch) return;
             setState(() => _showFetchSuccess = false);
           });
@@ -831,8 +831,7 @@ class _ImageStorageSectionState extends State<_ImageStorageSection>
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final colors = context.colors;
-    final isAndroid =
-        !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+    final isAndroid = context.isAndroidPlatform;
 
     return AppSettingGroup(
       title: l10n.settingsSectionImageStorage,

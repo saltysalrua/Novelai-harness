@@ -342,21 +342,10 @@ class _SessionUsageTooltipCache {
 
 extension _AgentChatModelPickerExt on _AgentChatInputBarState {
   double _measureSingleLineTextWidth(
+    BuildContext context,
     String text,
-    TextStyle effectiveStyle,
-    TextDirection textDirection,
-    TextScaler textScaler,
-  ) {
-    final painter = TextPainter(
-      text: TextSpan(text: text, style: effectiveStyle),
-      maxLines: 1,
-      textDirection: textDirection,
-      textScaler: textScaler,
-    )..layout();
-    final width = painter.width;
-    painter.dispose();
-    return width;
-  }
+    TextStyle style,
+  ) => AppIconLabel.measureMaxTextWidth(context, labels: [text], style: style);
 
   _ModelTriggerWidthCache _resolveModelTriggerWidths(
     BuildContext context, {
@@ -395,30 +384,14 @@ extension _AgentChatModelPickerExt on _AgentChatInputBarState {
     }
 
     final presetW = _measureSingleLineTextWidth(
+      context,
       presetName,
-      effectivePresetStyle,
-      textDirection,
-      textScaler,
+      presetStyle,
     );
-    final modelW = _measureSingleLineTextWidth(
-      modelName,
-      effectiveModelStyle,
-      textDirection,
-      textScaler,
-    );
-    final sepW = _measureSingleLineTextWidth(
-      ' · ',
-      effectiveSepStyle,
-      textDirection,
-      textScaler,
-    );
+    final modelW = _measureSingleLineTextWidth(context, modelName, modelStyle);
+    final sepW = _measureSingleLineTextWidth(context, ' · ', sepStyle);
     final effortW = showThinking
-        ? _measureSingleLineTextWidth(
-            effortLabel,
-            effectiveEffortStyle,
-            textDirection,
-            textScaler,
-          )
+        ? _measureSingleLineTextWidth(context, effortLabel, effortStyle)
         : 0.0;
 
     final next = _ModelTriggerWidthCache(

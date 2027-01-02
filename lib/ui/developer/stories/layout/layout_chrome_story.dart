@@ -26,27 +26,21 @@ Widget buildLayoutChromeStory(
   BuildContext context,
   DevStoryContext storyContext,
 ) {
-  return DeveloperLayoutChromeShowcase(
-    triggerAllEpoch: storyContext.triggerAllEpoch,
-  );
+  return _LayoutChromeStory(triggerAllEpoch: storyContext.triggerAllEpoch);
 }
 
 /// 扩展原子节点 1：布局分栏、边缘渐隐、稳定滚动条与全部 5 种浮动坞表面预设
-class DeveloperLayoutChromeShowcase extends StatefulWidget {
+class _LayoutChromeStory extends StatefulWidget {
   final int triggerAllEpoch;
 
-  const DeveloperLayoutChromeShowcase({
-    super.key,
-    required this.triggerAllEpoch,
-  });
+  const _LayoutChromeStory({required this.triggerAllEpoch});
 
   @override
-  State<DeveloperLayoutChromeShowcase> createState() =>
-      _DeveloperLayoutChromeShowcaseState();
+  State<_LayoutChromeStory> createState() => _LayoutChromeStoryState();
 }
 
-class _DeveloperLayoutChromeShowcaseState
-    extends State<DeveloperLayoutChromeShowcase> {
+class _LayoutChromeStoryState extends State<_LayoutChromeStory>
+    with DevStoryTriggerMixin<_LayoutChromeStory> {
   final ScrollController _stableScrollController = ScrollController();
   bool _leftCollapsed = false;
   double _resizeTrackWidth = 140;
@@ -54,11 +48,11 @@ class _DeveloperLayoutChromeShowcaseState
   double _dockRevealOpacity = 1.0;
 
   @override
-  void didUpdateWidget(covariant DeveloperLayoutChromeShowcase oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (widget.triggerAllEpoch != oldWidget.triggerAllEpoch) {
-      setState(() => _leftCollapsed = !_leftCollapsed);
-    }
+  int get storyTriggerAllEpoch => widget.triggerAllEpoch;
+
+  @override
+  void onStoryTriggerAll() {
+    setState(() => _leftCollapsed = !_leftCollapsed);
   }
 
   @override

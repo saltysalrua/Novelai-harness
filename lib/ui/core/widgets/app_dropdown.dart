@@ -1234,7 +1234,7 @@ class _AppDropdownPopoverSheetState<T>
                 child: AppSearchField(
                   autofocus: isDesktop,
                   focusNode: _searchFocusNode,
-                  debounceDuration: const Duration(milliseconds: 150),
+                  debounceDuration: AppMotionDurations.searchDebounce,
                   hintText: widget.searchHint,
                   onChanged: (q) {
                     final nextQuery = q.trim().toLowerCase();

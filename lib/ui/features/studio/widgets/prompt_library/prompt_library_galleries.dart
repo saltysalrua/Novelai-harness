@@ -393,15 +393,16 @@ extension _PromptLibraryGalleries on _PromptLibraryViewState {
           final itemKey = itemKeyOf(slot.item);
           final contentSignature = itemSignatureOf(slot.item);
           final slotHeight = slot.bottomY - slot.topY;
-          return _MeasuredHeightReporter(
+          return AppLayoutSizeReporter(
             key: ValueKey<String>(itemKey),
-            itemKey: itemKey,
-            contentSignature: contentSignature,
-            onHeightChanged: (height) => _recordMeasuredCardHeight(
+            resetKey: (itemKey, contentSignature),
+            changeThreshold: 1.5,
+            ignoreNonPositiveHeight: true,
+            onSizeChanged: (size) => _recordMeasuredCardHeight(
               itemKey,
               contentSignature,
               columnWidth,
-              height,
+              size.height,
               currentSlotHeight: slotHeight,
             ),
             child: itemBuilder(slot.item, isCompactCard, loadImage),
@@ -792,73 +793,4 @@ class _MasonryLayoutCache<T> {
   int heightVersion = -1;
   List<List<T>> columnItems = const [];
   List<List<_MasonrySlot<T>>> columns = const [];
-}
-
-class _MeasuredHeightReporter extends SingleChildRenderObjectWidget {
-  final String itemKey;
-  final int contentSignature;
-  final ValueChanged<double> onHeightChanged;
-
-  const _MeasuredHeightReporter({
-    super.key,
-    required this.itemKey,
-    required this.contentSignature,
-    required this.onHeightChanged,
-    required super.child,
-  });
-
-  @override
-  RenderObject createRenderObject(BuildContext context) {
-    return _RenderMeasuredHeightReporter(
-      itemKey: itemKey,
-      contentSignature: contentSignature,
-      onHeightChanged: onHeightChanged,
-    );
-  }
-
-  @override
-  void updateRenderObject(
-    BuildContext context,
-    covariant _RenderMeasuredHeightReporter renderObject,
-  ) {
-    if (renderObject.itemKey != itemKey ||
-        renderObject.contentSignature != contentSignature) {
-      renderObject.itemKey = itemKey;
-      renderObject.contentSignature = contentSignature;
-      renderObject.resetReportedHeight();
-    }
-    renderObject.onHeightChanged = onHeightChanged;
-  }
-}
-
-class _RenderMeasuredHeightReporter extends RenderProxyBox {
-  static const double _kLocalReportThreshold = 1.5;
-
-  String itemKey;
-  int contentSignature;
-  ValueChanged<double> onHeightChanged;
-  double? _lastReportedHeight;
-
-  _RenderMeasuredHeightReporter({
-    required this.itemKey,
-    required this.contentSignature,
-    required this.onHeightChanged,
-  });
-
-  void resetReportedHeight() {
-    _lastReportedHeight = null;
-  }
-
-  @override
-  void performLayout() {
-    super.performLayout();
-    final height = size.height;
-    if (!height.isFinite || height <= 0) return;
-    final previous = _lastReportedHeight;
-    if (previous == null ||
-        (height - previous).abs() >= _kLocalReportThreshold) {
-      _lastReportedHeight = height;
-      onHeightChanged(height);
-    }
-  }
 }

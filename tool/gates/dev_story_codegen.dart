@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'gate_utils.dart';
+import 'static_gates.dart';
 
 const String kDevStoriesDirRelPath = 'lib/ui/developer/stories';
 const String kDevStoryRegistryRelPath =
@@ -101,23 +102,22 @@ DevStoryCodegenResult generateDevStoryRegistry({String rootDir = '.'}) {
     }
 
     final rawSource = file.readAsStringSync().replaceAll('\r\n', '\n');
-    for (final match in _devStoryAnnotationPattern.allMatches(rawSource)) {
-      if (_isInsideCommentOrString(rawSource, match.start)) {
-        continue;
-      }
-      final openParen = rawSource.indexOf('(', match.start);
-      final closeParen = _findBalancedParen(rawSource, openParen);
-      if (closeParen < 0) {
+    final maskedSource = stripDartSourcePreservingLines(
+      rawSource,
+      maskStrings: true,
+    );
+    for (final match in _devStoryAnnotationPattern.allMatches(maskedSource)) {
+      final openParen = maskedSource.indexOf('(', match.start);
+      final closeParenExclusive = findBalancedParenEnd(maskedSource, openParen);
+      if (closeParenExclusive < 0) {
         errors.add('$relPath: @DevStory(...) 括号未闭合。');
         continue;
       }
+      final closeParen = closeParenExclusive - 1;
 
-      final argsBody = rawSource.substring(openParen + 1, closeParen);
-      final afterAnnotation = _skipWhitespaceAndComments(
-        rawSource,
-        closeParen + 1,
-      );
-      final fnTail = rawSource.substring(afterAnnotation);
+      final maskedArgsBody = maskedSource.substring(openParen + 1, closeParen);
+      final rawArgsBody = rawSource.substring(openParen + 1, closeParen);
+      final fnTail = maskedSource.substring(closeParen + 1);
       final fnMatch = _topLevelWidgetFnPattern.firstMatch(fnTail);
       if (fnMatch == null) {
         errors.add(
@@ -132,7 +132,7 @@ DevStoryCodegenResult generateDevStoryRegistry({String rootDir = '.'}) {
         continue;
       }
 
-      final namedArgs = _parseNamedArgs(argsBody);
+      final namedArgs = _parseNamedArgsFromMasked(maskedArgsBody, rawArgsBody);
       final idRaw = namedArgs['id'];
       final categoryRaw = namedArgs['category'];
       final titleRaw = namedArgs['title'];
@@ -301,245 +301,19 @@ DevStoryCodegenResult generateDevStoryRegistry({String rootDir = '.'}) {
   );
 }
 
-bool _isInsideCommentOrString(String source, int targetOffset) {
-  var i = 0;
-  var blockDepth = 0;
-  String? quote;
-  var triple = false;
-  var raw = false;
-
-  while (i < targetOffset && i < source.length) {
-    final ch = source[i];
-    final next = i + 1 < source.length ? source[i + 1] : '';
-
-    if (blockDepth > 0) {
-      if (ch == '/' && next == '*') {
-        blockDepth++;
-        i += 2;
-      } else if (ch == '*' && next == '/') {
-        blockDepth--;
-        i += 2;
-      } else {
-        i++;
-      }
-      continue;
-    }
-
-    if (quote != null) {
-      if (!raw && ch == '\\') {
-        i += 2;
-        continue;
-      }
-      if (triple) {
-        if (i + 2 < source.length &&
-            source[i] == quote &&
-            source[i + 1] == quote &&
-            source[i + 2] == quote) {
-          quote = null;
-          triple = false;
-          raw = false;
-          i += 3;
-          continue;
-        }
-      } else if (ch == quote) {
-        quote = null;
-        raw = false;
-      }
-      i++;
-      continue;
-    }
-
-    if (ch == '/' && next == '/') {
-      final nl = source.indexOf('\n', i);
-      if (nl < 0 || nl >= targetOffset) return true;
-      i = nl + 1;
-      continue;
-    }
-    if (ch == '/' && next == '*') {
-      blockDepth = 1;
-      i += 2;
-      continue;
-    }
-    if (ch == 'r' && (next == "'" || next == '"')) {
-      raw = true;
-      quote = next;
-      if (i + 3 < source.length &&
-          source[i + 2] == next &&
-          source[i + 3] == next) {
-        triple = true;
-        i += 4;
-      } else {
-        triple = false;
-        i += 2;
-      }
-      continue;
-    }
-    if (ch == "'" || ch == '"') {
-      raw = false;
-      quote = ch;
-      if (i + 2 < source.length && source[i + 1] == ch && source[i + 2] == ch) {
-        triple = true;
-        i += 3;
-      } else {
-        triple = false;
-        i += 1;
-      }
-      continue;
-    }
-    i++;
-  }
-
-  return blockDepth > 0 || quote != null;
-}
-
-int _findBalancedParen(String source, int openIdx) {
-  var depth = 1;
-  var i = openIdx + 1;
-  String? quote;
-  var raw = false;
-
-  while (i < source.length && depth > 0) {
-    final ch = source[i];
-    final next = i + 1 < source.length ? source[i + 1] : '';
-
-    if (quote != null) {
-      if (!raw && ch == '\\') {
-        i += 2;
-        continue;
-      }
-      if (ch == quote) {
-        quote = null;
-        raw = false;
-      }
-      i++;
-      continue;
-    }
-
-    if (ch == '/' && next == '/') {
-      final nl = source.indexOf('\n', i);
-      if (nl < 0) return -1;
-      i = nl + 1;
-      continue;
-    }
-    if (ch == 'r' && (next == "'" || next == '"')) {
-      raw = true;
-      quote = next;
-      i += 2;
-      continue;
-    }
-    if (ch == "'" || ch == '"') {
-      raw = false;
-      quote = ch;
-      i++;
-      continue;
-    }
-    if (ch == '(') {
-      depth++;
-    } else if (ch == ')') {
-      depth--;
-      if (depth == 0) return i;
-    }
-    i++;
-  }
-  return -1;
-}
-
-int _skipWhitespaceAndComments(String source, int start) {
-  var i = start;
-  while (i < source.length) {
-    final ch = source[i];
-    final next = i + 1 < source.length ? source[i + 1] : '';
-    if (ch == ' ' || ch == '\t' || ch == '\n' || ch == '\r') {
-      i++;
-      continue;
-    }
-    if (ch == '/' && next == '/') {
-      final nl = source.indexOf('\n', i);
-      if (nl < 0) return source.length;
-      i = nl + 1;
-      continue;
-    }
-    if (ch == '/' && next == '*') {
-      final end = source.indexOf('*/', i + 2);
-      if (end < 0) return source.length;
-      i = end + 2;
-      continue;
-    }
-    break;
-  }
-  return i;
-}
-
-Map<String, String> _parseNamedArgs(String body) {
-  final parts = <String>[];
-  final buf = StringBuffer();
-  var depth = 0;
-  String? quote;
-  var raw = false;
-
-  for (var i = 0; i < body.length; i++) {
-    final ch = body[i];
-    final next = i + 1 < body.length ? body[i + 1] : '';
-
-    if (quote != null) {
-      buf.write(ch);
-      if (!raw && ch == '\\' && i + 1 < body.length) {
-        buf.write(body[i + 1]);
-        i++;
-        continue;
-      }
-      if (ch == quote) {
-        quote = null;
-        raw = false;
-      }
-      continue;
-    }
-
-    if (ch == '/' && next == '/') {
-      final nl = body.indexOf('\n', i);
-      if (nl < 0) break;
-      i = nl;
-      continue;
-    }
-    if (ch == 'r' && (next == "'" || next == '"')) {
-      raw = true;
-      quote = next;
-      buf.write(ch);
-      buf.write(next);
-      i++;
-      continue;
-    }
-    if (ch == "'" || ch == '"') {
-      raw = false;
-      quote = ch;
-      buf.write(ch);
-      continue;
-    }
-    if (ch == '(' || ch == '[' || ch == '{') {
-      depth++;
-      buf.write(ch);
-      continue;
-    }
-    if (ch == ')' || ch == ']' || ch == '}') {
-      depth--;
-      buf.write(ch);
-      continue;
-    }
-    if (ch == ',' && depth == 0) {
-      final item = buf.toString().trim();
-      if (item.isNotEmpty) parts.add(item);
-      buf.clear();
-      continue;
-    }
-    buf.write(ch);
-  }
-
-  final tail = buf.toString().trim();
-  if (tail.isNotEmpty) parts.add(tail);
-
+Map<String, String> _parseNamedArgsFromMasked(
+  String maskedBody,
+  String rawBody,
+) {
   final result = <String, String>{};
-  for (final part in parts) {
-    final m = _namedArgPattern.firstMatch(part);
+  for (final (start, end) in splitTopLevelArgRanges(maskedBody)) {
+    final rawSlice = rawBody.substring(start, end);
+    final strippedPart = stripDartSourcePreservingLines(
+      rawSlice,
+      maskStrings: false,
+    ).trim();
+    if (strippedPart.isEmpty) continue;
+    final m = _namedArgPattern.firstMatch(strippedPart);
     if (m != null) {
       result[m.group(1)!] = m.group(2)!.trim();
     }

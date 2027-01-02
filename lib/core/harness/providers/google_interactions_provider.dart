@@ -17,6 +17,7 @@ import 'package:novelai_harness/core/harness/types.dart';
 import 'package:novelai_harness/core/utils/http_protocol_helpers.dart';
 import 'package:novelai_harness/core/utils/image_binary_helpers.dart';
 import 'package:novelai_harness/core/utils/isolated_compute.dart';
+import 'package:novelai_harness/core/utils/json_read_helpers.dart';
 import 'package:novelai_harness/core/utils/llm_endpoint_normalizer.dart';
 
 part 'google_interactions_parser.dart';
@@ -791,9 +792,6 @@ class GoogleInteractionsProvider
     }
     return null;
   }
-
-  static Map<String, dynamic>? _asMap(Object? value) =>
-      value is Map<String, dynamic> ? value : null;
 
   static String? _extractBlocksText(Object? blocks) {
     if (blocks is String) return blocks;

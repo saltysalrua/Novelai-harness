@@ -25,25 +25,22 @@ extension _AgentChatInputSuggestions on _AgentChatInputBarState {
             scrollDirection: Axis.horizontal,
             children: [
               Center(
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
+                child: Padding(
+                  padding: const EdgeInsets.only(right: AppSpacing.xsSm),
+                  child: AppIconLabel(
+                    gap: AppSpacing.xs,
+                    leading: Icon(
                       Icons.chat_bubble_outline_rounded,
                       size: 12,
                       color: colors.primary,
                     ),
-                    const SizedBox(width: AppSpacing.xs),
-                    Text(
-                      l10n.slashSessionChipLabel,
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w500,
-                        color: colors.textMuted,
-                      ),
+                    label: l10n.slashSessionChipLabel,
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w500,
+                      color: colors.textMuted,
                     ),
-                    const SizedBox(width: AppSpacing.xsSm),
-                  ],
+                  ),
                 ),
               ),
               for (final session in _stagedSessions)
@@ -99,25 +96,22 @@ extension _AgentChatInputSuggestions on _AgentChatInputBarState {
             scrollDirection: Axis.horizontal,
             children: [
               Center(
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
+                child: Padding(
+                  padding: const EdgeInsets.only(right: AppSpacing.xsSm),
+                  child: AppIconLabel(
+                    gap: AppSpacing.xs,
+                    leading: Icon(
                       Icons.extension_outlined,
                       size: 12,
                       color: colors.primary,
                     ),
-                    const SizedBox(width: AppSpacing.xs),
-                    Text(
-                      l10n.slashSkillMountedChipLabel,
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w500,
-                        color: colors.textMuted,
-                      ),
+                    label: l10n.slashSkillMountedChipLabel,
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w500,
+                      color: colors.textMuted,
                     ),
-                    const SizedBox(width: AppSpacing.xsSm),
-                  ],
+                  ),
                 ),
               ),
               for (final skill in _stagedSkills)
@@ -170,21 +164,22 @@ extension _AgentChatInputSuggestions on _AgentChatInputBarState {
             scrollDirection: Axis.horizontal,
             children: [
               Center(
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(Icons.link_rounded, size: 12, color: colors.textMuted),
-                    const SizedBox(width: AppSpacing.xs),
-                    Text(
-                      l10n.chatLibraryAutoLinkedLabel,
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w500,
-                        color: colors.textMuted,
-                      ),
+                child: Padding(
+                  padding: const EdgeInsets.only(right: AppSpacing.xsSm),
+                  child: AppIconLabel(
+                    gap: AppSpacing.xs,
+                    leading: Icon(
+                      Icons.link_rounded,
+                      size: 12,
+                      color: colors.textMuted,
                     ),
-                    const SizedBox(width: AppSpacing.xsSm),
-                  ],
+                    label: l10n.chatLibraryAutoLinkedLabel,
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w500,
+                      color: colors.textMuted,
+                    ),
+                  ),
                 ),
               ),
               for (final match in _implicitMatches)
@@ -1073,48 +1068,52 @@ class _StagedSessionChip extends StatelessWidget {
             color: colors.primary.withValues(alpha: AppOpacity.borderSubtle),
           ),
         ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              Icons.chat_bubble_outline_rounded,
-              size: 11.5,
-              color: colors.primary,
+        child: AppIconLabel(
+          gap: AppSpacing.xs,
+          trailingGap: AppSpacing.xs,
+          leading: Icon(
+            Icons.chat_bubble_outline_rounded,
+            size: 11.5,
+            color: colors.primary,
+          ),
+          label: session.title,
+          style: TextStyle(
+            fontSize: 11.5,
+            height: 1.1,
+            fontWeight: FontWeight.w500,
+            color: colors.primary,
+          ),
+          labelWidget: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 180),
+            child: Text(
+              session.title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 11.5,
+                height: 1.1,
+                fontWeight: FontWeight.w500,
+                color: colors.primary,
+              ),
             ),
-            const SizedBox(width: AppSpacing.xs),
-            ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 180),
-              child: Text(
-                session.title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 11.5,
-                  height: 1.1,
-                  fontWeight: FontWeight.w500,
-                  color: colors.primary,
+          ),
+          trailing: AppTactilePressable(
+            tier: AppTactileTier.micro,
+            onTap: onRemove,
+            semanticLabel: removeTooltip,
+            semanticButton: true,
+            child: AppTooltip(
+              triggerMode: TooltipTriggerMode.longPress,
+              message: removeTooltip,
+              child: Icon(
+                Icons.close_rounded,
+                size: 12,
+                color: colors.primary.withValues(
+                  alpha: AppOpacity.mutedHoverStrong,
                 ),
               ),
             ),
-            const SizedBox(width: AppSpacing.xs),
-            AppTactilePressable(
-              tier: AppTactileTier.micro,
-              onTap: onRemove,
-              semanticLabel: removeTooltip,
-              semanticButton: true,
-              child: AppTooltip(
-                triggerMode: TooltipTriggerMode.longPress,
-                message: removeTooltip,
-                child: Icon(
-                  Icons.close_rounded,
-                  size: 12,
-                  color: colors.primary.withValues(
-                    alpha: AppOpacity.mutedHoverStrong,
-                  ),
-                ),
-              ),
-            ),
-          ],
+          ),
         ),
       ),
     );
@@ -1157,44 +1156,52 @@ class _StagedSkillChip extends StatelessWidget {
             color: colors.primary.withValues(alpha: AppOpacity.borderSubtle),
           ),
         ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.extension_outlined, size: 11.5, color: colors.primary),
-            const SizedBox(width: AppSpacing.xs),
-            ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 168),
-              child: Text(
-                skill.name,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 11.5,
-                  height: 1.1,
-                  fontWeight: FontWeight.w500,
-                  color: colors.primary,
+        child: AppIconLabel(
+          gap: AppSpacing.xs,
+          trailingGap: AppSpacing.xs,
+          leading: Icon(
+            Icons.extension_outlined,
+            size: 11.5,
+            color: colors.primary,
+          ),
+          label: skill.name,
+          style: TextStyle(
+            fontSize: 11.5,
+            height: 1.1,
+            fontWeight: FontWeight.w500,
+            color: colors.primary,
+          ),
+          labelWidget: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 168),
+            child: Text(
+              skill.name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 11.5,
+                height: 1.1,
+                fontWeight: FontWeight.w500,
+                color: colors.primary,
+              ),
+            ),
+          ),
+          trailing: AppTactilePressable(
+            tier: AppTactileTier.micro,
+            onTap: onRemove,
+            semanticLabel: removeTooltip,
+            semanticButton: true,
+            child: AppTooltip(
+              triggerMode: TooltipTriggerMode.longPress,
+              message: removeTooltip,
+              child: Icon(
+                Icons.close_rounded,
+                size: 12,
+                color: colors.primary.withValues(
+                  alpha: AppOpacity.mutedHoverStrong,
                 ),
               ),
             ),
-            const SizedBox(width: AppSpacing.xs),
-            AppTactilePressable(
-              tier: AppTactileTier.micro,
-              onTap: onRemove,
-              semanticLabel: removeTooltip,
-              semanticButton: true,
-              child: AppTooltip(
-                triggerMode: TooltipTriggerMode.longPress,
-                message: removeTooltip,
-                child: Icon(
-                  Icons.close_rounded,
-                  size: 12,
-                  color: colors.primary.withValues(
-                    alpha: AppOpacity.mutedHoverStrong,
-                  ),
-                ),
-              ),
-            ),
-          ],
+          ),
         ),
       ),
     );
