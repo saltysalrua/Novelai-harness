@@ -793,13 +793,14 @@ class _DiagnosticLogViewerPageState extends State<DiagnosticLogViewerPage> {
                                               variant:
                                                   AppIconButtonVariant.ghost,
                                               tooltip:
-                                                  l10n.aboutCopyDiagnostics,
+                                                  l10n.diagnosticsCopyEntry,
                                               onPressed: () => unawaited(
                                                 _copyText(
                                                   entry.stackTracePreview !=
                                                           null
-                                                      ? '${entry.formattedLine}\n${entry.stackTracePreview}'
-                                                      : entry.formattedLine,
+                                                      ? '${entry.redactedFormattedLine}\n${DiagnosticLogger.sanitize(entry.stackTracePreview!)}'
+                                                      : entry
+                                                            .redactedFormattedLine,
                                                   l10n.aboutDiagnosticsCopied,
                                                 ),
                                               ),

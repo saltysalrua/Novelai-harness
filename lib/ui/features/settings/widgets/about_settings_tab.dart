@@ -51,6 +51,7 @@ class AboutSettingsTab extends StatefulWidget {
   final String configuredImageDir;
   final String configuredWorkspaceDir;
   final AndroidLinuxDistro androidLinuxDistro;
+  final String Function()? localMcpStatusBuilder;
 
   const AboutSettingsTab({
     super.key,
@@ -59,6 +60,7 @@ class AboutSettingsTab extends StatefulWidget {
     this.configuredImageDir = '',
     this.configuredWorkspaceDir = '',
     this.androidLinuxDistro = AndroidLinuxDistro.ubuntu,
+    this.localMcpStatusBuilder,
   });
 
   @override
@@ -226,6 +228,7 @@ class _AboutSettingsTabState extends State<AboutSettingsTab> {
         '@${mediaQuery.devicePixelRatio.toStringAsFixed(2)}x';
     final proxySummary =
         AppNetworkProxyController.instance.status.value.diagnosticSummary;
+    final localMcpStatus = widget.localMcpStatusBuilder?.call();
     final debugOverrides = _formatActiveDebugOverrides();
     return <String, String>{
       'App': '${AboutSettingsTab.appName} v$_versionText',
@@ -234,6 +237,7 @@ class _AboutSettingsTabState extends State<AboutSettingsTab> {
       'UI Zoom': '$zoomPercent%',
       'Viewport': viewport,
       'Proxy': _formatProxyMetadata(proxySummary),
+      'Local MCP': ?localMcpStatus,
       'Debug Overrides': ?debugOverrides,
     };
   }

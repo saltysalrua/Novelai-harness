@@ -518,7 +518,6 @@ class NovelAiHarnessApp extends StatelessWidget {
                             forcedReduceMotion ?? reduceMotion;
                         AppMotion.debugReduceMotionOverride =
                             forcedReduceMotion;
-                        AppMotion.reduceMotionOverride = effectiveReduceMotion;
                         final shadowScaleOverride =
                             debugController.shadowScaleOverride.value;
                         final surfaceBordersOverride =
@@ -587,6 +586,13 @@ class NovelAiHarnessApp extends StatelessWidget {
                             // 若捕获可变变量会在赋值后指向自身造成无限嵌套 (栈溢出)
                             final Widget navigatorChild =
                                 child ?? const SizedBox.shrink();
+                            final mq = MediaQuery.of(context);
+                            final effectiveTextScaler =
+                                textScaleOverride != null
+                                ? TextScaler.linear(textScaleOverride)
+                                : mq.textScaler;
+                            final activeTextScaleFactor = effectiveTextScaler
+                                .scale(1.0);
                             Widget content = ValueListenableBuilder<double>(
                               valueListenable:
                                   AppUiZoomController.instance.zoom,
@@ -594,21 +600,45 @@ class NovelAiHarnessApp extends StatelessWidget {
                                 final effectiveZoom =
                                     debugController.uiZoomOverride.value ??
                                     zoom;
-                                return AppUiZoomScope(
+                                final zoomedChild = AppUiZoomScope(
                                   zoom: effectiveZoom,
-                                  child: debugController.showViewportHud.value
-                                      ? Stack(
-                                          fit: StackFit.expand,
-                                          children: [
-                                            navigatorChild,
-                                            AppViewportHud(
-                                              zoom: effectiveZoom,
-                                              wideLayoutMinWidth:
-                                                  StudioView.wideLayoutMinWidth,
-                                            ),
-                                          ],
-                                        )
-                                      : navigatorChild,
+                                  child: navigatorChild,
+                                );
+                                if (!debugController.showViewportHud.value) {
+                                  return zoomedChild;
+                                }
+                                return LayoutBuilder(
+                                  builder: (hudContext, constraints) {
+                                    final hudMq = MediaQuery.of(hudContext);
+                                    final baseSize =
+                                        constraints.hasBoundedWidth &&
+                                            constraints.hasBoundedHeight
+                                        ? constraints.biggest
+                                        : hudMq.size;
+                                    final appLogicalSize = Size(
+                                      baseSize.width / effectiveZoom,
+                                      baseSize.height / effectiveZoom,
+                                    );
+                                    final appDpr =
+                                        hudMq.devicePixelRatio * effectiveZoom;
+                                    return Stack(
+                                      fit: StackFit.expand,
+                                      children: [
+                                        zoomedChild,
+                                        MediaQuery.withNoTextScaling(
+                                          child: AppViewportHud(
+                                            zoom: effectiveZoom,
+                                            wideLayoutMinWidth:
+                                                StudioView.wideLayoutMinWidth,
+                                            viewportSize: appLogicalSize,
+                                            devicePixelRatio: appDpr,
+                                            textScaleFactor:
+                                                activeTextScaleFactor,
+                                          ),
+                                        ),
+                                      ],
+                                    );
+                                  },
                                 );
                               },
                             );
@@ -637,14 +667,13 @@ class NovelAiHarnessApp extends StatelessWidget {
                                 ],
                               );
                             }
-                            final mq = MediaQuery.of(context);
                             content = MediaQuery(
                               data: mq.copyWith(
                                 disableAnimations:
                                     forcedReduceMotion ??
                                     (mq.disableAnimations || reduceMotion),
                                 textScaler: textScaleOverride != null
-                                    ? TextScaler.linear(textScaleOverride)
+                                    ? effectiveTextScaler
                                     : null,
                               ),
                               child: content,

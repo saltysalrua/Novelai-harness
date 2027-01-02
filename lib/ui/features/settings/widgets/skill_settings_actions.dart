@@ -160,11 +160,14 @@ abstract final class SkillSettingsActions {
       final packages = source == SkillImportSource.file
           ? await pickArchiveOrFilePackages(context, viewModel)
           : await pickDirectoryPackages(context, viewModel);
-      if (packages == null || packages.isEmpty || !context.mounted) return null;
+      if (packages == null || !context.mounted) return null;
+      if (packages.length != 1) {
+        throw FormatException(context.l10n.skillErrorOneEntry);
+      }
       return await openSinglePackageImportDialog(
         context,
         viewModel,
-        packages.first,
+        packages.single,
       );
     } catch (error) {
       if (context.mounted) showSkillError(context, error);

@@ -527,6 +527,7 @@ class _MobileStatusPillState extends State<_MobileStatusPill> {
     required TextStyle baseStyle,
     required double maxWidth,
   }) {
+    // 按实际富文本测量：数字的无障碍标签比显示文字长，且数字有独立的字重和等宽特性。
     final resolvedStyle = DefaultTextStyle.of(context).style.merge(baseStyle);
     TextSpan label(List<InlineSpan> spans, {bool measure = false}) => TextSpan(
       style: measure ? resolvedStyle : null,
@@ -542,14 +543,19 @@ class _MobileStatusPillState extends State<_MobileStatusPill> {
     if (candidates.length <= 1 || !maxWidth.isFinite) {
       return label(candidates.first);
     }
+    final textScaler = MediaQuery.textScalerOf(context);
+    final textDirection = Directionality.of(context);
 
     for (var i = 0; i < candidates.length - 1; i++) {
-      final candidateWidth = AppIconLabel.measureMaxTextWidth(
-        context,
-        labels: [label(candidates[i], measure: true).toPlainText()],
-        style: baseStyle,
-      );
-      if (candidateWidth <= maxWidth + 0.5) return label(candidates[i]);
+      final painter = TextPainter(
+        text: label(candidates[i], measure: true),
+        maxLines: 1,
+        textDirection: textDirection,
+        textScaler: textScaler,
+      )..layout();
+      final fits = painter.width <= maxWidth + 0.5;
+      painter.dispose();
+      if (fits) return label(candidates[i]);
     }
     return label(candidates.last);
   }
