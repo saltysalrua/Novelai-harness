@@ -65,16 +65,8 @@ class DescribeToolsTool extends AgentTool {
           if (addedNames.add(direct.name)) matched.add(direct);
           continue;
         }
-        final danbooruAction = legacyDanbooruActionForToolName(req);
-        final characterAction = legacyCharacterPromptActionForToolName(req);
-        final annotationAction = legacyImageAnnotationActionForToolName(req);
-        final unified = danbooruAction != null
-            ? byName['danbooru_tags']
-            : characterAction != null
-            ? byName['character_prompts']
-            : annotationAction != null
-            ? byName['image_annotations']
-            : null;
+        final alias = resolveLegacyToolAlias(req);
+        final unified = alias != null ? byName[alias.toolName] : null;
         if (unified != null) {
           if (addedNames.add(unified.name)) matched.add(unified);
         } else {

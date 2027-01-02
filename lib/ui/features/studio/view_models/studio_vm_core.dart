@@ -32,6 +32,35 @@ mixin _StudioCore on SafeChangeNotifierMixin {
   late final LocalMcpServer _localMcpServer;
   List<AgentTool> _localMcpTools = const [];
   late final WorkspaceShellExecutor _workspaceShellExecutor;
+  static final Object _exclusiveStudioActionZoneKey = Object();
+  Future<void> _studioActionQueue = Future<void>.value();
+
+  /// 串行化共享画板/工作台生成类动作（手动生图、内部 Agent 工具、本机 MCP 工具），
+  /// 并对同一调用链内的嵌套进入保持 Zone 可重入，避免死锁。
+  Future<T> _runExclusiveStudioAction<T>(Future<T> Function() action) {
+    if (identical(Zone.current[_exclusiveStudioActionZoneKey], this)) {
+      return action();
+    }
+    final task = _studioActionQueue.then((_) {
+      if (!isAlive) throw StateError('StudioViewModel disposed');
+      return runZoned(
+        action,
+        zoneValues: <Object?, Object?>{_exclusiveStudioActionZoneKey: this},
+      );
+    });
+    _studioActionQueue = task.then<void>(
+      (_) {},
+      onError: (Object error, StackTrace stackTrace) {
+        DiagnosticLogger.logError(
+          scope: 'StudioViewModel',
+          operation: 'exclusiveStudioAction',
+          error: error,
+          stackTrace: stackTrace,
+        );
+      },
+    );
+    return task;
+  }
 
   /// 领域控制器与斜杠宿主回调专用：触发工作台壳层广播刷新 UI。
   void _notifyShell() {
@@ -517,9 +546,8 @@ mixin _StudioCore on SafeChangeNotifierMixin {
   /// 自由大画布领域控制器
   late final BoardController board;
 
-  /// 实时生图预览流订阅 (在 StudioViewModel.dispose 与生成分部取消)
-  // ignore: cancel_subscriptions
-  StreamSubscription<NaiStreamProgress>? _generationSubscription;
+  /// 中止当前预览流，并等待该次订阅完成清理，之后才允许下一次生成。
+  Future<void> Function()? _cancelGenerationStream;
 
   ThinkingEffort _currentThinkingEffort = ThinkingEffort.high;
 

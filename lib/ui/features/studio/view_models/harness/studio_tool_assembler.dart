@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 import 'package:novelai_harness/core/harness/agent_harness.dart';
+import 'package:novelai_harness/core/harness/mcp/local_mcp_server.dart';
 import 'package:novelai_harness/core/harness/mcp/local_mcp_server_models.dart';
 import 'package:novelai_harness/core/harness/mcp/mcp_manager.dart';
 import 'package:novelai_harness/core/harness/presets/agent_preset.dart';
@@ -15,6 +16,7 @@ import 'package:novelai_harness/core/harness/tools/context_memory_tool.dart';
 import 'package:novelai_harness/core/harness/tools/describe_tools_tool.dart';
 import 'package:novelai_harness/core/harness/tools/load_skill_tool.dart';
 import 'package:novelai_harness/core/harness/tools/pipeline_tool.dart';
+import 'package:novelai_harness/core/harness/types.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/data/repositories/novelai_repository.dart';
 import 'package:novelai_harness/data/services/annotation_overlay_renderer.dart';
@@ -87,12 +89,27 @@ abstract interface class StudioToolAssemblerHost {
   Future<bool> confirmPaidGeneration({
     required NaiGenerationParams params,
     required int estimatedCost,
+    Duration? timeout,
+    Future<void>? cancelSignal,
+    bool cancelOnChatAbort = true,
   });
   Future<bool> confirmPaidUpscale({
     required int estimatedCost,
     required int inputWidth,
     required int inputHeight,
+    Duration? timeout,
+    Future<void>? cancelSignal,
+    bool cancelOnChatAbort = true,
   });
+  Future<bool> confirmPaidAiEdit({
+    required String providerName,
+    required String modelId,
+    required AiImageEditTask task,
+    Duration? timeout,
+    Future<void>? cancelSignal,
+    bool cancelOnChatAbort = true,
+  });
+  Future<T> runExclusiveStudioAction<T>(Future<T> Function() action);
   WorkspaceShellExecutor get workspaceShellExecutor;
   Future<WorkspaceApprovalDecision> confirmWorkspaceCommand({
     required String command,
@@ -178,10 +195,21 @@ class _PinnedWorkspaceRootState {
   }
 }
 
+class _StudioGenerationRunState {
+  static final Object zoneKey = Object();
+
+  static _StudioGenerationRunState? get current =>
+      Zone.current[zoneKey] as _StudioGenerationRunState?;
+
+  bool wasViewingLatest = false;
+}
+
 /// 纯装配器：负责同步技能注册表、构建并注册全部内置/自定义/MCP 工具、
 /// 以及按配置重建主 LLM Provider 与后台压缩 Provider。
 class StudioToolAssembler {
   const StudioToolAssembler._();
+
+  static const Duration _mcpPaidApprovalTimeout = Duration(seconds: 60);
 
   static final Expando<_PinnedWorkspaceRootState> _pinnedRoots =
       Expando<_PinnedWorkspaceRootState>('StudioToolAssemblerPinnedWorkspace');
@@ -204,15 +232,37 @@ class StudioToolAssembler {
     required List<String> Function() availableSkillIds,
     required OnConfirmPaidGenerationCallback confirmPaidGeneration,
     required OnConfirmPaidUpscaleCallback confirmPaidUpscale,
+    OnConfirmPaidAiEditCallback? confirmPaidAiEdit,
   }) {
-    // Agent / MCP 生图、修复与编辑共用的进度与落图回调
-    var wasViewingLatest = false;
+    // Agent / MCP 生图、修复与编辑共用的进度与落图回调（运行态绑定到每次独占调用的 Zone）
+    Future<ToolResult> runExclusiveTool(Future<ToolResult> Function() action) {
+      return host.runExclusiveStudioAction(
+        () => runZoned(
+          action,
+          zoneValues: <Object?, Object?>{
+            _StudioGenerationRunState.zoneKey: _StudioGenerationRunState(),
+          },
+        ),
+      );
+    }
+
+    void captureViewingLatest() {
+      final runState = _StudioGenerationRunState.current;
+      if (runState != null) {
+        runState.wasViewingLatest = host.isViewingLatest;
+      }
+    }
+
+    bool currentWasViewingLatest() =>
+        _StudioGenerationRunState.current?.wasViewingLatest ??
+        host.isViewingLatest;
+
     void handleProgress(NaiStreamProgress progress) {
       if (progress.isFinal) {
         host.liveProgressController.complete();
       } else {
         if (!host.isGenerating) {
-          host.setGenerating(true, followPreview: wasViewingLatest);
+          host.setGenerating(true, followPreview: currentWasViewingLatest());
           host.requestGlobalNotify();
         }
         host.liveProgressController.updateFrame(
@@ -231,7 +281,7 @@ class StudioToolAssembler {
     }) {
       final shouldSelectNew = host.isGenerating
           ? host.isViewingGeneratingPreview
-          : (wasViewingLatest || host.isViewingLatest);
+          : (currentWasViewingLatest() || host.isViewingLatest);
       host.setGenerating(false);
       host.liveProgressController.clear();
       host.applyGeneratedImage(image, wasViewingLatest: shouldSelectNew);
@@ -250,7 +300,7 @@ class StudioToolAssembler {
         configService: host.configService,
         getCurrentParams: () => host.params,
         onBeforeGenerate: () {
-          wasViewingLatest = host.isViewingLatest;
+          captureViewingLatest();
           if (host.params.seedTiming == NaiSeedTiming.before) {
             host.applySeedMutationBefore();
             host.requestGlobalNotify();
@@ -262,6 +312,7 @@ class StudioToolAssembler {
         onConfirmPaidGeneration: confirmPaidGeneration,
         getAccountInfo: () => host.accountInfo,
         ensureVibesEncoded: host.ensurePendingVibesEncoded,
+        executionGate: runExclusiveTool,
       ),
       NovelAiUpscaleTool(
         repository: host.repository,
@@ -273,22 +324,26 @@ class StudioToolAssembler {
         },
         getAccountInfo: () => host.accountInfo,
         onConfirmPaidUpscale: confirmPaidUpscale,
+        executionGate: runExclusiveTool,
       ),
       NovelAiInpaintTool(
         repository: host.repository,
         configService: host.configService,
         getCurrentParams: () => host.params,
-        onBeforeGenerate: () => wasViewingLatest = host.isViewingLatest,
+        onBeforeGenerate: captureViewingLatest,
         onProgress: handleProgress,
         onGenerated: (image) => handleGenerated(image, refreshAccount: true),
         onConfirmPaidGeneration: confirmPaidGeneration,
         getAccountInfo: () => host.accountInfo,
+        executionGate: runExclusiveTool,
       ),
       AiEditImageTool(
         repository: host.repository,
         configService: host.configService,
-        onBeforeGenerate: () => wasViewingLatest = host.isViewingLatest,
+        onBeforeGenerate: captureViewingLatest,
         onGenerated: handleGenerated,
+        onConfirmPaidEdit: confirmPaidAiEdit,
+        executionGate: runExclusiveTool,
       ),
       DanbooruTagsTool(
         suggestTool: NovelAiSuggestTagsTool(
@@ -437,6 +492,9 @@ class StudioToolAssembler {
                 LocalMcpPaidPolicy.ask => host.confirmPaidGeneration(
                   params: params,
                   estimatedCost: estimatedCost,
+                  timeout: _mcpPaidApprovalTimeout,
+                  cancelSignal: LocalMcpServer.currentCallCancelSignal,
+                  cancelOnChatAbort: false,
                 ),
                 LocalMcpPaidPolicy.freeOnly => Future<bool>.value(false),
                 LocalMcpPaidPolicy.allowPaid => Future<bool>.value(true),
@@ -451,6 +509,26 @@ class StudioToolAssembler {
               estimatedCost: estimatedCost,
               inputWidth: inputWidth,
               inputHeight: inputHeight,
+              timeout: _mcpPaidApprovalTimeout,
+              cancelSignal: LocalMcpServer.currentCallCancelSignal,
+              cancelOnChatAbort: false,
+            ),
+            LocalMcpPaidPolicy.freeOnly => Future<bool>.value(false),
+            LocalMcpPaidPolicy.allowPaid => Future<bool>.value(true),
+          },
+      confirmPaidAiEdit:
+          ({
+            required String providerName,
+            required String modelId,
+            required AiImageEditTask task,
+          }) => switch (getPaidPolicy()) {
+            LocalMcpPaidPolicy.ask => host.confirmPaidAiEdit(
+              providerName: providerName,
+              modelId: modelId,
+              task: task,
+              timeout: _mcpPaidApprovalTimeout,
+              cancelSignal: LocalMcpServer.currentCallCancelSignal,
+              cancelOnChatAbort: false,
             ),
             LocalMcpPaidPolicy.freeOnly => Future<bool>.value(false),
             LocalMcpPaidPolicy.allowPaid => Future<bool>.value(true),

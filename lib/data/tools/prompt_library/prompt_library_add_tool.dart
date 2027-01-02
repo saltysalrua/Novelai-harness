@@ -361,7 +361,7 @@ class AddPromptLibraryEntryTool extends AgentTool {
           ? '已新增词库条目：\n${formatPromptComboEntry(created.first)}'
           : '已新增 ${created.length} 个词库条目：\n$details',
     );
-    buffer.write('\n如需为条目配置预览图，可调用 set_prompt_library_preview 工具。');
+    buffer.write('\n如需为条目配置预览图，可调用 prompt_library 工具（action: "set_preview"）。');
     return ToolResult(toolCallId: toolCallId, content: buffer.toString());
   }
 

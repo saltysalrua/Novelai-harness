@@ -165,4 +165,32 @@ void main() {
     harness.abort();
     expect(abortHookCalls, 1);
   });
+
+  test('abort 与模型报错后保留未消费的排队输入，并可通过 drainQueuedInputs 取出还原', () async {
+    final started = Completer<void>();
+    final blocked = Completer<void>();
+    final harness = AgentHarness(
+      tools: ToolRegistry(),
+      provider: _Provider(() async* {
+        started.complete();
+        await blocked.future;
+      }),
+    );
+
+    final run = harness.send('first').drain<void>();
+    await started.future.timeout(const Duration(seconds: 1));
+
+    harness.enqueueSteering('steer me');
+    harness.enqueueFollowUp('follow me');
+    harness.abort();
+    await run.timeout(const Duration(seconds: 1));
+
+    expect(harness.queuedSteeringInputs.map((e) => e.text), ['steer me']);
+    expect(harness.queuedFollowUpInputs.map((e) => e.text), ['follow me']);
+
+    final rescued = harness.drainQueuedInputs();
+    expect(rescued.map((e) => e.text), ['steer me', 'follow me']);
+    expect(harness.queuedSteeringInputs, isEmpty);
+    expect(harness.queuedFollowUpInputs, isEmpty);
+  });
 }

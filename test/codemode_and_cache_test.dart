@@ -12,10 +12,13 @@ import 'package:novelai_harness/core/harness/presets/agent_preset.dart';
 import 'package:novelai_harness/core/harness/providers/google_interactions_provider.dart';
 import 'package:novelai_harness/core/harness/providers/openai_provider.dart';
 import 'package:novelai_harness/core/harness/providers/prompt_cache_policy.dart';
+import 'package:novelai_harness/core/harness/skills/skills.dart';
 import 'package:novelai_harness/core/harness/tools/agent_tool.dart';
 import 'package:novelai_harness/core/harness/tools/context_memory_tool.dart';
 import 'package:novelai_harness/core/harness/tools/describe_tools_tool.dart';
+import 'package:novelai_harness/core/harness/tools/load_skill_tool.dart';
 import 'package:novelai_harness/core/harness/tools/pipeline_tool.dart';
+import 'package:novelai_harness/core/harness/tools/tool_aliases.dart';
 import 'package:novelai_harness/core/harness/types.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/data/services/session_log_service.dart';
@@ -1304,6 +1307,95 @@ void main() {
       );
       expect(capturedArgs!['rawRef'], '@unknown');
     });
+
+    test('unified legacy aliases resolve prompt_library and web_research across alias resolver, pipeline, and describe_tools', () async {
+      expect(resolveLegacyToolAlias('set_prompt_library_preview'), (
+        toolName: 'prompt_library',
+        action: 'set_preview',
+      ));
+      expect(resolveLegacyToolAlias('web_search'), (
+        toolName: 'web_research',
+        action: 'search',
+      ));
+      expect(resolveLegacyToolAlias('get_search_domains'), (
+        toolName: 'web_research',
+        action: 'domains',
+      ));
+      expect(resolveLegacyToolAlias('web_extract'), (
+        toolName: 'web_research',
+        action: 'extract',
+      ));
+
+      final capturedActions = <String>[];
+      final registry = ToolRegistry()
+        ..register(
+          _PipelineMediaTestTool(
+            name: 'prompt_library',
+            onExec: (id, args) async {
+              capturedActions.add('prompt_library:${args['action']}');
+              return ToolResult(toolCallId: id, content: 'ok');
+            },
+          ),
+        )
+        ..register(
+          _PipelineMediaTestTool(
+            name: 'web_research',
+            onExec: (id, args) async {
+              capturedActions.add('web_research:${args['action']}');
+              return ToolResult(toolCallId: id, content: 'ok');
+            },
+          ),
+        );
+
+      final pipeline = RunPipelineTool(registry: registry);
+      final pipeRes = await pipeline.execute('p_alias', {
+        'steps': [
+          {
+            'id': 's1',
+            'tool': 'set_prompt_library_preview',
+            'args': <String, dynamic>{},
+          },
+          {
+            'id': 's2',
+            'tool': 'get_search_domains',
+            'args': <String, dynamic>{},
+          },
+        ],
+      });
+      expect(pipeRes.isError, isFalse);
+      expect(capturedActions, [
+        'prompt_library:set_preview',
+        'web_research:domains',
+      ]);
+
+      final describe = DescribeToolsTool(registry: registry);
+      final descRes = await describe.execute('d_alias', {
+        'names': ['search_prompt_library', 'web_extract'],
+      });
+      expect(descRes.isError, isFalse);
+      expect(descRes.content, contains('prompt_library'));
+      expect(descRes.content, contains('web_research'));
+    });
+
+    test(
+      'LoadSkillTool supports list_skills=true without skill_name',
+      () async {
+        final skill = Skill(
+          id: 'test_skill',
+          name: 'Test Skill',
+          description: 'Sample skill for MCP discovery',
+          systemPrompt: 'Do X',
+        );
+        final tool = LoadSkillTool(
+          skillResolver: (id) => id == 'test_skill' ? skill : null,
+          availableSkillIds: () => const ['test_skill'],
+        );
+        final res = await tool.execute('ls_1', const {'list_skills': true});
+        expect(res.isError, isFalse);
+        expect(res.content, contains('test_skill'));
+        expect(res.content, contains('Sample skill for MCP discovery'));
+      },
+    );
   });
 }
 

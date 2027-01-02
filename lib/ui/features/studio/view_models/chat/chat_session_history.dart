@@ -16,7 +16,7 @@ mixin _ChatSessionHistoryMixin on _ChatSessionCore {
   Future<void> switchSession(String sessionId) async {
     final token = _sessionNavigationGuard.next();
     if (_isChatStreaming) {
-      await abortChat();
+      await abortChat(discardQueuedInputs: true);
     }
     _harness.memoryChanged();
     await _sessionLog.flushWrites();
@@ -64,7 +64,7 @@ mixin _ChatSessionHistoryMixin on _ChatSessionCore {
   Future<void> createNewSession({String? title}) async {
     final token = _sessionNavigationGuard.next();
     if (_isChatStreaming) {
-      await abortChat();
+      await abortChat(discardQueuedInputs: true);
     }
     _harness.memoryChanged();
     if (!isAlive || !_sessionNavigationGuard.isCurrent(token)) return;
@@ -89,7 +89,7 @@ mixin _ChatSessionHistoryMixin on _ChatSessionCore {
     }
     final wasCurrent = sessionId == currentSessionId;
     if (wasCurrent && _isChatStreaming) {
-      await abortChat();
+      await abortChat(discardQueuedInputs: true);
     }
     _softDeletedSessionIds.add(sessionId);
     final remaining = sessions;
@@ -129,7 +129,9 @@ mixin _ChatSessionHistoryMixin on _ChatSessionCore {
     if (ids.isEmpty) return;
     _sessionNavigationGuard.invalidate();
     final isCurrent = ids.contains(currentSessionId);
-    if (isCurrent && _isChatStreaming) await abortChat();
+    if (isCurrent && _isChatStreaming) {
+      await abortChat(discardQueuedInputs: true);
+    }
     if (isCurrent) _harness.memoryChanged();
     await _sessionLog.deleteSessions(ids);
     await _host.recordSessionTombstones(ids);
@@ -184,7 +186,7 @@ mixin _ChatSessionHistoryMixin on _ChatSessionCore {
   /// 返回本次回溯快照 [RewindOutcome]，供 UI 弹出撤回提醒；无变化时返回 null。
   Future<RewindOutcome?> rewindToMessage(String messageId) async {
     if (_isChatStreaming) {
-      await abortChat();
+      await abortChat(discardQueuedInputs: true);
     }
 
     final previousMessages = List<AgentMessage>.of(
@@ -277,7 +279,7 @@ mixin _ChatSessionHistoryMixin on _ChatSessionCore {
   Future<bool> undoRewind(RewindOutcome outcome) async {
     final token = _sessionNavigationGuard.next();
     if (_isChatStreaming) {
-      await abortChat();
+      await abortChat(discardQueuedInputs: true);
     }
     if (!isAlive || !_sessionNavigationGuard.isCurrent(token)) return false;
     if (outcome.sessionId != null && currentSessionId != outcome.sessionId) {
@@ -317,6 +319,7 @@ mixin _ChatSessionHistoryMixin on _ChatSessionCore {
     return true;
   }
 
+  @override
   void _publishComposerRestore(
     String text,
     List<AgentMessageImage> images, [
@@ -397,7 +400,7 @@ mixin _ChatSessionBranchMixin on _ChatSessionHistoryMixin {
     required bool editPrompt,
   }) async {
     if (_isChatStreaming) {
-      await abortChat();
+      await abortChat(discardQueuedInputs: true);
     }
 
     if (editPrompt) {
@@ -523,7 +526,7 @@ mixin _ChatSessionBranchMixin on _ChatSessionHistoryMixin {
   /// 切换到会话树中 [entryId] 所在的分支路径（走到该分支最新末端）。
   Future<bool> switchToBranchEntry(String entryId) async {
     final token = _sessionNavigationGuard.next();
-    if (_isChatStreaming) await abortChat();
+    if (_isChatStreaming) await abortChat(discardQueuedInputs: true);
     if (!isAlive || !_sessionNavigationGuard.isCurrent(token)) return false;
     _harness.memoryChanged();
     final snapshot = await _sessionLog.loadBranchAsync(entryId);
@@ -553,7 +556,7 @@ mixin _ChatSessionBranchMixin on _ChatSessionHistoryMixin {
   /// 以 [messageId] 为终点分叉出一个独立新会话并切换过去（原会话保持不变）。
   Future<void> forkSessionFromMessage(String messageId) async {
     final token = _sessionNavigationGuard.next();
-    if (_isChatStreaming) await abortChat();
+    if (_isChatStreaming) await abortChat(discardQueuedInputs: true);
     if (!isAlive || !_sessionNavigationGuard.isCurrent(token)) return;
     final index = _harness.messages.indexWhere((m) => m.id == messageId);
     if (index < 0) return;

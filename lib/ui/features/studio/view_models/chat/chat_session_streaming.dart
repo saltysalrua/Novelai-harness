@@ -441,8 +441,14 @@ mixin _ChatSessionStreamingMixin on _ChatSessionCore {
     _chatCompletion = null;
     _isChatStreaming = false;
     _abortedCurrentStream = false;
+    final discardQueued = _discardQueuedInputsOnFinalize;
+    _discardQueuedInputsOnFinalize = false;
     _streamingAssistantMsgId = null;
+    final rescued = _harness.drainQueuedInputs();
     if (isAlive) {
+      if (!discardQueued && rescued.isNotEmpty) {
+        _restoreRescuedQueuedInputs(rescued);
+      }
       _streamingText.reset();
       // 先提交最终气泡与停止键状态，不等会话目录扫描/日志落盘。
       unawaited(_configService.saveActiveSessionId(currentSessionId));
@@ -451,23 +457,68 @@ mixin _ChatSessionStreamingMixin on _ChatSessionCore {
     }
   }
 
+  void _restoreRescuedQueuedInputs(List<QueuedAgentInput> rescued) {
+    final textParts = <String>[
+      for (final item in rescued)
+        if (item.text.trim().isNotEmpty) item.text.trim(),
+    ];
+    final currentDraft = _chatDraft.trim();
+    if (currentDraft.isNotEmpty) {
+      textParts.add(currentDraft);
+    }
+    final combinedText = textParts.join('\n\n');
+
+    final images = <AgentMessageImage>[];
+    final files = <AgentMessageFile>[];
+    for (final item in rescued) {
+      final itemImages = item.images;
+      if (itemImages != null) {
+        for (final img in itemImages) {
+          if (images.length >= kMaxChatImageAttachments) break;
+          images.add(img);
+        }
+      }
+      final itemFiles = item.files;
+      if (itemFiles != null) {
+        for (final file in itemFiles) {
+          if (files.length >= kMaxChatFileAttachments) break;
+          files.add(file);
+        }
+      }
+    }
+
+    if (combinedText.isNotEmpty || images.isNotEmpty || files.isNotEmpty) {
+      _publishComposerRestore(combinedText, images, files);
+    }
+  }
+
   /// 强行中止当前对话生成与工具执行 (ESC 触发)
   @override
-  Future<void> abortChat() async {
-    if (!_isChatStreaming) return;
+  Future<void> abortChat({bool discardQueuedInputs = false}) async {
+    if (discardQueuedInputs) {
+      _discardQueuedInputsOnFinalize = true;
+    }
+    if (!_isChatStreaming) {
+      if (discardQueuedInputs) {
+        _discardQueuedInputsOnFinalize = false;
+        _harness.drainQueuedInputs();
+      }
+      return;
+    }
     _abortedCurrentStream = true;
     final completion = _chatCompletion;
     _harness.abort();
-    final question = _activeQuestionPrompt;
-    if (question != null && !question.completer.isCompleted) {
-      question.completer.complete(null);
-    }
+    _cancelChatAbortableQuestions();
     // 由正常 onDone 收尾，避免 cancel() 等待网络、且不再令 send 的 Future 永久挂起。
     if (completion != null) {
       await completion.future;
     } else {
       _isChatStreaming = false;
       _abortedCurrentStream = false;
+      _discardQueuedInputsOnFinalize = false;
+      if (discardQueuedInputs) {
+        _harness.drainQueuedInputs();
+      }
     }
     if (!isAlive) return;
     _host.setStatusMessage(_host.l10n.vmChatForceAborted);

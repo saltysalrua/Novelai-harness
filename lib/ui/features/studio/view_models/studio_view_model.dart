@@ -207,6 +207,7 @@ class StudioViewModel extends ChangeNotifier
     );
     _localMcpServer = LocalMcpServer(
       toolsProvider: () => _localMcpTools,
+      sequentialExecutionGate: _runExclusiveStudioAction,
       onStateChanged: () {
         if (!isAlive) return;
         localMcpServerStateNotifier.value++;
@@ -794,7 +795,8 @@ class StudioViewModel extends ChangeNotifier
       unawaited(_mcpManager.syncConfigs(_config.mcpServers));
     }
     if (oldConfig.localMcpServer != newConfig.localMcpServer) {
-      unawaited(_localMcpServer.syncConfig(newConfig.localMcpServer));
+      await updateLocalMcpServerConfig(newConfig.localMcpServer);
+      if (!isAlive) return;
     }
 
     // 同步图片持久化状态与上限调整
@@ -1051,7 +1053,7 @@ class StudioViewModel extends ChangeNotifier
     markDisposed();
     _rtxDisposed = true;
     // 取消定时与订阅
-    unawaited(_generationSubscription?.cancel());
+    unawaited(_cancelGenerationStream?.call());
     _configSaveDebounce.dispose();
     // 按依赖拓扑：先销毁上层领域控制器与 Harness，再销毁底层共享客户端与仓储
     inboxOrganizer.dispose();

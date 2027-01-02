@@ -156,6 +156,12 @@ class AgentHarness {
     return removed;
   }
 
+  List<QueuedAgentInput> drainQueuedInputs() {
+    final drained = _inputQueue.drainAll();
+    if (drained.isNotEmpty) onContextChanged?.call();
+    return drained;
+  }
+
   String? _compactionSummary;
   String? _compactedMemorySnapshot;
   final Set<String> _collapsedImageMessageIds = {};
@@ -714,7 +720,6 @@ class AgentHarness {
         break;
       }
     } finally {
-      _inputQueue.clear();
       _activeAllowedToolNames = null;
       run.cancel();
       if (identical(_activeRun, run)) {

@@ -89,7 +89,7 @@ class _WorkspaceFileBrowserDialogState
   }
 
   Future<void> _loadEntries({String? targetRelDir}) async {
-    final nextDir = targetRelDir ?? _currentRelDir;
+    final requestedDir = targetRelDir ?? _currentRelDir;
     final generation = ++_loadGeneration;
     setState(() {
       _loading = true;
@@ -97,14 +97,17 @@ class _WorkspaceFileBrowserDialogState
       _failedRelDir = null;
     });
     try {
+      final effectiveDir = requestedDir != '.' && requestedDir.isNotEmpty
+          ? await _resolveExistingDir(startRelDir: requestedDir)
+          : requestedDir;
       final entries = await widget.controller.listWorkspaceProjectEntries(
         workspaceDirectory: widget.workspaceDirectory,
         projectName: widget.projectName,
-        relativeDir: nextDir,
+        relativeDir: effectiveDir,
       );
       if (!mounted || generation != _loadGeneration) return;
       setState(() {
-        _currentRelDir = nextDir;
+        _currentRelDir = effectiveDir;
         _entries = entries;
         _loading = false;
         _loadError = null;
@@ -121,14 +124,14 @@ class _WorkspaceFileBrowserDialogState
       setState(() {
         _loading = false;
         _loadError = error;
-        _failedRelDir = nextDir;
+        _failedRelDir = requestedDir;
       });
       showAppToast(context, message: '$error', tone: AppToastTone.error);
     }
   }
 
-  Future<String> _resolveExistingDir() async {
-    var candidate = _currentRelDir;
+  Future<String> _resolveExistingDir({String? startRelDir}) async {
+    var candidate = startRelDir ?? _currentRelDir;
     while (candidate != '.' && candidate.isNotEmpty) {
       final exists = await widget.controller.workspaceProjectDirExists(
         workspaceDirectory: widget.workspaceDirectory,

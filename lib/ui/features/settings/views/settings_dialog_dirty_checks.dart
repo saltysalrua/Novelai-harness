@@ -99,10 +99,8 @@ extension _SettingsDialogDirtyChecks on _SettingsDialogState {
             base.workspaceDirectory.trim() ||
         _workspaceDraft.activeProject != base.workspaceActiveProject ||
         _workspaceDraft.approvalMode != base.workspaceApprovalMode ||
-        !listEquals(
-          _workspaceDraft.approvedCommands,
-          base.workspaceApprovedCommands,
-        ) ||
+        (_workspaceDraft.clearedApprovedCommands &&
+            base.workspaceApprovedCommands.isNotEmpty) ||
         _workspaceDraft.androidLinuxDistro != base.androidLinuxDistro;
   }
 

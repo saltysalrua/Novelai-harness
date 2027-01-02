@@ -248,26 +248,10 @@ class RunPipelineTool extends AgentTool {
     String? legacyAction;
     var targetTool = registry.get(resolvedToolName);
     if (targetTool == null) {
-      final danbooruAction = legacyDanbooruActionForToolName(resolvedToolName);
-      final characterAction = legacyCharacterPromptActionForToolName(
-        resolvedToolName,
-      );
-      final annotationAction = legacyImageAnnotationActionForToolName(
-        resolvedToolName,
-      );
-      if (danbooruAction != null && registry.get('danbooru_tags') != null) {
-        resolvedToolName = 'danbooru_tags';
-        legacyAction = danbooruAction;
-        targetTool = registry.get(resolvedToolName);
-      } else if (characterAction != null &&
-          registry.get('character_prompts') != null) {
-        resolvedToolName = 'character_prompts';
-        legacyAction = characterAction;
-        targetTool = registry.get(resolvedToolName);
-      } else if (annotationAction != null &&
-          registry.get('image_annotations') != null) {
-        resolvedToolName = 'image_annotations';
-        legacyAction = annotationAction;
+      final alias = resolveLegacyToolAlias(resolvedToolName);
+      if (alias != null && registry.get(alias.toolName) != null) {
+        resolvedToolName = alias.toolName;
+        legacyAction = alias.action;
         targetTool = registry.get(resolvedToolName);
       }
     }

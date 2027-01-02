@@ -31,18 +31,29 @@ class LocalMcpServer {
   static const String _serverInstructions =
       'SaltToast local MCP server. Controls the live NovelAI / ComfyUI creative workbench, '
       'studio parameters, character prompts, reference guides, canvas history, annotations, '
-      'local prompt library, offline Danbooru tag dictionary, and built-in prompt skills.';
+      'local prompt library, offline Danbooru tag dictionary, and built-in prompt skills. '
+      'Call load_skill with {"list_skills": true} to discover available skill IDs before loading a skill.';
+  static final Object _cancelSignalZoneKey = Object();
+
+  /// Returns a [Future] that completes if the currently executing MCP tool call
+  /// is cancelled via `notifications/cancelled`, client disconnect, or server stop.
+  static Future<void>? get currentCallCancelSignal =>
+      Zone.current[_cancelSignalZoneKey] as Future<void>?;
 
   final List<AgentTool> Function() toolsProvider;
   final String serverName;
   final String serverVersion;
   final void Function()? onStateChanged;
+  final Future<T> Function<T>(Future<T> Function() action)?
+  sequentialExecutionGate;
 
   HttpServer? _httpServer;
   LocalMcpServerConfig _config = const LocalMcpServerConfig();
   LocalMcpServerRuntimeState _state = const LocalMcpServerRuntimeState();
   final LinkedHashMap<String, DateTime> _sessions =
       LinkedHashMap<String, DateTime>();
+  // JSON-RPC 请求编号仅在会话内唯一，且数字与同名字符串不是同一请求。
+  final _activeCallCancellations = <(String, Object), Completer<void>>{};
   Future<void> _lifecycleQueue = Future<void>.value();
   Future<void> _sequentialToolQueue = Future<void>.value();
   int _callSequence = 0;
@@ -53,6 +64,7 @@ class LocalMcpServer {
     this.serverName = 'salttoast',
     this.serverVersion = '1.0.0',
     this.onStateChanged,
+    this.sequentialExecutionGate,
   });
 
   LocalMcpServerRuntimeState get state => _state;
@@ -79,6 +91,18 @@ class LocalMcpServer {
             totalRequests: _state.totalRequests,
             lastToolCallName: _state.lastToolCallName,
             lastToolCallAt: _state.lastToolCallAt,
+          ),
+        );
+        return _state;
+      }
+      if (_config.authToken.trim().isEmpty) {
+        _setState(
+          _state.copyWith(
+            status: LocalMcpServerStatus.error,
+            clearBoundPort: true,
+            activeSessions: 0,
+            exposedToolCount: _resolveExposedTools().length,
+            errorMessage: 'Local MCP auth token cannot be empty.',
           ),
         );
         return _state;
@@ -131,6 +155,20 @@ class LocalMcpServer {
       return _state;
     }
 
+    if (next.authToken.trim().isEmpty) {
+      await _closeHttpServer();
+      _setState(
+        _state.copyWith(
+          status: LocalMcpServerStatus.error,
+          clearBoundPort: true,
+          activeSessions: 0,
+          exposedToolCount: _resolveExposedTools().length,
+          errorMessage: 'Local MCP auth token cannot be empty.',
+        ),
+      );
+      return _state;
+    }
+
     final needsRebind =
         _httpServer == null ||
         _state.status != LocalMcpServerStatus.running ||
@@ -139,6 +177,7 @@ class LocalMcpServer {
     if (!needsRebind) {
       if (previous.authToken != next.authToken) {
         _sessions.clear();
+        _cancelAllActiveCalls();
       }
       _setState(
         _state.copyWith(
@@ -233,7 +272,6 @@ class LocalMcpServer {
 
   Future<void> _stopInternal() async {
     await _closeHttpServer();
-    _sessions.clear();
     _setState(
       _state.copyWith(
         status: LocalMcpServerStatus.stopped,
@@ -245,9 +283,22 @@ class LocalMcpServer {
     );
   }
 
+  void _cancelAllActiveCalls() {
+    if (_activeCallCancellations.isEmpty) return;
+    final pending = _activeCallCancellations.values.toList(growable: false);
+    _activeCallCancellations.clear();
+    for (final completer in pending) {
+      if (!completer.isCompleted) {
+        completer.complete();
+      }
+    }
+  }
+
   Future<void> _closeHttpServer() async {
     final server = _httpServer;
     _httpServer = null;
+    _sessions.clear();
+    _cancelAllActiveCalls();
     if (server != null) {
       try {
         await server.close(force: true);
@@ -375,7 +426,7 @@ class LocalMcpServer {
   Future<void> _handleDelete(HttpRequest request) async {
     final sessionId = request.headers.value('mcp-session-id')?.trim();
     if (sessionId != null && sessionId.isNotEmpty) {
-      final removed = _sessions.remove(sessionId) != null;
+      final removed = _removeSession(sessionId);
       _setState(_state.copyWith(activeSessions: _sessions.length));
       if (!removed) {
         await _writeJsonResponse(request.response, HttpStatus.notFound, {
@@ -414,9 +465,26 @@ class LocalMcpServer {
 
     final incomingSessionId = request.headers.value('mcp-session-id')?.trim();
     String? createdSessionId;
+    var responseStarted = false;
+    final connectionClosed = Completer<void>();
+    unawaited(
+      response.done.then(
+        (_) {
+          if (!responseStarted && !connectionClosed.isCompleted) {
+            connectionClosed.complete();
+          }
+        },
+        onError: (Object _, StackTrace _) {
+          if (!responseStarted && !connectionClosed.isCompleted) {
+            connectionClosed.complete();
+          }
+        },
+      ),
+    );
 
     if (decoded case final List<Object?> batch) {
       if (batch.isEmpty) {
+        responseStarted = true;
         await _writeJsonResponse(
           response,
           HttpStatus.badRequest,
@@ -429,8 +497,10 @@ class LocalMcpServer {
         final outcome = await _dispatchJsonRpcMessage(
           item,
           incomingSessionId: incomingSessionId,
+          connectionClosed: connectionClosed.future,
         );
         if (outcome.sessionNotFound) {
+          responseStarted = true;
           await _writeJsonResponse(response, HttpStatus.notFound, {
             'error': 'Unknown or expired Mcp-Session-Id',
           });
@@ -446,6 +516,7 @@ class LocalMcpServer {
       if (createdSessionId != null) {
         response.headers.set('Mcp-Session-Id', createdSessionId);
       }
+      responseStarted = true;
       if (replies.isEmpty) {
         response.statusCode = HttpStatus.accepted;
         await response.close();
@@ -458,8 +529,10 @@ class LocalMcpServer {
     final outcome = await _dispatchJsonRpcMessage(
       decoded,
       incomingSessionId: incomingSessionId,
+      connectionClosed: connectionClosed.future,
     );
     if (outcome.sessionNotFound) {
+      responseStarted = true;
       await _writeJsonResponse(response, HttpStatus.notFound, {
         'error': 'Unknown or expired Mcp-Session-Id',
       });
@@ -468,6 +541,7 @@ class LocalMcpServer {
     if (outcome.createdSessionId != null) {
       response.headers.set('Mcp-Session-Id', outcome.createdSessionId!);
     }
+    responseStarted = true;
     if (outcome.reply == null) {
       response.statusCode = HttpStatus.accepted;
       await response.close();
@@ -483,7 +557,11 @@ class LocalMcpServer {
       bool sessionNotFound,
     })
   >
-  _dispatchJsonRpcMessage(Object? raw, {String? incomingSessionId}) async {
+  _dispatchJsonRpcMessage(
+    Object? raw, {
+    String? incomingSessionId,
+    Future<void>? connectionClosed,
+  }) async {
     if (raw is! Map<Object?, Object?>) {
       return (
         reply: _jsonRpcError(null, -32600, 'Invalid Request'),
@@ -534,6 +612,15 @@ class LocalMcpServer {
 
     // JSON-RPC 通知（无 id 字段）无需返回 JSON-RPC 响应体。
     if (!hasId) {
+      if (method == 'notifications/cancelled') {
+        final key = _requestKey(incomingSessionId, params['requestId']);
+        if (key != null) {
+          final active = _activeCallCancellations[key];
+          if (active != null && !active.isCompleted) {
+            active.complete();
+          }
+        }
+      }
       return (reply: null, createdSessionId: null, sessionNotFound: false);
     }
 
@@ -587,7 +674,12 @@ class LocalMcpServer {
         );
 
       case 'tools/call':
-        final reply = await _handleToolCall(id, params);
+        final reply = await _handleToolCall(
+          id,
+          params,
+          sessionId: incomingSessionId,
+          connectionClosed: connectionClosed,
+        );
         return (reply: reply, createdSessionId: null, sessionNotFound: false);
 
       case 'resources/list':
@@ -616,10 +708,15 @@ class LocalMcpServer {
     }
   }
 
+  static (String, Object)? _requestKey(String? sessionId, Object? id) =>
+      id == null ? null : (sessionId ?? '', id);
+
   Future<Map<String, Object?>> _handleToolCall(
     Object? id,
-    Map<String, dynamic> params,
-  ) async {
+    Map<String, dynamic> params, {
+    required String? sessionId,
+    Future<void>? connectionClosed,
+  }) async {
     final toolName = params['name']?.toString().trim() ?? '';
     if (toolName.isEmpty) {
       return _jsonRpcError(id, -32602, 'Invalid params: missing tool name');
@@ -658,13 +755,55 @@ class LocalMcpServer {
       lastToolCallAt: DateTime.now(),
     );
 
+    final cancelCompleter = Completer<void>();
+    final requestKey = _requestKey(sessionId, id);
+    if (requestKey != null) {
+      if (_activeCallCancellations.containsKey(requestKey)) {
+        return _jsonRpcError(id, -32600, 'Request ID already in use');
+      }
+      _activeCallCancellations[requestKey] = cancelCompleter;
+    }
+    if (connectionClosed != null) {
+      unawaited(
+        connectionClosed.then(
+          (_) {
+            if (!cancelCompleter.isCompleted) {
+              cancelCompleter.complete();
+            }
+          },
+          onError: (Object _, StackTrace _) {
+            if (!cancelCompleter.isCompleted) {
+              cancelCompleter.complete();
+            }
+          },
+        ),
+      );
+    }
+
     try {
       final tool = target;
+      Future<ToolResult> executeWithCancellation() {
+        if (cancelCompleter.isCompleted) {
+          return Future<ToolResult>.value(
+            ToolResult.error(
+              toolCallId: callId,
+              content: '工具调用已取消 ($toolName)',
+            ),
+          );
+        }
+        return runZoned(
+          () => tool.execute(callId, args),
+          zoneValues: <Object?, Object?>{
+            _cancelSignalZoneKey: cancelCompleter.future,
+          },
+        );
+      }
+
       final ToolResult result;
       if (tool.executionMode == ToolExecutionMode.sequential) {
-        result = await _runSequential(() => tool.execute(callId, args));
+        result = await _runSequential(executeWithCancellation);
       } else {
-        result = await tool.execute(callId, args);
+        result = await executeWithCancellation();
       }
       return _jsonRpcResult(id, await _toolResultToMcpPayload(result));
     } catch (error, stackTrace) {
@@ -680,10 +819,19 @@ class LocalMcpServer {
         ],
         'isError': true,
       });
+    } finally {
+      if (requestKey != null &&
+          identical(_activeCallCancellations[requestKey], cancelCompleter)) {
+        _activeCallCancellations.remove(requestKey);
+      }
     }
   }
 
   Future<T> _runSequential<T>(Future<T> Function() action) {
+    final gate = sequentialExecutionGate;
+    if (gate != null) {
+      return gate(action);
+    }
     final task = _sequentialToolQueue.then((_) => action());
     _sequentialToolQueue = task.then<void>(
       (_) {},
@@ -721,9 +869,19 @@ class LocalMcpServer {
     final id = base64UrlEncode(bytes).replaceAll('=', '');
     _sessions[id] = DateTime.now();
     while (_sessions.length > _maxSessions) {
-      _sessions.remove(_sessions.keys.first);
+      _removeSession(_sessions.keys.first);
     }
     return id;
+  }
+
+  bool _removeSession(String sessionId) {
+    if (_sessions.remove(sessionId) == null) return false;
+    for (final entry in _activeCallCancellations.entries) {
+      if (entry.key.$1 == sessionId && !entry.value.isCompleted) {
+        entry.value.complete();
+      }
+    }
+    return true;
   }
 
   bool _touchSession(String sessionId) {
@@ -735,7 +893,7 @@ class LocalMcpServer {
 
   bool _isAuthorized(String? authorizationHeader) {
     final expectedToken = _config.authToken.trim();
-    if (expectedToken.isEmpty) return true;
+    if (expectedToken.isEmpty) return false;
     if (authorizationHeader == null) return false;
     final trimmed = authorizationHeader.trim();
     if (trimmed.length < 7) return false;
