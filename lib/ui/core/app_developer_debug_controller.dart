@@ -145,11 +145,14 @@ class AppDeveloperDebugController {
     viewportHudCollapsed.value = !viewportHudCollapsed.value;
   }
 
+  late final Listenable viewportHudListenable = Listenable.merge([
+    viewportHudCorner,
+    viewportHudCollapsed,
+  ]);
+
   late final Listenable listenable = Listenable.merge([
     showPerformanceOverlay,
     showViewportHud,
-    viewportHudCorner,
-    viewportHudCollapsed,
     debugRepaintRainbow,
     debugPaintSize,
     reduceMotionOverride,

@@ -483,6 +483,79 @@ void main() {
       },
     );
 
+    test(
+      'DiagnosticLogger.sanitize 脱敏 st_mcp_ 令牌与带前缀敏感键，保留良性 token 计数键且二次脱敏幂等',
+      () {
+        const jsonSample =
+            'mcp_header=st_mcp_AbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-\n'
+            '{"local_mcp_server_auth_token":"MCP_SECRET_1",'
+            '"novelai_cloud_sync_e2ee_passphrase":"E2EE_SECRET_2",'
+            '"novelai_prompt_sync_token":"SYNC_SECRET_3",'
+            '"llm_api_key":"LLM_SECRET_4",'
+            '"anysearch_api_key":"SEARCH_SECRET_5",'
+            '"tokenCount":"128","maxTokens":"4096","promptTokens":"64","token_count":"32"}';
+
+        const kvSample =
+            'local_mcp_server_auth_token=KV_MCP_6\n'
+            'novelai_cloud_sync_e2ee_passphrase: KV_E2EE_7\n'
+            'novelai_prompt_sync_token=KV_SYNC_8\n'
+            'llm_api_key=KV_LLM_9\n'
+            'anysearch_api_key: KV_SEARCH_10\n'
+            'tokenCount=128 maxTokens=4096 promptTokens=64 token_count=32\n'
+            'normal text key: keep_this_value';
+
+        final jsonOnce = DiagnosticLogger.sanitize(jsonSample);
+        final jsonTwice = DiagnosticLogger.sanitize(jsonOnce);
+        expect(jsonTwice, equals(jsonOnce));
+        expect(jsonOnce, isNot(contains('[REDACTED]]')));
+
+        final kvOnce = DiagnosticLogger.sanitize(kvSample);
+        final kvTwice = DiagnosticLogger.sanitize(kvOnce);
+        expect(kvTwice, equals(kvOnce));
+        expect(kvOnce, isNot(contains('[REDACTED]]')));
+
+        for (final secret in [
+          'st_mcp_AbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-',
+          'MCP_SECRET_1',
+          'E2EE_SECRET_2',
+          'SYNC_SECRET_3',
+          'LLM_SECRET_4',
+          'SEARCH_SECRET_5',
+        ]) {
+          expect(jsonOnce, isNot(contains(secret)));
+        }
+
+        for (final secret in [
+          'KV_MCP_6',
+          'KV_E2EE_7',
+          'KV_SYNC_8',
+          'KV_LLM_9',
+          'KV_SEARCH_10',
+        ]) {
+          expect(kvOnce, isNot(contains(secret)));
+        }
+
+        for (final benign in [
+          '"tokenCount":"128"',
+          '"maxTokens":"4096"',
+          '"promptTokens":"64"',
+          '"token_count":"32"',
+        ]) {
+          expect(jsonOnce, contains(benign));
+        }
+
+        for (final benign in [
+          'tokenCount=128',
+          'maxTokens=4096',
+          'promptTokens=64',
+          'token_count=32',
+          'normal text key: keep_this_value',
+        ]) {
+          expect(kvOnce, contains(benign));
+        }
+      },
+    );
+
     test('AppDiagnosticsService.formatPlainText 不对长日志二次截断并脱敏代理元数据', () {
       final longMessage = List<String>.filled(500, 'a').join();
       final entry = DiagnosticLogEntry(

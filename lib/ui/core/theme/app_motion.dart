@@ -420,6 +420,10 @@ abstract final class AppMotion {
   /// 应用内「减少动画」覆盖开关（由 [AppMotionController.syncFromConfig] 同步）
   static bool reduceMotionOverride = false;
 
+  /// 无上下文路由回退使用的有效「减少动画」状态（开发者运行时覆盖优先于持久化配置）
+  static bool get effectiveReduceMotionOverride =>
+      debugReduceMotionOverride ?? reduceMotionOverride;
+
   /// 检测系统或应用内设置是否开启了「减弱动态效果」(prefers-reduced-motion)
   static bool shouldReduceMotion(BuildContext context) {
     final debugOverride = debugReduceMotionOverride;

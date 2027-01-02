@@ -8095,4 +8095,144 @@ class AppLocalizationsZh extends AppLocalizations {
   String chatExportFailedToast(String error) {
     return '导出失败：$error';
   }
+
+  @override
+  String get diagnosticsCopyEntry => '复制日志';
+
+  @override
+  String get devBoardSearchStoriesHint => '按标题、ID 或分类搜索故事';
+
+  @override
+  String get devBoardSearchNoMatches => '没有匹配的故事';
+
+  @override
+  String get devBoardToggleTheme => '主题';
+
+  @override
+  String get devBoardToggleLocale => '语言';
+
+  @override
+  String get devStoryTitleCoreButtons => '核心 · 按钮与操作';
+
+  @override
+  String get devStoryTitleCoreBadges => '核心 · 徽章与头像';
+
+  @override
+  String get devStoryTitleCoreForms => '核心 · 表单与输入';
+
+  @override
+  String get devStoryTitleCoreNavigation => '核心 · 导航与控件';
+
+  @override
+  String get devStoryTitleCoreContainers => '核心 · 容器与空状态';
+
+  @override
+  String get devStoryTitleMotionStates => '动效 · 状态过渡';
+
+  @override
+  String get devStoryTitleMotionReveal => '动效 · 显隐与错落';
+
+  @override
+  String get devStoryTitleMotionCurves => '动效 · 曲线与弹簧';
+
+  @override
+  String get devStoryTitleLayoutOverlaysTokens => '布局 · 浮层与令牌';
+
+  @override
+  String get devStoryTitleLayoutChrome => '布局 · 标题栏与悬浮坞';
+
+  @override
+  String get devStoryTitleLayoutMediaDialogs => '布局 · 媒体与弹窗';
+
+  @override
+  String get devStoryTitleLayoutSurfaceDropdowns => '布局 · 材质与下拉框';
+
+  @override
+  String get devStoryTitleLayoutPanGestures => '布局 · 平移与缩放手势';
+
+  @override
+  String get devStoryTitleLayoutViewportHud => '布局 · 视口调试浮层';
+
+  @override
+  String get devStoryTitleSharedCloudSync => '共享 · 云同步与横幅';
+
+  @override
+  String get devStoryTitleSharedOnboardingSteps => '共享 · 引导步骤轨道';
+
+  @override
+  String get devStoryTitleSharedOnboardingCloudSync => '引导 · 云同步步骤';
+
+  @override
+  String get devStoryTitleSharedOnboardingDrawing => '引导 · 绘图引擎步骤';
+
+  @override
+  String get devStoryTitleSharedOnboardingLlm => '引导 · AI 模型步骤';
+
+  @override
+  String get devStoryTitleSettingsBillUsage => '设置 · 账单与用量';
+
+  @override
+  String get devStoryTitleSettingsModelsRailDock => '设置 · 模型、侧栏与底坞';
+
+  @override
+  String get devStoryTitleSettingsSkillCard => '设置 · 技能卡片';
+
+  @override
+  String get devStoryTitleSettingsToolCard => '设置 · 工具卡片';
+
+  @override
+  String get devStoryTitleSettingsImageSaveTemplate => '设置 · 图片保存路径模板';
+
+  @override
+  String get devStoryTitleStudioChatSurfaces => '工作台 · 对话分支、报错与操作栏';
+
+  @override
+  String get devStoryTitleStudioAgentProcessTimeline => '工作台 · Agent 过程时间线';
+
+  @override
+  String get devStoryTitleStudioInpaint => '工作台 · 局部重绘控件';
+
+  @override
+  String get devStoryTitleStudioRewindGraph => '工作台 · 对话回溯图谱';
+
+  @override
+  String get devStoryTitleStudioControlsLibrary => '工作台 · 控件与词库';
+
+  @override
+  String get devStoryTitleStudioPromptInboxCard => '工作台 · 词库待整理卡片';
+
+  @override
+  String get devStoryTitleStudioTagAutocompleteCard => '工作台 · 标签补全浮卡';
+
+  @override
+  String get devStoryTitleStudioSessionBoard => '工作台 · 会话与画板';
+
+  @override
+  String get devStoryTitleStudioTourCoachCard => '工作台 · 新手导览卡片';
+
+  @override
+  String tokenInspectorShadowScaleBadge(String scale) {
+    return '阴影 $scale×';
+  }
+
+  @override
+  String get tokenInspectorTapToToggle => '点击切换实时调试覆写';
+
+  @override
+  String get tokenInspectorWcagFail => '未通过';
+
+  @override
+  String tokenInspectorSectionChromeColors(int count) {
+    return 'AppChromeColors 固定铬件色 ($count)';
+  }
+
+  @override
+  String tokenInspectorSectionBreakpoints(int count) {
+    return '响应式布局断点 ($count)';
+  }
+
+  @override
+  String tokenInspectorCurrentViewport(String width) {
+    return '当前视口宽度：${width}dp';
+  }
 }

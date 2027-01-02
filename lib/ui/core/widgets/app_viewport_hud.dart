@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:novelai_harness/ui/core/app_developer_debug_controller.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
@@ -19,6 +20,9 @@ import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
 class AppViewportHud extends StatefulWidget {
   final double zoom;
   final double wideLayoutMinWidth;
+  final Size? viewportSize;
+  final double? devicePixelRatio;
+  final double? textScaleFactor;
   final bool embedded;
   final AppViewportHudCorner? corner;
   final bool? collapsed;
@@ -30,6 +34,9 @@ class AppViewportHud extends StatefulWidget {
     super.key,
     required this.zoom,
     required this.wideLayoutMinWidth,
+    this.viewportSize,
+    this.devicePixelRatio,
+    this.textScaleFactor,
     this.embedded = false,
     this.corner,
     this.collapsed,
@@ -74,19 +81,31 @@ class _AppViewportHudState extends State<AppViewportHud> {
     AppViewportHudCorner.bottomLeft => Alignment.bottomLeft,
   };
 
+  static const double _desktopTitleBarHeight = 38.0;
+  static const double _mobileBottomDockClearance = 64.0;
+
   @override
   Widget build(BuildContext context) {
     final debug = AppDeveloperDebugController.instance;
+    if (widget.embedded) {
+      return _buildHud(context, debug);
+    }
+    return ListenableBuilder(
+      listenable: debug.viewportHudListenable,
+      builder: (context, _) => _buildHud(context, debug),
+    );
+  }
+
+  Widget _buildHud(BuildContext context, AppDeveloperDebugController debug) {
     final colors = context.colors;
     final mq = MediaQuery.of(context);
-    final logical = mq.size;
-    final dpr = mq.devicePixelRatio;
+    final logical = widget.viewportSize ?? mq.size;
+    final dpr = widget.devicePixelRatio ?? mq.devicePixelRatio;
     final physW = (logical.width * dpr).round();
     final physH = (logical.height * dpr).round();
     final l10n = context.l10n;
-    final tier = logical.width < widget.wideLayoutMinWidth
-        ? l10n.hudNarrow
-        : l10n.hudWide;
+    final isNarrow = logical.width < widget.wideLayoutMinWidth;
+    final tier = isNarrow ? l10n.hudNarrow : l10n.hudWide;
     final zoomPct = (widget.zoom * 100).round();
     final maxFps = AppFrameRateController.instance.maxFps.value;
     final fpsCapLabel = maxFps <= 0 ? l10n.hudAuto : '$maxFps FPS';
@@ -114,8 +133,9 @@ class _AppViewportHudState extends State<AppViewportHud> {
     final glassEffectLabel = context.isGlassEffectEnabled
         ? l10n.aboutDebugOn
         : l10n.commonOff;
-    final textScaleLabel =
-        '${MediaQuery.textScalerOf(context).scale(1.0).toStringAsFixed(2)}×';
+    final effectiveTextScale =
+        widget.textScaleFactor ?? MediaQuery.textScalerOf(context).scale(1.0);
+    final textScaleLabel = '${effectiveTextScale.toStringAsFixed(2)}×';
     final reduceMotionLabel = AppMotion.shouldReduceMotion(context)
         ? l10n.aboutDebugOn
         : l10n.commonOff;
@@ -350,11 +370,33 @@ class _AppViewportHudState extends State<AppViewportHud> {
       );
     }
 
+    final hasDesktopTitleBar =
+        !kIsWeb &&
+        (defaultTargetPlatform == TargetPlatform.windows ||
+            defaultTargetPlatform == TargetPlatform.linux);
+    final isTopCorner =
+        activeCorner == AppViewportHudCorner.topLeft ||
+        activeCorner == AppViewportHudCorner.topRight;
+    final isBottomCorner =
+        activeCorner == AppViewportHudCorner.bottomLeft ||
+        activeCorner == AppViewportHudCorner.bottomRight;
+    final topInset = hasDesktopTitleBar && isTopCorner
+        ? AppSpacing.md + _desktopTitleBarHeight * widget.zoom
+        : AppSpacing.md;
+    final bottomInset = isNarrow && isBottomCorner
+        ? AppSpacing.md + _mobileBottomDockClearance * widget.zoom
+        : AppSpacing.md;
+
     return SafeArea(
       child: Align(
         alignment: _alignmentFor(activeCorner),
         child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.md),
+          padding: EdgeInsets.fromLTRB(
+            AppSpacing.md,
+            topInset,
+            AppSpacing.md,
+            bottomInset,
+          ),
           child: hudSurface,
         ),
       ),

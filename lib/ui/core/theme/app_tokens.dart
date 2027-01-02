@@ -824,3 +824,17 @@ abstract final class AppChromeColors {
   static const Color boardLightReferenceChrome = Color(0xFF37352F);
   static const Color boardImageLink = Color(0xFF448361);
 }
+
+/// 响应式布局断点令牌 (Layout Breakpoints)
+///
+/// 收口全应用桌面/平板/窄屏的核心切换阈值，供布局容器与设计令牌检查器共同消费。
+abstract final class AppLayoutBreakpoints {
+  /// 720dp - 紧凑双栏与弹窗分栏阈值（侧边栏抽屉、紧凑工具栏、设置分栏）
+  static const double compactSplitMinWidth = 720.0;
+
+  /// 860dp - 引导向导双栏布局阈值（OnboardingStep 左右分栏）
+  static const double onboardingWideMinWidth = 860.0;
+
+  /// 900dp - 创作工作台宽屏三栏布局阈值（StudioPage 宽窄布局切换）
+  static const double studioWideMinWidth = 900.0;
+}

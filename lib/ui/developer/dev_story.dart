@@ -56,9 +56,6 @@ class DevStory {
   final double estimatedHeight;
   final int order;
 
-  /// 标记该故事直接复用真实生产组件而非抽象示例。
-  final bool isRealComponent;
-
   const DevStory({
     required this.id,
     required this.category,
@@ -68,7 +65,6 @@ class DevStory {
     this.width = 416,
     this.estimatedHeight = 520,
     this.order = 100,
-    this.isRealComponent = true,
   });
 }
 
@@ -83,7 +79,6 @@ class DevStoryEntry {
   final double width;
   final double estimatedHeight;
   final int order;
-  final bool isRealComponent;
   final String sourcePath;
   final DevStoryBuilder builder;
 
@@ -96,8 +91,48 @@ class DevStoryEntry {
     required this.width,
     required this.estimatedHeight,
     required this.order,
-    required this.isRealComponent,
     required this.sourcePath,
     required this.builder,
   });
+
+  String titleOf(AppLocalizations l10n) => switch (id) {
+    'core.buttons' => l10n.devStoryTitleCoreButtons,
+    'core.badges' => l10n.devStoryTitleCoreBadges,
+    'core.forms' => l10n.devStoryTitleCoreForms,
+    'core.navigation' => l10n.devStoryTitleCoreNavigation,
+    'core.containers' => l10n.devStoryTitleCoreContainers,
+    'motion.states' => l10n.devStoryTitleMotionStates,
+    'motion.reveal' => l10n.devStoryTitleMotionReveal,
+    'motion.curves' => l10n.devStoryTitleMotionCurves,
+    'layout.overlays_tokens' => l10n.devStoryTitleLayoutOverlaysTokens,
+    'layout.chrome' => l10n.devStoryTitleLayoutChrome,
+    'layout.media_dialogs' => l10n.devStoryTitleLayoutMediaDialogs,
+    'layout.surface_dropdowns' => l10n.devStoryTitleLayoutSurfaceDropdowns,
+    'layout.pan_gestures' => l10n.devStoryTitleLayoutPanGestures,
+    'layout.viewport_hud' => l10n.devStoryTitleLayoutViewportHud,
+    'shared.cloud_sync' => l10n.devStoryTitleSharedCloudSync,
+    'shared.onboarding_steps' => l10n.devStoryTitleSharedOnboardingSteps,
+    'shared.onboarding_cloud_sync' =>
+      l10n.devStoryTitleSharedOnboardingCloudSync,
+    'shared.onboarding_drawing' => l10n.devStoryTitleSharedOnboardingDrawing,
+    'shared.onboarding_llm' => l10n.devStoryTitleSharedOnboardingLlm,
+    'settings.bill_usage' => l10n.devStoryTitleSettingsBillUsage,
+    'settings.models_rail_dock' => l10n.devStoryTitleSettingsModelsRailDock,
+    'settings.skill_card' => l10n.devStoryTitleSettingsSkillCard,
+    'settings.tool_card' => l10n.devStoryTitleSettingsToolCard,
+    'settings.image_save_template' =>
+      l10n.devStoryTitleSettingsImageSaveTemplate,
+    'studio.chat_surfaces' => l10n.devStoryTitleStudioChatSurfaces,
+    'studio.agent_process_timeline' =>
+      l10n.devStoryTitleStudioAgentProcessTimeline,
+    'studio.inpaint' => l10n.devStoryTitleStudioInpaint,
+    'studio.rewind_graph' => l10n.devStoryTitleStudioRewindGraph,
+    'studio.controls_library' => l10n.devStoryTitleStudioControlsLibrary,
+    'studio.prompt_inbox_card' => l10n.devStoryTitleStudioPromptInboxCard,
+    'studio.tag_autocomplete_card' =>
+      l10n.devStoryTitleStudioTagAutocompleteCard,
+    'studio.session_board' => l10n.devStoryTitleStudioSessionBoard,
+    'studio.tour_coach_card' => l10n.devStoryTitleStudioTourCoachCard,
+    _ => title,
+  };
 }

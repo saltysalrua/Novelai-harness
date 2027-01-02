@@ -5022,5 +5022,77 @@
         "type": "String"
       }
     }
+  },
+  "diagnosticsCopyEntry": "Copy entry",
+  "devBoardSearchStoriesHint": "Search stories by title, ID, or category",
+  "devBoardSearchNoMatches": "No matching stories",
+  "devBoardToggleTheme": "Theme",
+  "devBoardToggleLocale": "Locale",
+  "devStoryTitleCoreButtons": "Core · Buttons & Actions",
+  "devStoryTitleCoreBadges": "Core · Badges & Avatars",
+  "devStoryTitleCoreForms": "Core · Forms & Inputs",
+  "devStoryTitleCoreNavigation": "Core · Navigation & Controls",
+  "devStoryTitleCoreContainers": "Core · Containers & Empty States",
+  "devStoryTitleMotionStates": "Motion · Stateful Transitions",
+  "devStoryTitleMotionReveal": "Motion · Reveals & Staggers",
+  "devStoryTitleMotionCurves": "Motion · Curves & Springs",
+  "devStoryTitleLayoutOverlaysTokens": "Layout · Overlays & Tokens",
+  "devStoryTitleLayoutChrome": "Layout · Chrome & Docks",
+  "devStoryTitleLayoutMediaDialogs": "Layout · Media & Dialogs",
+  "devStoryTitleLayoutSurfaceDropdowns": "Layout · Surfaces & Dropdowns",
+  "devStoryTitleLayoutPanGestures": "Layout · Pan & Scale Gestures",
+  "devStoryTitleLayoutViewportHud": "Layout · Viewport HUD",
+  "devStoryTitleSharedCloudSync": "Shared · Cloud Sync & Banners",
+  "devStoryTitleSharedOnboardingSteps": "Shared · Onboarding Step Rail",
+  "devStoryTitleSharedOnboardingCloudSync": "Onboarding · Cloud Sync Step",
+  "devStoryTitleSharedOnboardingDrawing": "Onboarding · Drawing Engine Step",
+  "devStoryTitleSharedOnboardingLlm": "Onboarding · LLM Provider Step",
+  "devStoryTitleSettingsBillUsage": "Settings · Billing & Usage",
+  "devStoryTitleSettingsModelsRailDock": "Settings · Models, Rail & Dock",
+  "devStoryTitleSettingsSkillCard": "Settings · Skill Card",
+  "devStoryTitleSettingsToolCard": "Settings · Tool Card",
+  "devStoryTitleSettingsImageSaveTemplate": "Settings · Image Save Template",
+  "devStoryTitleStudioChatSurfaces": "Studio · Chat Branch, Error & Actions",
+  "devStoryTitleStudioAgentProcessTimeline": "Studio · Agent Process Timeline",
+  "devStoryTitleStudioInpaint": "Studio · Inpaint Controls",
+  "devStoryTitleStudioRewindGraph": "Studio · Rewind Graph",
+  "devStoryTitleStudioControlsLibrary": "Studio · Controls & Library",
+  "devStoryTitleStudioPromptInboxCard": "Studio · Prompt Inbox Card",
+  "devStoryTitleStudioTagAutocompleteCard": "Studio · Tag Autocomplete Card",
+  "devStoryTitleStudioSessionBoard": "Studio · Session & Board",
+  "devStoryTitleStudioTourCoachCard": "Studio · Tour Coach Card",
+  "tokenInspectorShadowScaleBadge": "Shadow {scale}×",
+  "@tokenInspectorShadowScaleBadge": {
+    "placeholders": {
+      "scale": {
+        "type": "String"
+      }
+    }
+  },
+  "tokenInspectorTapToToggle": "Click to toggle debug override",
+  "tokenInspectorWcagFail": "FAIL",
+  "tokenInspectorSectionChromeColors": "AppChromeColors ({count})",
+  "@tokenInspectorSectionChromeColors": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "tokenInspectorSectionBreakpoints": "Layout Breakpoints ({count})",
+  "@tokenInspectorSectionBreakpoints": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "tokenInspectorCurrentViewport": "Current viewport width: {width}dp",
+  "@tokenInspectorCurrentViewport": {
+    "placeholders": {
+      "width": {
+        "type": "String"
+      }
+    }
   }
 }

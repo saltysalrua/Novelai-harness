@@ -11,6 +11,7 @@ import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_action_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_floating_dock.dart';
+import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_scale_gesture_region.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 import 'package:novelai_harness/ui/core/widgets/board_dot_grid_painter.dart';
@@ -173,9 +174,15 @@ class _DeveloperShowcaseBoardPageState extends State<DeveloperShowcaseBoardPage>
     _syncPanActive();
   }
 
-  void _selectCategory(DevStoryCategory? category) {
+  void _selectCategory(
+    DevStoryCategory? category, {
+    bool emitHaptic = true,
+    bool fitAll = true,
+  }) {
     if (_activeCategory == category) return;
-    AppHaptics.selection();
+    if (emitHaptic) {
+      AppHaptics.selection();
+    }
     setState(() => _activeCategory = category);
     _manuallyMovedNodeIds.clear();
     final visible = _visibleStories;
@@ -184,7 +191,9 @@ class _DeveloperShowcaseBoardPageState extends State<DeveloperShowcaseBoardPage>
     for (final entry in defaults.entries) {
       _nodeOffsetNotifiers[entry.key]?.value = entry.value;
     }
-    _fitAll();
+    if (fitAll) {
+      _fitAll();
+    }
   }
 
   double _computeCanvasExtent(
@@ -281,8 +290,8 @@ class _DeveloperShowcaseBoardPageState extends State<DeveloperShowcaseBoardPage>
       }
     }
     if (!_initialLayoutSettled &&
-        _measuredHeights.length >= visible.length &&
-        visible.isNotEmpty) {
+        visible.isNotEmpty &&
+        visible.every((s) => _measuredHeights.containsKey(s.id))) {
       _initialLayoutSettled = true;
       if (!_hasInitialMeasuredFit &&
           !_hasUserInteractedWithCamera &&
@@ -411,6 +420,34 @@ class _DeveloperShowcaseBoardPageState extends State<DeveloperShowcaseBoardPage>
     return false;
   }
 
+  Matrix4 _clampCameraMatrix(Matrix4 matrix) {
+    if (_viewportSize.isEmpty) return matrix;
+    final scale = matrix.storage[0].clamp(kDevBoardMinScale, kDevBoardMaxScale);
+    final extent = _boardCanvasExtentNotifier.value > kDevBoardCanvasSize
+        ? _boardCanvasExtentNotifier.value
+        : kDevBoardCanvasSize;
+    final scaledExtent = extent * scale;
+    final marginX = (_viewportSize.width * 0.45).clamp(120.0, 480.0);
+    final marginY = (_viewportSize.height * 0.45).clamp(120.0, 480.0);
+    final minTx = _viewportSize.width - scaledExtent - marginX;
+    final maxTx = marginX;
+    final minTy = _viewportSize.height - scaledExtent - marginY;
+    final maxTy = marginY;
+    final tx = minTx <= maxTx
+        ? matrix.storage[12].clamp(minTx, maxTx)
+        : (_viewportSize.width - scaledExtent) / 2;
+    final ty = minTy <= maxTy
+        ? matrix.storage[13].clamp(minTy, maxTy)
+        : (_viewportSize.height - scaledExtent) / 2;
+    return Matrix4.identity()
+      ..storage[0] = scale
+      ..storage[5] = scale
+      ..storage[10] = 1.0
+      ..storage[12] = tx
+      ..storage[13] = ty
+      ..storage[15] = 1.0;
+  }
+
   Matrix4 _scaleAround(
     double targetScale,
     Offset anchor, {
@@ -423,13 +460,15 @@ class _DeveloperShowcaseBoardPageState extends State<DeveloperShowcaseBoardPage>
       anchor,
     );
     final destination = nextAnchor ?? anchor;
-    return Matrix4.identity()
-      ..storage[0] = scale
-      ..storage[5] = scale
-      ..storage[10] = 1.0
-      ..storage[12] = destination.dx - scenePoint.dx * scale
-      ..storage[13] = destination.dy - scenePoint.dy * scale
-      ..storage[15] = 1.0;
+    return _clampCameraMatrix(
+      Matrix4.identity()
+        ..storage[0] = scale
+        ..storage[5] = scale
+        ..storage[10] = 1.0
+        ..storage[12] = destination.dx - scenePoint.dx * scale
+        ..storage[13] = destination.dy - scenePoint.dy * scale
+        ..storage[15] = 1.0,
+    );
   }
 
   void _handlePointerSignal(PointerSignalEvent event) {
@@ -496,7 +535,7 @@ class _DeveloperShowcaseBoardPageState extends State<DeveloperShowcaseBoardPage>
     final m = _transformController.value.clone();
     m.storage[12] += event.localDelta.dx;
     m.storage[13] += event.localDelta.dy;
-    _transformController.value = m;
+    _transformController.value = _clampCameraMatrix(m);
   }
 
   void _handlePointerUpOrCancel(PointerEvent event) {
@@ -599,7 +638,7 @@ class _DeveloperShowcaseBoardPageState extends State<DeveloperShowcaseBoardPage>
   void _focusStory(DevStoryEntry story) {
     if (_viewportSize.isEmpty) return;
     if (_activeCategory != null && _activeCategory != story.category) {
-      _selectCategory(null);
+      _selectCategory(null, emitHaptic: false, fitAll: false);
     }
     _hasUserInteractedWithCamera = true;
     AppHaptics.selection();
@@ -846,7 +885,8 @@ class _DeveloperShowcaseBoardPageState extends State<DeveloperShowcaseBoardPage>
                                                               offsetNotifier,
                                                           child: DeveloperBoardCard(
                                                             nodeId: id,
-                                                            title: story.title,
+                                                            title: story
+                                                                .titleOf(l10n),
                                                             subtitle:
                                                                 story.subtitle,
                                                             sourcePath: story
@@ -945,24 +985,47 @@ class _DeveloperShowcaseBoardPageState extends State<DeveloperShowcaseBoardPage>
                           child: AppFloatingDock(
                             surface: AppFloatingDockSurface.glassDock,
                             padding: const EdgeInsets.all(AppSpacing.xs),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                AppActionButton(
-                                  icon: Icons.close_rounded,
-                                  label: l10n.devBoardExit,
-                                  variant: AppActionButtonVariant.ghost,
-                                  onPressed: () => Navigator.of(context).pop(),
-                                ),
-                                const SizedBox(width: AppSpacing.xsSm),
-                                AppActionButton(
-                                  icon: Icons.play_arrow_rounded,
-                                  label: l10n.devBoardTriggerAll,
-                                  variant: AppActionButtonVariant.primary,
-                                  onPressed: _triggerAllAnimations,
-                                ),
-                              ],
-                            ),
+                            child: isCompactToolbar
+                                ? Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      AppIconButton(
+                                        icon: Icons.close_rounded,
+                                        tooltip: l10n.devBoardExit,
+                                        size: 32,
+                                        variant: AppIconButtonVariant.ghost,
+                                        onPressed: () =>
+                                            Navigator.of(context).pop(),
+                                      ),
+                                      const SizedBox(width: AppSpacing.xs),
+                                      AppIconButton(
+                                        icon: Icons.play_arrow_rounded,
+                                        tooltip: l10n.devBoardTriggerAll,
+                                        size: 32,
+                                        variant: AppIconButtonVariant.primary,
+                                        onPressed: _triggerAllAnimations,
+                                      ),
+                                    ],
+                                  )
+                                : Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      AppActionButton(
+                                        icon: Icons.close_rounded,
+                                        label: l10n.devBoardExit,
+                                        variant: AppActionButtonVariant.ghost,
+                                        onPressed: () =>
+                                            Navigator.of(context).pop(),
+                                      ),
+                                      const SizedBox(width: AppSpacing.xsSm),
+                                      AppActionButton(
+                                        icon: Icons.play_arrow_rounded,
+                                        label: l10n.devBoardTriggerAll,
+                                        variant: AppActionButtonVariant.primary,
+                                        onPressed: _triggerAllAnimations,
+                                      ),
+                                    ],
+                                  ),
                           ),
                         ),
                       ),

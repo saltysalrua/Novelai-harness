@@ -157,7 +157,7 @@ class _AnchoredPopoverRoute<T> extends PopupRoute<T> {
     final navContext = navigator?.context;
     return navContext != null
         ? AppMotion.shouldReduceMotion(navContext)
-        : AppMotion.reduceMotionOverride;
+        : AppMotion.effectiveReduceMotionOverride;
   }
 
   @override
