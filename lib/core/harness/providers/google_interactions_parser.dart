@@ -95,9 +95,20 @@ extension _GoogleInteractionsParserExt on GoogleInteractionsProvider {
       _handleStepStop(json, ctx);
       return;
     }
+    // interaction.start 也携带 interaction；仅在终态才允许冲刷工具调用。
+    final interaction = asStringMap(json['interaction']);
+    final terminal = switch (interaction?['status']) {
+      'completed' ||
+      'requires_action' ||
+      'failed' ||
+      'cancelled' ||
+      'incomplete' => true,
+      _ => false,
+    };
     if (eventType == 'interaction.completed' ||
         eventType == 'interaction.complete' ||
-        json['interaction'] is Map) {
+        terminal ||
+        interaction?['error'] is Map) {
       yield* _handleInteractionCompleted(json, ctx);
     }
   }

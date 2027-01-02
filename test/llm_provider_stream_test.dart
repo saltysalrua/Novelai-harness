@@ -2001,6 +2001,8 @@ void main() {
 
     test('缺少 interaction.completed 的半截工具调用 EOF 不发射 ToolCallEvent', () async {
       final sse =
+          'event: interaction.start\n'
+          'data: {"event_type":"interaction.start","interaction":{"status":"in_progress"}}\n\n'
           'event: content.start\n'
           'data: ${jsonEncode({
             'index': 0,
