@@ -101,27 +101,11 @@ abstract final class HarnessToolExecutor {
     var effectiveArgs = call.arguments;
     var tool = tools.get(targetName);
     if (tool == null) {
-      final danbooruAction = legacyDanbooruActionForToolName(targetName);
-      final characterAction = legacyCharacterPromptActionForToolName(
-        targetName,
-      );
-      final annotationAction = legacyImageAnnotationActionForToolName(
-        targetName,
-      );
-      if (danbooruAction != null && tools.get('danbooru_tags') != null) {
-        targetName = 'danbooru_tags';
+      final alias = resolveLegacyToolAlias(targetName);
+      if (alias != null && tools.get(alias.toolName) != null) {
+        targetName = alias.toolName;
         tool = tools.get(targetName);
-        effectiveArgs = {...call.arguments, 'action': danbooruAction};
-      } else if (characterAction != null &&
-          tools.get('character_prompts') != null) {
-        targetName = 'character_prompts';
-        tool = tools.get(targetName);
-        effectiveArgs = {...call.arguments, 'action': characterAction};
-      } else if (annotationAction != null &&
-          tools.get('image_annotations') != null) {
-        targetName = 'image_annotations';
-        tool = tools.get(targetName);
-        effectiveArgs = {...call.arguments, 'action': annotationAction};
+        effectiveArgs = {...call.arguments, 'action': alias.action};
       }
     }
     return _PreparedToolCall(

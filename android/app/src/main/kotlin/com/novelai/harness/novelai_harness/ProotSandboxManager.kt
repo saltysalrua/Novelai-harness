@@ -1,9 +1,11 @@
 package com.novelai.harness.novelai_harness
 
+import android.app.ActivityManager
 import android.content.Context
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.system.Os
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
@@ -441,14 +443,24 @@ class ProotSandboxManager(private val context: Context) {
         }
     }
 
+    private fun backupDirFor(distro: String): File =
+        File(rootfsBaseDir(), "${distro}_backup")
+
     private fun resetRootfsSync(distro: String) {
         cancelExecsForDistro(distro)
         val writeLock = lockForDistro(distro).writeLock()
         writeLock.lock()
         try {
+            val backupDir = backupDirFor(distro)
+            if (lstatTypeBits(backupDir) != null) {
+                deleteRecursivelySafe(backupDir)
+            }
             val rootfsDir = rootfsDirFor(distro)
-            if (rootfsDir.exists()) {
-                deleteRecursivelySafe(rootfsDir)
+            if (lstatTypeBits(rootfsDir) != null) {
+                val deleted = deleteRecursivelySafe(rootfsDir)
+                if (!deleted || lstatTypeBits(rootfsDir) != null) {
+                    throw IOException("无法彻底清理 Linux rootfs 目录: ${rootfsDir.absolutePath}")
+                }
             }
         } finally {
             writeLock.unlock()
@@ -467,6 +479,7 @@ class ProotSandboxManager(private val context: Context) {
         val tmpArchive = File(context.cacheDir, "rootfs_${distro}_$uniqueSuffix.tar.gz")
         val stagingDir = File(rootfsBaseDir(), "${distro}_staging_$uniqueSuffix")
         val finalDir = rootfsDirFor(distro)
+        val backupDir = backupDirFor(distro)
 
         try {
             downloadFile(spec.url, tmpArchive, spec.expectedSha256)
@@ -478,24 +491,133 @@ class ProotSandboxManager(private val context: Context) {
             cancelExecsForDistro(distro)
             val writeLock = lockForDistro(distro).writeLock()
             writeLock.lock()
+            var movedExistingToBackup = false
             try {
-                if (finalDir.exists()) {
-                    deleteRecursivelySafe(finalDir)
+                if (lstatTypeBits(backupDir) != null) {
+                    if (!deleteRecursivelySafe(backupDir) || lstatTypeBits(backupDir) != null) {
+                        throw IOException("无法清理残留的 rootfs 备份目录: ${backupDir.absolutePath}")
+                    }
                 }
                 finalDir.parentFile?.mkdirs()
+                if (lstatTypeBits(finalDir) != null) {
+                    if (!finalDir.renameTo(backupDir)) {
+                        throw IOException("无法备份现有 Linux rootfs 目录")
+                    }
+                    movedExistingToBackup = true
+                }
                 if (!stagingDir.renameTo(finalDir)) {
+                    if (movedExistingToBackup && lstatTypeBits(backupDir) != null) {
+                        backupDir.renameTo(finalDir)
+                    }
                     throw IllegalStateException("无法激活已解压的 Linux rootfs 目录")
+                }
+                if (movedExistingToBackup && lstatTypeBits(backupDir) != null) {
+                    deleteRecursivelySafe(backupDir)
                 }
             } finally {
                 writeLock.unlock()
             }
         } catch (e: Exception) {
-            if (stagingDir.exists()) {
+            if (lstatTypeBits(stagingDir) != null) {
                 deleteRecursivelySafe(stagingDir)
             }
             throw e
         } finally {
             tmpArchive.delete()
+        }
+    }
+
+    private fun ensureSyntheticProc(rootfsDir: File) {
+        val procDir = File(rootfsDir, "proc")
+        if (lstatTypeBits(procDir) == S_IFLNK) {
+            deletePathEvenIfBrokenSymlink(procDir)
+        }
+        if (!procDir.exists()) {
+            procDir.mkdirs()
+        }
+        try {
+            Os.chmod(procDir.absolutePath, 0x1C0)
+        } catch (_: Exception) {
+        }
+
+        val cpuCount = Runtime.getRuntime().availableProcessors().coerceAtLeast(1)
+        val arch = Build.SUPPORTED_ABIS.firstOrNull() ?: "aarch64"
+        val cpuInfo = buildString {
+            for (i in 0 until cpuCount) {
+                append("processor\t: ").append(i).append('\n')
+                append("model name\t: ").append(arch).append(" virtual processor\n")
+                append("Features\t: fp asimd\n")
+                append("CPU architecture: 8\n\n")
+            }
+        }
+
+        var memTotalKb = 4L * 1024L * 1024L
+        var memAvailKb = 2L * 1024L * 1024L
+        try {
+            val am = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
+            if (am != null) {
+                val memInfo = ActivityManager.MemoryInfo()
+                am.getMemoryInfo(memInfo)
+                if (memInfo.totalMem > 0L) {
+                    memTotalKb = memInfo.totalMem / 1024L
+                }
+                if (memInfo.availMem > 0L) {
+                    memAvailKb = memInfo.availMem / 1024L
+                }
+            }
+        } catch (_: Exception) {
+        }
+        val memInfoText =
+            "MemTotal:       $memTotalKb kB\n" +
+                "MemFree:        $memAvailKb kB\n" +
+                "MemAvailable:   $memAvailKb kB\n" +
+                "Buffers:        0 kB\n" +
+                "Cached:         0 kB\n" +
+                "SwapTotal:      0 kB\n" +
+                "SwapFree:       0 kB\n"
+
+        val statText = buildString {
+            append("cpu  0 0 0 0 0 0 0 0 0 0\n")
+            for (i in 0 until cpuCount) {
+                append("cpu").append(i).append(" 0 0 0 0 0 0 0 0 0 0\n")
+            }
+            append("intr 0\n")
+            append("ctxt 0\n")
+            append("btime 1700000000\n")
+            append("processes 1\n")
+            append("procs_running 1\n")
+            append("procs_blocked 0\n")
+        }
+
+        val uptimeSec = (SystemClock.elapsedRealtime() / 1000L).coerceAtLeast(1L)
+        val entries = mapOf(
+            "cpuinfo" to cpuInfo,
+            "meminfo" to memInfoText,
+            "stat" to statText,
+            "uptime" to "$uptimeSec.00 $uptimeSec.00\n",
+            "version" to "Linux version 5.15.0-proot (salttoast@android) #1 SMP PREEMPT\n",
+            "loadavg" to "0.00 0.00 0.00 1/1 1\n",
+        )
+        for ((name, content) in entries) {
+            val target = File(procDir, name)
+            if (lstatTypeBits(target) == S_IFLNK) {
+                deletePathEvenIfBrokenSymlink(target)
+            }
+            try {
+                if (target.exists()) {
+                    Os.chmod(target.absolutePath, 0x180)
+                }
+            } catch (_: Exception) {
+            }
+            target.writeText(content, StandardCharsets.UTF_8)
+            try {
+                Os.chmod(target.absolutePath, 0x124)
+            } catch (_: Exception) {
+            }
+        }
+        try {
+            Os.chmod(procDir.absolutePath, 0x16D)
+        } catch (_: Exception) {
         }
     }
 
@@ -522,6 +644,7 @@ class ProotSandboxManager(private val context: Context) {
             setExecutable(true, false)
         }
         File(rootfsDir, "root").mkdirs()
+        ensureSyntheticProc(rootfsDir)
 
         if (distro == "ubuntu") {
             // PRoot 环境下禁用 apt _apt 沙箱降权，避免 apt-get update 报权限错误
@@ -704,6 +827,10 @@ class ProotSandboxManager(private val context: Context) {
                 mkdirs()
             }
 
+            if (!File(rootfsDir, "proc/version").isFile) {
+                ensureSyntheticProc(rootfsDir)
+            }
+
             val args = mutableListOf(
                 prootExec.absolutePath,
                 "--kill-on-exit",
@@ -713,8 +840,6 @@ class ProotSandboxManager(private val context: Context) {
                 rootfsDir.absolutePath,
                 "-b",
                 "/dev",
-                "-b",
-                "/proc",
                 "-b",
                 "/sys",
                 "-b",
@@ -738,10 +863,12 @@ class ProotSandboxManager(private val context: Context) {
             val pb = ProcessBuilder(args)
             pb.directory(workspaceDir)
             val env = pb.environment()
+            env.clear()
             env["PROOT_LOADER"] = prootLoader.absolutePath
             env["PROOT_TMP_DIR"] = runTmpDir.absolutePath
             env["PROOT_NO_SECCOMP"] = "1"
             env["LD_LIBRARY_PATH"] = context.applicationInfo.nativeLibraryDir
+            env["PATH"] = "/system/bin:/vendor/bin"
 
             val startMs = System.currentTimeMillis()
             if (handle.cancelled.get()) {
@@ -1084,7 +1211,7 @@ class ProotSandboxManager(private val context: Context) {
                         if (!isWithinCanonicalRoot(canonicalDest, outFile.canonicalPath)) {
                             throw SecurityException("TAR 目录越出解压根目录: $rawEntryPath")
                         }
-                        applyPermissions(outFile, mode)
+                        applyPermissions(outFile, mode, isDirectory = true)
                     }
                     '2' -> {
                         if (linkTarget.indexOf('\u0000') >= 0) {
@@ -1151,11 +1278,13 @@ class ProotSandboxManager(private val context: Context) {
         }
     }
 
-    private fun applyPermissions(file: File, mode: Long) {
+    private fun applyPermissions(file: File, mode: Long, isDirectory: Boolean = false) {
+        val rawMode = (mode and 0x1FF).toInt()
+        val effectiveMode = if (isDirectory) rawMode or 0x1C0 else rawMode
         try {
-            Os.chmod(file.absolutePath, (mode and 0x1FF).toInt())
+            Os.chmod(file.absolutePath, effectiveMode)
         } catch (_: Exception) {
-            if ((mode and 0b001001001L) != 0L) {
+            if (isDirectory || (mode and 0b001001001L) != 0L) {
                 file.setExecutable(true, false)
             }
         }
@@ -1274,24 +1403,41 @@ class ProotSandboxManager(private val context: Context) {
         }
     }
 
-    private fun deletePathEvenIfBrokenSymlink(file: File) {
-        try {
+    private fun deletePathEvenIfBrokenSymlink(file: File): Boolean {
+        return try {
             Os.remove(file.absolutePath)
+            true
         } catch (_: Exception) {
-            file.delete()
+            if (lstatTypeBits(file) == null) {
+                true
+            } else {
+                file.delete() || lstatTypeBits(file) == null
+            }
         }
     }
 
-    private fun deleteRecursivelySafe(root: File) {
-        val typeBits = lstatTypeBits(root) ?: return
+    private fun deleteRecursivelySafe(root: File): Boolean {
+        val typeBits = lstatTypeBits(root) ?: return true
         if (typeBits == S_IFLNK) {
-            deletePathEvenIfBrokenSymlink(root)
-            return
+            return deletePathEvenIfBrokenSymlink(root)
         }
         if (typeBits == S_IFDIR) {
-            root.listFiles()?.forEach { child -> deleteRecursivelySafe(child) }
+            try {
+                Os.chmod(root.absolutePath, 0x1C0)
+            } catch (_: Exception) {
+            }
+            val children = root.listFiles() ?: return false
+            var allDeleted = true
+            for (child in children) {
+                if (!deleteRecursivelySafe(child)) {
+                    allDeleted = false
+                }
+            }
+            if (!allDeleted) {
+                return false
+            }
         }
-        deletePathEvenIfBrokenSymlink(root)
+        return deletePathEvenIfBrokenSymlink(root)
     }
 
     private fun computeDirectorySize(root: File): Long {

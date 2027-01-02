@@ -21,6 +21,7 @@ import 'package:novelai_harness/data/services/workspace/workspace_shell_service.
 import 'package:novelai_harness/data/tools/send_chat_image_tool.dart';
 import 'package:novelai_harness/data/tools/workspace_tools.dart';
 import 'package:novelai_harness/ui/features/settings/view_models/workspace_projects_coordinator.dart';
+import 'package:novelai_harness/ui/features/settings/widgets/workspace_settings_tab.dart';
 import 'package:path/path.dart' as p;
 
 Uint8List _makeTestAnimatedGifBytes() {
@@ -2121,6 +2122,214 @@ void main() {
         setupCompleter.complete(<String, Object?>{'reset': true});
         await firstReset;
         expect(service.isDistroBusy(AndroidLinuxDistro.ubuntu), isFalse);
+      },
+    );
+  });
+
+  group('Hardening regressions: policy, temp cleanup, settings sync', () {
+    test(
+      'flags POSIX line continuations, dangerous env vars, env -C, file redirects, kill/ri/spps/start, and short PowerShell -e/-ec',
+      () {
+        final cont = WorkspaceCommandPolicy.analyze(
+          'r\\\nm -rf .',
+          dialect: WorkspaceShellDialect.posix,
+        );
+        expect(cont.isHighRisk, isTrue);
+        expect(cont.executables, contains('rm'));
+
+        final ldPreload = WorkspaceCommandPolicy.analyze(
+          'LD_PRELOAD=/tmp/evil.so echo hi',
+          dialect: WorkspaceShellDialect.posix,
+        );
+        expect(ldPreload.isHighRisk, isTrue);
+
+        final envLd = WorkspaceCommandPolicy.analyze(
+          'env LD_PRELOAD=/tmp/evil.so echo hi',
+          dialect: WorkspaceShellDialect.posix,
+        );
+        expect(envLd.isHighRisk, isTrue);
+
+        final envChdir = WorkspaceCommandPolicy.analyze(
+          'env -C /etc ls',
+          dialect: WorkspaceShellDialect.posix,
+        );
+        expect(envChdir.isHighRisk, isTrue);
+
+        final redirectOut = WorkspaceCommandPolicy.analyze(
+          'echo secret > out.txt',
+          dialect: WorkspaceShellDialect.posix,
+        );
+        expect(redirectOut.isHighRisk, isTrue);
+
+        final fdRedirect = WorkspaceCommandPolicy.analyze(
+          'echo ok 2>&1',
+          dialect: WorkspaceShellDialect.posix,
+        );
+        expect(fdRedirect.isHighRisk, isFalse);
+
+        final quotedRedirect = WorkspaceCommandPolicy.analyze(
+          "echo 'a > b'",
+          dialect: WorkspaceShellDialect.posix,
+        );
+        expect(quotedRedirect.isHighRisk, isFalse);
+
+        for (final cmd in [
+          'kill -9 123',
+          'ri foo',
+          'spps -Name x',
+          'start calc',
+        ]) {
+          expect(
+            WorkspaceCommandPolicy.analyze(
+              cmd,
+              dialect: WorkspaceShellDialect.posix,
+            ).isHighRisk,
+            isTrue,
+            reason: 'Expected high risk for: $cmd',
+          );
+        }
+
+        final psShort = WorkspaceCommandPolicy.analyze(
+          'powershell -ec ZQBjAGgAbwA=',
+          dialect: WorkspaceShellDialect.powershell,
+        );
+        expect(psShort.isHighRisk, isTrue);
+
+        final grepE = WorkspaceCommandPolicy.analyze(
+          'grep -e pattern file.txt',
+          dialect: WorkspaceShellDialect.posix,
+        );
+        expect(grepE.isHighRisk, isFalse);
+      },
+    );
+
+    test(
+      'cleanTempJunk and tempBytes skip protected VCS and dependency directories',
+      () async {
+        final wsDir = Directory.systemTemp.createTempSync('nai_ws_protected_');
+        addTearDown(() {
+          if (wsDir.existsSync()) wsDir.deleteSync(recursive: true);
+        });
+        const service = WorkspaceProjectService();
+        final projectDir = await service.createProject(
+          workspaceDirectory: wsDir.path,
+          name: 'demo',
+        );
+
+        final gitTmp = File(p.join(projectDir, '.git', 'tmp', 'keep.tmp'));
+        await gitTmp.create(recursive: true);
+        await gitTmp.writeAsString('git-internal');
+
+        final nmTmp = File(
+          p.join(projectDir, 'node_modules', 'pkg', 'cache', 'keep.log'),
+        );
+        await nmTmp.create(recursive: true);
+        await nmTmp.writeAsString('dep-internal');
+
+        final topTmp = File(p.join(projectDir, 'tmp', 'junk.tmp'));
+        await topTmp.create(recursive: true);
+        await topTmp.writeAsString('1234567890');
+
+        final projects = await service.listProjects(
+          workspaceDirectory: wsDir.path,
+          activeProject: 'demo',
+        );
+        expect(projects.single.tempBytes, equals(10));
+
+        final cleaned = await service.cleanTempJunk(
+          workspaceDirectory: wsDir.path,
+          name: 'demo',
+        );
+        expect(cleaned.removedCount, greaterThanOrEqualTo(1));
+        expect(topTmp.existsSync(), isFalse);
+        expect(gitTmp.existsSync(), isTrue);
+        expect(nmTmp.existsSync(), isTrue);
+      },
+    );
+
+    test(
+      'WorkspaceProjectsCoordinator reconciles draft active project when switching to dir lacking old project',
+      () async {
+        final wsA = Directory.systemTemp.createTempSync('nai_ws_rec_a_');
+        final wsB = Directory.systemTemp.createTempSync('nai_ws_rec_b_');
+        addTearDown(() {
+          if (wsA.existsSync()) wsA.deleteSync(recursive: true);
+          if (wsB.existsSync()) wsB.deleteSync(recursive: true);
+        });
+        const service = WorkspaceProjectService();
+        await service.createProject(
+          workspaceDirectory: wsA.path,
+          name: 'only_a',
+        );
+        await service.createProject(
+          workspaceDirectory: wsB.path,
+          name: 'only_b',
+        );
+
+        var draftActive = 'only_a';
+        final coordinator = WorkspaceProjectsCoordinator(
+          initialDirectory: wsA.path,
+          initialDraftActiveProject: draftActive,
+          listProjects:
+              ({required workspaceDirectory, required activeProject}) =>
+                  service.listProjects(
+                    workspaceDirectory: workspaceDirectory,
+                    activeProject: activeProject,
+                  ),
+          createProjectAction: ({required workspaceDirectory, required name}) =>
+              service.createProject(
+                workspaceDirectory: workspaceDirectory,
+                name: name,
+              ),
+          deleteProjectAction: ({required workspaceDirectory, required name}) =>
+              service.deleteProject(
+                workspaceDirectory: workspaceDirectory,
+                name: name,
+              ),
+          clearProjectAction: ({required workspaceDirectory, required name}) =>
+              service.clearProjectContents(
+                workspaceDirectory: workspaceDirectory,
+                name: name,
+              ),
+          cleanProjectTempAction:
+              ({required workspaceDirectory, required name}) =>
+                  service.cleanTempJunk(
+                    workspaceDirectory: workspaceDirectory,
+                    name: name,
+                  ),
+          onDraftActiveProjectChanged: (next) => draftActive = next,
+        );
+        addTearDown(coordinator.dispose);
+
+        await coordinator.refresh();
+        expect(draftActive, 'only_a');
+
+        coordinator.handleDirectoryChanged(wsB.path);
+        await coordinator.refresh();
+        expect(draftActive, 'only_b');
+        expect(coordinator.draftActiveProject, 'only_b');
+        expect(coordinator.projects.single.isActive, isTrue);
+      },
+    );
+
+    test(
+      'WorkspaceSettingsDraft preserves live approved commands unless explicitly cleared',
+      () {
+        final draft = WorkspaceSettingsDraft(
+          const AppConfig(workspaceApprovedCommands: ['ls']),
+        );
+        addTearDown(draft.dispose);
+        expect(
+          draft.resolveApprovedCommandsForSave(const ['ls', 'python']),
+          equals(['ls', 'python']),
+        );
+
+        draft.clearApprovedCommands();
+        expect(draft.clearedApprovedCommands, isTrue);
+        expect(
+          draft.resolveApprovedCommandsForSave(const ['ls', 'python']),
+          isEmpty,
+        );
       },
     );
   });

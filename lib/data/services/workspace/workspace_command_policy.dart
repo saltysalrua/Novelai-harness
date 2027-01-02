@@ -60,8 +60,11 @@ abstract final class WorkspaceCommandPolicy {
     'net',
     'taskkill',
     'stop-process',
+    'spps',
+    'kill',
     'killall',
     'pkill',
+    'ri',
     // 动态执行内建与子 Shell 启动器
     'eval',
     'exec',
@@ -82,6 +85,7 @@ abstract final class WorkspaceCommandPolicy {
     'icm',
     'start-process',
     'saps',
+    'start',
     // 未解包的命令启动器与提权/隔离包装器
     'watch',
     'strace',
@@ -146,12 +150,42 @@ abstract final class WorkspaceCommandPolicy {
       !_leadingPrefixKeywords.contains(normalized) &&
       !_wrapperExecutables.contains(normalized);
 
+  static const Set<String> _highRiskEnvVars = {
+    'LD_PRELOAD',
+    'LD_LIBRARY_PATH',
+    'LD_AUDIT',
+    'DYLD_INSERT_LIBRARIES',
+    'DYLD_LIBRARY_PATH',
+    'DYLD_FRAMEWORK_PATH',
+    'PATH',
+    'BASH_ENV',
+    'ENV',
+    'IFS',
+    'CDPATH',
+    'FPATH',
+    'PERL5OPT',
+    'PYTHONSTARTUP',
+    'PYTHONPATH',
+    'NODE_OPTIONS',
+    'RUBYOPT',
+    'JAVA_TOOL_OPTIONS',
+    'PROMPT_COMMAND',
+    'SHELLOPTS',
+    'BASHOPTS',
+    'ZDOTDIR',
+  };
+
   static final RegExp _envAssignmentPattern = RegExp(
     r'^[A-Za-z_][A-Za-z0-9_]*=',
   );
 
   static final RegExp _encodedPowerShellPattern = RegExp(
     r'(?:^|\s)-(?:enc|encodedcommand)\b',
+    caseSensitive: false,
+  );
+
+  static final RegExp _shortEncodedPowerShellPattern = RegExp(
+    r'(?:^|\s)-(?:e|ec|en|enc|encodedcommand)\b',
     caseSensitive: false,
   );
 
@@ -183,7 +217,10 @@ abstract final class WorkspaceCommandPolicy {
     }
 
     final resolvedDialect = dialect ?? WorkspaceShellDialect.platformDefault;
-    final split = _splitCommandSegments(trimmed, resolvedDialect);
+    final normalizedCommand = resolvedDialect == WorkspaceShellDialect.posix
+        ? _stripPosixLineContinuations(trimmed)
+        : trimmed;
+    final split = _splitCommandSegments(normalizedCommand, resolvedDialect);
     final executables = <String>{};
     String? highRiskReason;
 
@@ -191,13 +228,19 @@ abstract final class WorkspaceCommandPolicy {
       highRiskReason = '包含未闭合的引号';
     } else if (split.hasHighRiskSyntax) {
       highRiskReason = split.highRiskSyntaxReason;
-    } else if (_encodedPowerShellPattern.hasMatch(trimmed)) {
+    } else if (_encodedPowerShellPattern.hasMatch(normalizedCommand) ||
+        (resolvedDialect == WorkspaceShellDialect.powershell &&
+            _shortEncodedPowerShellPattern.hasMatch(normalizedCommand))) {
       highRiskReason = '包含编码命令参数 (-EncodedCommand)';
-    } else if (_pipeToShellPattern.hasMatch(trimmed)) {
+    } else if (_pipeToShellPattern.hasMatch(normalizedCommand)) {
       highRiskReason = '包含管道直接送入解释器执行';
     }
 
     for (final segment in split.segments) {
+      if (highRiskReason == null &&
+          _hasUnquotedOutputRedirection(segment, resolvedDialect)) {
+        highRiskReason = '包含文件输出重定向';
+      }
       final tokenized = _tokenizeSegment(segment, resolvedDialect);
       if (tokenized.hasUnclosedQuote && highRiskReason == null) {
         highRiskReason = '包含未闭合的引号';
@@ -212,6 +255,12 @@ abstract final class WorkspaceCommandPolicy {
       final exe = extracted.executable;
       if (exe == null || exe.isEmpty) continue;
       executables.add(exe);
+
+      if (highRiskReason == null &&
+          (exe == 'powershell' || exe == 'pwsh') &&
+          _shortEncodedPowerShellPattern.hasMatch(segment)) {
+        highRiskReason = '包含编码命令参数 (-EncodedCommand)';
+      }
 
       if (highRiskReason == null && _highRiskExecutables.contains(exe)) {
         highRiskReason = '包含高风险命令 "$exe"';
@@ -269,6 +318,16 @@ abstract final class WorkspaceCommandPolicy {
     return sorted;
   }
 
+  static String? _checkHighRiskEnvAssignment(String token) {
+    final eqIdx = token.indexOf('=');
+    if (eqIdx <= 0) return null;
+    final varName = token.substring(0, eqIdx).toUpperCase();
+    if (_highRiskEnvVars.contains(varName)) {
+      return '包含高风险环境变量覆写 ($varName)';
+    }
+    return null;
+  }
+
   static ({String? executable, String? highRiskReason})
   _extractExecutableFromTokens(List<String> tokens) {
     var idx = 0;
@@ -278,6 +337,7 @@ abstract final class WorkspaceCommandPolicy {
       while (idx < tokens.length) {
         final token = tokens[idx];
         if (_envAssignmentPattern.hasMatch(token)) {
+          highRiskReason ??= _checkHighRiskEnvAssignment(token);
           idx++;
           continue;
         }
@@ -334,6 +394,7 @@ abstract final class WorkspaceCommandPolicy {
             break;
           }
           if (_envAssignmentPattern.hasMatch(tok)) {
+            highRiskReason ??= _checkHighRiskEnvAssignment(tok);
             idx++;
             continue;
           }
@@ -345,16 +406,21 @@ abstract final class WorkspaceCommandPolicy {
             idx++;
             continue;
           }
-          if (tok == '-u' ||
-              tok == '--unset' ||
-              tok == '-C' ||
-              tok == '--chdir' ||
-              tok == '-P' ||
-              tok == '-a') {
+          if (tok == '-C' || tok == '--chdir') {
+            highRiskReason ??= '包含目录切换参数 (env $tok)';
             idx += (idx + 1 < tokens.length) ? 2 : 1;
             continue;
           }
-          if (tok.startsWith('--unset=') || tok.startsWith('--chdir=')) {
+          if (tok.startsWith('--chdir=')) {
+            highRiskReason ??= '包含目录切换参数 (env --chdir)';
+            idx++;
+            continue;
+          }
+          if (tok == '-u' || tok == '--unset' || tok == '-P' || tok == '-a') {
+            idx += (idx + 1 < tokens.length) ? 2 : 1;
+            continue;
+          }
+          if (tok.startsWith('--unset=')) {
             idx++;
             continue;
           }
@@ -784,6 +850,126 @@ abstract final class WorkspaceCommandPolicy {
     );
   }
 
+  static String _stripPosixLineContinuations(String command) {
+    if (!command.contains('\\\n') && !command.contains('\\\r\n')) {
+      return command;
+    }
+    final out = StringBuffer();
+    var inSingle = false;
+    var inDouble = false;
+    for (var i = 0; i < command.length; i++) {
+      final ch = command[i];
+      if (!inSingle && ch == '\\') {
+        if (i + 1 < command.length && command[i + 1] == '\n') {
+          i++;
+          continue;
+        }
+        if (i + 2 < command.length &&
+            command[i + 1] == '\r' &&
+            command[i + 2] == '\n') {
+          i += 2;
+          continue;
+        }
+        out.write(ch);
+        if (i + 1 < command.length) {
+          out.write(command[++i]);
+        }
+        continue;
+      }
+      if (ch == "'" && !inDouble) {
+        inSingle = !inSingle;
+      } else if (ch == '"' && !inSingle) {
+        inDouble = !inDouble;
+      }
+      out.write(ch);
+    }
+    return out.toString();
+  }
+
+  static bool _hasUnquotedOutputRedirection(
+    String segment,
+    WorkspaceShellDialect dialect,
+  ) {
+    var inSingle = false;
+    var inDouble = false;
+    var escaped = false;
+    final isPosix = dialect == WorkspaceShellDialect.posix;
+    final escapeChar = isPosix ? '\\' : '`';
+
+    for (var i = 0; i < segment.length; i++) {
+      final ch = segment[i];
+      if (escaped) {
+        escaped = false;
+        continue;
+      }
+      if (ch == escapeChar && !inSingle) {
+        escaped = true;
+        continue;
+      }
+      if (ch == "'" && !inDouble) {
+        if (!isPosix &&
+            inSingle &&
+            i + 1 < segment.length &&
+            segment[i + 1] == "'") {
+          i++;
+          continue;
+        }
+        inSingle = !inSingle;
+        continue;
+      }
+      if (ch == '"' && !inSingle) {
+        if (!isPosix &&
+            inDouble &&
+            i + 1 < segment.length &&
+            segment[i + 1] == '"') {
+          i++;
+          continue;
+        }
+        inDouble = !inDouble;
+        continue;
+      }
+      if (inSingle || inDouble) continue;
+
+      if (ch == '>') {
+        // 允许 fd-to-fd 重定向（如 2>&1、>&2、>&-）
+        if (i + 1 < segment.length && segment[i + 1] == '&') {
+          var j = i + 2;
+          while (j < segment.length &&
+              (segment[j] == ' ' || segment[j] == '\t')) {
+            j++;
+          }
+          if (j < segment.length && segment[j] == '-') {
+            final after = j + 1;
+            if (after >= segment.length ||
+                segment[after] == ' ' ||
+                segment[after] == '\t' ||
+                segment[after] == '\r') {
+              i = j;
+              continue;
+            }
+          }
+          final digitStart = j;
+          while (j < segment.length &&
+              segment.codeUnitAt(j) >= 0x30 &&
+              segment.codeUnitAt(j) <= 0x39) {
+            j++;
+          }
+          if (j > digitStart &&
+              (j >= segment.length ||
+                  segment[j] == ' ' ||
+                  segment[j] == '\t' ||
+                  segment[j] == '\r')) {
+            i = j - 1;
+            continue;
+          }
+          return true;
+        }
+        return true;
+      }
+    }
+    return false;
+  }
+
   static ({List<String> tokens, bool hasUnclosedQuote}) _tokenizeSegment(
     String segment,
     WorkspaceShellDialect dialect,
@@ -800,6 +986,18 @@ abstract final class WorkspaceCommandPolicy {
     for (var i = 0; i < segment.length; i++) {
       final ch = segment[i];
       if (escaped) {
+        if (isPosix && ch == '\n') {
+          escaped = false;
+          continue;
+        }
+        if (isPosix &&
+            ch == '\r' &&
+            i + 1 < segment.length &&
+            segment[i + 1] == '\n') {
+          i++;
+          escaped = false;
+          continue;
+        }
         current.write(ch);
         escaped = false;
         continue;

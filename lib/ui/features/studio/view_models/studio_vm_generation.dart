@@ -24,7 +24,10 @@ mixin _StudioGenerationMixin on _StudioCore {
 
   /// 手动快速生图 (使用左侧面板参数，支持实时流式去噪步数预览)
   @override
-  Future<void> generateImage() async {
+  Future<void> generateImage() =>
+      _runExclusiveStudioAction(_generateImageExclusive);
+
+  Future<void> _generateImageExclusive() async {
     if (_params.prompt.trim().isEmpty) {
       reportError(vmL10n.vmGenEmptyPrompt, source: AppNoticeSource.generation);
       return;

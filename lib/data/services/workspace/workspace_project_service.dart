@@ -38,6 +38,23 @@ class WorkspaceProjectService {
     '.ruff_cache',
   };
 
+  /// 受保护的版本控制与依赖根目录（清理临时文件与统计 tempBytes 时跳过，避免误删依赖包内的 tmp/temp/.cache）
+  static const Set<String> protectedSkipDirectoryNames = {
+    '.git',
+    '.hg',
+    '.svn',
+    'node_modules',
+    '.venv',
+    'venv',
+    '.dart_tool',
+    'vendor',
+    'pods',
+    '.gradle',
+  };
+
+  static bool _isProtectedSkipDirName(String name) =>
+      protectedSkipDirectoryNames.contains(name.toLowerCase());
+
   static const Set<String> tempFileNames = {'.ds_store', 'thumbs.db'};
 
   static const List<String> tempFileExtensions = ['.tmp', '.pyc', '.pyo'];
@@ -219,23 +236,21 @@ class WorkspaceProjectService {
     if (!await dir.exists()) {
       return const WorkspaceCleanupResult(removedCount: 0, freedBytes: 0);
     }
-    var removedCount = 0;
-    var freedBytes = 0;
-
-    await for (final entity in dir.list(followLinks: false)) {
-      final size = await _computeEntityBytes(entity);
-      await _deleteEntitySafe(entity);
-      removedCount++;
-      freedBytes += size;
-    }
-    return WorkspaceCleanupResult(
-      removedCount: removedCount,
-      freedBytes: freedBytes,
+    final outcome = await Isolate.run(
+      () => _clearProjectContentsInIsolate(projectRoot),
     );
+    for (final warning in outcome.errors) {
+      DiagnosticLogger.logError(
+        scope: 'WorkspaceProjectService',
+        operation: 'clearProjectContents',
+        error: warning,
+      );
+    }
+    return outcome.result;
   }
 
   /// 精准清理项目内的临时文件与缓存目录（`tmp/`、`temp/`、`__pycache__/`、`.cache/`、`*.tmp`/`*.pyc` 等），
-  /// 不触碰用户代码与 `output/` 成品目录。
+  /// 不触碰用户代码、`output/` 成品目录以及受保护的依赖/版本控制目录。
   Future<WorkspaceCleanupResult> cleanTempJunk({
     required String workspaceDirectory,
     required String name,
@@ -251,7 +266,17 @@ class WorkspaceProjectService {
     if (!await dir.exists()) {
       return const WorkspaceCleanupResult(removedCount: 0, freedBytes: 0);
     }
-    return _cleanTempJunkInDir(dir);
+    final outcome = await Isolate.run(
+      () => _cleanTempJunkInIsolate(projectRoot),
+    );
+    for (final warning in outcome.errors) {
+      DiagnosticLogger.logError(
+        scope: 'WorkspaceProjectService',
+        operation: 'cleanTempJunk',
+        error: warning,
+      );
+    }
+    return outcome.result;
   }
 
   /// 检查指定项目内的相对子目录是否存在
@@ -455,8 +480,9 @@ class WorkspaceProjectService {
     var isIncomplete = false;
     var latestModified = (await root.stat()).modified;
 
-    final queue = Queue<({Directory dir, bool insideTemp})>()
-      ..add((dir: root, insideTemp: false));
+    final queue =
+        Queue<({Directory dir, bool insideTemp, bool insideProtected})>()
+          ..add((dir: root, insideTemp: false, insideProtected: false));
 
     try {
       while (queue.isNotEmpty) {
@@ -476,13 +502,21 @@ class WorkspaceProjectService {
           visited++;
           final name = p.basename(entity.path);
           if (entity is Directory) {
-            final nextTemp = frame.insideTemp || _isTempDirName(name);
-            queue.add((dir: entity, insideTemp: nextTemp));
+            final nextProtected =
+                frame.insideProtected || _isProtectedSkipDirName(name);
+            final nextTemp =
+                !nextProtected && (frame.insideTemp || _isTempDirName(name));
+            queue.add((
+              dir: entity,
+              insideTemp: nextTemp,
+              insideProtected: nextProtected,
+            ));
           } else if (entity is File) {
             final stat = await entity.stat();
             fileCount++;
             totalBytes += stat.size;
-            if (frame.insideTemp || _isTempFileName(name)) {
+            if (!frame.insideProtected &&
+                (frame.insideTemp || _isTempFileName(name))) {
               tempBytes += stat.size;
             }
             if (stat.modified.isAfter(latestModified)) {
@@ -604,55 +638,133 @@ class WorkspaceProjectService {
     return (bytes: total, visited: visited, isIncomplete: isIncomplete);
   }
 
-  Future<WorkspaceCleanupResult> _cleanTempJunkInDir(Directory root) async {
+  static Future<({WorkspaceCleanupResult result, List<String> errors})>
+  _clearProjectContentsInIsolate(String projectRoot) async {
+    final dir = Directory(projectRoot);
+    final errors = <String>[];
+    if (!await dir.exists()) {
+      return (
+        result: const WorkspaceCleanupResult(removedCount: 0, freedBytes: 0),
+        errors: errors,
+      );
+    }
+    var removedCount = 0;
+    var freedBytes = 0;
+    final children = <FileSystemEntity>[];
+    try {
+      await for (final entity in dir.list(followLinks: false)) {
+        children.add(entity);
+      }
+    } on FileSystemException catch (error) {
+      errors.add('${dir.path}: $error');
+    }
+
+    for (final entity in children) {
+      final size = await _computeEntityBytes(entity, errors);
+      final deleted = await _deleteEntitySafe(entity, errors);
+      if (deleted) {
+        removedCount++;
+        freedBytes += size;
+      }
+    }
+    return (
+      result: WorkspaceCleanupResult(
+        removedCount: removedCount,
+        freedBytes: freedBytes,
+      ),
+      errors: errors,
+    );
+  }
+
+  static Future<({WorkspaceCleanupResult result, List<String> errors})>
+  _cleanTempJunkInIsolate(String projectRoot) async {
+    final root = Directory(projectRoot);
+    final errors = <String>[];
     var removedCount = 0;
     var freedBytes = 0;
 
     Future<void> walk(Directory current) async {
       final children = <FileSystemEntity>[];
-      await for (final entity in current.list(followLinks: false)) {
-        children.add(entity);
+      try {
+        await for (final entity in current.list(followLinks: false)) {
+          children.add(entity);
+        }
+      } on FileSystemException catch (error) {
+        errors.add('${current.path}: $error');
+        return;
       }
       for (final entity in children) {
         final name = p.basename(entity.path);
         if (entity is Directory) {
+          if (_isProtectedSkipDirName(name)) {
+            continue;
+          }
           if (_isTempDirName(name)) {
-            final size = await _computeEntityBytes(entity);
-            await _deleteEntitySafe(entity);
-            removedCount++;
-            freedBytes += size;
+            final size = await _computeEntityBytes(entity, errors);
+            final deleted = await _deleteEntitySafe(entity, errors);
+            if (deleted) {
+              removedCount++;
+              freedBytes += size;
+            }
           } else {
             await walk(entity);
           }
         } else if (entity is File && _isTempFileName(name)) {
-          final size = (await entity.stat()).size;
-          await _deleteEntitySafe(entity);
-          removedCount++;
-          freedBytes += size;
+          final size = await _computeEntityBytes(entity, errors);
+          final deleted = await _deleteEntitySafe(entity, errors);
+          if (deleted) {
+            removedCount++;
+            freedBytes += size;
+          }
         }
       }
     }
 
     await walk(root);
-    return WorkspaceCleanupResult(
-      removedCount: removedCount,
-      freedBytes: freedBytes,
+    return (
+      result: WorkspaceCleanupResult(
+        removedCount: removedCount,
+        freedBytes: freedBytes,
+      ),
+      errors: errors,
     );
   }
 
   // 清理结果报告实际删除量，不能把预览的扫描上限用于结算。
-  Future<int> _computeEntityBytes(FileSystemEntity entity) async {
+  static Future<int> _computeEntityBytes(
+    FileSystemEntity entity,
+    List<String> errors,
+  ) async {
     if (entity is File) {
-      return (await entity.stat()).size;
+      try {
+        return (await entity.stat()).size;
+      } on FileSystemException catch (error) {
+        errors.add('${entity.path}: $error');
+        return 0;
+      }
     }
     if (entity is Directory) {
       var total = 0;
-      await for (final child in entity.list(
-        recursive: true,
-        followLinks: false,
-      )) {
-        if (child is File) {
-          total += (await child.stat()).size;
+      final queue = Queue<Directory>()..add(entity);
+      while (queue.isNotEmpty) {
+        final current = queue.removeFirst();
+        try {
+          await for (final child in current.list(
+            recursive: false,
+            followLinks: false,
+          )) {
+            if (child is Directory) {
+              queue.add(child);
+            } else if (child is File) {
+              try {
+                total += (await child.stat()).size;
+              } on FileSystemException catch (error) {
+                errors.add('${child.path}: $error');
+              }
+            }
+          }
+        } on FileSystemException catch (error) {
+          errors.add('${current.path}: $error');
         }
       }
       return total;
@@ -660,13 +772,22 @@ class WorkspaceProjectService {
     return 0;
   }
 
-  Future<void> _deleteEntitySafe(FileSystemEntity entity) async {
-    if (entity is Directory) {
-      await entity.delete(recursive: true);
-    } else if (entity is Link) {
-      await entity.delete();
-    } else if (entity is File) {
-      await entity.delete();
+  static Future<bool> _deleteEntitySafe(
+    FileSystemEntity entity,
+    List<String> errors,
+  ) async {
+    try {
+      if (entity is Directory) {
+        await entity.delete(recursive: true);
+      } else if (entity is Link) {
+        await entity.delete();
+      } else if (entity is File) {
+        await entity.delete();
+      }
+      return true;
+    } on FileSystemException catch (error) {
+      errors.add('${entity.path}: $error');
+      return false;
     }
   }
 }

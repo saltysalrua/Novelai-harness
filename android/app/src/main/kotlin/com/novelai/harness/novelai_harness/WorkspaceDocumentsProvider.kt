@@ -141,6 +141,27 @@ class WorkspaceDocumentsProvider : DocumentsProvider() {
         return File(parent, segments.last())
     }
 
+    private fun resolveNonRootSafeEntry(documentId: String, operation: String): File {
+        val segments = parseSafeSegments(documentId)
+        if (segments.isEmpty()) {
+            throw FileNotFoundException("Cannot $operation workspace root")
+        }
+        val entry = resolveSafeEntry(documentId)
+        val root = workspaceRootDir()
+        if (!isSymlink(entry)) {
+            val canonical =
+                try {
+                    entry.canonicalFile
+                } catch (_: IOException) {
+                    null
+                }
+            if (canonical?.path == root.path) {
+                throw FileNotFoundException("Cannot $operation workspace root")
+            }
+        }
+        return entry
+    }
+
     private fun resolveSafeFile(documentId: String): File {
         val root = workspaceRootDir()
         val segments = parseSafeSegments(documentId)
@@ -150,6 +171,17 @@ class WorkspaceDocumentsProvider : DocumentsProvider() {
         var current = root
         for (segment in segments) {
             current = File(current, segment)
+            if (isSymlink(current)) {
+                if (!current.exists()) {
+                    throw FileNotFoundException("Dangling symlink rejected: $documentId")
+                }
+                if (!isWithinCanonicalRoot(root, current)) {
+                    throw FileNotFoundException("Symlink escapes workspace root: $documentId")
+                }
+            }
+        }
+        if (isSymlink(current) && !current.exists()) {
+            throw FileNotFoundException("Dangling symlink rejected: $documentId")
         }
         val canonical =
             try {
@@ -241,8 +273,8 @@ class WorkspaceDocumentsProvider : DocumentsProvider() {
 
     override fun queryDocument(documentId: String, projection: Array<out String>?): Cursor {
         val result = MatrixCursor(projection ?: DEFAULT_DOCUMENT_PROJECTION)
-        val file = resolveSafeFile(documentId)
-        if (!file.exists()) {
+        val file = resolveSafeEntry(documentId)
+        if (!entryExistsNoFollow(file)) {
             throw FileNotFoundException("Document not found: $documentId")
         }
         includeFile(result, file)
@@ -292,6 +324,10 @@ class WorkspaceDocumentsProvider : DocumentsProvider() {
         mode: String,
         signal: CancellationSignal?,
     ): ParcelFileDescriptor {
+        val entry = resolveSafeEntry(documentId)
+        if (isSymlink(entry)) {
+            throw FileNotFoundException("Cannot open symbolic link: $documentId")
+        }
         val file = resolveSafeFile(documentId)
         val accessMode = ParcelFileDescriptor.parseMode(mode)
         return ParcelFileDescriptor.open(file, accessMode)
@@ -338,10 +374,7 @@ class WorkspaceDocumentsProvider : DocumentsProvider() {
     }
 
     override fun renameDocument(documentId: String, displayName: String): String {
-        if (documentId.isEmpty()) {
-            throw FileNotFoundException("Cannot rename workspace root")
-        }
-        val source = resolveSafeEntry(documentId)
+        val source = resolveNonRootSafeEntry(documentId, "rename")
         if (!entryExistsNoFollow(source)) {
             throw FileNotFoundException("Document not found: $documentId")
         }
@@ -361,10 +394,7 @@ class WorkspaceDocumentsProvider : DocumentsProvider() {
     }
 
     override fun deleteDocument(documentId: String) {
-        if (documentId.isEmpty()) {
-            throw FileNotFoundException("Cannot delete workspace root")
-        }
-        val file = resolveSafeEntry(documentId)
+        val file = resolveNonRootSafeEntry(documentId, "delete")
         if (!entryExistsNoFollow(file)) return
         if (!deleteRecursivelySafe(file)) {
             throw FileNotFoundException("Failed to delete $documentId")
@@ -380,10 +410,7 @@ class WorkspaceDocumentsProvider : DocumentsProvider() {
         sourceParentDocumentId: String,
         targetParentDocumentId: String,
     ): String {
-        if (sourceDocumentId.isEmpty()) {
-            throw FileNotFoundException("Cannot move workspace root")
-        }
-        val source = resolveSafeEntry(sourceDocumentId)
+        val source = resolveNonRootSafeEntry(sourceDocumentId, "move")
         if (!entryExistsNoFollow(source)) {
             throw FileNotFoundException("Source document not found: $sourceDocumentId")
         }
@@ -409,10 +436,7 @@ class WorkspaceDocumentsProvider : DocumentsProvider() {
     }
 
     override fun copyDocument(sourceDocumentId: String, targetParentDocumentId: String): String {
-        if (sourceDocumentId.isEmpty()) {
-            throw FileNotFoundException("Cannot copy workspace root")
-        }
-        val source = resolveSafeEntry(sourceDocumentId)
+        val source = resolveNonRootSafeEntry(sourceDocumentId, "copy")
         if (!entryExistsNoFollow(source)) {
             throw FileNotFoundException("Source document not found: $sourceDocumentId")
         }
@@ -434,6 +458,9 @@ class WorkspaceDocumentsProvider : DocumentsProvider() {
 
     private fun isInsideWorkspace(file: File): Boolean {
         return try {
+            if (isSymlink(file) && !file.exists()) {
+                return false
+            }
             val root = workspaceRootDir()
             val canonical = file.canonicalFile
             canonical.path == root.path ||
@@ -444,16 +471,20 @@ class WorkspaceDocumentsProvider : DocumentsProvider() {
     }
 
     private fun includeFile(cursor: MatrixCursor, file: File) {
-        val docId = toDocumentId(file)
+        val docId = toDocumentIdForEntry(file)
         val isRoot = docId.isEmpty()
-        val mimeType = mimeTypeForFile(file)
+        val symlink = isSymlink(file)
+        val isDir = !symlink && isRealDirectory(file)
+        val mimeType = if (symlink) "application/octet-stream" else mimeTypeForFile(file)
         var flags = 0
-        if (file.isDirectory) {
-            if (file.canWrite()) {
-                flags = flags or Document.FLAG_DIR_SUPPORTS_CREATE
+        if (!symlink) {
+            if (isDir) {
+                if (file.canWrite()) {
+                    flags = flags or Document.FLAG_DIR_SUPPORTS_CREATE
+                }
+            } else if (file.canWrite()) {
+                flags = flags or Document.FLAG_SUPPORTS_WRITE
             }
-        } else if (file.canWrite()) {
-            flags = flags or Document.FLAG_SUPPORTS_WRITE
         }
         if (!isRoot && (file.parentFile?.canWrite() == true)) {
             flags = flags or Document.FLAG_SUPPORTS_DELETE
@@ -461,17 +492,20 @@ class WorkspaceDocumentsProvider : DocumentsProvider() {
                 flags = flags or Document.FLAG_SUPPORTS_RENAME
             }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-                flags = flags or Document.FLAG_SUPPORTS_MOVE or Document.FLAG_SUPPORTS_COPY
+                flags = flags or Document.FLAG_SUPPORTS_MOVE
+                if (!symlink) {
+                    flags = flags or Document.FLAG_SUPPORTS_COPY
+                }
             }
         }
-        if (!file.isDirectory && mimeType.startsWith("image/")) {
+        if (!symlink && !isDir && mimeType.startsWith("image/")) {
             flags = flags or Document.FLAG_SUPPORTS_THUMBNAIL
         }
 
         cursor.newRow().apply {
             add(Document.COLUMN_DOCUMENT_ID, docId)
             add(Document.COLUMN_DISPLAY_NAME, if (isRoot) "agent_workspace" else file.name)
-            add(Document.COLUMN_SIZE, if (file.isDirectory) 0L else file.length())
+            add(Document.COLUMN_SIZE, if (isDir || symlink) 0L else file.length())
             add(Document.COLUMN_MIME_TYPE, mimeType)
             add(Document.COLUMN_LAST_MODIFIED, file.lastModified())
             add(Document.COLUMN_FLAGS, flags)
@@ -533,10 +567,23 @@ class WorkspaceDocumentsProvider : DocumentsProvider() {
             return unlinkNoFollow(file)
         }
         if (typeBits == S_IFDIR) {
-            if (!isWithinCanonicalRoot(root, file)) {
+            val canonical =
+                try {
+                    file.canonicalFile
+                } catch (_: IOException) {
+                    return false
+                }
+            if (canonical.path == root.path ||
+                !canonical.path.startsWith("${root.path}${File.separator}")
+            ) {
                 return false
             }
-            file.listFiles()?.forEach { child ->
+            try {
+                Os.chmod(file.absolutePath, 0x1C0)
+            } catch (_: Exception) {
+            }
+            val children = file.listFiles() ?: return false
+            for (child in children) {
                 if (!deleteRecursivelySafe(child)) {
                     return false
                 }

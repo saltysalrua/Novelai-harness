@@ -472,4 +472,51 @@ void main() {
       ]);
     });
   });
+
+  group('MessageTransformer 尾部孤儿工具调用收尾', () {
+    test('尾部存在未补齐 tool_result 及挂起 system 消息时，先补合成结果再刷新 system', () {
+      final msgs = [
+        AgentMessage(id: 'u1', role: AgentRole.user, content: 'run tools'),
+        AgentMessage(
+          id: 'a1',
+          role: AgentRole.assistant,
+          toolCalls: const [
+            ToolCall(id: 'c1', name: 'tool_a', arguments: {}),
+            ToolCall(id: 'c2', name: 'tool_b', arguments: {}),
+          ],
+        ),
+        AgentMessage(
+          id: 't1',
+          role: AgentRole.tool,
+          toolCallId: 'c1',
+          toolName: 'tool_a',
+          content: 'ok',
+        ),
+        AgentMessage(
+          id: 'sys_tail',
+          role: AgentRole.system,
+          content: 'tail system note',
+        ),
+      ];
+
+      final transformed = transformMessagesForTarget(
+        msgs,
+        targetProvider: 'openai',
+        targetModel: 'gpt-5',
+        supportsVision: false,
+        allowImagesInErrorToolResult: false,
+      );
+      expect(transformed.map((m) => m.role).toList(), [
+        AgentRole.user,
+        AgentRole.assistant,
+        AgentRole.tool,
+        AgentRole.tool,
+        AgentRole.system,
+      ]);
+      expect(transformed[2].toolCallId, 'c1');
+      expect(transformed[3].toolCallId, 'c2');
+      expect(transformed[3].isError, isTrue);
+      expect(transformed[4].id, 'sys_tail');
+    });
+  });
 }

@@ -509,9 +509,15 @@ class _StudioToolAssemblerHost implements StudioToolAssemblerHost {
   Future<bool> confirmPaidGeneration({
     required NaiGenerationParams params,
     required int estimatedCost,
+    Duration? timeout,
+    Future<void>? cancelSignal,
+    bool cancelOnChatAbort = true,
   }) => _vm.chat.confirmPaidGeneration(
     params: params,
     estimatedCost: estimatedCost,
+    timeout: timeout,
+    cancelSignal: cancelSignal,
+    cancelOnChatAbort: cancelOnChatAbort,
   );
 
   @override
@@ -519,11 +525,38 @@ class _StudioToolAssemblerHost implements StudioToolAssemblerHost {
     required int estimatedCost,
     required int inputWidth,
     required int inputHeight,
+    Duration? timeout,
+    Future<void>? cancelSignal,
+    bool cancelOnChatAbort = true,
   }) => _vm.chat.confirmPaidUpscale(
     estimatedCost: estimatedCost,
     inputWidth: inputWidth,
     inputHeight: inputHeight,
+    timeout: timeout,
+    cancelSignal: cancelSignal,
+    cancelOnChatAbort: cancelOnChatAbort,
   );
+
+  @override
+  Future<bool> confirmPaidAiEdit({
+    required String providerName,
+    required String modelId,
+    required AiImageEditTask task,
+    Duration? timeout,
+    Future<void>? cancelSignal,
+    bool cancelOnChatAbort = true,
+  }) => _vm.chat.confirmPaidAiEdit(
+    providerName: providerName,
+    modelId: modelId,
+    task: task,
+    timeout: timeout,
+    cancelSignal: cancelSignal,
+    cancelOnChatAbort: cancelOnChatAbort,
+  );
+
+  @override
+  Future<T> runExclusiveStudioAction<T>(Future<T> Function() action) =>
+      _vm._runExclusiveStudioAction(action);
 
   @override
   WorkspaceShellExecutor get workspaceShellExecutor =>

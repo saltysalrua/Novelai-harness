@@ -38,3 +38,54 @@ const Map<String, String> kLegacyImageAnnotationToolActions = {
 /// 根据旧图片批注工具名解析对应 action；非旧工具名返回 null。
 String? legacyImageAnnotationActionForToolName(String toolName) =>
     kLegacyImageAnnotationToolActions[toolName.trim().toLowerCase()];
+
+/// 旧拆分词库工具名 -> 统一工具 `prompt_library` 的 action 映射。
+const Map<String, String> kLegacyPromptLibraryToolActions = {
+  'search_prompt_library': 'search',
+  'add_prompt_library_entry': 'add',
+  'update_prompt_library_entry': 'update',
+  'delete_prompt_library_entry': 'delete',
+  'set_prompt_library_preview': 'set_preview',
+};
+
+/// 根据旧词库工具名解析对应 action；非旧工具名返回 null。
+String? legacyPromptLibraryActionForToolName(String toolName) =>
+    kLegacyPromptLibraryToolActions[toolName.trim().toLowerCase()];
+
+/// 旧拆分网络搜索/提取工具名 -> 统一工具 `web_research` 的 action 映射。
+const Map<String, String> kLegacyWebResearchToolActions = {
+  'web_search': 'search',
+  'get_search_domains': 'domains',
+  'web_extract': 'extract',
+};
+
+/// 根据旧网络搜索工具名解析对应 action；非旧工具名返回 null。
+String? legacyWebResearchActionForToolName(String toolName) =>
+    kLegacyWebResearchToolActions[toolName.trim().toLowerCase()];
+
+/// 统一解析全部 5 组已合并旧工具名到 `(toolName, action)`；非旧工具名返回 null。
+({String toolName, String action})? resolveLegacyToolAlias(String toolName) {
+  final normalized = toolName.trim().toLowerCase();
+  if (normalized.isEmpty) return null;
+  final danbooruAction = kLegacyDanbooruToolActions[normalized];
+  if (danbooruAction != null) {
+    return (toolName: 'danbooru_tags', action: danbooruAction);
+  }
+  final characterAction = kLegacyCharacterPromptToolActions[normalized];
+  if (characterAction != null) {
+    return (toolName: 'character_prompts', action: characterAction);
+  }
+  final annotationAction = kLegacyImageAnnotationToolActions[normalized];
+  if (annotationAction != null) {
+    return (toolName: 'image_annotations', action: annotationAction);
+  }
+  final libraryAction = kLegacyPromptLibraryToolActions[normalized];
+  if (libraryAction != null) {
+    return (toolName: 'prompt_library', action: libraryAction);
+  }
+  final webAction = kLegacyWebResearchToolActions[normalized];
+  if (webAction != null) {
+    return (toolName: 'web_research', action: webAction);
+  }
+  return null;
+}

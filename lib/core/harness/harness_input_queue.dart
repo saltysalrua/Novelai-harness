@@ -118,6 +118,14 @@ class HarnessInputQueue {
   QueuedAgentInput? takeNextFollowUp() =>
       _followUp.isEmpty ? null : _followUp.removeFirst();
 
+  List<QueuedAgentInput> drainAll() {
+    if (_steering.isEmpty && _followUp.isEmpty) return const [];
+    final drained = <QueuedAgentInput>[..._steering, ..._followUp];
+    _steering.clear();
+    _followUp.clear();
+    return List<QueuedAgentInput>.unmodifiable(drained);
+  }
+
   bool clear() {
     if (_steering.isEmpty && _followUp.isEmpty) return false;
     _steering.clear();

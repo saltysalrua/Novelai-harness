@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:collection';
 
 import 'package:flutter/foundation.dart';
 import 'package:novelai_harness/core/harness/agent_harness.dart';
@@ -24,6 +25,8 @@ import 'package:novelai_harness/l10n/app_localizations.dart'
     show AppLocalizations;
 import 'package:novelai_harness/ui/core/async_request_guard.dart';
 import 'package:novelai_harness/ui/core/safe_change_notifier_mixin.dart';
+import 'package:novelai_harness/ui/features/studio/view_models/chat/chat_image_attachment_processor.dart'
+    show kMaxChatFileAttachments, kMaxChatImageAttachments;
 import 'package:novelai_harness/ui/features/studio/view_models/param_snapshot_journal.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/slash_command_catalog.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/slash_command_dispatcher.dart';
@@ -69,11 +72,16 @@ class ChatSessionController extends ChangeNotifier
   void dispose() {
     markDisposed();
     // 先释放挂起的交互式等待 Completer，防止工具调用栈永久悬挂
-    final activeQuestion = _activeQuestionPrompt;
+    final queued = _questionQueue.toList(growable: false);
+    _questionQueue.clear();
     _activeQuestionPrompt = null;
     _activeQuestionView = null;
-    if (activeQuestion != null && !activeQuestion.completer.isCompleted) {
-      activeQuestion.completer.complete(null);
+    for (final entry in queued) {
+      entry.timeoutTimer?.cancel();
+      entry.timeoutTimer = null;
+      if (!entry.prompt.completer.isCompleted) {
+        entry.prompt.completer.complete(null);
+      }
     }
     final chatCompletion = _chatCompletion;
     _chatCompletion = null;
@@ -95,9 +103,14 @@ mixin _ChatSessionCore on SafeChangeNotifierMixin {
   late final ConfigService _configService;
   late final SyncChangeBus? _syncChangeBus;
 
-  Future<void> abortChat();
+  Future<void> abortChat({bool discardQueuedInputs = false});
   Future<void> refreshSessions({bool notify = true});
   void _recomputeSessionUsage();
+  void _publishComposerRestore(
+    String text,
+    List<AgentMessageImage> images, [
+    List<AgentMessageFile> files = const [],
+  ]);
 
   /// 工作台参数时间轴快照账本 (回溯历史时刻时一并回滚生图参数)
   final ParamSnapshotJournal _paramJournal = ParamSnapshotJournal();
@@ -117,6 +130,7 @@ mixin _ChatSessionCore on SafeChangeNotifierMixin {
   Completer<void>? _chatCompletion;
   bool _isChatStreaming = false;
   bool _abortedCurrentStream = false;
+  bool _discardQueuedInputsOnFinalize = false;
   bool _isThinkingExpanded = false;
 
   /// 当前 `_streamingText` 正在累积的助手消息 ID；
@@ -138,8 +152,34 @@ mixin _ChatSessionCore on SafeChangeNotifierMixin {
   ComposerInsertion? _composerInsertion;
   final AsyncRequestGuard _composerInsertionGuard = AsyncRequestGuard();
 
+  final Queue<_QueuedQuestionPrompt> _questionQueue =
+      Queue<_QueuedQuestionPrompt>();
   AgentQuestionPrompt? _activeQuestionPrompt;
   ActiveQuestionView? _activeQuestionView;
+
+  void _syncActiveQuestionFromQueue() {
+    final head = _questionQueue.isEmpty ? null : _questionQueue.first;
+    _activeQuestionPrompt = head?.prompt;
+    _activeQuestionView = head?.view;
+  }
+
+  void _cancelChatAbortableQuestions() {
+    if (_questionQueue.isEmpty) return;
+    final toCancel = _questionQueue
+        .where((entry) => entry.cancelOnChatAbort)
+        .toList(growable: false);
+    if (toCancel.isEmpty) return;
+    for (final entry in toCancel) {
+      entry.timeoutTimer?.cancel();
+      entry.timeoutTimer = null;
+      _questionQueue.remove(entry);
+      if (!entry.prompt.completer.isCompleted) {
+        entry.prompt.completer.complete(null);
+      }
+    }
+    _syncActiveQuestionFromQueue();
+  }
+
   ChatModelError? _lastModelError;
   final AsyncRequestGuard _sessionNavigationGuard = AsyncRequestGuard();
 

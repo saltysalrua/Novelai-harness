@@ -32,6 +32,34 @@ mixin _StudioCore on SafeChangeNotifierMixin {
   late final LocalMcpServer _localMcpServer;
   List<AgentTool> _localMcpTools = const [];
   late final WorkspaceShellExecutor _workspaceShellExecutor;
+  static final Object _exclusiveStudioActionZoneKey = Object();
+  Future<void> _studioActionQueue = Future<void>.value();
+
+  /// 串行化共享画板/工作台生成类动作（手动生图、内部 Agent 工具、本机 MCP 工具），
+  /// 并对同一调用链内的嵌套进入保持 Zone 可重入，避免死锁。
+  Future<T> _runExclusiveStudioAction<T>(Future<T> Function() action) {
+    if (identical(Zone.current[_exclusiveStudioActionZoneKey], this)) {
+      return action();
+    }
+    final task = _studioActionQueue.then(
+      (_) => runZoned(
+        action,
+        zoneValues: <Object?, Object?>{_exclusiveStudioActionZoneKey: this},
+      ),
+    );
+    _studioActionQueue = task.then<void>(
+      (_) {},
+      onError: (Object error, StackTrace stackTrace) {
+        DiagnosticLogger.logError(
+          scope: 'StudioViewModel',
+          operation: 'exclusiveStudioAction',
+          error: error,
+          stackTrace: stackTrace,
+        );
+      },
+    );
+    return task;
+  }
 
   /// 领域控制器与斜杠宿主回调专用：触发工作台壳层广播刷新 UI。
   void _notifyShell() {

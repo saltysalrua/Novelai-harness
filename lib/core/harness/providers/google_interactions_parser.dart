@@ -40,6 +40,12 @@ extension _GoogleInteractionsParserExt on GoogleInteractionsProvider {
             continue;
           case final NonSsePreludeFrame prelude:
             yield* _handleNonSseJsonFallback(prelude.rawText, ctx);
+            if (ctx.aborted) {
+              if (ctx.emitUsageOnAbort && ctx.latestUsage != null) {
+                yield UsageEvent(ctx.latestUsage!);
+              }
+              return;
+            }
         }
       }
 
@@ -345,6 +351,7 @@ extension _GoogleInteractionsParserExt on GoogleInteractionsProvider {
       ctx.emitUsageOnAbort = true;
       return;
     }
+    ctx.streamCompleted = true;
     _flushBufferedFunctionCalls(ctx);
     yield* _emitRemainingFromInteractionMap(
       interactionMap,
@@ -364,15 +371,37 @@ extension _GoogleInteractionsParserExt on GoogleInteractionsProvider {
     _InteractionsParseContext ctx,
   ) async* {
     final fullBody = rawBody.trim();
-    if (!fullBody.startsWith('{')) return;
+    if (!fullBody.startsWith('{')) {
+      DiagnosticLogger.logError(
+        scope: 'GoogleInteractionsParser',
+        operation: 'handleNonSseJsonFallback',
+        error: 'Non-SSE fallback body is not a JSON object',
+      );
+      yield const ErrorEvent('Interactions API 返回了非预期的响应格式', transient: true);
+      ctx.aborted = true;
+      return;
+    }
     try {
       final decoded = jsonDecode(fullBody);
-      if (decoded is! Map<String, dynamic>) return;
+      if (decoded is! Map<String, dynamic>) {
+        DiagnosticLogger.logError(
+          scope: 'GoogleInteractionsParser',
+          operation: 'handleNonSseJsonFallback',
+          error: 'Decoded non-SSE fallback body is not a JSON object',
+        );
+        yield const ErrorEvent(
+          'Interactions API 返回了无效的 JSON 响应',
+          transient: true,
+        );
+        ctx.aborted = true;
+        return;
+      }
       if (decoded['error'] is Map) {
         yield ErrorEvent(
           GoogleInteractionsProvider._formatErrorObject(decoded['error']) ??
               'Interactions API 请求失败',
         );
+        ctx.aborted = true;
         return;
       }
       final interactionMap =
@@ -402,8 +431,11 @@ extension _GoogleInteractionsParserExt on GoogleInteractionsProvider {
                     ) ??
                     'Interactions API 请求失败: ${reason ?? status}'),
         );
+        ctx.aborted = true;
+        ctx.emitUsageOnAbort = true;
         return;
       }
+      ctx.streamCompleted = true;
       yield* _emitRemainingFromInteractionMap(
         interactionMap,
         stepStates: ctx.stepStates,
@@ -422,6 +454,8 @@ extension _GoogleInteractionsParserExt on GoogleInteractionsProvider {
         error: error,
         stackTrace: stackTrace,
       );
+      yield ErrorEvent('Interactions API 响应解析失败: $error', transient: true);
+      ctx.aborted = true;
     }
   }
 
@@ -449,6 +483,14 @@ extension _GoogleInteractionsParserExt on GoogleInteractionsProvider {
     required List<AgentMessage> normalizedMessages,
     required List<AgentTool> tools,
   }) async* {
+    if (!ctx.streamCompleted) {
+      yield const ErrorEvent(
+        'Interactions API 流式响应意外中断（未收到完成信号）',
+        transient: true,
+      );
+      return;
+    }
+
     // 冲刷未收到 step.stop 但已缓冲完成的 function_call 步骤
     _flushBufferedFunctionCalls(ctx);
 
@@ -633,6 +675,7 @@ class _InteractionsParseContext {
   FormatException? promptParseError;
   bool aborted = false;
   bool emitUsageOnAbort = false;
+  bool streamCompleted = false;
 
   _InteractionsParseContext({required this.promptParser});
 

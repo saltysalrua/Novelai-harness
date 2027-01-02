@@ -175,7 +175,34 @@ class WorkspaceProjectsCoordinator extends ChangeNotifier {
           targetDir != _currentDirectory) {
         return;
       }
-      _projects = List<WorkspaceProjectInfo>.unmodifiable(list);
+      var reconciledList = list;
+      final hasDraftActive = list.any((p) => p.name == _draftActiveProject);
+      if (!hasDraftActive) {
+        final nextActive = list.isNotEmpty
+            ? list.first.name
+            : WorkspaceProjectService.defaultProjectName;
+        if (nextActive != _draftActiveProject) {
+          _draftActiveProject = nextActive;
+          onDraftActiveProjectChanged(nextActive);
+        }
+        if (list.isNotEmpty) {
+          reconciledList = list
+              .map(
+                (p) => WorkspaceProjectInfo(
+                  name: p.name,
+                  path: p.path,
+                  fileCount: p.fileCount,
+                  totalBytes: p.totalBytes,
+                  tempBytes: p.tempBytes,
+                  modifiedAt: p.modifiedAt,
+                  isActive: p.name == _draftActiveProject,
+                  isIncomplete: p.isIncomplete,
+                ),
+              )
+              .toList(growable: false);
+        }
+      }
+      _projects = List<WorkspaceProjectInfo>.unmodifiable(reconciledList);
       _loadedDirectory = targetDir;
       _isLoading = false;
       _loadError = null;

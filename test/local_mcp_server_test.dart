@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -414,6 +415,149 @@ void main() {
 
         final reloaded = await configService.loadConfigTolerant();
         expect(reloaded.localMcpServer, saved.localMcpServer);
+      },
+    );
+
+    test(
+      'fails closed into error state when enabled with blank authToken and unblocks sequential queue on notifications/cancelled',
+      () async {
+        final blockedToolStarted = Completer<void>();
+        final server = LocalMcpServer(
+          toolsProvider: () => [
+            _FakeTool(
+              name: PresetToolKeys.generate,
+              description: 'Cancellable sequential tool',
+              executionMode: ToolExecutionMode.sequential,
+              handler: (id, _) async {
+                if (!blockedToolStarted.isCompleted) {
+                  blockedToolStarted.complete();
+                }
+                final cancelSignal = LocalMcpServer.currentCallCancelSignal;
+                if (cancelSignal != null) {
+                  await cancelSignal;
+                }
+                return ToolResult.error(toolCallId: id, content: 'cancelled');
+              },
+            ),
+            _FakeTool(
+              name: PresetToolKeys.upscale,
+              description: 'Second sequential tool',
+              executionMode: ToolExecutionMode.sequential,
+              handler: (id, _) async =>
+                  ToolResult(toolCallId: id, content: 'upscaled'),
+            ),
+          ],
+        );
+        addTearDown(server.dispose);
+
+        // Blank token must fail closed and refuse to bind.
+        final failedState = await server.syncConfig(
+          const LocalMcpServerConfig(
+            enabled: true,
+            port: 0,
+            authToken: '   ',
+            enabledTools: [PresetToolKeys.generate, PresetToolKeys.upscale],
+          ),
+        );
+        expect(failedState.status, LocalMcpServerStatus.error);
+        expect(failedState.boundPort, isNull);
+        expect(server.isRunning, isFalse);
+
+        // Now start with a valid token and verify instructions + cancellation unblocking.
+        final token = LocalMcpServerConfig.generateAuthToken();
+        final running = await server.syncConfig(
+          LocalMcpServerConfig(
+            enabled: true,
+            port: 0,
+            authToken: token,
+            enabledTools: const [
+              PresetToolKeys.generate,
+              PresetToolKeys.upscale,
+            ],
+          ),
+        );
+        expect(running.status, LocalMcpServerStatus.running);
+        final uri = Uri.parse(running.endpointUrl!);
+
+        final initResp = await _sendHttp(
+          method: 'POST',
+          uri: uri,
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': 'Bearer $token',
+          },
+          body: jsonEncode({
+            'jsonrpc': '2.0',
+            'id': 1,
+            'method': 'initialize',
+            'params': const {'protocolVersion': '2025-03-26'},
+          }),
+        );
+        final initBody = jsonDecode(initResp.body) as Map<String, Object?>;
+        final result = initBody['result']! as Map<String, Object?>;
+        expect(result['instructions'], contains('list_skills'));
+
+        final firstCallFuture = _sendHttp(
+          method: 'POST',
+          uri: uri,
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': 'Bearer $token',
+          },
+          body: jsonEncode({
+            'jsonrpc': '2.0',
+            'id': 42,
+            'method': 'tools/call',
+            'params': {
+              'name': PresetToolKeys.generate,
+              'arguments': const <String, Object?>{},
+            },
+          }),
+        );
+
+        await blockedToolStarted.future.timeout(const Duration(seconds: 2));
+
+        // Enqueue a second sequential call, then cancel the first via notifications/cancelled.
+        final secondCallFuture = _sendHttp(
+          method: 'POST',
+          uri: uri,
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': 'Bearer $token',
+          },
+          body: jsonEncode({
+            'jsonrpc': '2.0',
+            'id': 43,
+            'method': 'tools/call',
+            'params': {
+              'name': PresetToolKeys.upscale,
+              'arguments': const <String, Object?>{},
+            },
+          }),
+        );
+
+        final cancelResp = await _sendHttp(
+          method: 'POST',
+          uri: uri,
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': 'Bearer $token',
+          },
+          body: jsonEncode({
+            'jsonrpc': '2.0',
+            'method': 'notifications/cancelled',
+            'params': const {'requestId': 42},
+          }),
+        );
+        expect(cancelResp.statusCode, HttpStatus.accepted);
+
+        final responses = await Future.wait([
+          firstCallFuture,
+          secondCallFuture,
+        ]).timeout(const Duration(seconds: 2));
+        expect(responses[0].statusCode, HttpStatus.ok);
+        expect(responses[1].statusCode, HttpStatus.ok);
+        expect(responses[1].body, contains('upscaled'));
       },
     );
   });

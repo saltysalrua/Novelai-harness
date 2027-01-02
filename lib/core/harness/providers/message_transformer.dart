@@ -127,6 +127,7 @@ List<AgentMessage> transformMessagesForTarget(
         pass2.add(m);
     }
   }
+  flushOrphanToolCalls();
   flushHeldSystemMessages();
 
   if (allowImagesInErrorToolResult || !supportsVision) {

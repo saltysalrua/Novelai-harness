@@ -32,7 +32,7 @@ class WebSearchTool extends AgentTool {
         description:
             '通过 AnySearch 实时搜索互联网信息 (新闻/事实/文档/数据等)。'
             '默认通用网页搜索；若查询属于垂直领域 ($_domainsListText)，'
-            '应先调用 get_search_domains 获取该领域的 sub_domain 与参数规格，'
+            '应先调用 web_research(action: "domains") 获取该领域的 sub_domain 与参数规格，'
             '再在 sub_domain 参数中传入路由键 (如 finance.quote) 并附带其全部必填 params'
             ' (无对应值时传空字符串)，垂直搜索结果远好于通用搜索。'
             '支持批量: queries 传 1~5 条查询并行检索 (适合多角度/多关键词调研)。'
@@ -53,14 +53,14 @@ class WebSearchTool extends AgentTool {
             'sub_domain': {
               'type': 'string',
               'description':
-                  '垂直领域路由键 (如 finance.quote)；必须来自 get_search_domains '
+                  '垂直领域路由键 (如 finance.quote)；必须来自 web_research(action: "domains") '
                   '的返回结果，未调用前不要臆造',
             },
             'params': {
               'type': 'object',
               'description':
                   '垂直子域附加参数 (对象，如 {"type":"stock","symbol":"AAPL","cn_code":""})；'
-                  'get_sub_domains 标记 (required) 的参数必须全部带上，无值时传空字符串',
+                  'web_research(action: "domains") 标记 (required) 的参数必须全部带上，无值时传空字符串',
             },
             'zone': {
               'type': 'string',
@@ -186,7 +186,7 @@ class WebGetDomainsTool extends AgentTool {
         label: '搜索域目录',
         description:
             '查询 AnySearch 垂直领域的能力目录: 返回指定领域下可用的 sub_domain '
-            '路由键、说明与参数规格 (含必填标记)。进行垂直搜索 (web_search 的 '
+            '路由键、说明与参数规格 (含必填标记)。进行垂直搜索 (web_research(action: "search") 的 '
             'sub_domain 参数) 之前必须先调用本工具获取正确的路由键与必填参数，'
             '禁止臆造 sub_domain。支持领域: $_domainsListText。'
             '一次可传 1~5 个领域；同一会话内的返回结果可以复用，不必重复查询。',
@@ -304,7 +304,7 @@ class WebExtractTool extends AgentTool {
         description:
             '抓取指定 URL 的网页正文并转为 Markdown (支持 HTML/纯文本/JSON/'
             'Markdown 页面；不支持 PDF、Office 文档与音视频)。用于深入阅读 '
-            'web_search 结果中某个链接的完整内容，如官方文档、文章或博客。'
+            'web_research(action: "search") 结果中某个链接的完整内容，如官方文档、文章或博客。'
             '返回正文过长时会被截断；需要一次读取多个页面时用 urls 数组 (最多 5 条)，'
             '单次调用共享同一正文预算，不要逐条多次调用。',
         parameters: {

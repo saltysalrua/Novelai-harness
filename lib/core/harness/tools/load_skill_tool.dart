@@ -31,10 +31,11 @@ class LoadSkillTool extends AgentTool {
          name: 'load_skill',
          label: '加载专业技能指令',
          description:
-             '加载技能指令（skill_name/skill_names）或读取包内资源（skill_name + path/paths 或 list_resources=true；支持 offset/limit 分页，图片须单路径读取）。',
+             '加载技能指令（skill_name/skill_names）、列出可用技能（list_skills=true）或读取包内资源（skill_name + path/paths 或 list_resources=true；支持 offset/limit 分页，图片须单路径读取）。',
          parameters: {
            'type': 'object',
            'properties': {
+             'list_skills': {'type': 'boolean', 'description': '仅列出当前可用技能清单'},
              'skill_name': {'type': 'string', 'description': '技能 ID 或名称'},
              'skill_names': {
                'type': 'array',
@@ -146,6 +147,34 @@ class LoadSkillTool extends AgentTool {
     String toolCallId,
     Map<String, dynamic> args,
   ) async {
+    final bool? parsedListSkills = args.containsKey('list_skills')
+        ? parseNullableBoolArg(args['list_skills'])
+        : false;
+    if (parsedListSkills == null) {
+      return ToolResult.error(
+        toolCallId: toolCallId,
+        content: 'list_skills 必须是布尔值。',
+      );
+    }
+    if (parsedListSkills) {
+      final ids = _availableSkillIds();
+      if (ids.isEmpty) {
+        return ToolResult(toolCallId: toolCallId, content: '当前暂无可用技能。');
+      }
+      final lines = <String>['当前可用技能（${ids.length} 个）：'];
+      for (final id in ids) {
+        final skill = _resolve(id);
+        if (skill != null && skill.description.trim().isNotEmpty) {
+          lines.add('- $id (${skill.name}): ${skill.description.trim()}');
+        } else if (skill != null) {
+          lines.add('- $id (${skill.name})');
+        } else {
+          lines.add('- $id');
+        }
+      }
+      return ToolResult(toolCallId: toolCallId, content: lines.join('\n'));
+    }
+
     final names = <String>[];
     void collect(Object? raw) {
       if (raw is String && raw.trim().isNotEmpty) names.add(raw.trim());

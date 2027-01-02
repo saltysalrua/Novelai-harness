@@ -50,7 +50,19 @@ class WorkspaceSettingsDraft implements NotifiableSettingsDraft {
   String activeProject;
   WorkspaceApprovalMode approvalMode;
   List<String> approvedCommands;
+  bool clearedApprovedCommands = false;
   AndroidLinuxDistro androidLinuxDistro;
+
+  void clearApprovedCommands() {
+    approvedCommands = <String>[];
+    clearedApprovedCommands = true;
+  }
+
+  List<String> resolveApprovedCommandsForSave(
+    List<String> liveApprovedCommands,
+  ) => clearedApprovedCommands
+      ? const <String>[]
+      : List<String>.unmodifiable(liveApprovedCommands);
 
   void dispose() {
     workspaceDirController.removeListener(notifyChanged);
@@ -665,9 +677,8 @@ class _WorkspaceSettingsTabState extends State<WorkspaceSettingsTab>
                         control: AppActionButton(
                           label: l10n.settingsWorkspaceClearApproved,
                           icon: Icons.delete_sweep_outlined,
-                          onPressed: () => mutateDraft(
-                            () => _draft.approvedCommands = <String>[],
-                          ),
+                          onPressed: () =>
+                              mutateDraft(_draft.clearApprovedCommands),
                         ),
                       ),
                     ),

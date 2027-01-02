@@ -7,6 +7,13 @@ import 'package:novelai_harness/data/services/config_service.dart';
 import 'package:novelai_harness/data/tools/novelai_tools.dart';
 import 'package:novelai_harness/data/tools/tool_image_helpers.dart';
 
+typedef OnConfirmPaidAiEditCallback =
+    Future<bool> Function({
+      required String providerName,
+      required String modelId,
+      required AiImageEditTask task,
+    });
+
 /// AI 整图编辑工具：把整张图片发给外部绘图模型 (如 nano banana) 按指令重绘
 ///
 /// 走绘图模型供应商计费 (不消耗 Anlas 点数)；供应商与模型在
@@ -16,12 +23,14 @@ class AiEditImageTool extends AgentTool {
   final ConfigService _configService;
   final OnImageGeneratedCallback? _onGenerated;
   final OnBeforeGenerateCallback? _onBeforeGenerate;
+  final OnConfirmPaidAiEditCallback? _onConfirmPaidEdit;
 
   AiEditImageTool({
     required this._repository,
     required this._configService,
     this._onGenerated,
     this._onBeforeGenerate,
+    this._onConfirmPaidEdit,
   }) : super(
          name: 'ai_edit_image',
          label: 'AI 整图编辑',
@@ -138,6 +147,19 @@ class AiEditImageTool extends AgentTool {
       final sourceBytes = await _repository.loadHistoryImageBytes(targetImage);
       if (sourceBytes == null || sourceBytes.isEmpty) {
         throw StateError('待编辑原图缺失或为空');
+      }
+      if (_onConfirmPaidEdit != null) {
+        final approved = await _onConfirmPaidEdit(
+          providerName: provider.name,
+          modelId: config.imageEditModelId,
+          task: task,
+        );
+        if (!approved) {
+          return ToolResult.error(
+            toolCallId: toolCallId,
+            content: 'AI 整图编辑已取消：当前策略禁止或用户拒绝了外部计费模型调用。',
+          );
+        }
       }
       _onBeforeGenerate?.call();
 

@@ -1973,6 +1973,85 @@ void main() {
       expect(events.whereType<UsageEvent>().single.usage.total, 40);
     });
   });
+
+  group('Google Interactions 流截断与非 SSE 容错', () {
+    test('缺少 interaction.completed 的中段文本 EOF 发出可重试 ErrorEvent', () async {
+      final sse =
+          'event: content.delta\n'
+          'data: ${jsonEncode({
+            'index': 0,
+            'delta': {'type': 'text', 'text': '半截回复'},
+          })}\n\n';
+      final provider = GoogleInteractionsProvider(
+        apiKey: 'test-key',
+        client: MockClient.streaming((req, body) async {
+          return http.StreamedResponse(
+            http.ByteStream.fromBytes(utf8.encode(sse)),
+            200,
+          );
+        }),
+      );
+
+      final events = await provider
+          .streamChat(messages: const [], tools: const [])
+          .toList();
+      expect(_contents(events), ['半截回复']);
+      final err = events.whereType<ErrorEvent>().single;
+      expect(err.transient, isTrue);
+    });
+
+    test('缺少 interaction.completed 的半截工具调用 EOF 不发射 ToolCallEvent', () async {
+      final sse =
+          'event: content.start\n'
+          'data: ${jsonEncode({
+            'index': 0,
+            'content': {'type': 'function_call', 'id': 'call_1', 'name': 'echo_protocol'},
+          })}\n\n'
+          'event: content.delta\n'
+          'data: ${jsonEncode({
+            'index': 0,
+            'delta': {
+              'type': 'function_call',
+              'arguments': {'text': 'hi'},
+            },
+          })}\n\n';
+      final provider = GoogleInteractionsProvider(
+        apiKey: 'test-key',
+        client: MockClient.streaming((req, body) async {
+          return http.StreamedResponse(
+            http.ByteStream.fromBytes(utf8.encode(sse)),
+            200,
+          );
+        }),
+      );
+
+      final events = await provider
+          .streamChat(messages: const [], tools: const [_ProtocolEchoTool()])
+          .toList();
+      expect(events.whereType<ToolCallEvent>(), isEmpty);
+      final err = events.whereType<ErrorEvent>().single;
+      expect(err.transient, isTrue);
+    });
+
+    test('非 SSE 畸形 JSON 或非对象 JSON 回退发出可重试 ErrorEvent', () async {
+      for (final payload in ['{bad json', '[1, 2, 3]']) {
+        final provider = GoogleInteractionsProvider(
+          apiKey: 'test-key',
+          client: MockClient.streaming((req, body) async {
+            return http.StreamedResponse(
+              http.ByteStream.fromBytes(utf8.encode(payload)),
+              200,
+            );
+          }),
+        );
+        final events = await provider
+            .streamChat(messages: const [], tools: const [])
+            .toList();
+        final err = events.whereType<ErrorEvent>().single;
+        expect(err.transient, isTrue);
+      }
+    });
+  });
 }
 
 class _SimpleTestTool extends AgentTool {

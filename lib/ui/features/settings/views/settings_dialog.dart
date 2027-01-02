@@ -780,8 +780,8 @@ class _SettingsDialogState extends State<SettingsDialog> {
       workspaceDirectory: _workspaceDraft.workspaceDirController.text.trim(),
       workspaceActiveProject: _workspaceDraft.activeProject,
       workspaceApprovalMode: _workspaceDraft.approvalMode,
-      workspaceApprovedCommands: List<String>.unmodifiable(
-        _workspaceDraft.approvedCommands,
+      workspaceApprovedCommands: _workspaceDraft.resolveApprovedCommandsForSave(
+        widget.viewModel.config.workspaceApprovedCommands,
       ),
       androidLinuxDistro: _workspaceDraft.androidLinuxDistro,
       inboxOrganizerProviderId: _librarySearchDraft.inboxOrganizerProviderId,

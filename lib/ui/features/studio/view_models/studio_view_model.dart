@@ -207,6 +207,7 @@ class StudioViewModel extends ChangeNotifier
     );
     _localMcpServer = LocalMcpServer(
       toolsProvider: () => _localMcpTools,
+      sequentialExecutionGate: _runExclusiveStudioAction,
       onStateChanged: () {
         if (!isAlive) return;
         localMcpServerStateNotifier.value++;
@@ -794,7 +795,8 @@ class StudioViewModel extends ChangeNotifier
       unawaited(_mcpManager.syncConfigs(_config.mcpServers));
     }
     if (oldConfig.localMcpServer != newConfig.localMcpServer) {
-      unawaited(_localMcpServer.syncConfig(newConfig.localMcpServer));
+      await updateLocalMcpServerConfig(newConfig.localMcpServer);
+      if (!isAlive) return;
     }
 
     // 同步图片持久化状态与上限调整
