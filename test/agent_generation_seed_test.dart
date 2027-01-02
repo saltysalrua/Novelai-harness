@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -20,13 +21,40 @@ FakeConfigService _seedConfig(bool stream) => FakeConfigService(
   ),
 );
 
+Future<NaiAccountInfo> _opusAccount(String _) async => NaiAccountInfo.fromJson({
+  'subscription': {'tier': 3, 'active': true},
+});
+
 FakeNovelAiRepository _seedRepository({bool fail = false}) =>
     FakeNovelAiRepository(
       stubGeneration: true,
-      onFetchAccountInfo: (_) async => NaiAccountInfo.fromJson({
-        'subscription': {'tier': 3, 'active': true},
-      }),
+      onFetchAccountInfo: _opusAccount,
     )..failGeneration = fail;
+
+class _PendingStreamRepository extends FakeNovelAiRepository {
+  _PendingStreamRepository(this._pending)
+    : super(stubGeneration: true, onFetchAccountInfo: _opusAccount);
+
+  final Stream<NaiStreamProgress> _pending;
+  bool _first = true;
+
+  @override
+  Stream<NaiStreamProgress> generateStream({
+    required String apiKey,
+    required NaiGenerationParams params,
+    required ImagePersistenceOptions persistence,
+  }) {
+    if (_first) {
+      _first = false;
+      return _pending;
+    }
+    return super.generateStream(
+      apiKey: apiKey,
+      params: params,
+      persistence: persistence,
+    );
+  }
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -37,6 +65,52 @@ void main() {
     temp = Directory.systemTemp.createTempSync('agent-seed-test-');
   });
   tearDown(() => temp.deleteSync(recursive: true));
+
+  test(
+    'aborting a preview releases the Studio queue after stream cleanup',
+    () async {
+      final pending = StreamController<NaiStreamProgress>();
+      final repository = _PendingStreamRepository(pending.stream);
+      final cleanup = Completer<void>();
+      final cancelled = Completer<void>();
+      pending.onCancel = () {
+        cancelled.complete();
+        return cleanup.future;
+      };
+      final vm = StudioViewModel(
+        configService: _seedConfig(true),
+        repository: repository,
+        sessionLogBaseDir: temp.path,
+      );
+      addTearDown(() async {
+        if (!cleanup.isCompleted) cleanup.complete();
+        vm.dispose();
+        await pending.close();
+        repository.dispose();
+      });
+      await vm.init();
+      vm.updateParams(vm.params.copyWith(prompt: 'landscape'));
+      final frame = Completer<void>();
+      vm.liveProgressController.addListener(() {
+        if (vm.liveCurrentStep == 1 && !frame.isCompleted) frame.complete();
+      });
+      const limit = Duration(seconds: 3);
+      final generation = vm.generateImage();
+      pending.add(const NaiStreamProgress(currentStep: 1));
+      await frame.future.timeout(limit);
+      final abort = vm.abortGeneration();
+      await cancelled.future.timeout(limit);
+      final tool = vm.availableTools.whereType<NovelAiGenerateTool>().single;
+      final next = tool.execute('after-abort', {});
+      await Future<void>.delayed(Duration.zero);
+      expect(repository.generationRequests, isEmpty);
+      cleanup.complete();
+      await Future.wait([generation, abort]).timeout(limit);
+      expect((await next.timeout(limit)).isError, isFalse);
+      expect(repository.generationRequests, hasLength(1));
+      await vm.flushPendingSaves();
+    },
+  );
 
   for (final stream in [false, true]) {
     for (final mode in NaiSeedMode.values) {

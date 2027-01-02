@@ -41,12 +41,13 @@ mixin _StudioCore on SafeChangeNotifierMixin {
     if (identical(Zone.current[_exclusiveStudioActionZoneKey], this)) {
       return action();
     }
-    final task = _studioActionQueue.then(
-      (_) => runZoned(
+    final task = _studioActionQueue.then((_) {
+      if (!isAlive) throw StateError('StudioViewModel disposed');
+      return runZoned(
         action,
         zoneValues: <Object?, Object?>{_exclusiveStudioActionZoneKey: this},
-      ),
-    );
+      );
+    });
     _studioActionQueue = task.then<void>(
       (_) {},
       onError: (Object error, StackTrace stackTrace) {
@@ -545,9 +546,8 @@ mixin _StudioCore on SafeChangeNotifierMixin {
   /// 自由大画布领域控制器
   late final BoardController board;
 
-  /// 实时生图预览流订阅 (在 StudioViewModel.dispose 与生成分部取消)
-  // ignore: cancel_subscriptions
-  StreamSubscription<NaiStreamProgress>? _generationSubscription;
+  /// 中止当前预览流，并等待该次订阅完成清理，之后才允许下一次生成。
+  Future<void> Function()? _cancelGenerationStream;
 
   ThinkingEffort _currentThinkingEffort = ThinkingEffort.high;
 

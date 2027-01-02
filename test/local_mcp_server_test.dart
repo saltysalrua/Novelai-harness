@@ -157,6 +157,85 @@ void main() {
       expect(server.state.totalRequests, greaterThanOrEqualTo(4));
     });
 
+    test('cancellation is scoped to the originating MCP session', () async {
+      final token = LocalMcpServerConfig.generateAuthToken();
+      final started = [Completer<void>(), Completer<void>()];
+      final finish = Completer<void>();
+      final server = LocalMcpServer(
+        toolsProvider: () => [
+          _FakeTool(
+            name: PresetToolKeys.getParams,
+            description: 'Wait for cancellation',
+            handler: (id, args) async {
+              final index = args['index'] as int;
+              started[index].complete();
+              final result = await Future.any([
+                LocalMcpServer.currentCallCancelSignal!.then(
+                  (_) => 'cancelled',
+                ),
+                finish.future.then((_) => 'finished'),
+              ]);
+              return ToolResult(toolCallId: id, content: result);
+            },
+          ),
+        ],
+      );
+      addTearDown(server.dispose);
+      final state = await server.syncConfig(
+        LocalMcpServerConfig(
+          enabled: true,
+          port: 0,
+          authToken: token,
+          enabledTools: const [PresetToolKeys.getParams],
+        ),
+      );
+      final uri = Uri.parse(state.endpointUrl!);
+      Future<({String? session, String body})> post(
+        String method, {
+        String? session,
+        int? index,
+      }) async {
+        final response = await _sendHttp(
+          method: 'POST',
+          uri: uri,
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': 'Bearer $token',
+            'Mcp-Session-Id': ?session,
+          },
+          body: jsonEncode({
+            'jsonrpc': '2.0',
+            'method': method,
+            if (method != 'notifications/cancelled')
+              'id': method == 'initialize' ? 1 : 2,
+            if (index != null)
+              'params': {
+                'name': PresetToolKeys.getParams,
+                'arguments': {'index': index},
+              },
+            if (method == 'notifications/cancelled') 'params': {'requestId': 2},
+          }),
+        );
+        return (
+          session: response.headers.value('mcp-session-id'),
+          body: response.body,
+        );
+      }
+
+      const limit = Duration(seconds: 3);
+      final a = (await post('initialize')).session!;
+      final b = (await post('initialize')).session!;
+      final first = post('tools/call', session: a, index: 0);
+      await started[0].future.timeout(limit);
+      final second = post('tools/call', session: b, index: 1);
+      await started[1].future.timeout(limit);
+      await post('notifications/cancelled', session: a);
+      finish.complete();
+      final results = await Future.wait([first, second]).timeout(limit);
+      expect(results.first.body, contains('cancelled'));
+      expect(results.last.body, contains('finished'));
+    });
+
     test('enforces Bearer auth, loopback origin check, method rules, and session lifecycle', () async {
       final token = LocalMcpServerConfig.generateAuthToken();
       final server = LocalMcpServer(

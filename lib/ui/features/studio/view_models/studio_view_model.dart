@@ -1053,7 +1053,7 @@ class StudioViewModel extends ChangeNotifier
     markDisposed();
     _rtxDisposed = true;
     // 取消定时与订阅
-    unawaited(_generationSubscription?.cancel());
+    unawaited(_cancelGenerationStream?.call());
     _configSaveDebounce.dispose();
     // 按依赖拓扑：先销毁上层领域控制器与 Harness，再销毁底层共享客户端与仓储
     inboxOrganizer.dispose();

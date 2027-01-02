@@ -9,13 +9,17 @@ mixin _StudioGenerationMixin on _StudioCore {
       _repository.cancelRtxUpscale();
       return;
     }
+    final cancelStream = _cancelGenerationStream;
+    if (cancelStream != null) {
+      _statusMessage = vmL10n.vmGenAborted;
+      await cancelStream();
+      return;
+    }
     // ComfyUI 模式：置中止标记，由轮询循环自行收尾
     if (isComfyUiMode) {
       comfyUi.requestAbort();
       return;
     }
-    await _generationSubscription?.cancel();
-    _generationSubscription = null;
     _setGeneratingState(false);
     _liveProgressController.clear();
     _statusMessage = vmL10n.vmGenAborted;
@@ -46,6 +50,7 @@ mixin _StudioGenerationMixin on _StudioCore {
 
     if (_accountInfo == null) {
       await refreshAccountInfo();
+      if (!isAlive) return;
     }
 
     final wasViewingLatest = canvas.isViewingLatest;
@@ -56,7 +61,7 @@ mixin _StudioGenerationMixin on _StudioCore {
     }
 
     // 生图前预先编码尚未缓存的 V4/V4.5 Vibe，并写回内存缓存以供后续复用
-    if (!await workbench.ensurePendingVibesEncoded()) {
+    if (!await workbench.ensurePendingVibesEncoded() || !isAlive) {
       return;
     }
 
@@ -69,8 +74,6 @@ mixin _StudioGenerationMixin on _StudioCore {
       _params.height,
       _params.effectiveSteps,
     );
-    notifyListeners();
-
     if (_config.enableStreamPreview) {
       final completer = Completer<void>();
       try {
@@ -80,7 +83,7 @@ mixin _StudioGenerationMixin on _StudioCore {
           persistence: _config.imagePersistenceOptions,
         );
 
-        _generationSubscription = stream.listen(
+        final subscription = stream.listen(
           (progress) {
             if (progress.errorMessage != null &&
                 progress.errorMessage!.isNotEmpty) {
@@ -131,8 +134,17 @@ mixin _StudioGenerationMixin on _StudioCore {
           cancelOnError: true,
         );
 
+        // cancel 不会触发 onDone。由同一个 Future 等待清理，以免提前释放工作台队列。
+        _cancelGenerationStream = () {
+          if (!completer.isCompleted) {
+            completer.complete(Future<void>.sync(subscription.cancel));
+          }
+          return completer.future;
+        };
+        notifyListeners();
         await completer.future;
       } catch (e) {
+        if (!isAlive) return;
         reportError(
           vmL10n.vmGenFailed('$e'),
           source: AppNoticeSource.generation,
@@ -140,13 +152,16 @@ mixin _StudioGenerationMixin on _StudioCore {
         );
         _statusMessage = null;
       } finally {
-        _generationSubscription = null;
-        _setGeneratingState(false);
-        _liveProgressController.clear();
-        notifyListeners();
-        unawaited(refreshAccountInfo());
+        _cancelGenerationStream = null;
+        if (isAlive) {
+          _setGeneratingState(false);
+          _liveProgressController.clear();
+          notifyListeners();
+          if (isAlive) unawaited(refreshAccountInfo());
+        }
       }
     } else {
+      notifyListeners();
       try {
         final results = await _repository.generate(
           apiKey: _config.novelAiKey,

@@ -52,8 +52,8 @@ class LocalMcpServer {
   LocalMcpServerRuntimeState _state = const LocalMcpServerRuntimeState();
   final LinkedHashMap<String, DateTime> _sessions =
       LinkedHashMap<String, DateTime>();
-  final Map<String, Completer<void>> _activeCallCancellations =
-      <String, Completer<void>>{};
+  // JSON-RPC 请求编号仅在会话内唯一，且数字与同名字符串不是同一请求。
+  final _activeCallCancellations = <(String, Object), Completer<void>>{};
   Future<void> _lifecycleQueue = Future<void>.value();
   Future<void> _sequentialToolQueue = Future<void>.value();
   int _callSequence = 0;
@@ -96,8 +96,6 @@ class LocalMcpServer {
         return _state;
       }
       if (_config.authToken.trim().isEmpty) {
-        _sessions.clear();
-        _cancelAllActiveCalls();
         _setState(
           _state.copyWith(
             status: LocalMcpServerStatus.error,
@@ -159,8 +157,6 @@ class LocalMcpServer {
 
     if (next.authToken.trim().isEmpty) {
       await _closeHttpServer();
-      _sessions.clear();
-      _cancelAllActiveCalls();
       _setState(
         _state.copyWith(
           status: LocalMcpServerStatus.error,
@@ -181,6 +177,7 @@ class LocalMcpServer {
     if (!needsRebind) {
       if (previous.authToken != next.authToken) {
         _sessions.clear();
+        _cancelAllActiveCalls();
       }
       _setState(
         _state.copyWith(
@@ -275,8 +272,6 @@ class LocalMcpServer {
 
   Future<void> _stopInternal() async {
     await _closeHttpServer();
-    _sessions.clear();
-    _cancelAllActiveCalls();
     _setState(
       _state.copyWith(
         status: LocalMcpServerStatus.stopped,
@@ -302,6 +297,8 @@ class LocalMcpServer {
   Future<void> _closeHttpServer() async {
     final server = _httpServer;
     _httpServer = null;
+    _sessions.clear();
+    _cancelAllActiveCalls();
     if (server != null) {
       try {
         await server.close(force: true);
@@ -429,7 +426,7 @@ class LocalMcpServer {
   Future<void> _handleDelete(HttpRequest request) async {
     final sessionId = request.headers.value('mcp-session-id')?.trim();
     if (sessionId != null && sessionId.isNotEmpty) {
-      final removed = _sessions.remove(sessionId) != null;
+      final removed = _removeSession(sessionId);
       _setState(_state.copyWith(activeSessions: _sessions.length));
       if (!removed) {
         await _writeJsonResponse(request.response, HttpStatus.notFound, {
@@ -616,14 +613,13 @@ class LocalMcpServer {
     // JSON-RPC 通知（无 id 字段）无需返回 JSON-RPC 响应体。
     if (!hasId) {
       if (method == 'notifications/cancelled') {
-        final key = _requestKey(params['requestId']);
+        final key = _requestKey(incomingSessionId, params['requestId']);
         if (key != null) {
           final active = _activeCallCancellations[key];
           if (active != null && !active.isCompleted) {
             active.complete();
           }
         }
-        return (reply: null, createdSessionId: null, sessionNotFound: false);
       }
       return (reply: null, createdSessionId: null, sessionNotFound: false);
     }
@@ -681,6 +677,7 @@ class LocalMcpServer {
         final reply = await _handleToolCall(
           id,
           params,
+          sessionId: incomingSessionId,
           connectionClosed: connectionClosed,
         );
         return (reply: reply, createdSessionId: null, sessionNotFound: false);
@@ -711,14 +708,13 @@ class LocalMcpServer {
     }
   }
 
-  static String? _requestKey(Object? id) {
-    if (id == null) return null;
-    return '${id.runtimeType}:$id';
-  }
+  static (String, Object)? _requestKey(String? sessionId, Object? id) =>
+      id == null ? null : (sessionId ?? '', id);
 
   Future<Map<String, Object?>> _handleToolCall(
     Object? id,
     Map<String, dynamic> params, {
+    required String? sessionId,
     Future<void>? connectionClosed,
   }) async {
     final toolName = params['name']?.toString().trim() ?? '';
@@ -760,8 +756,11 @@ class LocalMcpServer {
     );
 
     final cancelCompleter = Completer<void>();
-    final requestKey = _requestKey(id);
+    final requestKey = _requestKey(sessionId, id);
     if (requestKey != null) {
+      if (_activeCallCancellations.containsKey(requestKey)) {
+        return _jsonRpcError(id, -32600, 'Request ID already in use');
+      }
       _activeCallCancellations[requestKey] = cancelCompleter;
     }
     if (connectionClosed != null) {
@@ -870,9 +869,19 @@ class LocalMcpServer {
     final id = base64UrlEncode(bytes).replaceAll('=', '');
     _sessions[id] = DateTime.now();
     while (_sessions.length > _maxSessions) {
-      _sessions.remove(_sessions.keys.first);
+      _removeSession(_sessions.keys.first);
     }
     return id;
+  }
+
+  bool _removeSession(String sessionId) {
+    if (_sessions.remove(sessionId) == null) return false;
+    for (final entry in _activeCallCancellations.entries) {
+      if (entry.key.$1 == sessionId && !entry.value.isCompleted) {
+        entry.value.complete();
+      }
+    }
+    return true;
   }
 
   bool _touchSession(String sessionId) {
