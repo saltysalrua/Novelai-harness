@@ -881,14 +881,12 @@ class StudioTourCoachCard extends StatelessWidget {
                     key: const ValueKey('studio_tour_skip_button'),
                     label: l10n.studioTourSkip,
                     variant: AppActionButtonVariant.ghost,
+                    hapticTier: AppHapticTier.light,
                     height: 30,
                     padding: const EdgeInsets.symmetric(
                       horizontal: AppSpacing.sm,
                     ),
-                    onPressed: () {
-                      AppHaptics.light();
-                      onSkip();
-                    },
+                    onPressed: onSkip,
                   ),
                 ],
               ),
@@ -937,11 +935,9 @@ class StudioTourCoachCard extends StatelessWidget {
                       label: l10n.studioTourBack,
                       icon: Icons.arrow_back_rounded,
                       variant: AppActionButtonVariant.ghost,
+                      hapticTier: AppHapticTier.selection,
                       height: compact ? 34 : 36,
-                      onPressed: () {
-                        AppHaptics.selection();
-                        onPrevious();
-                      },
+                      onPressed: onPrevious,
                     ),
                   const Spacer(),
                   AppActionButton(
@@ -951,15 +947,15 @@ class StudioTourCoachCard extends StatelessWidget {
                         ? Icons.check_rounded
                         : Icons.arrow_forward_rounded,
                     variant: AppActionButtonVariant.primary,
+                    hapticTier: isLast
+                        ? AppHapticTier.light
+                        : AppHapticTier.selection,
                     height: compact ? 34 : 36,
                     stableLabels: <String>[
                       l10n.studioTourNext,
                       l10n.studioTourFinish,
                     ],
-                    onPressed: () {
-                      AppHaptics.selection();
-                      onNext();
-                    },
+                    onPressed: onNext,
                   ),
                 ],
               ),

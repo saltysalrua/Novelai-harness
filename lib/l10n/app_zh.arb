@@ -512,7 +512,6 @@
   "settingsDefaultStepsTitle": "步数",
   "settingsDefaultScaleTitle": "提示词引导",
   "settingsSectionAgentLoop": "执行限制",
-  "settingsAgentMaxTurnsTitle": "最大工具调用轮数",
   "settingsAgentMaxRetriesTitle": "错误自动重试次数",
   "settingsSectionUsageBill": "用量账单",
   "billPeriodToday": "今天",
@@ -2540,6 +2539,48 @@
       }
     }
   },
+  "skillFieldCategory": "分类",
+  "skillFieldCategoryHint": "输入或选择分类（选填）",
+  "skillCategoryUncategorized": "未分类",
+  "skillBatchManage": "多选",
+  "skillBatchSelectedCount": "已选 {count} 项",
+  "@skillBatchSelectedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "skillBatchSelectAll": "全选",
+  "skillBatchDeselectAll": "取消全选",
+  "skillBatchSetCategory": "设置分类",
+  "skillBatchSetCategoryTitle": "批量设置分类",
+  "skillBatchSetCategorySuccess": "已更新 {count} 个技能的分类",
+  "@skillBatchSetCategorySuccess": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "skillBatchDeleteConfirmTitle": "批量删除技能",
+  "skillBatchDeleteConfirmMessage": "确定删除已选中的 {count} 个自定义技能？此操作会立即生效。",
+  "@skillBatchDeleteConfirmMessage": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "skillBatchDeleteSuccess": "已删除 {count} 个技能",
+  "@skillBatchDeleteSuccess": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "skillBatchDeleteNoDeletable": "所选技能均为内置技能，无法删除",
   "skillResourceBinaryHint": "该资源为二进制文件（{bytes} 字节），已随技能包保存。",
   "@skillResourceBinaryHint": {
     "placeholders": {

@@ -769,7 +769,6 @@ class _SettingsDialogState extends State<SettingsDialog> {
       defaultNoiseSchedule: _drawingDraft.noiseSchedule,
       defaultSteps: _drawingDraft.steps,
       defaultScale: _drawingDraft.scale,
-      agentMaxTurns: _assistantRuntimeDraft.agentMaxTurns.clamp(1, 100),
       agentMaxRetries: _assistantRuntimeDraft.agentMaxRetries.clamp(0, 20),
       agentCompactionEnabled: _assistantRuntimeDraft.compactionEnabled,
       agentBackgroundCompaction: _assistantRuntimeDraft.backgroundCompaction,

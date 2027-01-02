@@ -514,4 +514,22 @@ void main() {
       expect(unrelated.existsSync(), isTrue);
     },
   );
+
+  test('Skill category round-trips through SKILL.md and JSON', () {
+    const skill = Skill(
+      id: 'cat-skill',
+      name: '分类技能',
+      description: 'desc',
+      category: '提示词',
+      systemPrompt: 'body',
+    );
+    final md = skill.toSkillMd();
+    expect(md, contains('category: 提示词'));
+    final fromMd = Skill.fromSkillMd(md);
+    expect(fromMd.category, '提示词');
+    expect(fromMd.extraFrontmatter.containsKey('category'), isFalse);
+
+    final fromJson = Skill.fromJson(skill.toJson());
+    expect(fromJson.category, '提示词');
+  });
 }

@@ -28,6 +28,8 @@ import 'package:novelai_harness/ui/core/widgets/app_search_field.dart';
 import 'package:novelai_harness/ui/core/widgets/app_segmented_controls.dart';
 import 'package:novelai_harness/ui/core/widgets/app_setting_tile.dart';
 import 'package:novelai_harness/ui/core/widgets/app_surface_containers.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
 import 'package:novelai_harness/ui/core/widgets/app_text_fields.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toast.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toggle_controls.dart';
@@ -113,7 +115,13 @@ class _ExtensionsSettingsTabState extends State<ExtensionsSettingsTab>
   final ValueNotifier<bool> _isDraggingFileNotifier = ValueNotifier<bool>(
     false,
   );
+  static const String _kAllSkillCategory = '__all__';
+  static const String _kUncategorizedSkillCategory = '__uncategorized__';
+
   _SkillFilterMode _skillFilter = _SkillFilterMode.all;
+  String _selectedSkillCategory = _kAllSkillCategory;
+  bool _isSelectingSkills = false;
+  final Set<String> _selectedSkillIds = <String>{};
 
   @override
   ExtensionsSettingsSegment get initialSegment =>
@@ -125,9 +133,14 @@ class _ExtensionsSettingsTabState extends State<ExtensionsSettingsTab>
 
   @override
   void onSegmentSelected(ExtensionsSettingsSegment next) {
-    if (next != ExtensionsSettingsSegment.skills &&
-        _isDraggingFileNotifier.value) {
-      _isDraggingFileNotifier.value = false;
+    if (next != ExtensionsSettingsSegment.skills) {
+      if (_isDraggingFileNotifier.value) {
+        _isDraggingFileNotifier.value = false;
+      }
+      if (_isSelectingSkills) {
+        _isSelectingSkills = false;
+        _selectedSkillIds.clear();
+      }
     }
   }
 
@@ -202,6 +215,7 @@ class _ExtensionsSettingsTabState extends State<ExtensionsSettingsTab>
           // 导入压缩包/文件时直接展示直观的结构化预览与可点击资源文件清单
           initialRawMode: false,
           previewFiles: imported.files,
+          existingCategories: widget.viewModel.skillCategories,
           onSave: (skill) =>
               widget.viewModel.importSkillPackage(imported, skill),
         ),
@@ -297,6 +311,7 @@ class _ExtensionsSettingsTabState extends State<ExtensionsSettingsTab>
       builder: (ctx) => SkillEditorDialog(
         isImportMode: true,
         initialRawMode: true,
+        existingCategories: widget.viewModel.skillCategories,
         onSave: (skill) =>
             widget.viewModel.saveCustomSkill(skill, requireNew: true),
       ),
@@ -369,8 +384,126 @@ class _ExtensionsSettingsTabState extends State<ExtensionsSettingsTab>
     );
     if (deleted && mounted) {
       setState(() {
+        _selectedSkillIds.remove(skill.id);
         widget.presetsDraft.replaceSkillReferences(skill.id, null);
       });
+    }
+  }
+
+  void _toggleSkillSelectionMode() {
+    setState(() {
+      _isSelectingSkills = !_isSelectingSkills;
+      _selectedSkillIds.clear();
+    });
+  }
+
+  void _toggleSkillSelected(String skillId) {
+    setState(() {
+      if (!_selectedSkillIds.add(skillId)) {
+        _selectedSkillIds.remove(skillId);
+      }
+    });
+  }
+
+  void _toggleSelectAllFilteredSkills(List<Skill> filtered, bool selectAll) {
+    setState(() {
+      final ids = filtered.map((s) => s.id);
+      if (selectAll) {
+        _selectedSkillIds.addAll(ids);
+      } else {
+        _selectedSkillIds.removeAll(ids);
+      }
+    });
+  }
+
+  Future<void> _batchSetSkillsCategory() async {
+    if (_selectedSkillIds.isEmpty) return;
+    final selectedSkills = widget.viewModel.availableSkills
+        .where((s) => _selectedSkillIds.contains(s.id))
+        .toList();
+    if (selectedSkills.isEmpty) return;
+    final uniqueCats = selectedSkills.map((s) => s.category.trim()).toSet();
+    final initialCat = uniqueCats.length == 1 ? uniqueCats.first : '';
+
+    final nextCategory = await AppDialogScaffold.show<String>(
+      context: context,
+      builder: (_) => _SkillBatchCategoryDialog(
+        selectedCount: selectedSkills.length,
+        existingCategories: widget.viewModel.skillCategories,
+        initialCategory: initialCat,
+      ),
+    );
+    if (nextCategory == null || !mounted) return;
+    try {
+      final updated = await widget.viewModel.updateSkillsCategory(
+        selectedSkills.map((s) => s.id),
+        nextCategory,
+      );
+      if (!mounted) return;
+      setState(() {
+        _isSelectingSkills = false;
+        _selectedSkillIds.clear();
+      });
+      if (updated > 0) {
+        showAppToast(
+          context,
+          message: context.l10n.skillBatchSetCategorySuccess(updated),
+          tone: AppToastTone.success,
+        );
+      }
+    } catch (error) {
+      _showSkillError(error);
+    }
+  }
+
+  Future<void> _batchDeleteSelectedSkills() async {
+    if (_selectedSkillIds.isEmpty) return;
+    final l10n = context.l10n;
+    final deletableIds = widget.viewModel.availableSkills
+        .where((s) => _selectedSkillIds.contains(s.id) && !s.isBuiltin)
+        .map((s) => s.id)
+        .toList(growable: false);
+    if (deletableIds.isEmpty) {
+      showAppToast(
+        context,
+        message: l10n.skillBatchDeleteNoDeletable,
+        tone: AppToastTone.warning,
+      );
+      return;
+    }
+
+    final confirmed = await showAppConfirmDialog(
+      context,
+      title: l10n.skillBatchDeleteConfirmTitle,
+      message: l10n.skillBatchDeleteConfirmMessage(deletableIds.length),
+      confirmLabel: l10n.delete,
+      cancelLabel: l10n.cancel,
+      isDestructive: true,
+    );
+    if (confirmed != true || !mounted) return;
+    try {
+      final deletedCount = await widget.viewModel.deleteCustomSkills(
+        deletableIds,
+      );
+      if (!mounted) return;
+      setState(() {
+        for (final id in deletableIds) {
+          widget.presetsDraft.replaceSkillReferences(id, null);
+        }
+        _selectedSkillIds.removeAll(deletableIds);
+        if (_selectedSkillIds.isEmpty) {
+          _isSelectingSkills = false;
+        }
+      });
+      if (deletedCount > 0) {
+        showAppToast(
+          context,
+          message: l10n.skillBatchDeleteSuccess(deletedCount),
+          tone: AppToastTone.success,
+        );
+      }
+    } catch (error) {
+      _showSkillError(error);
     }
   }
 
@@ -450,7 +583,7 @@ class _ExtensionsSettingsTabState extends State<ExtensionsSettingsTab>
     return SettingsSegmentedTabScaffold<ExtensionsSettingsSegment>(
       showSegmentBar: widget.showSegmentBar,
       maxContentWidth: SettingsPageMetrics.gridMaxWidth,
-      scrollableSegmentBar: false,
+      scrollableSegmentBar: true,
       items: ExtensionsSettingsTab.buildSegmentItems(
         l10n,
         skillCount: skillCount,
@@ -563,7 +696,22 @@ class _ExtensionsSettingsTabState extends State<ExtensionsSettingsTab>
 
   Widget _buildSkillsSection(BuildContext context) {
     final l10n = context.l10n;
+    final colors = context.colors;
     final allSkills = widget.viewModel.availableSkills;
+    final categories = widget.viewModel.skillCategories;
+    final existingIds = allSkills.map((s) => s.id).toSet();
+    _selectedSkillIds.removeWhere((id) => !existingIds.contains(id));
+
+    final hasUncategorized = allSkills.any((s) => s.category.trim().isEmpty);
+    final validCategoryKeys = <String>{
+      _kAllSkillCategory,
+      ...categories,
+      if (hasUncategorized) _kUncategorizedSkillCategory,
+    };
+    final effectiveCategory = validCategoryKeys.contains(_selectedSkillCategory)
+        ? _selectedSkillCategory
+        : _kAllSkillCategory;
+
     final filterItems = [
       AppSegmentedItem(value: _SkillFilterMode.all, label: l10n.commonAll),
       AppSegmentedItem(
@@ -580,6 +728,29 @@ class _ExtensionsSettingsTabState extends State<ExtensionsSettingsTab>
       ),
     ];
 
+    final categoryItems = <AppSegmentedItem<String>>[
+      AppSegmentedItem<String>(
+        value: _kAllSkillCategory,
+        label: l10n.commonAll,
+        badgeLabel: '${allSkills.length}',
+      ),
+      for (final cat in categories)
+        AppSegmentedItem<String>(
+          value: cat,
+          icon: Icons.folder_outlined,
+          label: cat,
+          badgeLabel:
+              '${allSkills.where((s) => s.category.trim() == cat).length}',
+        ),
+      if (hasUncategorized)
+        AppSegmentedItem<String>(
+          value: _kUncategorizedSkillCategory,
+          label: l10n.skillCategoryUncategorized,
+          badgeLabel:
+              '${allSkills.where((s) => s.category.trim().isEmpty).length}',
+        ),
+    ];
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -589,8 +760,8 @@ class _ExtensionsSettingsTabState extends State<ExtensionsSettingsTab>
             final isWide = maxW >= 820;
             final isCompact = maxW < 540;
 
-            final filterExpand = isCompact && maxW >= 260;
-            final filterScrollable = isCompact && maxW < 260;
+            final filterExpand = isCompact && maxW >= 340;
+            final filterScrollable = isCompact && maxW < 340;
             final filterBar = AppSegmentedCardBar<_SkillFilterMode>(
               items: filterItems,
               selectedValue: _skillFilter,
@@ -615,6 +786,42 @@ class _ExtensionsSettingsTabState extends State<ExtensionsSettingsTab>
               onChanged: (val) => _skillSearchQueryNotifier.value = val,
               onClear: () => _skillSearchQueryNotifier.value = '',
             );
+
+            final selectButton = isCompact
+                ? AppIconButton(
+                    icon: _isSelectingSkills
+                        ? Icons.close_rounded
+                        : Icons.checklist_rounded,
+                    size: AppFormMetrics.toolbarHeight,
+                    iconSize: 16,
+                    variant: _isSelectingSkills
+                        ? AppIconButtonVariant.tonal
+                        : AppIconButtonVariant.outlined,
+                    tooltip: _isSelectingSkills
+                        ? l10n.cancel
+                        : l10n.skillBatchManage,
+                    onPressed: allSkills.isEmpty
+                        ? null
+                        : _toggleSkillSelectionMode,
+                  )
+                : AppActionButton(
+                    icon: _isSelectingSkills
+                        ? Icons.close_rounded
+                        : Icons.checklist_rounded,
+                    label: _isSelectingSkills
+                        ? l10n.cancel
+                        : l10n.skillBatchManage,
+                    variant: _isSelectingSkills
+                        ? AppActionButtonVariant.tonal
+                        : AppActionButtonVariant.outlined,
+                    height: AppFormMetrics.toolbarHeight,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.smMd,
+                    ),
+                    onPressed: allSkills.isEmpty
+                        ? null
+                        : _toggleSkillSelectionMode,
+                  );
 
             final importButton = Builder(
               builder: (btnCtx) => isCompact
@@ -663,8 +870,10 @@ class _ExtensionsSettingsTabState extends State<ExtensionsSettingsTab>
                 children: [
                   filterBar,
                   const Spacer(),
-                  SizedBox(width: 210, child: searchField),
+                  SizedBox(width: 190, child: searchField),
                   const SizedBox(width: AppSpacing.sm),
+                  selectButton,
+                  const SizedBox(width: AppSpacing.xsSm),
                   importButton,
                   const SizedBox(width: AppSpacing.xsSm),
                   newButton,
@@ -679,6 +888,8 @@ class _ExtensionsSettingsTabState extends State<ExtensionsSettingsTab>
                   children: [
                     Expanded(child: searchField),
                     const SizedBox(width: AppSpacing.xsSm),
+                    selectButton,
+                    const SizedBox(width: AppSpacing.xsSm),
                     importButton,
                     const SizedBox(width: AppSpacing.xsSm),
                     newButton,
@@ -692,6 +903,17 @@ class _ExtensionsSettingsTabState extends State<ExtensionsSettingsTab>
             );
           },
         ),
+        if (categories.isNotEmpty) ...[
+          const SizedBox(height: AppSpacing.smMd),
+          AppSegmentedPillBar<String>(
+            items: categoryItems,
+            selectedValue: effectiveCategory,
+            variant: AppPillVariant.soft,
+            scrollable: true,
+            onValueChanged: (value) =>
+                setState(() => _selectedSkillCategory = value),
+          ),
+        ],
         const SizedBox(height: AppSpacing.md),
         ValueListenableBuilder<String>(
           valueListenable: _skillSearchQueryNotifier,
@@ -705,40 +927,152 @@ class _ExtensionsSettingsTabState extends State<ExtensionsSettingsTab>
                 _SkillFilterMode.packaged => s.resourcePaths.isNotEmpty,
               };
               if (!passFilter) return false;
+              final cat = s.category.trim();
+              final passCategory = switch (effectiveCategory) {
+                _kAllSkillCategory => true,
+                _kUncategorizedSkillCategory => cat.isEmpty,
+                _ => cat == effectiveCategory,
+              };
+              if (!passCategory) return false;
               if (query.isEmpty) return true;
               return s.name.toLowerCase().contains(query) ||
                   s.id.toLowerCase().contains(query) ||
+                  cat.toLowerCase().contains(query) ||
                   s.description.toLowerCase().contains(query);
             }).toList();
 
-            if (filtered.isEmpty) {
-              return AppEmptyState(
-                icon: Icons.search_off_rounded,
-                title: l10n.skillNoMatching,
-                isCompact: true,
-              );
-            }
-            return AppResponsiveGrid(
-              itemCount: filtered.length,
-              itemBuilder: (index, cardWidth) {
-                final skill = filtered[index];
-                return SkillCard(
-                  width: cardWidth,
-                  skill: skill,
-                  isEnabled: false,
-                  showToggleCheckbox: false,
-                  isOverridden: widget.viewModel.isBuiltinSkillOverridden(
-                    skill.id,
+            final allFilteredSelected =
+                filtered.isNotEmpty &&
+                filtered.every((s) => _selectedSkillIds.contains(s.id));
+            final selectedDeletableCount = allSkills
+                .where((s) => _selectedSkillIds.contains(s.id) && !s.isBuiltin)
+                .length;
+
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (_isSelectingSkills) ...[
+                  AppSoftContainer(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.md,
+                      vertical: AppSpacing.sm,
+                    ),
+                    radius: AppRadius.lg,
+                    backgroundColor: colors.elevatedBackground,
+                    elevation: AppSurfaceElevation.control,
+                    child: Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: AppSpacing.sm,
+                      runSpacing: AppSpacing.sm,
+                      children: [
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              l10n.skillBatchSelectedCount(
+                                _selectedSkillIds.length,
+                              ),
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w600,
+                                color: colors.textPrimary,
+                              ),
+                            ),
+                            const SizedBox(width: AppSpacing.sm),
+                            AppActionButton(
+                              label: allFilteredSelected
+                                  ? l10n.skillBatchDeselectAll
+                                  : l10n.skillBatchSelectAll,
+                              variant: AppActionButtonVariant.ghost,
+                              height: 28,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: AppSpacing.sm,
+                              ),
+                              onPressed: filtered.isEmpty
+                                  ? null
+                                  : () => _toggleSelectAllFilteredSkills(
+                                      filtered,
+                                      !allFilteredSelected,
+                                    ),
+                            ),
+                          ],
+                        ),
+                        Wrap(
+                          spacing: AppSpacing.xsSm,
+                          runSpacing: AppSpacing.xsSm,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            AppActionButton(
+                              icon: Icons.drive_file_move_outlined,
+                              label: l10n.skillBatchSetCategory,
+                              variant: AppActionButtonVariant.outlined,
+                              height: 30,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: AppSpacing.smMd,
+                              ),
+                              onPressed: _selectedSkillIds.isEmpty
+                                  ? null
+                                  : _batchSetSkillsCategory,
+                            ),
+                            AppActionButton(
+                              icon: Icons.delete_outline_rounded,
+                              label: selectedDeletableCount > 0
+                                  ? '${l10n.delete} ($selectedDeletableCount)'
+                                  : l10n.delete,
+                              variant: AppActionButtonVariant.danger,
+                              height: 30,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: AppSpacing.smMd,
+                              ),
+                              onPressed: _selectedSkillIds.isEmpty
+                                  ? null
+                                  : _batchDeleteSelectedSkills,
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
                   ),
-                  onEdit: _openEditSkillDialog,
-                  onExport: _exportSkillPackage,
-                  onResetDefault:
-                      widget.viewModel.isBuiltinSkillOverridden(skill.id)
-                      ? () => _resetBuiltinSkill(skill)
-                      : null,
-                  onDelete: !skill.isBuiltin ? () => _deleteSkill(skill) : null,
-                );
-              },
+                  const SizedBox(height: AppSpacing.md),
+                ],
+                if (filtered.isEmpty)
+                  AppEmptyState(
+                    icon: Icons.search_off_rounded,
+                    title: l10n.skillNoMatching,
+                    isCompact: true,
+                  )
+                else
+                  AppResponsiveGrid(
+                    itemCount: filtered.length,
+                    itemBuilder: (index, cardWidth) {
+                      final skill = filtered[index];
+                      final isSelected = _selectedSkillIds.contains(skill.id);
+                      return SkillCard(
+                        width: cardWidth,
+                        skill: skill,
+                        isEnabled: _isSelectingSkills && isSelected,
+                        showToggleCheckbox: _isSelectingSkills,
+                        hideActions: _isSelectingSkills,
+                        isOverridden: widget.viewModel.isBuiltinSkillOverridden(
+                          skill.id,
+                        ),
+                        onToggle: _isSelectingSkills
+                            ? (_) => _toggleSkillSelected(skill.id)
+                            : null,
+                        onEdit: _openEditSkillDialog,
+                        onExport: _exportSkillPackage,
+                        onResetDefault:
+                            widget.viewModel.isBuiltinSkillOverridden(skill.id)
+                            ? () => _resetBuiltinSkill(skill)
+                            : null,
+                        onDelete: !skill.isBuiltin
+                            ? () => _deleteSkill(skill)
+                            : null,
+                      );
+                    },
+                  ),
+              ],
             );
           },
         ),

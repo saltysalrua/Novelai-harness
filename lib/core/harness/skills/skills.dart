@@ -8,6 +8,7 @@ class Skill {
   final String id;
   final String name;
   final String description;
+  final String category;
   final String systemPrompt;
   final bool disableModelInvocation;
   final bool isBuiltin;
@@ -24,6 +25,7 @@ class Skill {
     required this.id,
     required this.name,
     required this.description,
+    this.category = '',
     required this.systemPrompt,
     this.disableModelInvocation = false,
     this.isBuiltin = false,
@@ -36,6 +38,7 @@ class Skill {
     String? id,
     String? name,
     String? description,
+    String? category,
     String? systemPrompt,
     bool? disableModelInvocation,
     bool? isBuiltin,
@@ -47,6 +50,7 @@ class Skill {
       id: id ?? this.id,
       name: name ?? this.name,
       description: description ?? this.description,
+      category: category ?? this.category,
       systemPrompt: systemPrompt ?? this.systemPrompt,
       disableModelInvocation:
           disableModelInvocation ?? this.disableModelInvocation,
@@ -61,6 +65,7 @@ class Skill {
     'id': id,
     'name': name,
     'description': description,
+    if (category.trim().isNotEmpty) 'category': category.trim(),
     'systemPrompt': systemPrompt,
     'disableModelInvocation': disableModelInvocation,
     'isBuiltin': isBuiltin,
@@ -73,6 +78,7 @@ class Skill {
     id: json['id'] as String? ?? '',
     name: json['name'] as String? ?? (json['id'] as String? ?? ''),
     description: json['description'] as String? ?? '',
+    category: (json['category'] as String? ?? '').trim(),
     systemPrompt: json['systemPrompt'] as String? ?? '',
     disableModelInvocation: json['disableModelInvocation'] as bool? ?? false,
     isBuiltin: json['isBuiltin'] as bool? ?? false,
@@ -89,11 +95,13 @@ class Skill {
 
   /// 导出标准 YAML；JSON 值语法也是合法 YAML，能无损保留多行及嵌套字段。
   String toSkillMd() {
+    final trimmedCategory = category.trim();
     final fields = <String, Object?>{
       ...extraFrontmatter,
       'name': id,
       'description': description,
       if (name != id) 'label': name,
+      if (trimmedCategory.isNotEmpty) 'category': trimmedCategory,
       if (disableModelInvocation) 'disable-model-invocation': true,
     };
     return '---\n${fields.entries.map((e) => '${_yamlValue(e.key)}: ${_yamlValue(e.value)}').join('\n')}\n---\n\n${systemPrompt.trim()}\n';
@@ -205,6 +213,7 @@ class Skill {
     final id = text('name', defaultId ?? 'custom-skill');
     final label = text('label', text('display_name', text('title', id)));
     final desc = text('description', text('desc'));
+    final category = text('category').trim();
     final disabled =
         fields['disable-model-invocation'] ??
         fields['disable_model_invocation'] ??
@@ -222,6 +231,7 @@ class Skill {
       'label',
       'display_name',
       'title',
+      'category',
       'disable-model-invocation',
       'disable_model_invocation',
     ]) {
@@ -231,6 +241,7 @@ class Skill {
       id: id,
       name: label,
       description: desc,
+      category: category,
       systemPrompt: normalized.substring(4 + end.end).trim(),
       disableModelInvocation: disabled,
       extraFrontmatter: Map.unmodifiable(fields),

@@ -34,8 +34,8 @@ class AgentHarness {
   LlmProvider? provider;
   AgentPreset? _currentPreset;
 
-  /// 单次对话 (send 调用) 内允许的最大工具链式调用轮数。
-  int maxTurns;
+  /// 单次对话 (send 调用) 内允许的最大工具链式调用轮数；为 null 表示无上限。
+  int? maxTurns;
 
   /// 单轮流式请求的总尝试上限 (含首次，瞬态错误指数退避重试 + 空响应保护共用此预算)
   int maxRetryAttempts;
@@ -170,7 +170,7 @@ class AgentHarness {
     this.providerLabel,
     this.recorder,
     AgentPreset? initialPreset,
-    this.maxTurns = 30,
+    this.maxTurns,
     this.maxRetryAttempts = 3,
     this.retryBaseDelay = const Duration(seconds: 1),
     this.maxRetryDelay = const Duration(seconds: 60),
@@ -679,12 +679,15 @@ class AgentHarness {
             );
           }
 
-          if (!steeredAfterBatch && completedToolTurns >= maxTurns) {
+          final turnLimit = maxTurns;
+          if (!steeredAfterBatch &&
+              turnLimit != null &&
+              completedToolTurns >= turnLimit) {
             final nudgeMsg = AgentMessage(
               id: 'limit_${DateTime.now().millisecondsSinceEpoch}',
               role: AgentRole.user,
               content:
-                  '已达到本轮对话的最大工具调用轮数上限 ($maxTurns 轮)。'
+                  '已达到本轮对话的最大工具调用轮数上限 ($turnLimit 轮)。'
                   '请立即基于已获得的信息给出最终回答，不要再调用任何工具。',
               imageEpoch: _sendEpoch,
             );

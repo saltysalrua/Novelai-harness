@@ -78,9 +78,7 @@ extension _SettingsDialogDirtyChecks on _SettingsDialogState {
   }
 
   bool _isAssistantRuntimeDirty(AppConfig base) {
-    return _assistantRuntimeDraft.agentMaxTurns.clamp(1, 100) !=
-            base.agentMaxTurns.clamp(1, 100) ||
-        _assistantRuntimeDraft.agentMaxRetries.clamp(0, 20) !=
+    return _assistantRuntimeDraft.agentMaxRetries.clamp(0, 20) !=
             base.agentMaxRetries.clamp(0, 20) ||
         _assistantRuntimeDraft.compactionEnabled !=
             base.agentCompactionEnabled ||

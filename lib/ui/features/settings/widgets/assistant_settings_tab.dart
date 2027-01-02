@@ -21,13 +21,12 @@ import 'package:novelai_harness/ui/features/settings/widgets/settings_shared.dar
 enum AssistantSettingsSegment { presets, runtime }
 
 /// 助手运行与上下文草稿状态 (父级 SettingsDialog 持有，保存时统一聚合)：
-/// - 助手循环 (最大工具调用轮数)
+/// - 助手循环 (自动重试次数)
 /// - 上下文管理 (自动压缩 / 后台压缩 / 摘要服务商与模型 / 历史图片保留策略)
 /// - 网络搜索 (AnySearch API Key)
 class AssistantRuntimeDraft implements NotifiableSettingsDraft {
   AssistantRuntimeDraft(AppConfig config, {this.onChanged})
-    : agentMaxTurns = config.agentMaxTurns,
-      agentMaxRetries = config.agentMaxRetries,
+    : agentMaxRetries = config.agentMaxRetries,
       compactionEnabled = config.agentCompactionEnabled,
       backgroundCompaction = config.agentBackgroundCompaction,
       persistentImages = config.agentPersistentImages,
@@ -44,9 +43,6 @@ class AssistantRuntimeDraft implements NotifiableSettingsDraft {
 
   @override
   void notifyChanged() => onChanged?.call();
-
-  /// Agent 单次对话最大工具调用轮数 (1..100)
-  int agentMaxTurns;
 
   /// Agent 遇到错误/429 时的自动重试次数 (0..20)
   int agentMaxRetries;
@@ -241,16 +237,6 @@ class _AgentLoopSectionState extends State<_AgentLoopSection>
     return AppSettingGroup(
       title: l10n.settingsSectionAgentLoop,
       children: [
-        AppSettingTile(
-          title: l10n.settingsAgentMaxTurnsTitle,
-          control: const SizedBox.shrink(),
-          bottomChild: AppNumberSlider.integer(
-            value: _draft.agentMaxTurns,
-            min: 1,
-            max: 100,
-            onChanged: (v) => mutateDraft(() => _draft.agentMaxTurns = v),
-          ),
-        ),
         AppSettingTile(
           title: l10n.settingsAgentMaxRetriesTitle,
           control: const SizedBox.shrink(),

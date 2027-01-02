@@ -622,7 +622,6 @@ class InboxOrganizerController extends ChangeNotifier
       provider: overrideProviderForTest ?? createdProvider,
       providerLabel: providerDisplayName,
       initialPreset: organizerPreset,
-      maxTurns: cfg.agentMaxTurns.clamp(12, 60),
     );
     harness.contextWindowTokens = modelCfg.contextWindow;
     harness.compactionEnabled = false;

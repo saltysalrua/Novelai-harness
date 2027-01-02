@@ -1766,12 +1766,6 @@ abstract class AppLocalizations {
   /// **'执行限制'**
   String get settingsSectionAgentLoop;
 
-  /// No description provided for @settingsAgentMaxTurnsTitle.
-  ///
-  /// In zh, this message translates to:
-  /// **'最大工具调用轮数'**
-  String get settingsAgentMaxTurnsTitle;
-
   /// No description provided for @settingsAgentMaxRetriesTitle.
   ///
   /// In zh, this message translates to:
@@ -7496,6 +7490,90 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'已导入 {count} 个技能'**
   String skillBatchImportSuccess(int count);
+
+  /// No description provided for @skillFieldCategory.
+  ///
+  /// In zh, this message translates to:
+  /// **'分类'**
+  String get skillFieldCategory;
+
+  /// No description provided for @skillFieldCategoryHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'输入或选择分类（选填）'**
+  String get skillFieldCategoryHint;
+
+  /// No description provided for @skillCategoryUncategorized.
+  ///
+  /// In zh, this message translates to:
+  /// **'未分类'**
+  String get skillCategoryUncategorized;
+
+  /// No description provided for @skillBatchManage.
+  ///
+  /// In zh, this message translates to:
+  /// **'多选'**
+  String get skillBatchManage;
+
+  /// No description provided for @skillBatchSelectedCount.
+  ///
+  /// In zh, this message translates to:
+  /// **'已选 {count} 项'**
+  String skillBatchSelectedCount(int count);
+
+  /// No description provided for @skillBatchSelectAll.
+  ///
+  /// In zh, this message translates to:
+  /// **'全选'**
+  String get skillBatchSelectAll;
+
+  /// No description provided for @skillBatchDeselectAll.
+  ///
+  /// In zh, this message translates to:
+  /// **'取消全选'**
+  String get skillBatchDeselectAll;
+
+  /// No description provided for @skillBatchSetCategory.
+  ///
+  /// In zh, this message translates to:
+  /// **'设置分类'**
+  String get skillBatchSetCategory;
+
+  /// No description provided for @skillBatchSetCategoryTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'批量设置分类'**
+  String get skillBatchSetCategoryTitle;
+
+  /// No description provided for @skillBatchSetCategorySuccess.
+  ///
+  /// In zh, this message translates to:
+  /// **'已更新 {count} 个技能的分类'**
+  String skillBatchSetCategorySuccess(int count);
+
+  /// No description provided for @skillBatchDeleteConfirmTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'批量删除技能'**
+  String get skillBatchDeleteConfirmTitle;
+
+  /// No description provided for @skillBatchDeleteConfirmMessage.
+  ///
+  /// In zh, this message translates to:
+  /// **'确定删除已选中的 {count} 个自定义技能？此操作会立即生效。'**
+  String skillBatchDeleteConfirmMessage(int count);
+
+  /// No description provided for @skillBatchDeleteSuccess.
+  ///
+  /// In zh, this message translates to:
+  /// **'已删除 {count} 个技能'**
+  String skillBatchDeleteSuccess(int count);
+
+  /// No description provided for @skillBatchDeleteNoDeletable.
+  ///
+  /// In zh, this message translates to:
+  /// **'所选技能均为内置技能，无法删除'**
+  String get skillBatchDeleteNoDeletable;
 
   /// No description provided for @skillResourceBinaryHint.
   ///

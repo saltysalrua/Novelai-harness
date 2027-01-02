@@ -16,6 +16,7 @@ import 'package:novelai_harness/ui/core/widgets/app_collapsible_section.dart';
 import 'package:novelai_harness/ui/core/widgets/app_confirm_dialog.dart';
 import 'package:novelai_harness/ui/core/widgets/app_copy_feedback_mixin.dart';
 import 'package:novelai_harness/ui/core/widgets/app_dialog_scaffold.dart';
+import 'package:novelai_harness/ui/core/widgets/app_form_chrome.dart';
 import 'package:novelai_harness/ui/core/widgets/app_page_stack.dart';
 import 'package:novelai_harness/ui/core/widgets/app_segmented_controls.dart';
 import 'package:novelai_harness/ui/core/widgets/app_surface_containers.dart';
@@ -50,6 +51,9 @@ class SkillEditorDialog extends StatefulWidget {
   /// 恢复内置技能默认版本回调
   final Future<void> Function()? onResetDefault;
 
+  /// 可选已有分类列表（用于快捷点选填充）
+  final List<String> existingCategories;
+
   final Future<void> Function(Skill skill)? onSave;
 
   const SkillEditorDialog({
@@ -61,6 +65,7 @@ class SkillEditorDialog extends StatefulWidget {
     this.onReadResource,
     this.isOverridden = false,
     this.onResetDefault,
+    this.existingCategories = const [],
     this.onSave,
   });
 
@@ -75,6 +80,7 @@ class _SkillEditorDialogState extends State<SkillEditorDialog>
   late final TextEditingController _idController;
   late final TextEditingController _nameController;
   late final TextEditingController _descController;
+  late final TextEditingController _categoryController;
   late final TextEditingController _promptController;
   late final TextEditingController _rawMdController;
   late final SmoothWheelScrollController _structuredScrollController;
@@ -99,6 +105,7 @@ class _SkillEditorDialogState extends State<SkillEditorDialog>
     _idController = TextEditingController(text: s?.id ?? '');
     _nameController = TextEditingController(text: s?.name ?? '');
     _descController = TextEditingController(text: s?.description ?? '');
+    _categoryController = TextEditingController(text: s?.category ?? '');
     _promptController = TextEditingController(text: s?.systemPrompt ?? '');
     _disableInvocation = s?.disableModelInvocation ?? false;
     _extraFrontmatter = s?.extraFrontmatter ?? const {};
@@ -119,6 +126,7 @@ class _SkillEditorDialogState extends State<SkillEditorDialog>
     _idController.dispose();
     _nameController.dispose();
     _descController.dispose();
+    _categoryController.dispose();
     _promptController.dispose();
     _rawMdController.dispose();
     super.dispose();
@@ -136,6 +144,7 @@ class _SkillEditorDialogState extends State<SkillEditorDialog>
         _idController.text = parsed.id;
         _nameController.text = parsed.name;
         _descController.text = parsed.description;
+        _categoryController.text = parsed.category;
         _promptController.text = parsed.systemPrompt;
         _disableInvocation = parsed.disableModelInvocation;
         _extraFrontmatter = parsed.extraFrontmatter;
@@ -174,6 +183,7 @@ class _SkillEditorDialogState extends State<SkillEditorDialog>
       id: _idController.text.trim(),
       name: _nameController.text.trim(),
       description: _descController.text.trim(),
+      category: _categoryController.text.trim(),
       systemPrompt: _promptController.text.trim(),
       disableModelInvocation: _disableInvocation,
       extraFrontmatter: _extraFrontmatter,
@@ -579,6 +589,32 @@ class _SkillEditorDialogState extends State<SkillEditorDialog>
             readOnlyId: isBuiltin,
           ),
           const SizedBox(height: AppSpacing.md),
+          AppFieldLabel(label: l10n.skillFieldCategory),
+          const SizedBox(height: AppSpacing.xsSm),
+          AppTextField(
+            controller: _categoryController,
+            hintText: l10n.skillFieldCategoryHint,
+            onChanged: (_) => setState(() {}),
+          ),
+          if (widget.existingCategories.isNotEmpty) ...[
+            const SizedBox(height: AppSpacing.xsSm),
+            Wrap(
+              spacing: AppSpacing.xsSm,
+              runSpacing: AppSpacing.xsSm,
+              children: [
+                for (final cat in widget.existingCategories)
+                  _SkillCategoryQuickChip(
+                    label: cat,
+                    selected: _categoryController.text.trim() == cat,
+                    onTap: () => setState(() {
+                      _categoryController.text =
+                          _categoryController.text.trim() == cat ? '' : cat;
+                    }),
+                  ),
+              ],
+            ),
+          ],
+          const SizedBox(height: AppSpacing.md),
           SizedBox(
             width: double.infinity,
             child: Wrap(
@@ -683,6 +719,7 @@ class _SkillEditorDialogState extends State<SkillEditorDialog>
       id: widget.skill?.isBuiltin == true ? widget.skill!.id : id,
       name: name.isNotEmpty ? name : id,
       description: _descController.text.trim(),
+      category: _categoryController.text.trim(),
       systemPrompt: _promptController.text.trim(),
       disableModelInvocation: _disableInvocation,
       isBuiltin: widget.skill?.isBuiltin ?? false,
@@ -700,5 +737,44 @@ class _SkillEditorDialogState extends State<SkillEditorDialog>
     } finally {
       if (mounted) setState(() => _saving = false);
     }
+  }
+}
+
+class _SkillCategoryQuickChip extends StatelessWidget {
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const _SkillCategoryQuickChip({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    return AppTactileSurface(
+      tier: AppTactileTier.button,
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(AppRadius.pill),
+      backgroundColor: selected
+          ? colors.primaryTint
+          : colors.elevatedBackground,
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.smMd,
+        vertical: AppSpacing.xs,
+      ),
+      semanticButton: true,
+      semanticSelected: selected,
+      child: Text(
+        label,
+        style: TextStyle(
+          fontSize: 11.5,
+          fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+          color: selected ? colors.primary : colors.textSecondary,
+        ),
+      ),
+    );
   }
 }

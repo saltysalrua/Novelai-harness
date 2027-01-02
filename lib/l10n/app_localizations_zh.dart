@@ -910,9 +910,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsSectionAgentLoop => '执行限制';
 
   @override
-  String get settingsAgentMaxTurnsTitle => '最大工具调用轮数';
-
-  @override
   String get settingsAgentMaxRetriesTitle => '错误自动重试次数';
 
   @override
@@ -4067,6 +4064,56 @@ class AppLocalizationsZh extends AppLocalizations {
   String skillBatchImportSuccess(int count) {
     return '已导入 $count 个技能';
   }
+
+  @override
+  String get skillFieldCategory => '分类';
+
+  @override
+  String get skillFieldCategoryHint => '输入或选择分类（选填）';
+
+  @override
+  String get skillCategoryUncategorized => '未分类';
+
+  @override
+  String get skillBatchManage => '多选';
+
+  @override
+  String skillBatchSelectedCount(int count) {
+    return '已选 $count 项';
+  }
+
+  @override
+  String get skillBatchSelectAll => '全选';
+
+  @override
+  String get skillBatchDeselectAll => '取消全选';
+
+  @override
+  String get skillBatchSetCategory => '设置分类';
+
+  @override
+  String get skillBatchSetCategoryTitle => '批量设置分类';
+
+  @override
+  String skillBatchSetCategorySuccess(int count) {
+    return '已更新 $count 个技能的分类';
+  }
+
+  @override
+  String get skillBatchDeleteConfirmTitle => '批量删除技能';
+
+  @override
+  String skillBatchDeleteConfirmMessage(int count) {
+    return '确定删除已选中的 $count 个自定义技能？此操作会立即生效。';
+  }
+
+  @override
+  String skillBatchDeleteSuccess(int count) {
+    return '已删除 $count 个技能';
+  }
+
+  @override
+  String get skillBatchDeleteNoDeletable => '所选技能均为内置技能，无法删除';
 
   @override
   String skillResourceBinaryHint(int bytes) {

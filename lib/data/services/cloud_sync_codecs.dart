@@ -277,7 +277,6 @@ class CloudSyncCodecs {
       'enableWatermark': config.enableWatermark,
       'keepOriginalImage': config.keepOriginalImage,
       'watermarkConfig': wmJson,
-      'agentMaxTurns': config.agentMaxTurns,
       'agentMaxRetries': config.agentMaxRetries,
       'agentCompactionEnabled': config.agentCompactionEnabled,
       'agentBackgroundCompaction': config.agentBackgroundCompaction,
@@ -468,11 +467,6 @@ class CloudSyncCodecs {
           ? payload['keepOriginalImage'] as bool
           : base.keepOriginalImage,
       watermarkConfig: nextWatermark,
-      agentMaxTurns: readJsonInt(
-        payload,
-        'agentMaxTurns',
-        base.agentMaxTurns,
-      ).clamp(1, 100),
       agentMaxRetries: readJsonInt(
         payload,
         'agentMaxRetries',

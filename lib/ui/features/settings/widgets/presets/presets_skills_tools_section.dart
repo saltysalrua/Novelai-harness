@@ -94,6 +94,7 @@ extension _PresetsSkillsToolsSections on _PresetsSettingsTabState {
                         (s) =>
                             s.name.toLowerCase().contains(skillQuery) ||
                             s.id.toLowerCase().contains(skillQuery) ||
+                            s.category.toLowerCase().contains(skillQuery) ||
                             s.description.toLowerCase().contains(skillQuery),
                       )
                       .toList();

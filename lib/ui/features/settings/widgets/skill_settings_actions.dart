@@ -44,6 +44,7 @@ abstract final class SkillSettingsActions {
     return AppDialogScaffold.show<Skill>(
       context: context,
       builder: (_) => SkillEditorDialog(
+        existingCategories: viewModel.skillCategories,
         onSave: (skill) => viewModel.saveCustomSkill(skill, requireNew: true),
       ),
     );
@@ -61,6 +62,7 @@ abstract final class SkillSettingsActions {
       builder: (_) => SkillEditorDialog(
         skill: skill,
         isOverridden: overridden,
+        existingCategories: viewModel.skillCategories,
         onReadResource: skill.resourcePaths.isNotEmpty
             ? (path) => viewModel.readSkillResource(skill, path)
             : null,

@@ -970,9 +970,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsSectionAgentLoop => 'Execution';
 
   @override
-  String get settingsAgentMaxTurnsTitle => 'Max Tool Turns';
-
-  @override
   String get settingsAgentMaxRetriesTitle => 'Auto Retries on Error';
 
   @override
@@ -4365,6 +4362,57 @@ class AppLocalizationsEn extends AppLocalizations {
   String skillBatchImportSuccess(int count) {
     return 'Imported $count skills';
   }
+
+  @override
+  String get skillFieldCategory => 'Category';
+
+  @override
+  String get skillFieldCategoryHint => 'Enter or select a category (optional)';
+
+  @override
+  String get skillCategoryUncategorized => 'Uncategorized';
+
+  @override
+  String get skillBatchManage => 'Select';
+
+  @override
+  String skillBatchSelectedCount(int count) {
+    return '$count selected';
+  }
+
+  @override
+  String get skillBatchSelectAll => 'Select All';
+
+  @override
+  String get skillBatchDeselectAll => 'Deselect All';
+
+  @override
+  String get skillBatchSetCategory => 'Set Category';
+
+  @override
+  String get skillBatchSetCategoryTitle => 'Set Category';
+
+  @override
+  String skillBatchSetCategorySuccess(int count) {
+    return 'Updated category for $count skill(s)';
+  }
+
+  @override
+  String get skillBatchDeleteConfirmTitle => 'Delete Skills';
+
+  @override
+  String skillBatchDeleteConfirmMessage(int count) {
+    return 'Delete $count selected custom skill(s)? This takes effect immediately.';
+  }
+
+  @override
+  String skillBatchDeleteSuccess(int count) {
+    return 'Deleted $count skill(s)';
+  }
+
+  @override
+  String get skillBatchDeleteNoDeletable =>
+      'Selected skills are all built-in and cannot be deleted';
 
   @override
   String skillResourceBinaryHint(int bytes) {

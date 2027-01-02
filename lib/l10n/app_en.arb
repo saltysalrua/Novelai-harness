@@ -512,7 +512,6 @@
   "settingsDefaultStepsTitle": "Steps",
   "settingsDefaultScaleTitle": "Prompt Guidance",
   "settingsSectionAgentLoop": "Execution",
-  "settingsAgentMaxTurnsTitle": "Max Tool Turns",
   "settingsAgentMaxRetriesTitle": "Auto Retries on Error",
   "settingsSectionUsageBill": "Usage Bill",
   "billPeriodToday": "Today",
@@ -2540,6 +2539,48 @@
       }
     }
   },
+  "skillFieldCategory": "Category",
+  "skillFieldCategoryHint": "Enter or select a category (optional)",
+  "skillCategoryUncategorized": "Uncategorized",
+  "skillBatchManage": "Select",
+  "skillBatchSelectedCount": "{count} selected",
+  "@skillBatchSelectedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "skillBatchSelectAll": "Select All",
+  "skillBatchDeselectAll": "Deselect All",
+  "skillBatchSetCategory": "Set Category",
+  "skillBatchSetCategoryTitle": "Set Category",
+  "skillBatchSetCategorySuccess": "Updated category for {count} skill(s)",
+  "@skillBatchSetCategorySuccess": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "skillBatchDeleteConfirmTitle": "Delete Skills",
+  "skillBatchDeleteConfirmMessage": "Delete {count} selected custom skill(s)? This takes effect immediately.",
+  "@skillBatchDeleteConfirmMessage": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "skillBatchDeleteSuccess": "Deleted {count} skill(s)",
+  "@skillBatchDeleteSuccess": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "skillBatchDeleteNoDeletable": "Selected skills are all built-in and cannot be deleted",
   "skillResourceBinaryHint": "Binary resource ({bytes} bytes), saved inside the skill package.",
   "@skillResourceBinaryHint": {
     "placeholders": {

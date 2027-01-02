@@ -621,7 +621,6 @@ class StudioViewModel extends ChangeNotifier
   static bool _harnessConfigChanged(AppConfig old, AppConfig next) {
     if (old.activeLlmProviderId != next.activeLlmProviderId ||
         old.activePresetId != next.activePresetId ||
-        old.agentMaxTurns != next.agentMaxTurns ||
         old.agentMaxRetries != next.agentMaxRetries ||
         old.agentCompactionEnabled != next.agentCompactionEnabled ||
         old.agentBackgroundCompaction != next.agentBackgroundCompaction ||

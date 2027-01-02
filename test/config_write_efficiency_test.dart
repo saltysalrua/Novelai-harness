@@ -951,7 +951,7 @@ void main() {
       addTearDown(vm.dispose);
 
       // 初始化组装后 Harness 指向模型 1
-      await vm.updateConfig(initialConfig.copyWith(agentMaxTurns: 12));
+      await vm.updateConfig(initialConfig.copyWith(agentMaxRetries: 8));
       expect(vm.config.activeLlmProvider.activeModelId, 'model-1');
       expect(vm.providerForTesting?.modelId, 'model-1');
 

@@ -273,8 +273,6 @@ abstract class _ConfigServiceCore {
         imageEditProviderId,
         prefs.getString(ConfigStorageKeys.imageEditModelId) ?? '',
       ),
-      agentMaxTurns: (prefs.getInt(ConfigStorageKeys.agentMaxTurns) ?? 30)
-          .clamp(1, 100),
       agentMaxRetries: (prefs.getInt(ConfigStorageKeys.agentMaxRetries) ?? 5)
           .clamp(0, 20),
       agentCompactionEnabled:

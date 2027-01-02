@@ -157,7 +157,7 @@ void main() {
       expect(identical(vm.providerForTesting, beforeProvider), isTrue);
 
       await vm.updateConfig(
-        vm.config.copyWith(agentMaxTurns: vm.config.agentMaxTurns + 5),
+        vm.config.copyWith(agentMaxRetries: vm.config.agentMaxRetries + 2),
       );
       expect(identical(vm.providerForTesting, beforeProvider), isFalse);
 

@@ -478,3 +478,127 @@ class _BatchSkillImportDialogState extends State<_BatchSkillImportDialog> {
     );
   }
 }
+
+class _SkillBatchCategoryDialog extends StatefulWidget {
+  final int selectedCount;
+  final List<String> existingCategories;
+  final String initialCategory;
+
+  const _SkillBatchCategoryDialog({
+    required this.selectedCount,
+    required this.existingCategories,
+    this.initialCategory = '',
+  });
+
+  @override
+  State<_SkillBatchCategoryDialog> createState() =>
+      _SkillBatchCategoryDialogState();
+}
+
+class _SkillBatchCategoryDialogState extends State<_SkillBatchCategoryDialog> {
+  late final TextEditingController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = TextEditingController(text: widget.initialCategory);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final colors = context.colors;
+
+    return AppDialogScaffold(
+      minimalChrome: true,
+      title: l10n.skillBatchSetCategoryTitle,
+      subtitle: l10n.skillBatchSelectedCount(widget.selectedCount),
+      width: 440,
+      height: null,
+      body: Padding(
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.xl,
+          AppSpacing.sm,
+          AppSpacing.xl,
+          AppSpacing.md,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            AppFieldLabel(label: l10n.skillFieldCategory),
+            const SizedBox(height: AppSpacing.xsSm),
+            AppTextField(
+              controller: _controller,
+              hintText: l10n.skillFieldCategoryHint,
+              autofocus: true,
+              onChanged: (_) => setState(() {}),
+              onSubmitted: (_) =>
+                  Navigator.of(context).pop(_controller.text.trim()),
+            ),
+            if (widget.existingCategories.isNotEmpty) ...[
+              const SizedBox(height: AppSpacing.smMd),
+              Wrap(
+                spacing: AppSpacing.xsSm,
+                runSpacing: AppSpacing.xsSm,
+                children: [
+                  for (final cat in widget.existingCategories)
+                    AppTactileSurface(
+                      tier: AppTactileTier.button,
+                      onTap: () => setState(() {
+                        _controller.text = _controller.text.trim() == cat
+                            ? ''
+                            : cat;
+                      }),
+                      borderRadius: BorderRadius.circular(AppRadius.pill),
+                      backgroundColor: _controller.text.trim() == cat
+                          ? colors.primaryTint
+                          : colors.elevatedBackground,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.smMd,
+                        vertical: AppSpacing.xs,
+                      ),
+                      semanticButton: true,
+                      semanticSelected: _controller.text.trim() == cat,
+                      child: Text(
+                        cat,
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: _controller.text.trim() == cat
+                              ? FontWeight.w600
+                              : FontWeight.w500,
+                          color: _controller.text.trim() == cat
+                              ? colors.primary
+                              : colors.textSecondary,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ],
+          ],
+        ),
+      ),
+      actions: [
+        AppActionButton(
+          label: l10n.cancel,
+          height: AppFormMetrics.controlHeight,
+          variant: AppActionButtonVariant.ghost,
+          onPressed: () => Navigator.of(context).pop(),
+        ),
+        AppActionButton(
+          label: l10n.save,
+          height: AppFormMetrics.controlHeight,
+          variant: AppActionButtonVariant.primary,
+          onPressed: () => Navigator.of(context).pop(_controller.text.trim()),
+        ),
+      ],
+    );
+  }
+}

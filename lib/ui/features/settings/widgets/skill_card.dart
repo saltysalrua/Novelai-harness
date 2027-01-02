@@ -14,6 +14,7 @@ class SkillCard extends StatelessWidget {
   final bool isPinned;
   final bool showToggleCheckbox;
   final bool isOverridden;
+  final bool hideActions;
   final ValueChanged<bool>? onToggle;
   final ValueChanged<bool>? onTogglePin;
   final ValueChanged<Skill> onEdit;
@@ -29,6 +30,7 @@ class SkillCard extends StatelessWidget {
     this.isPinned = false,
     this.showToggleCheckbox = true,
     this.isOverridden = false,
+    this.hideActions = false,
     this.onToggle,
     this.onTogglePin,
     required this.onEdit,
@@ -47,6 +49,7 @@ class SkillCard extends StatelessWidget {
         : () => onEdit(skill);
     final showSubtitle = skill.name.trim() != skill.id.trim();
 
+    final trimmedCategory = skill.category.trim();
     final metaItems = <Widget>[
       if (skill.isBuiltin)
         Text(
@@ -55,6 +58,17 @@ class SkillCard extends StatelessWidget {
             fontSize: 11,
             fontWeight: isOverridden ? FontWeight.w600 : FontWeight.w500,
             color: isOverridden ? colors.primary : colors.textMuted,
+          ),
+        ),
+      if (trimmedCategory.isNotEmpty)
+        AppIconLabel(
+          leading: Icon(Icons.folder_outlined, size: 12, color: colors.primary),
+          label: trimmedCategory,
+          gap: AppSpacing.xxs,
+          style: TextStyle(
+            fontSize: 11,
+            fontWeight: FontWeight.w500,
+            color: colors.primary,
           ),
         ),
       if (skill.resourcePaths.isNotEmpty)
@@ -82,59 +96,63 @@ class SkillCard extends StatelessWidget {
       ],
     ];
 
-    final actions = <Widget>[
-      if (showToggleCheckbox &&
-          isEnabled &&
-          !skill.disableModelInvocation &&
-          onTogglePin != null)
-        AppIconButton(
-          icon: isPinned ? Icons.push_pin_rounded : Icons.push_pin_outlined,
-          size: 30,
-          iconSize: 16,
-          variant: isPinned
-              ? AppIconButtonVariant.tonal
-              : AppIconButtonVariant.ghost,
-          tooltip: isPinned
-              ? l10n.skillTooltipUnpinPrefix
-              : l10n.skillTooltipPinPrefix,
-          onPressed: () => onTogglePin!(!isPinned),
-        ),
-      if (skill.isBuiltin && isOverridden && onResetDefault != null)
-        AppIconButton(
-          icon: Icons.restart_alt_rounded,
-          size: 30,
-          iconSize: 16,
-          variant: AppIconButtonVariant.ghost,
-          tooltip: l10n.skillResetDefault,
-          onPressed: onResetDefault,
-        ),
-      if (onExport != null)
-        AppIconButton(
-          icon: Icons.download_rounded,
-          size: 30,
-          iconSize: 16,
-          variant: AppIconButtonVariant.ghost,
-          tooltip: l10n.skillTooltipExport,
-          onPressed: () => onExport!(skill),
-        ),
-      AppIconButton(
-        icon: Icons.edit_outlined,
-        size: 30,
-        iconSize: 16,
-        variant: AppIconButtonVariant.ghost,
-        tooltip: l10n.skillTooltipEdit,
-        onPressed: () => onEdit(skill),
-      ),
-      if (onDelete != null && !skill.isBuiltin)
-        AppIconButton(
-          icon: Icons.delete_outline_rounded,
-          size: 30,
-          iconSize: 16,
-          variant: AppIconButtonVariant.ghost,
-          tooltip: l10n.skillTooltipDelete,
-          onPressed: onDelete,
-        ),
-    ];
+    final actions = hideActions
+        ? const <Widget>[]
+        : <Widget>[
+            if (showToggleCheckbox &&
+                isEnabled &&
+                !skill.disableModelInvocation &&
+                onTogglePin != null)
+              AppIconButton(
+                icon: isPinned
+                    ? Icons.push_pin_rounded
+                    : Icons.push_pin_outlined,
+                size: 30,
+                iconSize: 16,
+                variant: isPinned
+                    ? AppIconButtonVariant.tonal
+                    : AppIconButtonVariant.ghost,
+                tooltip: isPinned
+                    ? l10n.skillTooltipUnpinPrefix
+                    : l10n.skillTooltipPinPrefix,
+                onPressed: () => onTogglePin!(!isPinned),
+              ),
+            if (skill.isBuiltin && isOverridden && onResetDefault != null)
+              AppIconButton(
+                icon: Icons.restart_alt_rounded,
+                size: 30,
+                iconSize: 16,
+                variant: AppIconButtonVariant.ghost,
+                tooltip: l10n.skillResetDefault,
+                onPressed: onResetDefault,
+              ),
+            if (onExport != null)
+              AppIconButton(
+                icon: Icons.download_rounded,
+                size: 30,
+                iconSize: 16,
+                variant: AppIconButtonVariant.ghost,
+                tooltip: l10n.skillTooltipExport,
+                onPressed: () => onExport!(skill),
+              ),
+            AppIconButton(
+              icon: Icons.edit_outlined,
+              size: 30,
+              iconSize: 16,
+              variant: AppIconButtonVariant.ghost,
+              tooltip: l10n.skillTooltipEdit,
+              onPressed: () => onEdit(skill),
+            ),
+            if (onDelete != null && !skill.isBuiltin)
+              AppIconButton(
+                icon: Icons.delete_outline_rounded,
+                size: 30,
+                iconSize: 16,
+                variant: AppIconButtonVariant.ghost,
+                tooltip: l10n.skillTooltipDelete,
+                onPressed: onDelete,
+              ),
+          ];
 
     return AppSelectableItemCard(
       title: skill.name,

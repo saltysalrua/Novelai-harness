@@ -323,6 +323,141 @@ extension _SettingsDialogLayout on _SettingsDialogState {
     horizontal: AppSpacing.md,
     vertical: AppSpacing.xsSm,
   );
+  static const EdgeInsets _compactHeaderSegmentItemPadding =
+      EdgeInsets.symmetric(
+        horizontal: AppSpacing.smMd,
+        vertical: AppSpacing.xsSm,
+      );
+  static const double _headerSegmentFontSize = 12.5;
+  static const double _headerSegmentIconSize = 14.0;
+
+  double _measureHeaderSegmentItemContentWidth<T>(
+    BuildContext context,
+    AppSegmentedItem<T> item,
+  ) {
+    final textScaler = MediaQuery.textScalerOf(context);
+    final textDirection = Directionality.of(context);
+    final baseFontFamily = DefaultTextStyle.of(context).style.fontFamily;
+    var width = 0.0;
+    if (item.icon != null) {
+      width += _headerSegmentIconSize;
+      if (item.label.isNotEmpty) {
+        width += 5.0;
+      }
+    }
+    if (item.label.isNotEmpty) {
+      final labelPainter = TextPainter(
+        text: TextSpan(
+          text: item.label,
+          style: TextStyle(
+            fontSize: _headerSegmentFontSize,
+            fontWeight: FontWeight.w600,
+            height: 1.2,
+            fontFamily: baseFontFamily,
+          ),
+        ),
+        maxLines: 1,
+        textDirection: textDirection,
+        textScaler: textScaler,
+      )..layout();
+      width += labelPainter.width.ceilToDouble() + 2.0;
+      labelPainter.dispose();
+    }
+    if (item.badge) {
+      width += 10.0;
+    }
+    final badgeLabel = item.badgeLabel;
+    if (badgeLabel != null && badgeLabel.isNotEmpty) {
+      final badgePainter = TextPainter(
+        text: TextSpan(
+          text: badgeLabel,
+          style: TextStyle(
+            fontSize: 10,
+            fontWeight: FontWeight.w600,
+            fontFamily: baseFontFamily,
+          ),
+        ),
+        maxLines: 1,
+        textDirection: textDirection,
+        textScaler: textScaler,
+      )..layout();
+      // 5px gap + 10px badge horizontal padding + 4px 边框/圆角余量
+      width += badgePainter.width.ceilToDouble() + 19.0;
+      badgePainter.dispose();
+    }
+    return width;
+  }
+
+  Widget _buildAdaptiveHeaderSegmentedBar<T>({
+    Key? key,
+    required List<AppSegmentedItem<T>> items,
+    required T selectedValue,
+    required ValueChanged<T> onValueChanged,
+    required bool expandCompact,
+  }) {
+    if (!expandCompact) {
+      return AppSegmentedCardBar<T>(
+        key: key,
+        highlightSelectedIcon: true,
+        expand: false,
+        scrollable: true,
+        fontSize: _headerSegmentFontSize,
+        iconSize: _headerSegmentIconSize,
+        itemPadding: _headerSegmentItemPadding,
+        items: items,
+        selectedValue: selectedValue,
+        onValueChanged: onValueChanged,
+      );
+    }
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final availableWidth = constraints.maxWidth;
+        var maxContentWidth = 0.0;
+        for (final item in items) {
+          final w = _measureHeaderSegmentItemContentWidth(context, item);
+          if (w > maxContentWidth) {
+            maxContentWidth = w;
+          }
+        }
+        // 外轨全向 3px padding + 项间 3px spacing + 2px 描边容差
+        final trackOverhead =
+            6.0 + (items.length > 1 ? (items.length - 1) * 3.0 : 0.0) + 2.0;
+        final canExpandStandard =
+            items.length <= 3 &&
+            availableWidth.isFinite &&
+            (maxContentWidth + _headerSegmentItemPadding.horizontal) *
+                        items.length +
+                    trackOverhead <=
+                availableWidth;
+        final canExpandCompact =
+            !canExpandStandard &&
+            items.length <= 3 &&
+            availableWidth.isFinite &&
+            (maxContentWidth + _compactHeaderSegmentItemPadding.horizontal) *
+                        items.length +
+                    trackOverhead <=
+                availableWidth;
+        final shouldExpand = canExpandStandard || canExpandCompact;
+        final padding = canExpandStandard
+            ? _headerSegmentItemPadding
+            : _compactHeaderSegmentItemPadding;
+
+        return AppSegmentedCardBar<T>(
+          key: key,
+          highlightSelectedIcon: true,
+          expand: shouldExpand,
+          scrollable: !shouldExpand,
+          fontSize: _headerSegmentFontSize,
+          iconSize: _headerSegmentIconSize,
+          itemPadding: padding,
+          items: items,
+          selectedValue: selectedValue,
+          onValueChanged: onValueChanged,
+        );
+      },
+    );
+  }
 
   Widget _buildHeaderSegmentedBar<T>({
     Key? key,
@@ -330,19 +465,14 @@ extension _SettingsDialogLayout on _SettingsDialogState {
     required List<AppSegmentedItem<T>> items,
     bool expandCompact = false,
   }) {
-    final shouldExpand = expandCompact && items.length <= 3;
     return ValueListenableBuilder<T>(
       valueListenable: notifier,
-      builder: (context, segment, _) => AppSegmentedCardBar<T>(
+      builder: (context, segment, _) => _buildAdaptiveHeaderSegmentedBar<T>(
         key: key,
-        highlightSelectedIcon: true,
-        expand: shouldExpand,
-        scrollable: !shouldExpand,
-        fontSize: 12.5,
-        itemPadding: _headerSegmentItemPadding,
         items: items,
         selectedValue: segment,
         onValueChanged: (next) => notifier.value = next,
+        expandCompact: expandCompact,
       ),
     );
   }
@@ -383,16 +513,11 @@ extension _SettingsDialogLayout on _SettingsDialogState {
             mcpCount: widget.viewModel.mcpServers.length,
             localMcpRunning: widget.viewModel.isLocalMcpServerRunning,
           );
-          final shouldExpand = expandCompact && items.length <= 3;
-          return AppSegmentedCardBar<ExtensionsSettingsSegment>(
-            highlightSelectedIcon: true,
-            expand: shouldExpand,
-            scrollable: !shouldExpand,
-            fontSize: 12.5,
-            itemPadding: _headerSegmentItemPadding,
+          return _buildAdaptiveHeaderSegmentedBar<ExtensionsSettingsSegment>(
             items: items,
             selectedValue: _extensionsSegmentNotifier.value,
             onValueChanged: (next) => _extensionsSegmentNotifier.value = next,
+            expandCompact: expandCompact,
           );
         },
       ),

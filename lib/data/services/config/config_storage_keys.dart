@@ -171,7 +171,6 @@ abstract final class ConfigStorageKeys {
   static const String activeLlmProviderId = 'active_llm_provider_id';
   static const String imageEditProviderId = 'image_edit_provider_id';
   static const String imageEditModelId = 'image_edit_model_id';
-  static const String agentMaxTurns = 'novelai_agent_max_turns';
   static const String agentMaxRetries = 'novelai_agent_max_retries';
   static const String agentCompactionEnabled =
       'novelai_agent_compaction_enabled';

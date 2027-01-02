@@ -222,6 +222,20 @@ mixin _StudioHarnessMixin on _StudioCore {
   Future<Uint8List> exportSkillPackage(Skill skill) =>
       _skillPackageService.exportPackage(skill);
 
+  /// 获取所有已有技能的去重有序分类列表（不含空字符串）
+  List<String> get skillCategories {
+    final seen = <String>{};
+    final result = <String>[];
+    for (final skill in availableSkills) {
+      final cat = skill.category.trim();
+      if (cat.isNotEmpty && seen.add(cat)) {
+        result.add(cat);
+      }
+    }
+    result.sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+    return List<String>.unmodifiable(result);
+  }
+
   /// 判断内置技能是否存在本地覆盖版本
   bool isBuiltinSkillOverridden(String skillId) =>
       BuiltinSkills.all.any((b) => b.id == skillId) &&
@@ -338,28 +352,82 @@ mixin _StudioHarnessMixin on _StudioCore {
   }
 
   /// 先提交移除配置，再清理托管包；绝不删除用户导入源。
-  Future<void> deleteCustomSkill(String skillId) => _withSkillWrite(() async {
-    final old = _skillRegistry.get(skillId);
-    if (old == null || old.isBuiltin) return;
-    await _commitSkillConfig(
-      _config.copyWith(
-        customSkills: _config.customSkills
-            .where((s) => s.id != skillId)
-            .toList(),
-        presets: _config.presets
-            .map(
-              (preset) => preset.copyWith(
-                enabledSkillIds: preset.enabledSkillIds
-                    .where((id) => id != skillId)
-                    .toList(),
-              ),
-            )
-            .toList(),
-      ),
-    );
-    if (!_config.customSkills.any((s) => s.packageId == old.packageId)) {
-      await _discardSkillPackage(old);
+  Future<void> deleteCustomSkill(String skillId) async {
+    await deleteCustomSkills(<String>[skillId]);
+  }
+
+  /// 批量删除多个自定义技能（自动跳过内置技能，单次提交配置并清理无主托管包）。
+  Future<int> deleteCustomSkills(Iterable<String> skillIds) =>
+      _withSkillWrite(() async {
+        final targets = <Skill>[];
+        final targetIds = <String>{};
+        for (final rawId in skillIds) {
+          if (!targetIds.add(rawId)) continue;
+          final existing = _skillRegistry.get(rawId);
+          if (existing != null && !existing.isBuiltin) {
+            targets.add(existing);
+          }
+        }
+        if (targets.isEmpty) return 0;
+        final removeIdSet = targets.map((s) => s.id).toSet();
+        await _commitSkillConfig(
+          _config.copyWith(
+            customSkills: _config.customSkills
+                .where((s) => !removeIdSet.contains(s.id))
+                .toList(),
+            presets: _config.presets
+                .map(
+                  (preset) => preset.copyWith(
+                    enabledSkillIds: preset.enabledSkillIds
+                        .where((id) => !removeIdSet.contains(id))
+                        .toList(),
+                    pinnedSkillIds: preset.pinnedSkillIds
+                        .where((id) => !removeIdSet.contains(id))
+                        .toList(),
+                  ),
+                )
+                .toList(),
+          ),
+        );
+        final referencedPackages = _config.customSkills
+            .map((s) => s.packageId)
+            .whereType<String>()
+            .toSet();
+        for (final old in targets) {
+          if (old.packageId != null &&
+              !referencedPackages.contains(old.packageId)) {
+            await _discardSkillPackage(old);
+          }
+        }
+        return targets.length;
+      });
+
+  /// 批量更新技能分类（留空表示清除分类；支持自定义与内置技能，单次提交配置）。
+  Future<int> updateSkillsCategory(
+    Iterable<String> skillIds,
+    String category,
+  ) => _withSkillWrite(() async {
+    final normalizedCategory = category.trim();
+    final targetIds = skillIds.toSet();
+    if (targetIds.isEmpty) return 0;
+
+    final customById = <String, Skill>{
+      for (final s in _config.customSkills) s.id: s,
+    };
+    var updatedCount = 0;
+    for (final id in targetIds) {
+      final existing = _skillRegistry.get(id);
+      if (existing == null) continue;
+      if (existing.category.trim() == normalizedCategory) continue;
+      customById[existing.id] = existing.copyWith(category: normalizedCategory);
+      updatedCount++;
     }
+    if (updatedCount == 0) return 0;
+
+    await _commitSkillConfig(
+      _config.copyWith(customSkills: customById.values.toList()),
+    );
+    return updatedCount;
   });
 
   // ------------------------- 自定义工具管理 -------------------------

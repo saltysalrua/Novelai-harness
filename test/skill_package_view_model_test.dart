@@ -177,4 +177,36 @@ void main() {
     draft.replaceSkillReferences('renamed', null);
     expect(draft.currentPreset.enabledSkillIds, isEmpty);
   });
+
+  test(
+    'batch updateSkillsCategory and deleteCustomSkills preserve builtins and clean packages',
+    () async {
+      final first = await vm.importSkillPackage(_package(), _skill);
+      final second = await vm.importSkillPackage(
+        _package(),
+        _skill.copyWith(id: 'second-bundle', name: 'Second'),
+      );
+
+      final updated = await vm.updateSkillsCategory([
+        first.id,
+        second.id,
+      ], '工作流');
+      expect(updated, 2);
+      expect(vm.skillCategories, ['工作流']);
+
+      final deleted = await vm.deleteCustomSkills([
+        first.id,
+        BuiltinSkills.v5PromptArchitect.id,
+      ]);
+      expect(deleted, 1);
+      expect(vm.config.customSkills.map((s) => s.id), [second.id]);
+      expect(
+        vm.availableSkills.any(
+          (s) => s.id == BuiltinSkills.v5PromptArchitect.id,
+        ),
+        isTrue,
+      );
+      expect(await Directory('${temp.path}/packages').list().length, 1);
+    },
+  );
 }

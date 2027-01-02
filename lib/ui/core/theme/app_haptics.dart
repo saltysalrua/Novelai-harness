@@ -27,6 +27,15 @@ abstract final class AppHaptics {
   /// 全局开关，默认开启；可在测试或设置中统一关闭
   static bool enabled = true;
 
+  /// 防同一次点击链路内多处叠加触发导致 Android 马达连振的最小间隔
+  static const Duration _minTriggerInterval = Duration(milliseconds: 35);
+  static DateTime? _lastTriggerAt;
+
+  @visibleForTesting
+  static void resetCooldownForTest() {
+    _lastTriggerAt = null;
+  }
+
   /// 根据全局配置同步触感反馈开关（关闭振动 = 禁用触感）
   static void syncFromConfig(AppConfig config) {
     enabled = !config.disableHaptics;
@@ -42,6 +51,12 @@ abstract final class AppHaptics {
     if (!enabled || tier == AppHapticTier.none || !_isMobilePlatform) {
       return;
     }
+    final now = DateTime.now();
+    final prev = _lastTriggerAt;
+    if (prev != null && now.difference(prev) < _minTriggerInterval) {
+      return;
+    }
+    _lastTriggerAt = now;
     switch (tier) {
       case AppHapticTier.none:
         return;

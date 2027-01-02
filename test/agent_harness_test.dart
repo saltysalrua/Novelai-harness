@@ -400,7 +400,7 @@ void main() {
       return AgentHarness(
         tools: tools,
         provider: provider,
-        maxTurns: maxTurns ?? 30,
+        maxTurns: maxTurns,
         retryBaseDelay: Duration.zero,
         initialPreset: preset,
       );
@@ -808,11 +808,37 @@ void main() {
       expect(nudgeIdx, greaterThan(lastToolResultIdx));
     });
 
-    test('默认最大轮数为 30 且可通过配置覆盖', () {
-      final provider = MockLlmProvider((m, t) => const []);
-      final harness = AgentHarness(tools: tools, provider: provider);
-      expect(harness.maxTurns, equals(30));
+    test('默认不限制最大轮数且可通过配置覆盖', () async {
+      const testPreset = AgentPreset(
+        id: 'unlimited_loop_test',
+        name: 'Unlimited Loop Test',
+        description: '',
+        systemPrompt: 'System',
+        enabledToolNames: ['echo_test'],
+      );
+      var calls = 0;
+      final provider = MockLlmProvider((m, t) {
+        calls++;
+        if (calls <= 35) {
+          return [
+            ToolCallEvent(
+              ToolCall(
+                id: 'call_$calls',
+                name: 'echo_test',
+                arguments: {'text': 'turn_$calls'},
+              ),
+            ),
+          ];
+        }
+        return [ContentDeltaEvent('35 轮后正常完成')];
+      });
+      final harness = buildHarness(provider, preset: testPreset);
+      expect(harness.maxTurns, isNull);
       expect(harness.maxRetryAttempts, equals(3));
+
+      await harness.send('连续调用 35 轮').toList();
+      expect(calls, equals(36));
+      expect(harness.messages.last.content, equals('35 轮后正常完成'));
 
       harness.maxTurns = 50;
       expect(harness.maxTurns, equals(50));

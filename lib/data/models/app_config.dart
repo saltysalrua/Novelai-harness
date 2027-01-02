@@ -205,9 +205,6 @@ class AppConfig {
   final String imageEditProviderId;
   final String imageEditModelId;
 
-  /// Agent 单次对话最大工具调用轮数 (达到后自动收尾)
-  final int agentMaxTurns;
-
   /// Agent 请求遇到瞬态/429 限流错误时的自动重试次数 (0 = 不自动重试，默认 5 次)
   final int agentMaxRetries;
   final bool agentCompactionEnabled;
@@ -410,7 +407,6 @@ class AppConfig {
     this.activeLlmProviderId = 'deepseek',
     this.imageEditProviderId = '',
     this.imageEditModelId = '',
-    this.agentMaxTurns = 30,
     this.agentMaxRetries = 5,
     this.agentCompactionEnabled = true,
     this.agentBackgroundCompaction = true,
@@ -521,7 +517,6 @@ class AppConfig {
     String? activeLlmProviderId,
     String? imageEditProviderId,
     String? imageEditModelId,
-    int? agentMaxTurns,
     int? agentMaxRetries,
     bool? agentCompactionEnabled,
     bool? agentBackgroundCompaction,
@@ -689,7 +684,6 @@ class AppConfig {
       anySearchApiKey: anySearchApiKey ?? this.anySearchApiKey,
       imageEditProviderId: imageEditProviderId ?? this.imageEditProviderId,
       imageEditModelId: imageEditModelId ?? this.imageEditModelId,
-      agentMaxTurns: agentMaxTurns ?? this.agentMaxTurns,
       agentMaxRetries: agentMaxRetries ?? this.agentMaxRetries,
       agentCompactionEnabled:
           agentCompactionEnabled ?? this.agentCompactionEnabled,
@@ -845,7 +839,6 @@ class AppConfig {
           activeLlmProviderId == other.activeLlmProviderId &&
           imageEditProviderId == other.imageEditProviderId &&
           imageEditModelId == other.imageEditModelId &&
-          agentMaxTurns == other.agentMaxTurns &&
           agentMaxRetries == other.agentMaxRetries &&
           agentCompactionEnabled == other.agentCompactionEnabled &&
           agentBackgroundCompaction == other.agentBackgroundCompaction &&
@@ -959,7 +952,6 @@ class AppConfig {
     activeLlmProviderId,
     imageEditProviderId,
     imageEditModelId,
-    agentMaxTurns,
     agentMaxRetries,
     agentCompactionEnabled,
     agentBackgroundCompaction,
