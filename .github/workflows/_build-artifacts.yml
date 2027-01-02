@@ -26,6 +26,15 @@ on:
         type: string
         required: false
         default: ""
+    secrets:
+      ANDROID_KEYSTORE_BASE64:
+        required: false
+      ANDROID_KEYSTORE_PASSWORD:
+        required: false
+      ANDROID_KEY_ALIAS:
+        required: false
+      ANDROID_KEY_PASSWORD:
+        required: false
 
 permissions:
   contents: read
@@ -138,7 +147,6 @@ jobs:
   build-android:
     name: Build Android (split ABI)
     if: ${{ inputs.require_android_signing }}
-    environment: release
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -163,7 +171,7 @@ jobs:
           [ -n "${ANDROID_KEY_PASSWORD}" ] || MISSING+=("ANDROID_KEY_PASSWORD")
 
           if [ "${#MISSING[@]}" -gt 0 ]; then
-            echo "::error::Missing required Android release signing secrets in release environment: ${MISSING[*]}"
+            echo "::error::Missing required Android release signing secrets: ${MISSING[*]}"
             exit 1
           fi
 

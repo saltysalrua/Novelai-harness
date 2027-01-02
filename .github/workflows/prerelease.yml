@@ -39,6 +39,9 @@ jobs:
        github.event.workflow_run.conclusion == 'success')
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
     outputs:
       version: ${{ steps.ver.outputs.version }}
       build_number: ${{ steps.ver.outputs.build_number }}
@@ -57,72 +60,65 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      - name: Read and validate version from pubspec.yaml
+      - name: Download CI push context artifact
+        if: github.event_name == 'workflow_run'
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: prerelease-push-context
+          path: ${{ runner.temp }}/prerelease-push-context
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
+
+      - name: Read and validate version, push context, and freshness
         id: ver
         env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ env.PRERELEASE_TAG }}
           EVENT_NAME: ${{ github.event_name }}
+          WORKFLOW_RUN_ID: ${{ github.event.workflow_run.id }}
+          WORKFLOW_RUN_HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
           TARGET_SHA: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
         run: |
-          python3 - <<'PY'
-          import os
-          import re
-          import subprocess
-          from pathlib import Path
+          set -euo pipefail
 
-          VERSION_RE = re.compile(
-              r'^version:\s*[\'"]?([0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?)\+([0-9]+)[\'"]?\s*(?:#.*)?$',
-              re.MULTILINE,
-          )
+          EXISTING_TAG_SHA=""
+          COMPARE_STATUS=""
+          TAG_ERR=$(mktemp)
+          trap 'rm -f "$TAG_ERR"' EXIT
+          if TAG_JSON=$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${TAG}" 2>"$TAG_ERR"); then
+            OBJ_TYPE=$(jq -r '.object.type // ""' <<< "$TAG_JSON")
+            OBJ_SHA=$(jq -r '.object.sha // ""' <<< "$TAG_JSON")
+            if [ "$OBJ_TYPE" = "tag" ]; then
+              EXISTING_TAG_SHA=$(gh api "repos/${GITHUB_REPOSITORY}/git/tags/${OBJ_SHA}" --jq '.object.sha')
+            else
+              EXISTING_TAG_SHA="$OBJ_SHA"
+            fi
+          elif grep -Fq "HTTP 404" "$TAG_ERR"; then
+            EXISTING_TAG_SHA=""
+          else
+            cat "$TAG_ERR" >&2
+            exit 1
+          fi
 
-          text = Path('pubspec.yaml').read_text(encoding='utf-8')
-          match = VERSION_RE.search(text)
-          if match is None:
-              raise SystemExit('Expected version with build number (x.y.z+N) in pubspec.yaml')
+          if [ -n "$EXISTING_TAG_SHA" ] && [ "$EXISTING_TAG_SHA" != "$TARGET_SHA" ]; then
+            if ! git cat-file -e "${EXISTING_TAG_SHA}^{commit}" 2>/dev/null; then
+              COMPARE_STATUS=$(gh api "repos/${GITHUB_REPOSITORY}/compare/${TARGET_SHA}...${EXISTING_TAG_SHA}" --jq '.status')
+            fi
+          fi
 
-          version = match.group(1)
-          build_number = int(match.group(2))
-          if build_number <= 0:
-              raise SystemExit('Build number in pubspec.yaml must be a positive integer')
-          full_version = f'{version}+{build_number}'
+          CONTEXT_FILE=""
+          if [ "$EVENT_NAME" = "workflow_run" ]; then
+            CONTEXT_FILE="$RUNNER_TEMP/prerelease-push-context/prerelease-push-context.json"
+          fi
 
-          event_name = os.environ.get('EVENT_NAME', '')
-          target_sha = os.environ.get('TARGET_SHA', '').strip()
-          if not target_sha:
-              raise SystemExit('Failed to resolve target_sha for pre-release workflow')
-          should_run = True
-
-          if event_name == 'workflow_run':
-              prev = subprocess.run(
-                  ['git', 'show', f'{target_sha}^:pubspec.yaml'],
-                  capture_output=True,
-                  text=True,
-                  check=False,
-              )
-              if prev.returncode == 0:
-                  prev_match = VERSION_RE.search(prev.stdout)
-                  if prev_match is not None:
-                      prev_full_version = f'{prev_match.group(1)}+{int(prev_match.group(2))}'
-                      if prev_full_version == full_version:
-                          should_run = False
-                          print(
-                              f'pubspec.yaml version 未变更 ({full_version})，跳过本次预发布构建。'
-                          )
-                      else:
-                          print(
-                              f'检测到 pubspec.yaml version 变更: {prev_full_version} -> {full_version}'
-                          )
-              else:
-                  print(
-                      f'无法读取 {target_sha}^:pubspec.yaml，按变更处理并继续预发布流程。'
-                  )
-
-          with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf-8') as out:
-              out.write(f'version={version}\n')
-              out.write(f'build_number={build_number}\n')
-              out.write(f'should_run={"true" if should_run else "false"}\n')
-              out.write(f'target_sha={target_sha}\n')
-          print(f'解析到预发布版本号: {full_version} (target_sha={target_sha}, should_run={should_run})')
-          PY
+          python3 tool/prerelease_guard.py evaluate-prerelease \
+            --event-name "$EVENT_NAME" \
+            --github-sha "$GITHUB_SHA" \
+            --workflow-run-id "$WORKFLOW_RUN_ID" \
+            --workflow-run-head-sha "$WORKFLOW_RUN_HEAD_SHA" \
+            --context-file "$CONTEXT_FILE" \
+            --existing-tag-sha "$EXISTING_TAG_SHA" \
+            --compare-status "$COMPARE_STATUS"
 
   verify:
     name: Verify
@@ -133,7 +129,7 @@ jobs:
       inputs.skip_tests != true
     concurrency:
       group: ${{ (github.event_name == 'workflow_dispatch' && inputs.build_only == true) && 'prerelease-build-only' || 'prerelease-build' }}
-      cancel-in-progress: true
+      cancel-in-progress: ${{ github.event_name == 'workflow_dispatch' && inputs.build_only == true }}
     uses: ./.github/workflows/_verify.yml
     with:
       skip_heavy_on_docs_only: true
@@ -148,7 +144,7 @@ jobs:
       (needs.verify.result == 'success' || needs.verify.result == 'skipped')
     concurrency:
       group: ${{ (github.event_name == 'workflow_dispatch' && inputs.build_only == true) && 'prerelease-build-only' || 'prerelease-build' }}
-      cancel-in-progress: true
+      cancel-in-progress: ${{ github.event_name == 'workflow_dispatch' && inputs.build_only == true }}
     uses: ./.github/workflows/_build-artifacts.yml
     with:
       version: ${{ needs.check.outputs.version }}
@@ -156,10 +152,14 @@ jobs:
       include_macos: false
       require_android_signing: ${{ !(github.event_name == 'workflow_dispatch' && inputs.build_only == true) }}
       ref: ${{ needs.check.outputs.target_sha }}
+    secrets:
+      ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+      ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
 
   publish-prerelease:
     name: Refresh Pre-release
-    environment: release
     needs: [check, verify, build]
     if: >-
       !failure() && !cancelled() &&
@@ -185,10 +185,52 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
+      - name: Verify provenance SHA and rolling tag freshness
+        id: publish_guard
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ env.PRERELEASE_TAG }}
+          TARGET_SHA: ${{ needs.check.outputs.target_sha }}
+        run: |
+          set -euo pipefail
+
+          EXISTING_TAG_SHA=""
+          COMPARE_STATUS=""
+          TAG_ERR=$(mktemp)
+          trap 'rm -f "$TAG_ERR"' EXIT
+          if TAG_JSON=$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${TAG}" 2>"$TAG_ERR"); then
+            OBJ_TYPE=$(jq -r '.object.type // ""' <<< "$TAG_JSON")
+            OBJ_SHA=$(jq -r '.object.sha // ""' <<< "$TAG_JSON")
+            if [ "$OBJ_TYPE" = "tag" ]; then
+              EXISTING_TAG_SHA=$(gh api "repos/${GITHUB_REPOSITORY}/git/tags/${OBJ_SHA}" --jq '.object.sha')
+            else
+              EXISTING_TAG_SHA="$OBJ_SHA"
+            fi
+          elif grep -Fq "HTTP 404" "$TAG_ERR"; then
+            EXISTING_TAG_SHA=""
+          else
+            cat "$TAG_ERR" >&2
+            exit 1
+          fi
+
+          if [ -n "$EXISTING_TAG_SHA" ] && [ "$EXISTING_TAG_SHA" != "$TARGET_SHA" ]; then
+            if ! git cat-file -e "${EXISTING_TAG_SHA}^{commit}" 2>/dev/null; then
+              COMPARE_STATUS=$(gh api "repos/${GITHUB_REPOSITORY}/compare/${TARGET_SHA}...${EXISTING_TAG_SHA}" --jq '.status')
+            fi
+          fi
+
+          python3 tool/prerelease_guard.py check-publish-guard \
+            --target-sha "$TARGET_SHA" \
+            --github-sha "$GITHUB_SHA" \
+            --existing-tag-sha "$EXISTING_TAG_SHA" \
+            --compare-status "$COMPARE_STATUS"
+
       - name: Prepare release artifacts
+        if: steps.publish_guard.outputs.can_publish == 'true'
         uses: ./.github/actions/prepare-release-artifacts
 
       - name: Attest build provenance
+        if: steps.publish_guard.outputs.can_publish == 'true'
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-path: |
@@ -198,6 +240,7 @@ jobs:
             dist/SHA256SUMS.txt
 
       - name: Generate commit summary
+        if: steps.publish_guard.outputs.can_publish == 'true'
         env:
           VERSION: ${{ needs.check.outputs.version }}
         run: |
@@ -288,6 +331,7 @@ jobs:
           cat "$NOTES"
 
       - name: Move rolling tag and refresh Pre-release
+        if: steps.publish_guard.outputs.can_publish == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ needs.check.outputs.version }}
