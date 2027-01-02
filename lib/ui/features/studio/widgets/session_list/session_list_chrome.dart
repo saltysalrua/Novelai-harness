@@ -18,12 +18,11 @@ import 'package:novelai_harness/ui/features/studio/widgets/session_list/session_
 import 'package:novelai_harness/ui/features/studio/widgets/session_list/session_list_models.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/session_list/session_tile_surface.dart';
 
-typedef SessionCardContextMenuCallback =
-    void Function(
-      BuildContext anchorContext,
-      SessionInfo session,
-      Offset position,
-    );
+typedef SessionCardContextMenuCallback = void Function(
+  BuildContext anchorContext,
+  SessionInfo session,
+  Offset position,
+);
 
 /// 会话列表主体（空状态 / 按时间分组的列表 + 稳定滚动条，纯参数驱动）
 class SessionListBody extends StatelessWidget {

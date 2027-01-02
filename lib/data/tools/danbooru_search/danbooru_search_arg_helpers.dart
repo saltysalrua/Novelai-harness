@@ -198,12 +198,11 @@ List<DanbooruTagCategory>? _parseTagCategories(Map<String, dynamic> args) {
 }
 
 /// 本地离线标签词典检索回调签名
-typedef LocalTagSearcher =
-    Future<List<TagSuggestion>> Function(
-      String query, {
-      int limit,
-      DanbooruTagCategory? category,
-    });
+typedef LocalTagSearcher = Future<List<TagSuggestion>> Function(
+  String query, {
+  int limit,
+  DanbooruTagCategory? category,
+});
 
 DanbooruSearchException _danbooruTimeoutError() =>
     const DanbooruSearchException('请求超时，请稍后重试或简化查询');

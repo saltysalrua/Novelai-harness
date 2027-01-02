@@ -99,72 +99,65 @@ void main() {
       expect(result.content, contains('超出范围'));
     });
 
-    test(
-      'returns structured annotations and image attachment for multimodal model',
-      () async {
-        final dummyBytes = await createTestPngBytes(width: 800, height: 600);
-        final annotations = [
-          ImageAnnotation.rect(
-            id: 'ann-1',
-            normalizedRect: const Rect.fromLTWH(0.25, 0.25, 0.5, 0.5),
-            note: '重绘面部表情为微笑',
-            colorIndex: 0,
-          ),
-          ImageAnnotation.point(
-            id: 'ann-2',
-            normalizedPoint: const Offset(0.8, 0.8),
-            note: '在此处添加水印签名',
-            colorIndex: 1,
-          ),
-          ImageAnnotation.global(
-            id: 'ann-3',
-            note: '画风调整为赛璐璐上色',
-            colorIndex: 2,
-          ),
-        ];
+    test('returns structured annotations and image attachment for multimodal model', () async {
+      final dummyBytes = await createTestPngBytes(width: 800, height: 600);
+      final annotations = [
+        ImageAnnotation.rect(
+          id: 'ann-1',
+          normalizedRect: const Rect.fromLTWH(0.25, 0.25, 0.5, 0.5),
+          note: '重绘面部表情为微笑',
+          colorIndex: 0,
+        ),
+        ImageAnnotation.point(
+          id: 'ann-2',
+          normalizedPoint: const Offset(0.8, 0.8),
+          note: '在此处添加水印签名',
+          colorIndex: 1,
+        ),
+        ImageAnnotation.global(id: 'ann-3', note: '画风调整为赛璐璐上色', colorIndex: 2),
+      ];
 
-        final image = NaiGeneratedImage(
-          id: 'img-1',
-          bytes: dummyBytes,
-          params: const NaiGenerationParams(
-            prompt: '1girl, smiling',
-            model: NaiModel.v5Full,
-            width: 800,
-            height: 600,
-          ),
-          seed: 888888,
-          isOpusFree: true,
-          createdAt: DateTime(2026, 8, 31, 14, 0),
-          annotations: annotations,
-        );
+      final image = NaiGeneratedImage(
+        id: 'img-1',
+        bytes: dummyBytes,
+        params: const NaiGenerationParams(
+          prompt: '1girl, smiling',
+          model: NaiModel.v5Full,
+          width: 800,
+          height: 600,
+        ),
+        seed: 888888,
+        isOpusFree: true,
+        createdAt: DateTime(2026, 8, 31, 14, 0),
+        annotations: annotations,
+      );
 
-        final tool = ViewImageAnnotationsTool(
-          getHistory: () => [image],
-          isModelMultimodal: () => true,
-          renderOverlay: renderImageWithAnnotationOverlay,
-        );
+      final tool = ViewImageAnnotationsTool(
+        getHistory: () => [image],
+        isModelMultimodal: () => true,
+        renderOverlay: renderImageWithAnnotationOverlay,
+      );
 
-        final result = await tool.execute('call-3', {
-          'index': 0,
-          'with_image': true,
-          'with_overlay': true,
-        });
+      final result = await tool.execute('call-3', {
+        'index': 0,
+        'with_image': true,
+        'with_overlay': true,
+      });
 
-        expect(result.isError, isFalse);
-        expect(result.toolName, 'view_image_annotations');
-        expect(result.content, contains('【批注 1】[选区]'));
-        expect(result.content, contains('重绘面部表情为微笑'));
-        expect(result.content, contains('相对坐标'));
-        expect(result.content, contains('像素位置'));
-        expect(result.content, contains('【批注 2】[锚点]'));
-        expect(result.content, contains('在此处添加水印签名'));
-        expect(result.content, contains('【批注 3】[整图]'));
-        expect(result.content, contains('画风调整为赛璐璐上色'));
+      expect(result.isError, isFalse);
+      expect(result.toolName, 'view_image_annotations');
+      expect(result.content, contains('【批注 1】[选区]'));
+      expect(result.content, contains('重绘面部表情为微笑'));
+      expect(result.content, contains('相对坐标'));
+      expect(result.content, contains('像素位置'));
+      expect(result.content, contains('【批注 2】[锚点]'));
+      expect(result.content, contains('在此处添加水印签名'));
+      expect(result.content, contains('【批注 3】[整图]'));
+      expect(result.content, contains('画风调整为赛璐璐上色'));
 
-        expect(result.imageBase64, isNotNull);
-        expect(result.imageMimeType, 'image/png');
-      },
-    );
+      expect(result.imageBase64, isNotNull);
+      expect(result.imageMimeType, 'image/png');
+    });
 
     test('returns text-only when model is not multimodal', () async {
       final dummyBytes = await createTestPngBytes(width: 100, height: 100);
@@ -189,49 +182,46 @@ void main() {
       expect(result.imageBase64, isNull);
     });
 
-    test(
-      'ImageAnnotationsTool view 支持 image_index 与 include_image 并暴露 with_overlay/full_resolution',
-      () async {
-        final dummyBytes = await createTestPngBytes(width: 100, height: 100);
-        final img0 = NaiGeneratedImage(
-          id: 'img-0',
-          bytes: dummyBytes,
-          params: const NaiGenerationParams(prompt: 'first'),
-          seed: 1,
-          isOpusFree: true,
-          createdAt: DateTime.now(),
-          annotations: [ImageAnnotation.global(note: '图0批注')],
-        );
-        final img1 = NaiGeneratedImage(
-          id: 'img-1',
-          bytes: dummyBytes,
-          params: const NaiGenerationParams(prompt: 'second'),
-          seed: 2,
-          isOpusFree: true,
-          createdAt: DateTime.now(),
-          annotations: [ImageAnnotation.global(note: '图1批注')],
-        );
+    test('ImageAnnotationsTool view 支持 image_index 与 include_image 并暴露 with_overlay/full_resolution', () async {
+      final dummyBytes = await createTestPngBytes(width: 100, height: 100);
+      final img0 = NaiGeneratedImage(
+        id: 'img-0',
+        bytes: dummyBytes,
+        params: const NaiGenerationParams(prompt: 'first'),
+        seed: 1,
+        isOpusFree: true,
+        createdAt: DateTime.now(),
+        annotations: [ImageAnnotation.global(note: '图0批注')],
+      );
+      final img1 = NaiGeneratedImage(
+        id: 'img-1',
+        bytes: dummyBytes,
+        params: const NaiGenerationParams(prompt: 'second'),
+        seed: 2,
+        isOpusFree: true,
+        createdAt: DateTime.now(),
+        annotations: [ImageAnnotation.global(note: '图1批注')],
+      );
 
-        final unified = ImageAnnotationsTool(
-          getHistory: () => [img0, img1],
-          loadImageBytes: (img) async => img.bytes,
-          isModelMultimodal: () => true,
-          writeAnnotations: (_, _) async => true,
-        );
-        final props = unified.parameters['properties'] as Map<String, dynamic>;
-        expect(props.containsKey('with_overlay'), isTrue);
-        expect(props.containsKey('full_resolution'), isTrue);
+      final unified = ImageAnnotationsTool(
+        getHistory: () => [img0, img1],
+        loadImageBytes: (img) async => img.bytes,
+        isModelMultimodal: () => true,
+        writeAnnotations: (_, _) async => true,
+      );
+      final props = unified.parameters['properties'] as Map<String, dynamic>;
+      expect(props.containsKey('with_overlay'), isTrue);
+      expect(props.containsKey('full_resolution'), isTrue);
 
-        final result = await unified.execute('call-5', {
-          'action': 'view',
-          'image_index': 1,
-          'include_image': false,
-        });
-        expect(result.isError, isFalse);
-        expect(result.content, contains('图1批注'));
-        expect(result.content, isNot(contains('图0批注')));
-        expect(result.imageBase64, isNull);
-      },
-    );
+      final result = await unified.execute('call-5', {
+        'action': 'view',
+        'image_index': 1,
+        'include_image': false,
+      });
+      expect(result.isError, isFalse);
+      expect(result.content, contains('图1批注'));
+      expect(result.content, isNot(contains('图0批注')));
+      expect(result.imageBase64, isNull);
+    });
   });
 }

@@ -101,9 +101,8 @@ abstract final class PngIsolateCodec {
       ..setUint8(9, rgb ? 2 : 6);
     final output = BytesBuilder(copy: false)..add(_signature);
     writeChunk(output, 'IHDR', header.buffer.asUint8List());
-    final encoder = ZLibEncoder(
-      level: 3,
-    ).startChunkedConversion(_IdatSink(output));
+    final encoder = ZLibEncoder(level: 3)
+        .startChunkedConversion(_IdatSink(output));
     final channels = rgb ? 3 : 4;
     final row = Uint8List(1 + width * channels)..[0] = 1;
     for (var y = 0; y < height; y++) {

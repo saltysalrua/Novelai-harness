@@ -8,8 +8,9 @@ import 'package:novelai_harness/data/models/novelai_models.dart';
 typedef CharacterPromptsGetter = List<NaiCharacterPrompt> Function();
 
 /// 回调类型：整体更新角色提示词列表 (同步工作台 UI)
-typedef CharacterPromptsUpdater =
-    void Function(List<NaiCharacterPrompt> characters);
+typedef CharacterPromptsUpdater = void Function(
+  List<NaiCharacterPrompt> characters,
+);
 
 /// 回调类型：获取当前模型的角色数量上限 (V5=22，V4/V4.5=6，v3=0)
 typedef CharacterLimitGetter = int Function();
@@ -188,8 +189,7 @@ class NovelAiAddCharacterPromptTool extends AgentTool {
              },
              'prompt': {
                'type': 'string',
-               'description':
-                   '该角色的正向提示词 (以 girl/boy/other 等人数标签开头，不加数字；总人数标签如 2girls 写在主提示词)',
+               'description': '该角色的正向提示词 (以 girl/boy/other 等人数标签开头，不加数字；总人数标签如 2girls 写在主提示词)',
              },
              'negative_prompt': {
                'type': 'string',
@@ -197,8 +197,7 @@ class NovelAiAddCharacterPromptTool extends AgentTool {
              },
              'position_x': {
                'type': 'number',
-               'description':
-                   '可选：手动定位坐标 X (0.0=最左, 1.0=最右)。默认留空不传，交由 AI 自动布局；仅在确需强制固定位置时传入（传入将自动切为自定义定位）',
+               'description': '可选：手动定位坐标 X (0.0=最左, 1.0=最右)。默认留空不传，交由 AI 自动布局；仅在确需强制固定位置时传入（传入将自动切为自定义定位）',
              },
              'position_y': {
                'type': 'number',
@@ -207,8 +206,7 @@ class NovelAiAddCharacterPromptTool extends AgentTool {
              },
              'characters': {
                'type': 'array',
-               'description':
-                   '批量添加多个角色：每项字段与顶层同名参数一致 (prompt 必填；position_x/y 默认留空不传，除非确需手动定位)，本次调用内一次全部添加',
+               'description': '批量添加多个角色：每项字段与顶层同名参数一致 (prompt 必填；position_x/y 默认留空不传，除非确需手动定位)，本次调用内一次全部添加',
                'items': {
                  'type': 'object',
                  'properties': {
@@ -831,8 +829,7 @@ class CharacterPromptsTool extends AgentTool {
       'remove' => _removeTool.execute(toolCallId, args),
       '__ambiguous_id__' => ToolResult.error(
         toolCallId: toolCallId,
-        content:
-            '错误：仅传了角色 id 但未指定 action，请明确传 action: "update"（附修改字段）或 action: "remove"。',
+        content: '错误：仅传了角色 id 但未指定 action，请明确传 action: "update"（附修改字段）或 action: "remove"。',
       ),
       _ => ToolResult.error(
         toolCallId: toolCallId,

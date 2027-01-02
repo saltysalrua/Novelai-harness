@@ -639,9 +639,8 @@ class _DesktopHorizontalScrollerState
 
   @override
   Widget build(BuildContext context) {
-    final behavior = ScrollConfiguration.of(
-      context,
-    ).copyWith(scrollbars: false, dragDevices: _allDragDevices);
+    final behavior = ScrollConfiguration.of(context)
+        .copyWith(scrollbars: false, dragDevices: _allDragDevices);
     final resolvedPadding = widget.padding?.resolve(Directionality.of(context));
     final hasHorizontalInset =
         resolvedPadding != null &&

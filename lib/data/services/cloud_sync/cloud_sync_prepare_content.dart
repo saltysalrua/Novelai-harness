@@ -787,9 +787,8 @@ extension _CloudSyncPrepareContentExt on CloudSyncService {
     if (payload == null || remote?.isDeleted == true) return null;
     final digest = CloudSyncCodecs.stableJsonDigest(payload);
     if (remote == null && digest != prevDigest) return null;
-    final hashes = CloudSyncCodecs.decodeCustomSkillDoc(
-      payload,
-    ).resourceBlobHashes;
+    final hashes = CloudSyncCodecs.decodeCustomSkillDoc(payload)
+        .resourceBlobHashes;
     if (hashes.length != skill.resourcePaths.length ||
         !skill.resourcePaths.every(hashes.containsKey) ||
         localHashes.entries.any((e) => hashes[e.key] != e.value)) {

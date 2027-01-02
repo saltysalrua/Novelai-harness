@@ -193,9 +193,8 @@ String buildChatSessionUsageTooltip(
 
     final activeProvider = viewModel.config.activeLlmProvider;
     final activeModel = activeProvider.activeModel;
-    final host = Uri.tryParse(
-      activeProvider.baseUrl.trim(),
-    )?.host.toLowerCase();
+    final host = Uri.tryParse(activeProvider.baseUrl.trim())?.host
+        .toLowerCase();
     const officialHosts = {
       'api.openai.com',
       'api.anthropic.com',

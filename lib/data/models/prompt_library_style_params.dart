@@ -51,9 +51,8 @@ class PromptLibraryStyleParams {
     NaiGenerationParams params,
   ) {
     final normalizedQuality = params.qualityToggle
-        ? (NovelAiQualityTagsHelper.getAvailablePresets(
-                params.model,
-              ).contains(params.qualityPreset)
+        ? (NovelAiQualityTagsHelper.getAvailablePresets(params.model)
+                  .contains(params.qualityPreset)
               ? params.qualityPreset
               : 'Standard')
         : 'None';
@@ -106,9 +105,8 @@ class PromptLibraryStyleParams {
     var nextQuality = normalizeQualityPreset(qualityPreset);
     if (nextModel != null &&
         nextQuality != null &&
-        !NovelAiQualityTagsHelper.getAvailablePresets(
-          nextModel,
-        ).contains(nextQuality)) {
+        !NovelAiQualityTagsHelper.getAvailablePresets(nextModel)
+            .contains(nextQuality)) {
       nextQuality = 'Standard';
     }
     final nextSteps = steps?.clamp(1, 50);
@@ -204,9 +202,8 @@ class PromptLibraryStyleParams {
         : (qualityPreset ?? this.qualityPreset);
     if (nextModel != null &&
         nextQuality != null &&
-        !NovelAiQualityTagsHelper.getAvailablePresets(
-          nextModel,
-        ).contains(nextQuality)) {
+        !NovelAiQualityTagsHelper.getAvailablePresets(nextModel)
+            .contains(nextQuality)) {
       nextQuality = 'Standard';
     }
     return PromptLibraryStyleParams(

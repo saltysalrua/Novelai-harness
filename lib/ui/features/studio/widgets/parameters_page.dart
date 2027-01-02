@@ -276,9 +276,8 @@ class _ParametersPageState extends State<ParametersPage> {
 
         return ListView(
           scrollCacheExtent: const ScrollCacheExtent.pixels(1500),
-          padding: const EdgeInsets.all(
-            AppSpacing.lg,
-          ).copyWith(top: AppSpacing.lg + widget.topContentInset),
+          padding: const EdgeInsets.all(AppSpacing.lg)
+              .copyWith(top: AppSpacing.lg + widget.topContentInset),
           children: [
             PageHeader(title: l10n.tabParameters),
             const SizedBox(height: AppSpacing.lg),

@@ -814,9 +814,8 @@ void main() {
     });
 
     test('AndroidManifest.xml 禁用自动备份并配置排除 sharedpref 的备份规则', () {
-      final manifest = File(
-        'android/app/src/main/AndroidManifest.xml',
-      ).readAsStringSync();
+      final manifest = File('android/app/src/main/AndroidManifest.xml')
+          .readAsStringSync();
       expect(manifest, contains('android:allowBackup="false"'));
       expect(
         manifest,
@@ -827,9 +826,8 @@ void main() {
         contains('android:dataExtractionRules="@xml/data_extraction_rules"'),
       );
 
-      final backupRules = File(
-        'android/app/src/main/res/xml/backup_rules.xml',
-      ).readAsStringSync();
+      final backupRules = File('android/app/src/main/res/xml/backup_rules.xml')
+          .readAsStringSync();
       expect(backupRules, contains('domain="sharedpref"'));
 
       final dataExtractionRules = File(
@@ -1045,163 +1043,154 @@ void main() {
       );
     });
 
-    test(
-      'ConfigSecretCoordinator migrates legacy secret, diffs writes, and handles secret maps',
-      () async {
-        final prefs = await SharedPreferences.getInstance();
-        await prefs.setString(ConfigStorageKeys.novelAiKey, 'legacy-nai-token');
-        final secretMap = <String, String>{};
-        final unconfirmed = <String>{};
-        final coordinator = ConfigSecretCoordinator(
-          secretStore: _InMemorySecretStore(secretMap),
-          unconfirmedPreferenceKeys: unconfirmed,
-          enqueueWrite: <T>(Future<T> Function() action) => action(),
-        );
+    test('ConfigSecretCoordinator migrates legacy secret, diffs writes, and handles secret maps', () async {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(ConfigStorageKeys.novelAiKey, 'legacy-nai-token');
+      final secretMap = <String, String>{};
+      final unconfirmed = <String>{};
+      final coordinator = ConfigSecretCoordinator(
+        secretStore: _InMemorySecretStore(secretMap),
+        unconfirmedPreferenceKeys: unconfirmed,
+        enqueueWrite: <T>(Future<T> Function() action) => action(),
+      );
 
-        final migrated = await coordinator.readOrMigrateSecret(
-          prefs,
-          ConfigStorageKeys.novelAiKey,
-        );
-        expect(migrated, 'legacy-nai-token');
-        expect(secretMap[ConfigStorageKeys.novelAiKey], 'legacy-nai-token');
-        expect(prefs.containsKey(ConfigStorageKeys.novelAiKey), isFalse);
+      final migrated = await coordinator.readOrMigrateSecret(
+        prefs,
+        ConfigStorageKeys.novelAiKey,
+      );
+      expect(migrated, 'legacy-nai-token');
+      expect(secretMap[ConfigStorageKeys.novelAiKey], 'legacy-nai-token');
+      expect(prefs.containsKey(ConfigStorageKeys.novelAiKey), isFalse);
 
-        final headers = await coordinator.readOrMigrateSecretMap(
-          ConfigStorageKeys.mcpServerHeadersSecretKey('srv1'),
-          const {'Authorization': 'Bearer test'},
-        );
-        expect(headers, const {'Authorization': 'Bearer test'});
-        expect(
-          secretMap[ConfigStorageKeys.mcpServerHeadersSecretKey('srv1')],
-          isNotNull,
-        );
+      final headers = await coordinator.readOrMigrateSecretMap(
+        ConfigStorageKeys.mcpServerHeadersSecretKey('srv1'),
+        const {'Authorization': 'Bearer test'},
+      );
+      expect(headers, const {'Authorization': 'Bearer test'});
+      expect(
+        secretMap[ConfigStorageKeys.mcpServerHeadersSecretKey('srv1')],
+        isNotNull,
+      );
 
-        await coordinator.saveChangedSecret(
-          ConfigStorageKeys.novelAiKey,
-          'legacy-nai-token',
-        );
-        expect(unconfirmed, isEmpty);
+      await coordinator.saveChangedSecret(
+        ConfigStorageKeys.novelAiKey,
+        'legacy-nai-token',
+      );
+      expect(unconfirmed, isEmpty);
 
-        await coordinator.saveChangedSecret(ConfigStorageKeys.novelAiKey, '');
-        expect(secretMap.containsKey(ConfigStorageKeys.novelAiKey), isFalse);
-      },
-    );
+      await coordinator.saveChangedSecret(ConfigStorageKeys.novelAiKey, '');
+      expect(secretMap.containsKey(ConfigStorageKeys.novelAiKey), isFalse);
+    });
 
-    test(
-      'batches boot keystore reads into 1 readAll() and skips keystore IPC on non-secret saves',
-      () async {
-        SharedPreferences.setMockInitialValues(<String, Object>{
-          'agent_mcp_servers_json': jsonEncode([
-            const McpServerConfig(
-              id: 'mcp_1',
-              name: 'MCP One',
-              transport: McpTransportType.http,
-              url: 'https://mcp1.example.com',
-            ).toJson(),
-            const McpServerConfig(
-              id: 'mcp_2',
-              name: 'MCP Two',
-              transport: McpTransportType.stdio,
-              command: 'npx',
-            ).toJson(),
-          ]),
-        });
-        const deepseekKey = 'novelai_llm_provider_api_key_deepseek';
-        const mcp1HeadersKey = 'novelai_mcp_server_headers_mcp_1';
-        const mcp1EnvKey = 'novelai_mcp_server_env_mcp_1';
-        const mcp2EnvKey = 'novelai_mcp_server_env_mcp_2';
-        final rawSecrets = <String, String>{
-          'novelai_key': 'TEST_NAI_KEY_1',
-          deepseekKey: 'TEST_DEEPSEEK_KEY',
-          mcp1HeadersKey: jsonEncode({'Authorization': 'Bearer TEST_HEADER_1'}),
-          mcp1EnvKey: jsonEncode({'TOKEN_A': 'TEST_ENV_1'}),
-          mcp2EnvKey: jsonEncode({'TOKEN_B': 'TEST_ENV_2'}),
-        };
-        final secretStore = _InMemorySecretStore(rawSecrets);
-        final service = ConfigService.forTesting(secretStore: secretStore);
+    test('batches boot keystore reads into 1 readAll() and skips keystore IPC on non-secret saves', () async {
+      SharedPreferences.setMockInitialValues(<String, Object>{
+        'agent_mcp_servers_json': jsonEncode([
+          const McpServerConfig(
+            id: 'mcp_1',
+            name: 'MCP One',
+            transport: McpTransportType.http,
+            url: 'https://mcp1.example.com',
+          ).toJson(),
+          const McpServerConfig(
+            id: 'mcp_2',
+            name: 'MCP Two',
+            transport: McpTransportType.stdio,
+            command: 'npx',
+          ).toJson(),
+        ]),
+      });
+      const deepseekKey = 'novelai_llm_provider_api_key_deepseek';
+      const mcp1HeadersKey = 'novelai_mcp_server_headers_mcp_1';
+      const mcp1EnvKey = 'novelai_mcp_server_env_mcp_1';
+      const mcp2EnvKey = 'novelai_mcp_server_env_mcp_2';
+      final rawSecrets = <String, String>{
+        'novelai_key': 'TEST_NAI_KEY_1',
+        deepseekKey: 'TEST_DEEPSEEK_KEY',
+        mcp1HeadersKey: jsonEncode({'Authorization': 'Bearer TEST_HEADER_1'}),
+        mcp1EnvKey: jsonEncode({'TOKEN_A': 'TEST_ENV_1'}),
+        mcp2EnvKey: jsonEncode({'TOKEN_B': 'TEST_ENV_2'}),
+      };
+      final secretStore = _InMemorySecretStore(rawSecrets);
+      final service = ConfigService.forTesting(secretStore: secretStore);
 
-        final loaded = await service.loadConfig();
-        expect(loaded.novelAiKey, 'TEST_NAI_KEY_1');
-        expect(loaded.llmProviders.length, greaterThanOrEqualTo(7));
-        expect(loaded.mcpServers.length, 2);
-        expect(secretStore.readAllCount, 1);
-        expect(secretStore.readCount, 0);
-        expect(secretStore.writeCount, 0);
-        expect(secretStore.deleteCount, 0);
+      final loaded = await service.loadConfig();
+      expect(loaded.novelAiKey, 'TEST_NAI_KEY_1');
+      expect(loaded.llmProviders.length, greaterThanOrEqualTo(7));
+      expect(loaded.mcpServers.length, 2);
+      expect(secretStore.readAllCount, 1);
+      expect(secretStore.readCount, 0);
+      expect(secretStore.writeCount, 0);
+      expect(secretStore.deleteCount, 0);
 
-        // Saving a non-secret change must perform zero keystore IPC
-        secretStore.resetCounts();
-        final nonSecretUpdated = loaded.copyWith(
-          defaultSteps: loaded.defaultSteps + 1,
-        );
-        await service.saveConfig(nonSecretUpdated);
-        expect(secretStore.readAllCount, 0);
-        expect(secretStore.readCount, 0);
-        expect(secretStore.writeCount, 0);
-        expect(secretStore.deleteCount, 0);
+      // Saving a non-secret change must perform zero keystore IPC
+      secretStore.resetCounts();
+      final nonSecretUpdated = loaded.copyWith(
+        defaultSteps: loaded.defaultSteps + 1,
+      );
+      await service.saveConfig(nonSecretUpdated);
+      expect(secretStore.readAllCount, 0);
+      expect(secretStore.readCount, 0);
+      expect(secretStore.writeCount, 0);
+      expect(secretStore.deleteCount, 0);
 
-        // Updating 1 LLM provider key must issue only 1 write() and 0 reads
-        secretStore.resetCounts();
-        final updatedProviders = [
-          for (final p in nonSecretUpdated.llmProviders)
-            p.id == 'deepseek' ? p.copyWith(apiKey: 'TEST_DEEPSEEK_KEY_2') : p,
-        ];
-        final keyUpdated = nonSecretUpdated.copyWith(
-          llmProviders: updatedProviders,
-        );
-        await service.saveConfig(keyUpdated);
-        expect(secretStore.readAllCount, 0);
-        expect(secretStore.readCount, 0);
-        expect(secretStore.writeCount, 1);
-        expect(secretStore.deleteCount, 0);
-        expect(rawSecrets[deepseekKey], 'TEST_DEEPSEEK_KEY_2');
+      // Updating 1 LLM provider key must issue only 1 write() and 0 reads
+      secretStore.resetCounts();
+      final updatedProviders = [
+        for (final p in nonSecretUpdated.llmProviders)
+          p.id == 'deepseek' ? p.copyWith(apiKey: 'TEST_DEEPSEEK_KEY_2') : p,
+      ];
+      final keyUpdated = nonSecretUpdated.copyWith(
+        llmProviders: updatedProviders,
+      );
+      await service.saveConfig(keyUpdated);
+      expect(secretStore.readAllCount, 0);
+      expect(secretStore.readCount, 0);
+      expect(secretStore.writeCount, 1);
+      expect(secretStore.deleteCount, 0);
+      expect(rawSecrets[deepseekKey], 'TEST_DEEPSEEK_KEY_2');
 
-        // Removing 1 MCP server must delete only that server's 2 keys
-        secretStore.resetCounts();
-        final removedMcp = keyUpdated.copyWith(
-          mcpServers: [
-            for (final s in keyUpdated.mcpServers)
-              if (s.id != 'mcp_1') s,
-          ],
-        );
-        await service.saveConfig(removedMcp);
-        expect(secretStore.readAllCount, 0);
-        expect(secretStore.readCount, 0);
-        expect(secretStore.writeCount, 0);
-        expect(secretStore.deleteCount, 2);
-        expect(rawSecrets.containsKey(mcp1HeadersKey), isFalse);
-        expect(rawSecrets.containsKey(mcp1EnvKey), isFalse);
-        expect(rawSecrets.containsKey(mcp2EnvKey), isTrue);
-      },
-    );
+      // Removing 1 MCP server must delete only that server's 2 keys
+      secretStore.resetCounts();
+      final removedMcp = keyUpdated.copyWith(
+        mcpServers: [
+          for (final s in keyUpdated.mcpServers)
+            if (s.id != 'mcp_1') s,
+        ],
+      );
+      await service.saveConfig(removedMcp);
+      expect(secretStore.readAllCount, 0);
+      expect(secretStore.readCount, 0);
+      expect(secretStore.writeCount, 0);
+      expect(secretStore.deleteCount, 2);
+      expect(rawSecrets.containsKey(mcp1HeadersKey), isFalse);
+      expect(rawSecrets.containsKey(mcp1EnvKey), isFalse);
+      expect(rawSecrets.containsKey(mcp2EnvKey), isTrue);
+    });
 
-    test(
-      'retries failed secret write on next save without poisoning confirmed secrets cache',
-      () async {
-        SharedPreferences.setMockInitialValues(<String, Object>{});
-        final rawSecrets = <String, String>{'novelai_key': 'TEST_KEY_OLD'};
-        final secretStore = _InMemorySecretStore(rawSecrets);
-        final service = ConfigService.forTesting(secretStore: secretStore);
+    test('retries failed secret write on next save without poisoning confirmed secrets cache', () async {
+      SharedPreferences.setMockInitialValues(<String, Object>{});
+      final rawSecrets = <String, String>{'novelai_key': 'TEST_KEY_OLD'};
+      final secretStore = _InMemorySecretStore(rawSecrets);
+      final service = ConfigService.forTesting(secretStore: secretStore);
 
-        final loaded = await service.loadConfig();
-        expect(loaded.novelAiKey, 'TEST_KEY_OLD');
+      final loaded = await service.loadConfig();
+      expect(loaded.novelAiKey, 'TEST_KEY_OLD');
 
-        // Inject a one-shot write failure
-        secretStore.failNextWrite = true;
-        final updated = loaded.copyWith(novelAiKey: 'TEST_KEY_NEW');
-        await expectLater(
-          service.saveConfig(updated),
-          throwsA(isA<SecretStoreException>()),
-        );
-        expect(rawSecrets['novelai_key'], 'TEST_KEY_OLD');
+      // Inject a one-shot write failure
+      secretStore.failNextWrite = true;
+      final updated = loaded.copyWith(novelAiKey: 'TEST_KEY_NEW');
+      await expectLater(
+        service.saveConfig(updated),
+        throwsA(isA<SecretStoreException>()),
+      );
+      expect(rawSecrets['novelai_key'], 'TEST_KEY_OLD');
 
-        // Next save with the same config must retry and succeed
-        secretStore.resetCounts();
-        await service.saveConfig(updated);
-        expect(secretStore.writeCount, 1);
-        expect(rawSecrets['novelai_key'], 'TEST_KEY_NEW');
-      },
-    );
+      // Next save with the same config must retry and succeed
+      secretStore.resetCounts();
+      await service.saveConfig(updated);
+      expect(secretStore.writeCount, 1);
+      expect(rawSecrets['novelai_key'], 'TEST_KEY_NEW');
+    });
 
     test('readAll() 抛异常时降级逐 key 读取，单条损坏不波及其他凭证且保留告警', () async {
       final rawSecrets = <String, String>{
@@ -1223,80 +1212,77 @@ void main() {
       expect(loaded.anySearchApiKey, isEmpty);
     });
 
-    test(
-      'persists multiple NovelAI API keys securely, switches without secret IPC, and cleans deleted slots',
-      () async {
-        SharedPreferences.setMockInitialValues(<String, Object>{});
-        final rawSecrets = <String, String>{};
-        final secretStore = _InMemorySecretStore(rawSecrets);
-        final service = ConfigService.forTesting(secretStore: secretStore);
+    test('persists multiple NovelAI API keys securely, switches without secret IPC, and cleans deleted slots', () async {
+      SharedPreferences.setMockInitialValues(<String, Object>{});
+      final rawSecrets = <String, String>{};
+      final secretStore = _InMemorySecretStore(rawSecrets);
+      final service = ConfigService.forTesting(secretStore: secretStore);
 
-        final multiConfig = const AppConfig().copyWith(
-          novelAiKeys: const [
-            NovelAiApiKeyProfile(
-              id: NovelAiApiKeyProfile.defaultId,
-              name: '主力号',
-              apiKey: 'pst-main-11111111',
-            ),
-            NovelAiApiKeyProfile(
-              id: 'nai_alt_1',
-              name: '小号',
-              apiKey: 'pst-alt-22222222',
-            ),
-          ],
-          activeNovelAiKeyId: 'nai_alt_1',
-        );
-        expect(multiConfig.novelAiKey, 'pst-alt-22222222');
-
-        await service.saveConfig(multiConfig);
-
-        // 明文密钥绝不可落入 SharedPreferences
-        final prefs = await SharedPreferences.getInstance();
-        final storedMeta = prefs.getString(ConfigStorageKeys.novelAiKeys) ?? '';
-        expect(storedMeta, isNot(contains('pst-main-11111111')));
-        expect(storedMeta, isNot(contains('pst-alt-22222222')));
-        expect(
-          prefs.getString(ConfigStorageKeys.activeNovelAiKeyId),
-          'nai_alt_1',
-        );
-        expect(rawSecrets[ConfigStorageKeys.novelAiKey], 'pst-main-11111111');
-        expect(
-          rawSecrets[ConfigStorageKeys.novelAiKeySecretKey('nai_alt_1')],
-          'pst-alt-22222222',
-        );
-
-        // 重新加载可完整还原列表与激活 Key
-        final reloaded = await service.loadConfig();
-        expect(reloaded.novelAiKeys.length, 2);
-        expect(reloaded.activeNovelAiKeyId, 'nai_alt_1');
-        expect(reloaded.novelAiKey, 'pst-alt-22222222');
-
-        // 仅切换激活 Key 必须产生 0 次 SecretStore 写/删 IPC
-        secretStore.resetCounts();
-        final switched = reloaded.copyWith(
-          activeNovelAiKeyId: NovelAiApiKeyProfile.defaultId,
-        );
-        expect(switched.novelAiKey, 'pst-main-11111111');
-        await service.saveConfig(switched);
-        expect(secretStore.writeCount, 0);
-        expect(secretStore.deleteCount, 0);
-
-        // 删除小号必须精确清理对应密钥槽位，保留主力号
-        secretStore.resetCounts();
-        final removed = switched.copyWith(
-          novelAiKeys: [switched.novelAiKeys.first],
-        );
-        await service.saveConfig(removed);
-        expect(secretStore.deleteCount, 1);
-        expect(
-          rawSecrets.containsKey(
-            ConfigStorageKeys.novelAiKeySecretKey('nai_alt_1'),
+      final multiConfig = const AppConfig().copyWith(
+        novelAiKeys: const [
+          NovelAiApiKeyProfile(
+            id: NovelAiApiKeyProfile.defaultId,
+            name: '主力号',
+            apiKey: 'pst-main-11111111',
           ),
-          isFalse,
-        );
-        expect(rawSecrets[ConfigStorageKeys.novelAiKey], 'pst-main-11111111');
-      },
-    );
+          NovelAiApiKeyProfile(
+            id: 'nai_alt_1',
+            name: '小号',
+            apiKey: 'pst-alt-22222222',
+          ),
+        ],
+        activeNovelAiKeyId: 'nai_alt_1',
+      );
+      expect(multiConfig.novelAiKey, 'pst-alt-22222222');
+
+      await service.saveConfig(multiConfig);
+
+      // 明文密钥绝不可落入 SharedPreferences
+      final prefs = await SharedPreferences.getInstance();
+      final storedMeta = prefs.getString(ConfigStorageKeys.novelAiKeys) ?? '';
+      expect(storedMeta, isNot(contains('pst-main-11111111')));
+      expect(storedMeta, isNot(contains('pst-alt-22222222')));
+      expect(
+        prefs.getString(ConfigStorageKeys.activeNovelAiKeyId),
+        'nai_alt_1',
+      );
+      expect(rawSecrets[ConfigStorageKeys.novelAiKey], 'pst-main-11111111');
+      expect(
+        rawSecrets[ConfigStorageKeys.novelAiKeySecretKey('nai_alt_1')],
+        'pst-alt-22222222',
+      );
+
+      // 重新加载可完整还原列表与激活 Key
+      final reloaded = await service.loadConfig();
+      expect(reloaded.novelAiKeys.length, 2);
+      expect(reloaded.activeNovelAiKeyId, 'nai_alt_1');
+      expect(reloaded.novelAiKey, 'pst-alt-22222222');
+
+      // 仅切换激活 Key 必须产生 0 次 SecretStore 写/删 IPC
+      secretStore.resetCounts();
+      final switched = reloaded.copyWith(
+        activeNovelAiKeyId: NovelAiApiKeyProfile.defaultId,
+      );
+      expect(switched.novelAiKey, 'pst-main-11111111');
+      await service.saveConfig(switched);
+      expect(secretStore.writeCount, 0);
+      expect(secretStore.deleteCount, 0);
+
+      // 删除小号必须精确清理对应密钥槽位，保留主力号
+      secretStore.resetCounts();
+      final removed = switched.copyWith(
+        novelAiKeys: [switched.novelAiKeys.first],
+      );
+      await service.saveConfig(removed);
+      expect(secretStore.deleteCount, 1);
+      expect(
+        rawSecrets.containsKey(
+          ConfigStorageKeys.novelAiKeySecretKey('nai_alt_1'),
+        ),
+        isFalse,
+      );
+      expect(rawSecrets[ConfigStorageKeys.novelAiKey], 'pst-main-11111111');
+    });
 
     test('网络代理模式默认跟随系统并支持持久化往返', () async {
       final initial = await service.loadConfigTolerant();

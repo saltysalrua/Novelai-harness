@@ -225,9 +225,8 @@ List<SlashSuggestion> buildSlashSuggestions({
 
   if (def.name == '/nai') {
     final trimmedLeft = afterCmd.trimLeft();
-    final lastTokenMatch = RegExp(
-      r'(?:^|\s)(--[a-zA-Z-]*)$',
-    ).firstMatch(trimmedLeft);
+    final lastTokenMatch = RegExp(r'(?:^|\s)(--[a-zA-Z-]*)$')
+        .firstMatch(trimmedLeft);
     if (lastTokenMatch == null) return const [];
     final flagQuery = lastTokenMatch.group(1)!.toLowerCase();
     return _buildNaiFlagSuggestions(flagQuery, l10n: l10n);

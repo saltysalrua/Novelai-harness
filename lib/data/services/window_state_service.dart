@@ -242,9 +242,8 @@ class WindowStateService with WindowListener {
     }
 
     try {
-      await Future<void>.sync(
-        () => beforeDestroy?.call(),
-      ).timeout(const Duration(milliseconds: 250));
+      await Future<void>.sync(() => beforeDestroy?.call())
+          .timeout(const Duration(milliseconds: 250));
     } catch (e, st) {
       DiagnosticLogger.logError(
         scope: 'WindowStateService',

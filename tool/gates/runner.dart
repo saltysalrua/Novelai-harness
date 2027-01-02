@@ -836,9 +836,8 @@ bool _bridgePackageConfigSync({
 
   final dstDartTool = Directory('$snapshotRoot/.dart_tool');
   dstDartTool.createSync(recursive: true);
-  File(
-    '${dstDartTool.path}${Platform.pathSeparator}package_config.json',
-  ).writeAsStringSync(const JsonEncoder.withIndent('  ').convert(decoded));
+  File('${dstDartTool.path}${Platform.pathSeparator}package_config.json')
+      .writeAsStringSync(const JsonEncoder.withIndent('  ').convert(decoded));
   return true;
 }
 
@@ -1301,11 +1300,8 @@ Future<bool> runPrePushGate({String? remoteName}) async {
 
     final hasRemoteCommit =
         !_isZeroOid(update.remoteSha) &&
-        _runGitSync([
-              'cat-file',
-              '-e',
-              '${update.remoteSha}^{commit}',
-            ]).exitCode ==
+        _runGitSync(['cat-file', '-e', '${update.remoteSha}^{commit}'])
+                .exitCode ==
             0;
 
     final List<String> changedFiles;

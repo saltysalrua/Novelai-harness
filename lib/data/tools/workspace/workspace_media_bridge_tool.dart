@@ -39,8 +39,7 @@ class WorkspaceMediaBridgeTool extends AgentTool {
              },
              'path': {
                'type': 'string',
-               'description':
-                   '工作区相对路径（import_from_canvas 默认 inputs/source.png；import_from_chat 默认 inputs/chat_input_0.<ext>；export/inspect 填目标文件路径）',
+               'description': '工作区相对路径（import_from_canvas 默认 inputs/source.png；import_from_chat 默认 inputs/chat_input_0.<ext>；export/inspect 填目标文件路径）',
              },
              'paths': {
                'type': 'array',
@@ -77,8 +76,7 @@ class WorkspaceMediaBridgeTool extends AgentTool {
              'mode': {
                'type': 'string',
                'enum': ['storyboard', 'frames'],
-               'description':
-                   'inspect_workspace 查看 GIF/视频时的返回方式：storyboard（默认，合成带帧号时间戳的分帧拼图）或 frames（返回最多 4 张独立单帧）',
+               'description': 'inspect_workspace 查看 GIF/视频时的返回方式：storyboard（默认，合成带帧号时间戳的分帧拼图）或 frames（返回最多 4 张独立单帧）',
              },
              'max_frames': {
                'type': 'integer',
@@ -441,8 +439,7 @@ class WorkspaceMediaBridgeTool extends AgentTool {
     if (!_isModelMultimodal()) {
       return ToolResult.error(
         toolCallId: toolCallId,
-        content:
-            '当前对话模型不支持图像输入，无法直接查看工作区媒体。如需将图片/GIF/视频分帧直接发给用户查看，可调用 send_chat_image。',
+        content: '当前对话模型不支持图像输入，无法直接查看工作区媒体。如需将图片/GIF/视频分帧直接发给用户查看，可调用 send_chat_image。',
       );
     }
 

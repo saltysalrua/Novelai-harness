@@ -1080,9 +1080,8 @@ class _AgentChatInputBarState extends State<AgentChatInputBar> {
     LlmModelConfig activeModel,
   ) {
     if (activeModel.cacheConfig.affinity != LlmCacheAffinity.off) return false;
-    final host = Uri.tryParse(
-      activeProvider.baseUrl.trim(),
-    )?.host.toLowerCase();
+    final host = Uri.tryParse(activeProvider.baseUrl.trim())?.host
+        .toLowerCase();
     const officialHosts = {
       'api.openai.com',
       'api.anthropic.com',

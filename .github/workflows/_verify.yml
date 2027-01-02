@@ -18,7 +18,7 @@ permissions:
   contents: read
 
 env:
-  FLUTTER_VERSION: "3.47.4"
+  FLUTTER_VERSION: "3.50.4"
   FLUTTER_CHANNEL: "stable"
   GITLEAKS_VERSION: "8.24.3"
   GITLEAKS_SHA256: "9991e0b2903da4c8f6122b5c3186448b927a5da4deef1fe45271c3793f4ee29c"

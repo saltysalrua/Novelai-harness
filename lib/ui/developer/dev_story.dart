@@ -88,8 +88,10 @@ class _DevStoryTriggerListenerState extends State<DevStoryTriggerListener>
   Widget build(BuildContext context) => widget.child;
 }
 
-typedef DevStoryBuilder =
-    Widget Function(BuildContext context, DevStoryContext storyContext);
+typedef DevStoryBuilder = Widget Function(
+  BuildContext context,
+  DevStoryContext storyContext,
+);
 
 /// 开发者画板故事声明注解。
 ///

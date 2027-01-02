@@ -21,19 +21,17 @@ typedef OnBeforeGenerateCallback = void Function();
 typedef CurrentAccountInfoGetter = NaiAccountInfo? Function();
 
 /// 付费生图确认回调：当预计消耗非零时，向用户申请确认；返回 true 则继续生成，false 则取消
-typedef OnConfirmPaidGenerationCallback =
-    Future<bool> Function({
-      required NaiGenerationParams params,
-      required int estimatedCost,
-    });
+typedef OnConfirmPaidGenerationCallback = Future<bool> Function({
+  required NaiGenerationParams params,
+  required int estimatedCost,
+});
 
 /// 付费超分确认回调：当超分预计消耗非零时，向用户申请确认；返回 true 则继续，false 则取消
-typedef OnConfirmPaidUpscaleCallback =
-    Future<bool> Function({
-      required int estimatedCost,
-      required int inputWidth,
-      required int inputHeight,
-    });
+typedef OnConfirmPaidUpscaleCallback = Future<bool> Function({
+  required int estimatedCost,
+  required int inputWidth,
+  required int inputHeight,
+});
 
 /// 构建付费生图的原因说明 (供确认弹问与取消提示共用)
 ///

@@ -500,6 +500,10 @@ class _AgentMarkdownBodyState extends State<AgentMarkdownBody> {
     return MarkdownBody(
       data: text,
       selectable: false,
+      // 禁用 flutter_markdown_plus >= 1.2.0 内置的 _MarkdownSelectionContainer，
+      // 避免其内部原生 SelectionContainer 绕过外层 _KeepAliveSafeSelectionScope 的
+      // 离屏布局门控，导致离屏保活消息主题重建时在帧末排序读取未布局 RenderParagraph.size。
+      joinSelectedBlocks: false,
       softLineBreak: true,
       builders: {
         'pre': isStreamingTail

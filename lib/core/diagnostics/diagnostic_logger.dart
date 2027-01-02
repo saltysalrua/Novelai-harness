@@ -50,27 +50,25 @@ final class DiagnosticLogEntry {
 
 /// Optional error sink callback invoked by [DiagnosticLogger.logError] when
 /// bound (for example, wired to Flutter's `debugPrint` in `lib/main.dart`).
-typedef DiagnosticLogSink =
-    void Function(
-      String message, {
-      required String scope,
-      required String operation,
-      required String sanitizedError,
-      StackTrace? stackTrace,
-    });
+typedef DiagnosticLogSink = void Function(
+  String message, {
+  required String scope,
+  required String operation,
+  required String sanitizedError,
+  StackTrace? stackTrace,
+});
 
 /// Optional informational sink callback invoked by [DiagnosticLogger.logInfo]
 /// when bound (for example, wired to Flutter's `debugPrint` in `lib/main.dart`).
 ///
 /// Kept separate from [DiagnosticLogSink] so telemetry or error sinks never
 /// receive informational notices disguised as errors.
-typedef DiagnosticInfoLogSink =
-    void Function(
-      String message, {
-      required String scope,
-      required String operation,
-      required String sanitizedMessage,
-    });
+typedef DiagnosticInfoLogSink = void Function(
+  String message, {
+  required String scope,
+  required String operation,
+  required String sanitizedMessage,
+});
 
 /// Pure-Dart diagnostic reporter shared by `lib/core/harness/`, data services,
 /// repositories, and UI view models.

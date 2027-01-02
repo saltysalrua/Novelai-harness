@@ -12,8 +12,9 @@ import 'package:novelai_harness/data/services/cloud_sync/cloudflare_deploy_profi
 import 'package:novelai_harness/data/services/secret_store.dart';
 
 typedef WorkerModuleLoader = Future<Map<String, String>> Function();
-typedef WorkerHealthChecker =
-    Future<CloudSyncHealth> Function(CloudSyncConfig config);
+typedef WorkerHealthChecker = Future<CloudSyncHealth> Function(
+  CloudSyncConfig config,
+);
 
 /// Cloudflare Workers + D1 远程部署与版本升级服务。
 ///

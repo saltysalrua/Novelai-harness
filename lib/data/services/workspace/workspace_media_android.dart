@@ -51,9 +51,8 @@ abstract final class WorkspaceMediaAndroidRunner {
       workspaceRoot: workspaceRoot,
       saveFramesDir: saveFramesDir,
       extract: () async {
-        final canonicalRoot = Directory(
-          workspaceRoot,
-        ).resolveSymbolicLinksSync();
+        final canonicalRoot = Directory(workspaceRoot)
+            .resolveSymbolicLinksSync();
         final canonicalInput = File(filePath).resolveSymbolicLinksSync();
         final isWithinWorkspace = p.isWithin(canonicalRoot, canonicalInput);
         final relInput = isWithinWorkspace

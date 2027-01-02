@@ -26,8 +26,7 @@ import 'package:novelai_harness/ui/developer/developer_board_canvas.dart';
   id: 'layout.media_dialogs',
   category: DevStoryCategory.layout,
   title: 'Media, Thumbnails & Split Dialogs',
-  subtitle:
-      'ui/core/widgets/app_{bounded_image,thumbnail_card,split_preview_dialog}*',
+  subtitle: 'ui/core/widgets/app_{bounded_image,thumbnail_card,split_preview_dialog}*',
   icon: Icons.collections_outlined,
   estimatedHeight: 620,
   order: 30,

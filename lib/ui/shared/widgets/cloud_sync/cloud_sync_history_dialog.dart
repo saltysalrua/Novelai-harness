@@ -259,9 +259,9 @@ class _CloudSyncHistoryViewState extends State<CloudSyncHistoryView> {
         );
 
         if (isNarrow) {
-          final textScale = MediaQuery.textScalerOf(
-            context,
-          ).scale(1.0).clamp(1.0, 1.5);
+          final textScale = MediaQuery.textScalerOf(context)
+              .scale(1.0)
+              .clamp(1.0, 1.5);
           final stripHeight = (62.0 * textScale).ceilToDouble() + 8.0;
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -317,9 +317,8 @@ class _CloudSyncHistoryViewState extends State<CloudSyncHistoryView> {
       itemBuilder: (context, idx) {
         final rec = history[idx];
         final deleted = rec.deletedLocalCount + rec.deletedRemoteCount;
-        final timeStr = DateFormat(
-          'MM-dd HH:mm',
-        ).format(rec.syncedAt.toLocal());
+        final timeStr = DateFormat('MM-dd HH:mm')
+            .format(rec.syncedAt.toLocal());
         final modeLabel = cloudSyncModeLabel(l10n, rec);
         return AppTactileSurface(
           tier: AppTactileTier.row,
@@ -474,9 +473,9 @@ class _CloudSyncHistoryViewState extends State<CloudSyncHistoryView> {
   }) {
     final l10n = context.l10n;
     final colors = context.colors;
-    final textScale = MediaQuery.textScalerOf(
-      context,
-    ).scale(1.0).clamp(1.0, 1.5);
+    final textScale = MediaQuery.textScalerOf(context)
+        .scale(1.0)
+        .clamp(1.0, 1.5);
     final itemHeight = (62.0 * textScale).ceilToDouble();
     const gap = 4.0;
     final pitch = itemHeight + gap;
@@ -690,9 +689,8 @@ class _CloudSyncHistoryViewState extends State<CloudSyncHistoryView> {
                         ),
                         if (!compactPadding)
                           Text(
-                            DateFormat(
-                              'yyyy-MM-dd HH:mm:ss',
-                            ).format(selected.syncedAt.toLocal()),
+                            DateFormat('yyyy-MM-dd HH:mm:ss')
+                                .format(selected.syncedAt.toLocal()),
                             style: TextStyle(
                               fontSize: 12.5,
                               fontWeight: FontWeight.w600,

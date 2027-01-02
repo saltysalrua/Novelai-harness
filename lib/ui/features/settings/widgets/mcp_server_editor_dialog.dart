@@ -475,8 +475,7 @@ class _McpJsonImportDialogState extends State<McpJsonImportDialog> {
                     fontFamilyFallback: AppTheme.monoFontFamilyFallback,
                     height: 1.48,
                   ),
-                  hintText:
-                      '{\n  "mcpServers": {\n    "context7": {\n      "url": "https://mcp.context7.com/mcp"\n    },\n    "filesystem": {\n      "command": "npx",\n      "args": ["-y", "@modelcontextprotocol/server-filesystem", "D:/Workspace"]\n    }\n  }\n}',
+                  hintText: '{\n  "mcpServers": {\n    "context7": {\n      "url": "https://mcp.context7.com/mcp"\n    },\n    "filesystem": {\n      "command": "npx",\n      "args": ["-y", "@modelcontextprotocol/server-filesystem", "D:/Workspace"]\n    }\n  }\n}',
                   contentPadding: const EdgeInsets.all(AppSpacing.md),
                 ),
               ),

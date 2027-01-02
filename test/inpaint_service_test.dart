@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 import 'dart:ui' show Rect;
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/data/services/engine_image_codec.dart';

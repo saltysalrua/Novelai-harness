@@ -358,9 +358,8 @@ extension _AgentChatInputSuggestions on _AgentChatInputBarState {
     final after = text.substring(wsMatch.end);
     if (after.contains('\n')) return null;
     if (def.name == '/nai') {
-      final hasFlag = RegExp(
-        r'(?:^|\s)--[a-zA-Z-]*$',
-      ).hasMatch(after.trimLeft());
+      final hasFlag = RegExp(r'(?:^|\s)--[a-zA-Z-]*$')
+          .hasMatch(after.trimLeft());
       return hasFlag ? '/nai' : null;
     }
     if (after.contains(RegExp(r'[\s\u3000]'))) return null;

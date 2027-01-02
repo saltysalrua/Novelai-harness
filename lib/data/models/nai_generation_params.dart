@@ -3,6 +3,7 @@ library;
 
 import 'dart:convert';
 import 'dart:typed_data';
+
 import 'package:flutter/foundation.dart' show immutable, listEquals;
 import 'package:novelai_harness/core/utils/isolated_compute.dart';
 import 'package:novelai_harness/core/utils/json_read_helpers.dart';

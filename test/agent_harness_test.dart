@@ -283,39 +283,36 @@ void main() {
       },
     );
 
-    test(
-      'AgentHarness.send injects llmContext into LLM request without mutating user message',
-      () async {
-        List<AgentMessage>? capturedMessages;
-        final provider = MockLlmProvider((messages, tools) {
-          capturedMessages = messages;
-          return [ContentDeltaEvent('Done')];
-        });
+    test('AgentHarness.send injects llmContext into LLM request without mutating user message', () async {
+      List<AgentMessage>? capturedMessages;
+      final provider = MockLlmProvider((messages, tools) {
+        capturedMessages = messages;
+        return [ContentDeltaEvent('Done')];
+      });
 
-        harness = AgentHarness(tools: tools, provider: provider);
-        await harness
-            .send(
-              '让 @[初音未来] 站在樱花树下',
-              llmContext:
-                  '<library_characters>\n- 标题: 初音未来\n</library_characters>',
-            )
-            .toList();
+      harness = AgentHarness(tools: tools, provider: provider);
+      await harness
+          .send(
+            '让 @[初音未来] 站在樱花树下',
+            llmContext:
+                '<library_characters>\n- 标题: 初音未来\n</library_characters>',
+          )
+          .toList();
 
-        // 对话流中保留干净的用户原文
-        final storedUser = harness.messages.firstWhere(
-          (m) => m.role == AgentRole.user,
-        );
-        expect(storedUser.content, '让 @[初音未来] 站在樱花树下');
-        expect(storedUser.llmContext, contains('<library_characters>'));
+      // 对话流中保留干净的用户原文
+      final storedUser = harness.messages.firstWhere(
+        (m) => m.role == AgentRole.user,
+      );
+      expect(storedUser.content, '让 @[初音未来] 站在樱花树下');
+      expect(storedUser.llmContext, contains('<library_characters>'));
 
-        // 发送给 LLM 的用户消息携带关联角色上下文
-        final sentUser = capturedMessages!.firstWhere(
-          (m) => m.role == AgentRole.user,
-        );
-        expect(sentUser.content, contains('让 @[初音未来] 站在樱花树下'));
-        expect(sentUser.content, contains('<library_characters>'));
-      },
-    );
+      // 发送给 LLM 的用户消息携带关联角色上下文
+      final sentUser = capturedMessages!.firstWhere(
+        (m) => m.role == AgentRole.user,
+      );
+      expect(sentUser.content, contains('让 @[初音未来] 站在樱花树下'));
+      expect(sentUser.content, contains('<library_characters>'));
+    });
 
     test(
       'rewindToMessage truncates in-memory messages list accurately',
@@ -2424,10 +2421,10 @@ void main() {
     });
   });
 
-  group('Steering turn-budget reset and attachment sourceFilePath preservation', () {
-    test(
-      'steering during maxTurns wrap-up turn resets budget and re-enables tools',
-      () async {
+  group(
+    'Steering turn-budget reset and attachment sourceFilePath preservation',
+    () {
+      test('steering during maxTurns wrap-up turn resets budget and re-enables tools', () async {
         var toolExecutions = 0;
         final tool = _DelayedTestTool(
           name: 'ping',
@@ -2493,12 +2490,9 @@ void main() {
         expect(provider.capturedRequests[2].disableToolCalling, isFalse);
         expect(provider.capturedRequests[2].tools, hasLength(1));
         harness.dispose();
-      },
-    );
+      });
 
-    test(
-      'steering queued during maxTurns-th tool batch skips wrap-up nudge and runs with tools',
-      () async {
+      test('steering queued during maxTurns-th tool batch skips wrap-up nudge and runs with tools', () async {
         late AgentHarness harness;
         var toolExecutions = 0;
         final tool = _DelayedTestTool(
@@ -2558,12 +2552,9 @@ void main() {
         expect(seenToolCounts, [1, 1, 0]);
         expect(provider.capturedRequests[1].disableToolCalling, isFalse);
         harness.dispose();
-      },
-    );
+      });
 
-    test(
-      'AgentMessageImage.copyWith and onAttachmentsExternalized preserve sourceFilePath',
-      () async {
+      test('AgentMessageImage.copyWith and onAttachmentsExternalized preserve sourceFilePath', () async {
         const original = AgentMessageImage(
           base64: 'QUJD',
           mimeType: 'image/png',
@@ -2634,9 +2625,9 @@ void main() {
           '/workspace/output/clip.gif',
         );
         harness.dispose();
-      },
-    );
-  });
+      });
+    },
+  );
 }
 
 class _ImageEmittingTestTool extends AgentTool {

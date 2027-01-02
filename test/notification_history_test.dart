@@ -16,118 +16,110 @@ import 'helpers/fake_novelai_repository.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  test(
-    'NotificationHistoryService persists up to 100 records and supports read/remove/clear',
-    () async {
-      final tempDir = Directory.systemTemp.createTempSync('notif_history_svc_');
-      addTearDown(() {
-        if (tempDir.existsSync()) {
-          tempDir.deleteSync(recursive: true);
-        }
-      });
-
-      final service = NotificationHistoryService();
-      await service.init(baseDir: tempDir.path);
-
-      for (var i = 0; i < 105; i++) {
-        service.record(
-          message: 'msg $i',
-          level: i.isEven ? AppNoticeLevel.error : AppNoticeLevel.warning,
-          source: AppNoticeSource.generation,
-        );
+  test('NotificationHistoryService persists up to 100 records and supports read/remove/clear', () async {
+    final tempDir = Directory.systemTemp.createTempSync('notif_history_svc_');
+    addTearDown(() {
+      if (tempDir.existsSync()) {
+        tempDir.deleteSync(recursive: true);
       }
+    });
 
-      expect(service.records, hasLength(100));
-      expect(service.records.first.message, 'msg 104');
-      expect(service.records.last.message, 'msg 5');
-      expect(service.unreadCount, 100);
-      await service.flush();
+    final service = NotificationHistoryService();
+    await service.init(baseDir: tempDir.path);
 
-      final reloaded = NotificationHistoryService();
-      await reloaded.init(baseDir: tempDir.path);
-      expect(reloaded.records, hasLength(100));
-      expect(reloaded.records.first.message, 'msg 104');
-      expect(reloaded.records.last.message, 'msg 5');
-      expect(reloaded.unreadCount, 100);
-
-      expect(reloaded.markAllRead(), isTrue);
-      expect(reloaded.unreadCount, 0);
-      expect(reloaded.markAllRead(), isFalse);
-
-      final firstId = reloaded.records.first.id;
-      expect(reloaded.remove(firstId), isTrue);
-      expect(reloaded.records, hasLength(99));
-
-      expect(reloaded.clear(), isTrue);
-      expect(reloaded.records, isEmpty);
-      await reloaded.flush();
-    },
-  );
-
-  test(
-    'StudioViewModel.refreshAccountInfo(showError: true) clears stale accountInfo and records error',
-    () async {
-      SharedPreferences.setMockInitialValues({
-        'novelai_key': 'test-key',
-        'novelai_locale_preference': 'zh',
-        'novelai_enable_tag_dictionary_auto_update': false,
-        'novelai_enable_image_persistence': false,
-        'llm_api_key': '',
-      });
-      final sessionDir = Directory.systemTemp.createTempSync(
-        'notif_history_vm_',
+    for (var i = 0; i < 105; i++) {
+      service.record(
+        message: 'msg $i',
+        level: i.isEven ? AppNoticeLevel.error : AppNoticeLevel.warning,
+        source: AppNoticeSource.generation,
       );
-      var shouldFail = false;
-      final repo = FakeNovelAiRepository(
-        onFetchAccountInfo: (_) async {
-          if (shouldFail) {
-            throw Exception('connection refused');
-          }
-          return const NaiAccountInfo(
-            tierName: 'Opus',
-            tier: 3,
-            active: true,
-            staminaPercent: 100.0,
-            timeUntilNextPercent: 0,
-            totalAnlas: 10000,
-            fixedAnlas: 10000,
-            purchasedAnlas: 0,
-            taskPriority: 0,
-            unlimitedFree: true,
-          );
-        },
-      );
-      final vm = StudioViewModel(
-        repository: repo,
-        sessionLogBaseDir: sessionDir.path,
-      );
-      addTearDown(() async {
-        vm.bannerController.clear();
-        await vm.flushPendingSaves();
-        vm.dispose();
-        if (sessionDir.existsSync()) {
-          sessionDir.deleteSync(recursive: true);
+    }
+
+    expect(service.records, hasLength(100));
+    expect(service.records.first.message, 'msg 104');
+    expect(service.records.last.message, 'msg 5');
+    expect(service.unreadCount, 100);
+    await service.flush();
+
+    final reloaded = NotificationHistoryService();
+    await reloaded.init(baseDir: tempDir.path);
+    expect(reloaded.records, hasLength(100));
+    expect(reloaded.records.first.message, 'msg 104');
+    expect(reloaded.records.last.message, 'msg 5');
+    expect(reloaded.unreadCount, 100);
+
+    expect(reloaded.markAllRead(), isTrue);
+    expect(reloaded.unreadCount, 0);
+    expect(reloaded.markAllRead(), isFalse);
+
+    final firstId = reloaded.records.first.id;
+    expect(reloaded.remove(firstId), isTrue);
+    expect(reloaded.records, hasLength(99));
+
+    expect(reloaded.clear(), isTrue);
+    expect(reloaded.records, isEmpty);
+    await reloaded.flush();
+  });
+
+  test('StudioViewModel.refreshAccountInfo(showError: true) clears stale accountInfo and records error', () async {
+    SharedPreferences.setMockInitialValues({
+      'novelai_key': 'test-key',
+      'novelai_locale_preference': 'zh',
+      'novelai_enable_tag_dictionary_auto_update': false,
+      'novelai_enable_image_persistence': false,
+      'llm_api_key': '',
+    });
+    final sessionDir = Directory.systemTemp.createTempSync('notif_history_vm_');
+    var shouldFail = false;
+    final repo = FakeNovelAiRepository(
+      onFetchAccountInfo: (_) async {
+        if (shouldFail) {
+          throw Exception('connection refused');
         }
-      });
+        return const NaiAccountInfo(
+          tierName: 'Opus',
+          tier: 3,
+          active: true,
+          staminaPercent: 100.0,
+          timeUntilNextPercent: 0,
+          totalAnlas: 10000,
+          fixedAnlas: 10000,
+          purchasedAnlas: 0,
+          taskPriority: 0,
+          unlimitedFree: true,
+        );
+      },
+    );
+    final vm = StudioViewModel(
+      repository: repo,
+      sessionLogBaseDir: sessionDir.path,
+    );
+    addTearDown(() async {
+      vm.bannerController.clear();
+      await vm.flushPendingSaves();
+      vm.dispose();
+      if (sessionDir.existsSync()) {
+        sessionDir.deleteSync(recursive: true);
+      }
+    });
 
-      await vm.init();
-      expect(vm.accountInfo?.tierName, 'Opus');
-      expect(vm.notificationHistory, isEmpty);
+    await vm.init();
+    expect(vm.accountInfo?.tierName, 'Opus');
+    expect(vm.notificationHistory, isEmpty);
 
-      shouldFail = true;
-      await vm.refreshAccountInfo(showError: true);
+    shouldFail = true;
+    await vm.refreshAccountInfo(showError: true);
 
-      expect(vm.accountInfo, isNull);
-      expect(vm.errorMessage, contains('connection refused'));
-      expect(vm.notificationHistory, isNotEmpty);
-      expect(vm.notificationHistory.first.source, AppNoticeSource.account);
-      expect(
-        vm.notificationHistory.first.message,
-        contains('connection refused'),
-      );
-      expect(vm.unreadNotificationCount, greaterThanOrEqualTo(1));
-    },
-  );
+    expect(vm.accountInfo, isNull);
+    expect(vm.errorMessage, contains('connection refused'));
+    expect(vm.notificationHistory, isNotEmpty);
+    expect(vm.notificationHistory.first.source, AppNoticeSource.account);
+    expect(
+      vm.notificationHistory.first.message,
+      contains('connection refused'),
+    );
+    expect(vm.unreadNotificationCount, greaterThanOrEqualTo(1));
+  });
 
   testWidgets(
     'StudioView shows floating banner without shifting layout and NotificationCenterPopover reads & clears history',

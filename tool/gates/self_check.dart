@@ -119,8 +119,7 @@ final after = Color.fromRGBO(1, 2, 3, 0.5);''';
       isAllowlistedFlutterDeprecation(
         severity: 'INFO',
         errorCode: 'DEPRECATED_MEMBER_USE',
-        message:
-            "'package:flutter/material.dart' is deprecated and shouldn't be used.",
+        message: "'package:flutter/material.dart' is deprecated and shouldn't be used.",
       ),
       'deprecation-allow-material-dart',
       'expected package:flutter/material.dart INFO notice to be allowlisted',
@@ -129,8 +128,7 @@ final after = Color.fromRGBO(1, 2, 3, 0.5);''';
       isAllowlistedFlutterDeprecation(
         severity: 'INFO',
         errorCode: 'DEPRECATED_MEMBER_USE',
-        message:
-            "'GlobalMaterialLocalizations' is deprecated and shouldn't be used.",
+        message: "'GlobalMaterialLocalizations' is deprecated and shouldn't be used.",
       ),
       'deprecation-allow-global-material-l10n',
       'expected GlobalMaterialLocalizations INFO notice to be allowlisted',
@@ -139,8 +137,7 @@ final after = Color.fromRGBO(1, 2, 3, 0.5);''';
       isAllowlistedFlutterDeprecation(
         severity: 'INFO',
         errorCode: 'DEPRECATED_MEMBER_USE',
-        message:
-            "'GlobalCupertinoLocalizations' is deprecated and shouldn't be used.",
+        message: "'GlobalCupertinoLocalizations' is deprecated and shouldn't be used.",
       ),
       'deprecation-allow-global-cupertino-l10n',
       'expected GlobalCupertinoLocalizations INFO notice to be allowlisted',
@@ -167,8 +164,7 @@ final after = Color.fromRGBO(1, 2, 3, 0.5);''';
       !isAllowlistedFlutterDeprecation(
         severity: 'WARNING',
         errorCode: 'DEPRECATED_MEMBER_USE',
-        message:
-            "'package:flutter/material.dart' is deprecated and shouldn't be used.",
+        message: "'package:flutter/material.dart' is deprecated and shouldn't be used.",
       ),
       'deprecation-block-non-info-severity',
       'expected WARNING severity to never be allowlisted',
@@ -252,8 +248,8 @@ final after = Color.fromRGBO(1, 2, 3, 0.5);''';
       final violationsRoot = Directory('${tempDir.path}/violations');
       final violationsLib = Directory('${violationsRoot.path}/lib')
         ..createSync(recursive: true);
-      File('${violationsLib.path}/multiline_violations.dart').writeAsStringSync(
-        '''
+      File('${violationsLib.path}/multiline_violations.dart')
+          .writeAsStringSync('''
 const accent = Color(
   // Brand
   0xffbbccdd,
@@ -266,8 +262,7 @@ Map<
   dynamic,
   dynamic
 > entries = {};
-''',
-      );
+''');
 
       final colorViolations = <String>[];
       final colorGatePassed = runRawColorLiteralGate(
@@ -381,9 +376,9 @@ Map<String, int> map(Object value) =>
       );
       final libDir = Directory('lib');
       final libDartPaths = libDir.existsSync()
-          ? listDartFilesSorted(
-              libDir,
-            ).map((f) => normalizeRelPath(f.path)).toList()
+          ? listDartFilesSorted(libDir)
+                .map((f) => normalizeRelPath(f.path))
+                .toList()
           : const <String>[];
       for (final pattern in allowlistPaths) {
         expect(
@@ -1050,9 +1045,8 @@ String render(dynamic l10n) => l10n.helloUser('a');
       );
 
       // Missing key in ZH.
-      File(
-        '${l10nDir.path}/app_zh.arb',
-      ).writeAsStringSync('{"@@locale": "zh"}');
+      File('${l10nDir.path}/app_zh.arb')
+          .writeAsStringSync('{"@@locale": "zh"}');
       expect(
         !runL10nHygieneGate(
           'self-check-l10n-missing',
@@ -1176,9 +1170,8 @@ import 'package:novelai_harness/core/a.dart';
       // Baseline ratchet check for data->flutter_ui.
       File('${coreDir.path}/a.dart').writeAsStringSync('const a = 1;\n');
       File('${coreDir.path}/b.dart').deleteSync();
-      File(
-        '${dataDir.path}/d.dart',
-      ).writeAsStringSync("import 'dart:ui';\nconst d = 1;\n");
+      File('${dataDir.path}/d.dart')
+          .writeAsStringSync("import 'dart:ui';\nconst d = 1;\n");
       expect(
         runLayerBoundaryGate(
           'self-check-layer-baseline-pass',
@@ -1222,9 +1215,8 @@ import 'package:novelai_harness/core/a.dart';
       final betaDir = Directory('${tempDir.path}/lib/ui/features/beta/views')
         ..createSync(recursive: true);
 
-      File(
-        '${onboardingDir.path}/helper.dart',
-      ).writeAsStringSync('const h = 1;\n');
+      File('${onboardingDir.path}/helper.dart')
+          .writeAsStringSync('const h = 1;\n');
       File('${onboardingDir.path}/step.dart').writeAsStringSync(
         "import 'package:novelai_harness/ui/features/onboarding/widgets/helper.dart';\nconst s = h;\n",
       );
@@ -1457,9 +1449,8 @@ final b = Theme.of(context).brightness;
       final aboutDir = Directory(
         '${tempDir.path}/lib/ui/features/settings/widgets',
       )..createSync(recursive: true);
-      File(
-        '${tempDir.path}/pubspec.yaml',
-      ).writeAsStringSync('name: demo\nversion: 1.2.3+45\n');
+      File('${tempDir.path}/pubspec.yaml')
+          .writeAsStringSync('name: demo\nversion: 1.2.3+45\n');
       File('${aboutDir.path}/about_settings_tab.dart').writeAsStringSync('''
 class AboutSettingsTab {
   static const String appVersion = String.fromEnvironment(
@@ -1558,15 +1549,14 @@ class AboutSettingsTab {
       File('${srcDir.path}/constants.js').writeAsStringSync(cleanConstantsJs);
       File('${assetDir.path}/worker.js').writeAsStringSync(workerJs);
       File('${assetDir.path}/constants.js').writeAsStringSync(cleanConstantsJs);
-      File(
-        '${tempDir.path}/cloudflare/prompt-library-sync/wrangler.toml',
-      ).writeAsStringSync('''
+      File('${tempDir.path}/cloudflare/prompt-library-sync/wrangler.toml')
+          .writeAsStringSync('''
 name = "novelai-prompt-library-sync"
 main = "src/worker.js"
 compatibility_date = "2026-01-01"
 ''');
-      File('${bundleDir.path}/cloudflare_worker_bundle.dart').writeAsStringSync(
-        '''
+      File('${bundleDir.path}/cloudflare_worker_bundle.dart')
+          .writeAsStringSync('''
 abstract final class CloudflareWorkerBundle {
   static const int protocolVersion = 2;
   static const String workerVersion = '2.1.0';
@@ -1575,8 +1565,7 @@ abstract final class CloudflareWorkerBundle {
   static const String mainModule = 'worker.js';
   static const List<String> moduleFiles = <String>['constants.js', 'worker.js'];
 }
-''',
-      );
+''');
 
       expect(
         runCloudflareWorkerSyncGate(

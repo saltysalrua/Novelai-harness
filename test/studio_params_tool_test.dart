@@ -160,11 +160,10 @@ void main() {
           expect(parameters['qualityPresetId'], 'none');
           expect(parameters['tag_hint_qt'], 0);
           final report =
-              await NovelAiGetStudioParamsTool(
-                getCurrentParams: () => state,
-              ).execute('quality-state', {
-                'keys': ['quality_preset'],
-              });
+              await NovelAiGetStudioParamsTool(getCurrentParams: () => state)
+                  .execute('quality-state', {
+                    'keys': ['quality_preset'],
+                  });
           expect(report.content, contains('质量标签: Off'));
         },
       );
@@ -367,79 +366,76 @@ void main() {
       expect(paidRes.content, contains('需点数'));
     });
 
-    test(
-      'favorite_resolution add / use / remove and get_studio_parameters readback',
-      () async {
-        var state = const NaiGenerationParams(
-          prompt: 'test',
-          width: 832,
-          height: 1216,
-        );
-        final favorites = <ResolutionEntry>[];
+    test('favorite_resolution add / use / remove and get_studio_parameters readback', () async {
+      var state = const NaiGenerationParams(
+        prompt: 'test',
+        width: 832,
+        height: 1216,
+      );
+      final favorites = <ResolutionEntry>[];
 
-        final updateTool = NovelAiUpdateParamsTool(
-          getCurrentParams: () => state,
-          onUpdateParams: (next) => state = next,
-          getFavoriteResolutions: () => List.unmodifiable(favorites),
-          onUpsertFavoriteResolution:
-              ({required width, required height, String? label}) async {
-                final entry = ResolutionEntry(
-                  width: width,
-                  height: height,
-                  label: label ?? '',
-                  isFavorite: true,
-                );
-                favorites.removeWhere(
-                  (e) => e.width == width && e.height == height,
-                );
-                favorites.insert(0, entry);
-                return entry;
-              },
-          onRemoveFavoriteResolution: (w, h) async {
-            final before = favorites.length;
-            favorites.removeWhere((e) => e.width == w && e.height == h);
-            return favorites.length != before;
-          },
-        );
+      final updateTool = NovelAiUpdateParamsTool(
+        getCurrentParams: () => state,
+        onUpdateParams: (next) => state = next,
+        getFavoriteResolutions: () => List.unmodifiable(favorites),
+        onUpsertFavoriteResolution:
+            ({required width, required height, String? label}) async {
+              final entry = ResolutionEntry(
+                width: width,
+                height: height,
+                label: label ?? '',
+                isFavorite: true,
+              );
+              favorites.removeWhere(
+                (e) => e.width == width && e.height == height,
+              );
+              favorites.insert(0, entry);
+              return entry;
+            },
+        onRemoveFavoriteResolution: (w, h) async {
+          final before = favorites.length;
+          favorites.removeWhere((e) => e.width == w && e.height == h);
+          return favorites.length != before;
+        },
+      );
 
-        final addRes = await updateTool.execute('f1', {
-          'aspect_ratio': '9:16',
-          'megapixels': 1.0,
-          'keep_opus_free': true,
-          'favorite_resolution': {'action': 'add', 'label': '手机壁纸'},
-        });
-        expect(addRes.isError, isFalse);
-        expect(favorites, hasLength(1));
-        expect(favorites.first.label, '手机壁纸');
-        final savedW = favorites.first.width;
-        final savedH = favorites.first.height;
+      final addRes = await updateTool.execute('f1', {
+        'aspect_ratio': '9:16',
+        'megapixels': 1.0,
+        'keep_opus_free': true,
+        'favorite_resolution': {'action': 'add', 'label': '手机壁纸'},
+      });
+      expect(addRes.isError, isFalse);
+      expect(favorites, hasLength(1));
+      expect(favorites.first.label, '手机壁纸');
+      final savedW = favorites.first.width;
+      final savedH = favorites.first.height;
 
-        state = state.copyWith(width: 1024, height: 1024);
+      state = state.copyWith(width: 1024, height: 1024);
 
-        final getTool = NovelAiGetStudioParamsTool(
-          getCurrentParams: () => state,
-          getFavoriteResolutions: () => List.unmodifiable(favorites),
-        );
-        final readRes = await getTool.execute('f2', {
-          'keys': ['resolution', 'favorite_resolutions'],
-        });
-        expect(readRes.isError, isFalse);
-        expect(readRes.content, contains('1024x1024 (1:1 · 1.05 MP)'));
-        expect(readRes.content, contains('手机壁纸 · ${savedW}x$savedH'));
+      final getTool = NovelAiGetStudioParamsTool(
+        getCurrentParams: () => state,
+        getFavoriteResolutions: () => List.unmodifiable(favorites),
+      );
+      final readRes = await getTool.execute('f2', {
+        'keys': ['resolution', 'favorite_resolutions'],
+      });
+      expect(readRes.isError, isFalse);
+      expect(readRes.content, contains('1024x1024 (1:1 · 1.05 MP)'));
+      expect(readRes.content, contains('手机壁纸 · ${savedW}x$savedH'));
 
-        final useRes = await updateTool.execute('f3', {
-          'favorite_resolution': {'action': 'use', 'label': '手机壁纸'},
-        });
-        expect(useRes.isError, isFalse);
-        expect(state.width, savedW);
-        expect(state.height, savedH);
+      final useRes = await updateTool.execute('f3', {
+        'favorite_resolution': {'action': 'use', 'label': '手机壁纸'},
+      });
+      expect(useRes.isError, isFalse);
+      expect(state.width, savedW);
+      expect(state.height, savedH);
 
-        final removeRes = await updateTool.execute('f4', {
-          'favorite_resolution': {'action': 'remove', 'label': '手机壁纸'},
-        });
-        expect(removeRes.isError, isFalse);
-        expect(favorites, isEmpty);
-      },
-    );
+      final removeRes = await updateTool.execute('f4', {
+        'favorite_resolution': {'action': 'remove', 'label': '手机壁纸'},
+      });
+      expect(removeRes.isError, isFalse);
+      expect(favorites, isEmpty);
+    });
   });
 }

@@ -122,11 +122,13 @@ class AssetBundleResult {
   });
 }
 
-typedef ContextExportCallback =
-    Future<ContextExportResult> Function(ContextExportRequest request);
+typedef ContextExportCallback = Future<ContextExportResult> Function(
+  ContextExportRequest request,
+);
 
-typedef AssetBundleCallback =
-    Future<AssetBundleResult> Function(AssetBundleRequest request);
+typedef AssetBundleCallback = Future<AssetBundleResult> Function(
+  AssetBundleRequest request,
+);
 
 /// 单条聊天区可见媒体引用（用户上传附件或 `send_chat_image` 等直出到聊天区的图片）。
 class ChatImageEntry {

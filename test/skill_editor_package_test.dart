@@ -53,28 +53,29 @@ Future<void> _open(
 }
 
 void main() {
-  testWidgets('raw edits preserve metadata and resource descriptors after save', (
-    tester,
-  ) async {
-    Skill? saved;
-    await _open(tester, onSave: (skill) async => saved = skill);
-    expect(find.text('配套文件：2 个'), findsOneWidget);
-    await tester.enterText(
-      find.byType(TextField),
-      '---\nname: renamed\ndescription: >-\n  first\n  second\nlicense: MIT\nmetadata:\n  author: test\n---\nchanged',
-    );
-    await tester.tap(find.text('结构化编辑'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('保存技能'));
-    await tester.pumpAndSettle();
-    expect(saved!.id, 'renamed');
-    expect(saved!.description, 'first second');
-    expect(saved!.extraFrontmatter, _skill.extraFrontmatter);
-    expect(saved!.packageId, _skill.packageId);
-    expect(saved!.resourcePaths, _skill.resourcePaths);
-    expect(saved!.systemPrompt, 'changed');
-    expect(tester.takeException(), isNull);
-  });
+  testWidgets(
+    'raw edits preserve metadata and resource descriptors after save',
+    (tester) async {
+      Skill? saved;
+      await _open(tester, onSave: (skill) async => saved = skill);
+      expect(find.text('配套文件：2 个'), findsOneWidget);
+      await tester.enterText(
+        find.byType(TextField),
+        '---\nname: renamed\ndescription: >-\n  first\n  second\nlicense: MIT\nmetadata:\n  author: test\n---\nchanged',
+      );
+      await tester.tap(find.text('结构化编辑'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('保存技能'));
+      await tester.pumpAndSettle();
+      expect(saved!.id, 'renamed');
+      expect(saved!.description, 'first second');
+      expect(saved!.extraFrontmatter, _skill.extraFrontmatter);
+      expect(saved!.packageId, _skill.packageId);
+      expect(saved!.resourcePaths, _skill.resourcePaths);
+      expect(saved!.systemPrompt, 'changed');
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   testWidgets(
     'copy from raw mode uses the edited text rather than stale form fields',
