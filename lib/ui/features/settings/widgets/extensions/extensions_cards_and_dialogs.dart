@@ -234,7 +234,9 @@ class _McpServerCard extends StatelessWidget {
                     children: [
                       for (final tool in state.tools)
                         Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 3),
+                          padding: const EdgeInsets.symmetric(
+                            vertical: AppSpacing.xs,
+                          ),
                           child: Row(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
@@ -320,9 +322,9 @@ class _BatchSkillImportDialogState extends State<_BatchSkillImportDialog> {
       height: 480,
       body: Padding(
         padding: const EdgeInsets.fromLTRB(
-          22,
+          AppSpacing.xl,
           AppSpacing.sm,
-          22,
+          AppSpacing.xl,
           AppSpacing.md,
         ),
         child: Column(
@@ -430,7 +432,7 @@ class _BatchSkillImportDialogState extends State<_BatchSkillImportDialog> {
                                 ),
                               ),
                               if (skill.description.isNotEmpty) ...[
-                                const SizedBox(height: 3),
+                                const SizedBox(height: AppSpacing.xs),
                                 Text(
                                   skill.description,
                                   style: TextStyle(

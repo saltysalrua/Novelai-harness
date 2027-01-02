@@ -10,8 +10,7 @@ import 'package:flutter/rendering.dart'
         SliverMultiBoxAdaptorParentData;
 import 'package:flutter/scheduler.dart' show SchedulerBinding, SchedulerPhase;
 import 'package:flutter/services.dart';
-import 'package:novelai_harness/core/harness/reply_marker.dart';
-import 'package:novelai_harness/core/harness/types.dart';
+import 'package:novelai_harness/data/models/harness_ui_models.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/data/models/session_models.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
@@ -855,7 +854,7 @@ class AgentChatCardState extends State<AgentChatCard> {
                                 floatingChrome: true,
                                 listPadding: const EdgeInsets.fromLTRB(
                                   AppSpacing.md,
-                                  56,
+                                  AppSpacing.xxl * 2 + AppSpacing.sm,
                                   AppSpacing.md,
                                   AppSpacing.mdLg,
                                 ),

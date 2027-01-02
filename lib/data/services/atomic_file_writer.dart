@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
+
 /// 统一原子落盘工具：使用进程 + 递增序号唯一临时文件，
 /// `flush: true` 写完后直接原子 `rename` 覆盖目标，失败自动清理残留 `.tmp`。
 ///
@@ -24,7 +26,14 @@ abstract final class AtomicFileWriter {
     } catch (_) {
       try {
         if (await tmp.exists()) await tmp.delete();
-      } catch (_) {}
+      } catch (cleanupError, cleanupStack) {
+        DiagnosticLogger.logError(
+          scope: 'AtomicFileWriter',
+          operation: 'writeString.cleanupTempFile',
+          error: cleanupError,
+          stackTrace: cleanupStack,
+        );
+      }
       rethrow;
     }
   }
@@ -46,7 +55,14 @@ abstract final class AtomicFileWriter {
     } catch (_) {
       try {
         if (await tmp.exists()) await tmp.delete();
-      } catch (_) {}
+      } catch (cleanupError, cleanupStack) {
+        DiagnosticLogger.logError(
+          scope: 'AtomicFileWriter',
+          operation: 'writeBytes.cleanupTempFile',
+          error: cleanupError,
+          stackTrace: cleanupStack,
+        );
+      }
       rethrow;
     }
   }
@@ -64,7 +80,14 @@ abstract final class AtomicFileWriter {
     } catch (_) {
       try {
         if (tmp.existsSync()) tmp.deleteSync();
-      } catch (_) {}
+      } catch (cleanupError, cleanupStack) {
+        DiagnosticLogger.logError(
+          scope: 'AtomicFileWriter',
+          operation: 'writeStringSync.cleanupTempFile',
+          error: cleanupError,
+          stackTrace: cleanupStack,
+        );
+      }
       rethrow;
     }
   }
@@ -82,7 +105,14 @@ abstract final class AtomicFileWriter {
     } catch (_) {
       try {
         if (tmp.existsSync()) tmp.deleteSync();
-      } catch (_) {}
+      } catch (cleanupError, cleanupStack) {
+        DiagnosticLogger.logError(
+          scope: 'AtomicFileWriter',
+          operation: 'writeBytesSync.cleanupTempFile',
+          error: cleanupError,
+          stackTrace: cleanupStack,
+        );
+      }
       rethrow;
     }
   }

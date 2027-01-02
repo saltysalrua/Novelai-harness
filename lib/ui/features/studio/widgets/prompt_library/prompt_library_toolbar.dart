@@ -260,7 +260,7 @@ extension _PromptLibraryToolbar on _PromptLibraryViewState {
                   )
                 : const EdgeInsets.symmetric(
                     horizontal: AppSpacing.smMd,
-                    vertical: 5,
+                    vertical: AppSpacing.xsSm,
                   ),
             selectedValue: _selectedCategory,
             onValueChanged: (cat) {
@@ -366,7 +366,7 @@ extension _PromptLibraryToolbar on _PromptLibraryViewState {
                   ),
                   const SizedBox(width: AppSpacing.xs),
                   Icon(Icons.layers_outlined, size: 15, color: colors.primary),
-                  const SizedBox(width: 5),
+                  const SizedBox(width: AppSpacing.xsSm),
                   ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 220),
                     child: Text(
@@ -397,7 +397,7 @@ extension _PromptLibraryToolbar on _PromptLibraryViewState {
                     label: l10n.libraryMenuSendToAgent,
                     variant: AppActionButtonVariant.outlined,
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 9,
+                      horizontal: AppSpacing.smMd,
                       vertical: AppSpacing.xs,
                     ),
                     onPressed: () => _sendSeriesToAgent(seriesName),
@@ -408,7 +408,7 @@ extension _PromptLibraryToolbar on _PromptLibraryViewState {
                     label: l10n.librarySeriesAddMembers,
                     variant: AppActionButtonVariant.outlined,
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 9,
+                      horizontal: AppSpacing.smMd,
                       vertical: AppSpacing.xs,
                     ),
                     onPressed: () =>
@@ -608,7 +608,7 @@ extension _PromptLibraryToolbar on _PromptLibraryViewState {
                   final statusRow = Row(
                     children: [
                       const AppMatrixDotLoader.inlineOrbit(),
-                      const SizedBox(width: 9),
+                      const SizedBox(width: AppSpacing.smMd),
                       Expanded(
                         child: AppShimmerText(
                           text:
@@ -632,7 +632,7 @@ extension _PromptLibraryToolbar on _PromptLibraryViewState {
                     label: l10n.libraryInboxViewLogs,
                     variant: AppActionButtonVariant.ghost,
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 9,
+                      horizontal: AppSpacing.smMd,
                       vertical: AppSpacing.xs,
                     ),
                     onPressed: () =>
@@ -643,7 +643,7 @@ extension _PromptLibraryToolbar on _PromptLibraryViewState {
                     label: l10n.libraryInboxStopOrganizing,
                     variant: AppActionButtonVariant.danger,
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 9,
+                      horizontal: AppSpacing.smMd,
                       vertical: AppSpacing.xs,
                     ),
                     onPressed: vm.inboxOrganizer.abort,

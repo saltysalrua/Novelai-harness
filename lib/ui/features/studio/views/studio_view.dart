@@ -29,7 +29,6 @@ import 'package:novelai_harness/ui/core/widgets/app_segmented_controls.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tool_chip.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tooltip.dart';
-import 'package:novelai_harness/ui/features/settings/views/settings_dialog.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
 import 'package:novelai_harness/ui/features/studio/views/studio_narrow_layout.dart';
 import 'package:novelai_harness/ui/features/studio/views/studio_pending_prompt_coordinator.dart';
@@ -48,6 +47,7 @@ import 'package:novelai_harness/ui/features/studio/widgets/parameters/parameters
 import 'package:novelai_harness/ui/features/studio/widgets/tour/studio_tour_anchor.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/tour/studio_tour_overlay.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/tour/studio_tour_steps.dart';
+import 'package:novelai_harness/ui/shared/contracts/settings_launcher.dart';
 import 'package:pasteboard/pasteboard.dart';
 import 'package:path/path.dart' as p;
 
@@ -403,11 +403,12 @@ class _StudioViewState extends State<StudioView> with WidgetsBindingObserver {
       },
       onEscape: _handleGlobalEsc,
       onChatOverlayViewChanged: _onChatOverlayViewChanged,
-      onOpenApiKeySettings: () => SettingsDialog.show(context, _viewModel),
-      onOpenCloudSyncSettings: () => SettingsDialog.show(
+      onOpenApiKeySettings: () =>
+          SettingsLauncher.instance.show(context, _viewModel),
+      onOpenCloudSyncSettings: () => SettingsLauncher.instance.show(
         context,
         _viewModel,
-        initialTabIndex: SettingsDialog.cloudSyncTabIndex,
+        initialTabIndex: SettingsTabIndex.cloudSync,
       ),
     );
   }
@@ -446,7 +447,8 @@ class _StudioViewState extends State<StudioView> with WidgetsBindingObserver {
           viewModel: _viewModel,
           preferAbove: false,
         ),
-        onOpenSettings: () => SettingsDialog.show(context, _viewModel),
+        onOpenSettings: () =>
+            SettingsLauncher.instance.show(context, _viewModel),
       ),
       stageIndicator: _MobileStageIndicator(
         controller: _mobilePageController,
@@ -467,11 +469,11 @@ class _StudioViewState extends State<StudioView> with WidgetsBindingObserver {
         },
         onBack: _closeMobileComposer,
       ),
-      onOpenSettings: () => SettingsDialog.show(context, _viewModel),
-      onOpenCloudSyncSettings: () => SettingsDialog.show(
+      onOpenSettings: () => SettingsLauncher.instance.show(context, _viewModel),
+      onOpenCloudSyncSettings: () => SettingsLauncher.instance.show(
         context,
         _viewModel,
-        initialTabIndex: SettingsDialog.cloudSyncTabIndex,
+        initialTabIndex: SettingsTabIndex.cloudSync,
       ),
       onMobilePageSettled: _onMobilePageSettled,
       onOpenMobileInpaintFromStage: _openMobileInpaintFromStage,

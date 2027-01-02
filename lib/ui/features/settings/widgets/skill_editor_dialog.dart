@@ -3,7 +3,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:novelai_harness/core/harness/skills/skills.dart';
+import 'package:novelai_harness/data/models/harness_ui_models.dart';
 import 'package:novelai_harness/l10n/app_localizations.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/l10n/skill_error_l10n.dart';
@@ -306,9 +306,9 @@ class _SkillEditorDialogState extends State<SkillEditorDialog>
       onClose: _saving ? null : () => Navigator.of(context).pop(),
       body: Padding(
         padding: const EdgeInsets.fromLTRB(
-          22,
+          AppSpacing.xl,
           AppSpacing.sm,
-          22,
+          AppSpacing.xl,
           AppSpacing.smMd,
         ),
         child: Column(
@@ -406,7 +406,7 @@ class _SkillEditorDialogState extends State<SkillEditorDialog>
                                 : context.groupedRowHoverColor,
                             padding: const EdgeInsets.symmetric(
                               horizontal: AppSpacing.xsSm,
-                              vertical: 3,
+                              vertical: AppSpacing.xs,
                             ),
                             semanticSelected: isSelected,
                             child: Row(

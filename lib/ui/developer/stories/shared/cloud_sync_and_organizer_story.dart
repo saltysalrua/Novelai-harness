@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:novelai_harness/data/models/cloud_sync_models.dart';
 import 'package:novelai_harness/data/models/prompt_library_sync_models.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
+import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_action_button.dart';
@@ -217,9 +218,9 @@ class _SharedCloudSyncStoryState extends State<_SharedCloudSyncStory>
             onStage,
           }) async {
             onStage?.call(CloudflareWorkerDeployStage.uploadingScript);
-            await Future<void>.delayed(const Duration(milliseconds: 250));
+            await Future<void>.delayed(AppMotionDurations.fast);
             onStage?.call(CloudflareWorkerDeployStage.verifyingHealth);
-            await Future<void>.delayed(const Duration(milliseconds: 200));
+            await Future<void>.delayed(AppMotionDurations.staggerExit);
             if (mounted) {
               setState(
                 () => _workerVersionStatus =
@@ -258,9 +259,9 @@ class _SharedCloudSyncStoryState extends State<_SharedCloudSyncStory>
             onStage,
           }) async {
             onStage?.call(CloudflareWorkerDeployStage.preparingDatabase);
-            await Future<void>.delayed(const Duration(milliseconds: 200));
+            await Future<void>.delayed(AppMotionDurations.staggerExit);
             onStage?.call(CloudflareWorkerDeployStage.uploadingScript);
-            await Future<void>.delayed(const Duration(milliseconds: 200));
+            await Future<void>.delayed(AppMotionDurations.staggerExit);
             if (mounted) {
               setState(
                 () => _workerVersionStatus =
@@ -321,7 +322,7 @@ class _SharedCloudSyncStoryState extends State<_SharedCloudSyncStory>
   void _runSyncDemo() {
     _syncDemoTimer?.cancel();
     setState(() => _isSyncing = true);
-    _syncDemoTimer = Timer(const Duration(milliseconds: 900), () {
+    _syncDemoTimer = Timer(AppMotionDurations.scrollbarFadeDelay, () {
       if (!mounted) return;
       setState(() {
         _isSyncing = false;

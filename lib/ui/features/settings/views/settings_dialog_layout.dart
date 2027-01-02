@@ -58,7 +58,7 @@ extension _SettingsDialogLayout on _SettingsDialogState {
                 AppSpacing.lg,
                 0,
                 AppSpacing.lg,
-                84,
+                AppSpacing.xxl * 3 + AppSpacing.md,
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -248,8 +248,8 @@ extension _SettingsDialogLayout on _SettingsDialogState {
                   ) ...[
                     Padding(
                       padding: EdgeInsets.fromLTRB(
-                        22,
-                        groupIndex == 0 ? 6 : AppSpacing.mdLg,
+                        AppSpacing.xl + AppSpacing.xxs,
+                        groupIndex == 0 ? AppSpacing.xsSm : AppSpacing.mdLg,
                         AppSpacing.lg,
                         AppSpacing.xs,
                       ),
@@ -304,7 +304,7 @@ extension _SettingsDialogLayout on _SettingsDialogState {
         activeBorderColor: Colors.transparent,
         padding: const EdgeInsets.symmetric(
           horizontal: AppSpacing.md,
-          vertical: 9,
+          vertical: AppSpacing.sm + AppSpacing.xxs / 2,
         ),
         onTap: () {
           if (index == SettingsDialog.modelsTabIndex &&
@@ -510,7 +510,7 @@ extension _SettingsDialogLayout on _SettingsDialogState {
           final items = ExtensionsSettingsTab.buildSegmentItems(
             l10n,
             skillCount: widget.viewModel.availableSkills.length,
-            mcpCount: widget.viewModel.mcpServers.length,
+            mcpCount: widget.viewModel.config.mcpServers.length,
             localMcpRunning: widget.viewModel.isLocalMcpServerRunning,
           );
           return _buildAdaptiveHeaderSegmentedBar<ExtensionsSettingsSegment>(
@@ -551,7 +551,12 @@ extension _SettingsDialogLayout on _SettingsDialogState {
     return Padding(
       padding: isNarrow
           ? const EdgeInsets.all(AppSpacing.md)
-          : const EdgeInsets.fromLTRB(32, AppSpacing.lg, 32, AppSpacing.sm),
+          : const EdgeInsets.fromLTRB(
+              AppSpacing.lg * 2,
+              AppSpacing.lg,
+              AppSpacing.lg * 2,
+              AppSpacing.sm,
+            ),
       child: ConstrainedBox(
         constraints: BoxConstraints(minHeight: isNarrow ? 0 : 36),
         child: Row(
@@ -708,7 +713,9 @@ extension _SettingsDialogLayout on _SettingsDialogState {
                         variant: AppActionButtonVariant.primary,
                         radius: AppRadius.pill,
                         height: AppFormMetrics.controlHeight,
-                        padding: const EdgeInsets.symmetric(horizontal: 18),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.lg + AppSpacing.xxs,
+                        ),
                         onPressed: hasChanges ? _handleSave : null,
                       ),
                     ],
@@ -740,7 +747,7 @@ class _SettingsBackBar extends StatefulWidget {
     this.iconSize = 17,
     this.padding = const EdgeInsets.symmetric(
       horizontal: AppSpacing.md,
-      vertical: 9,
+      vertical: AppSpacing.sm + AppSpacing.xxs / 2,
     ),
   });
 

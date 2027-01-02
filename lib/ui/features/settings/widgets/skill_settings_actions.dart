@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:novelai_harness/core/harness/skills/skills.dart';
+import 'package:novelai_harness/data/models/harness_ui_models.dart';
 import 'package:novelai_harness/data/models/picked_file_payload.dart';
 import 'package:novelai_harness/data/models/skill_package.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
@@ -11,7 +11,7 @@ import 'package:novelai_harness/ui/core/widgets/app_confirm_dialog.dart';
 import 'package:novelai_harness/ui/core/widgets/app_dialog_scaffold.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toast.dart';
 import 'package:novelai_harness/ui/features/settings/widgets/skill_editor_dialog.dart';
-import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
+import 'package:novelai_harness/ui/shared/contracts/settings_studio_host.dart';
 
 /// 技能导入来源选项（文件/压缩包、文件夹、粘贴）
 enum SkillImportSource { file, folder, paste }
@@ -79,7 +79,7 @@ abstract final class SkillSettingsActions {
   /// 选择本地文件或压缩包并解析其中的全部技能包（兼容移动端 SAF bytes 读取）
   static Future<List<SkillPackage>?> pickArchiveOrFilePackages(
     BuildContext context,
-    StudioViewModel viewModel,
+    SettingsStudioHost viewModel,
   ) async {
     final isMobile = context.isMobilePlatform;
     final l10n = context.l10n;
@@ -103,7 +103,7 @@ abstract final class SkillSettingsActions {
   /// 选择本地文件夹并解析其中的全部技能包
   static Future<List<SkillPackage>?> pickDirectoryPackages(
     BuildContext context,
-    StudioViewModel viewModel,
+    SettingsStudioHost viewModel,
   ) async {
     final path = await viewModel.pickLocalDirectory();
     if (path == null || !context.mounted) return null;
@@ -113,7 +113,7 @@ abstract final class SkillSettingsActions {
   /// 打开单技能包导入预览与保存弹窗
   static Future<Skill?> openSinglePackageImportDialog(
     BuildContext context,
-    StudioViewModel viewModel,
+    SettingsStudioHost viewModel,
     SkillPackage package,
   ) {
     return AppDialogScaffold.show<Skill>(
@@ -133,7 +133,7 @@ abstract final class SkillSettingsActions {
   /// 打开粘贴原始 Markdown 内容导入弹窗
   static Future<Skill?> openPasteImportDialog(
     BuildContext context,
-    StudioViewModel viewModel,
+    SettingsStudioHost viewModel,
   ) {
     return AppDialogScaffold.show<Skill>(
       context: context,
@@ -149,7 +149,7 @@ abstract final class SkillSettingsActions {
   /// 完整单技能导入向导（来源选择弹窗 -> 文件/文件夹/粘贴 -> 编辑器确认保存）
   static Future<Skill?> runInteractiveImportDialog(
     BuildContext context,
-    StudioViewModel viewModel,
+    SettingsStudioHost viewModel,
   ) async {
     final source = await showImportSourceDialog(context);
     if (source == null || !context.mounted) return null;
@@ -177,7 +177,7 @@ abstract final class SkillSettingsActions {
 
   static Future<Skill?> openNewSkillDialog(
     BuildContext context,
-    StudioViewModel viewModel,
+    SettingsStudioHost viewModel,
   ) {
     return AppDialogScaffold.show<Skill>(
       context: context,
@@ -190,7 +190,7 @@ abstract final class SkillSettingsActions {
 
   static Future<Skill?> openEditSkillDialog(
     BuildContext context,
-    StudioViewModel viewModel,
+    SettingsStudioHost viewModel,
     Skill skill, {
     VoidCallback? onAfterResetDefault,
   }) {
@@ -224,7 +224,7 @@ abstract final class SkillSettingsActions {
 
   static Future<bool> resetBuiltinSkill(
     BuildContext context,
-    StudioViewModel viewModel,
+    SettingsStudioHost viewModel,
     Skill skill,
   ) async {
     try {
@@ -244,7 +244,7 @@ abstract final class SkillSettingsActions {
 
   static Future<void> exportSkillPackage(
     BuildContext context,
-    StudioViewModel viewModel,
+    SettingsStudioHost viewModel,
     Skill skill,
   ) async {
     try {
@@ -270,7 +270,7 @@ abstract final class SkillSettingsActions {
 
   static Future<bool> deleteSkill(
     BuildContext context,
-    StudioViewModel viewModel,
+    SettingsStudioHost viewModel,
     Skill skill,
   ) async {
     final l10n = context.l10n;

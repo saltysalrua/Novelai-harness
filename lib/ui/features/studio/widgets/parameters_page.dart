@@ -326,7 +326,7 @@ class _ParametersPageState extends State<ParametersPage> {
             ),
             const SizedBox(height: AppSpacing.lg),
             ?cachedResolutionPicker,
-            const SizedBox(height: 18),
+            const SizedBox(height: AppSpacing.lg),
             AppNumberSlider.integer(
               title: l10n.paramsSteps,
               value: params.effectiveSteps,
@@ -344,7 +344,7 @@ class _ParametersPageState extends State<ParametersPage> {
               fractionDigits: 1,
               onChanged: viewModel.workbench.setScale,
             ),
-            const SizedBox(height: 18),
+            const SizedBox(height: AppSpacing.lg),
             StudioTourAnchor(
               id: StudioTourAnchorId.seedSection,
               child: ParametersSeedAndSamplerRow(

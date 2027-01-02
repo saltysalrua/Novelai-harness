@@ -64,7 +64,7 @@ class PromptOrganizerCategorySelector extends StatelessWidget {
                       size: 13,
                       color: allowed ? colors.primary : colors.textMuted,
                     ),
-                    const SizedBox(width: 5),
+                    const SizedBox(width: AppSpacing.xsSm),
                     Text(
                       label,
                       style: TextStyle(

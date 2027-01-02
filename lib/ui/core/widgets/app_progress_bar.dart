@@ -56,7 +56,8 @@ class AppProgressBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.colors;
     final resolvedBgColor =
-        backgroundColor ?? colors.mutedBackground.withValues(alpha: 0.8);
+        backgroundColor ??
+        colors.mutedBackground.withValues(alpha: AppOpacity.mutedHoverStrong);
 
     if (value == null) {
       final indeterminateColor = color ?? colors.primary;

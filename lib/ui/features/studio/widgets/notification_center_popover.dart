@@ -252,9 +252,9 @@ class _NotificationCenterPopoverState extends State<NotificationCenterPopover> {
                 Padding(
                   padding: const EdgeInsets.fromLTRB(
                     AppSpacing.lg,
-                    18,
+                    AppSpacing.xl,
                     AppSpacing.lg,
-                    28,
+                    AppSpacing.xxl + AppSpacing.xs,
                   ),
                   child: AppEmptyState(
                     icon: Icons.notifications_none_rounded,
@@ -336,7 +336,7 @@ class _NotificationRecordCard extends StatelessWidget {
         AppSpacing.smMd,
         AppSpacing.sm,
         AppSpacing.sm,
-        9,
+        AppSpacing.smMd,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -355,7 +355,9 @@ class _NotificationRecordCard extends StatelessWidget {
                 ),
               ),
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 5),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.xsSm,
+                ),
                 child: Text(
                   '·',
                   style: TextStyle(fontSize: 11, color: colors.textMuted),
@@ -391,7 +393,7 @@ class _NotificationRecordCard extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 5),
+          const SizedBox(height: AppSpacing.xsSm),
           SelectableText(
             record.message,
             style: TextStyle(

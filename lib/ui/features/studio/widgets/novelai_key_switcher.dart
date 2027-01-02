@@ -328,7 +328,7 @@ class _KeySwitcherOptionRow extends StatelessWidget {
     final Widget secondaryInfo;
     if (info != null) {
       secondaryInfo = Padding(
-        padding: const EdgeInsets.only(top: 3),
+        padding: const EdgeInsets.only(top: AppSpacing.xxs),
         child: _SwitcherAccountInlineSummary(
           info: info,
           isBottomSheet: isBottomSheet,
@@ -388,7 +388,7 @@ class _KeySwitcherOptionRow extends StatelessWidget {
       );
     } else if (maskedKey.isNotEmpty) {
       secondaryInfo = Padding(
-        padding: const EdgeInsets.only(top: 1),
+        padding: const EdgeInsets.only(top: AppSpacing.xxs / 2),
         child: Text(
           maskedKey,
           maxLines: 1,

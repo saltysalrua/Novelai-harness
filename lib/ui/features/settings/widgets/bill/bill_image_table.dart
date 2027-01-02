@@ -78,7 +78,7 @@ class BillImageTable extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.symmetric(
                 horizontal: AppSpacing.smMd,
-                vertical: 7,
+                vertical: AppSpacing.xsSm,
               ),
               child: Align(
                 alignment: Alignment.centerLeft,

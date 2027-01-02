@@ -233,7 +233,7 @@ class _LinkedEntriesMultiPickerSheetState
               variant: AppPillVariant.soft,
               spacing: 4,
               itemPadding: const EdgeInsets.symmetric(
-                horizontal: 9,
+                horizontal: AppSpacing.smMd,
                 vertical: AppSpacing.xs,
               ),
               selectedValue: _category,

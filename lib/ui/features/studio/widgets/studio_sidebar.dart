@@ -7,12 +7,12 @@ import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_nav_tile.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tooltip.dart';
 import 'package:novelai_harness/ui/core/widgets/sliding_pill_indicator_mixin.dart';
-import 'package:novelai_harness/ui/features/settings/views/settings_dialog.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/cloud_sync_popover.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/notification_center_popover.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/studio_shared.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/tour/studio_tour_anchor.dart';
+import 'package:novelai_harness/ui/shared/contracts/settings_launcher.dart';
 
 /// 桌面端最左侧悬浮导航窄轨 (Plan C：去壳融入画布底 + 悬浮卡片滑动指示器)
 ///
@@ -342,7 +342,8 @@ class _StudioSidebarState extends State<StudioSidebar>
               icon: Icons.settings_outlined,
               tooltip: l10n.sidebarSettingsTooltip,
               semanticsLabel: l10n.settings,
-              onPressed: () => SettingsDialog.show(context, widget.viewModel),
+              onPressed: () =>
+                  SettingsLauncher.instance.show(context, widget.viewModel),
             ),
           ),
         ),
@@ -440,7 +441,7 @@ class _StudioSidebarState extends State<StudioSidebar>
       margin: EdgeInsets.zero,
       padding: const EdgeInsets.symmetric(
         horizontal: AppSpacing.xsSm,
-        vertical: 7,
+        vertical: AppSpacing.mdLg / 2,
       ),
       enableSplash: false,
       onTap: () => widget.onTabChanged(tab),

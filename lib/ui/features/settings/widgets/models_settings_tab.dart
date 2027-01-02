@@ -46,8 +46,11 @@ import 'package:novelai_harness/ui/features/settings/widgets/model_card.dart';
 import 'package:novelai_harness/ui/features/settings/widgets/model_profile_dialog.dart';
 import 'package:novelai_harness/ui/features/settings/widgets/settings_shared.dart';
 import 'package:novelai_harness/ui/features/settings/widgets/shared/settings_master_rail.dart';
-import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
+import 'package:novelai_harness/ui/shared/contracts/settings_studio_host.dart';
 
+part 'models/models_grid_section.dart';
+part 'models/models_overview_section.dart';
+part 'models/models_role_model_picker.dart';
 part 'models/models_settings_draft.dart';
 part 'models/models_settings_sections.dart';
 
@@ -72,7 +75,7 @@ class ModelRoleBinding {
 
 /// Models 页：支持「模型总览（供应商入口 + 默认模型）→ 供应商设置（宽窄双端主从分栏）」两级结构
 class ModelsSettingsTab extends StatefulWidget {
-  final StudioViewModel viewModel;
+  final SettingsStudioHost viewModel;
   final ModelsSettingsDraft draft;
   final SettingsController? controller;
 

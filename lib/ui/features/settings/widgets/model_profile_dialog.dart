@@ -259,9 +259,9 @@ class _ModelProfileDialogState extends State<ModelProfileDialog> {
           return SingleChildScrollView(
             controller: _scrollController,
             padding: const EdgeInsets.fromLTRB(
-              22,
+              AppSpacing.xl,
               AppSpacing.sm,
-              22,
+              AppSpacing.xl,
               AppSpacing.md,
             ),
             child: Column(
@@ -501,7 +501,7 @@ class _ModelProfileDialogState extends State<ModelProfileDialog> {
           l10n.settingsModelContextWindow,
           style: TextStyle(fontSize: 11.5, color: colors.textSecondary),
         ),
-        const SizedBox(height: 5),
+        const SizedBox(height: AppSpacing.xsSm),
         _buildTextField(
           controller: _contextController,
           hint: '128000',
@@ -519,7 +519,7 @@ class _ModelProfileDialogState extends State<ModelProfileDialog> {
           l10n.settingsModelMaxTokens,
           style: TextStyle(fontSize: 11.5, color: colors.textSecondary),
         ),
-        const SizedBox(height: 5),
+        const SizedBox(height: AppSpacing.xsSm),
         _buildTextField(
           controller: _maxTokensController,
           hint: '8192',
@@ -566,7 +566,7 @@ class _ModelProfileDialogState extends State<ModelProfileDialog> {
             label,
             style: TextStyle(fontSize: 11.5, color: colors.textSecondary),
           ),
-          const SizedBox(height: 5),
+          const SizedBox(height: AppSpacing.xsSm),
           AppTextField(
             controller: controller,
             hintText: '-',

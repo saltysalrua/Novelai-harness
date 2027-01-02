@@ -133,7 +133,12 @@ class _MetadataReaderDialogState extends State<MetadataReaderDialog> {
       verticalMarginDesktop: 40.0,
       hasPreview: hasImage,
       singlePaneBuilder: (context) => Padding(
-        padding: const EdgeInsets.fromLTRB(22, AppSpacing.lg, 22, 18),
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.xl,
+          AppSpacing.lg,
+          AppSpacing.xl,
+          AppSpacing.lg,
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -194,7 +199,12 @@ class _MetadataReaderDialogState extends State<MetadataReaderDialog> {
       ),
       // 左侧完整大图与图像操作 (无灰底空边框、无分割线)
       previewPane: Padding(
-        padding: const EdgeInsets.fromLTRB(22, 22, AppSpacing.smMd, 18),
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.xl,
+          AppSpacing.xl,
+          AppSpacing.smMd,
+          AppSpacing.lg,
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -215,7 +225,7 @@ class _MetadataReaderDialogState extends State<MetadataReaderDialog> {
           AppSpacing.mdLg,
           AppSpacing.lg,
           AppSpacing.xl,
-          18,
+          AppSpacing.lg,
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -437,7 +447,7 @@ class _MetadataReaderDialogState extends State<MetadataReaderDialog> {
           Container(
             padding: const EdgeInsets.symmetric(
               horizontal: AppSpacing.sm,
-              vertical: 3,
+              vertical: AppSpacing.xxs,
             ),
             decoration: BoxDecoration(
               color: colors.primaryTint,
@@ -455,7 +465,7 @@ class _MetadataReaderDialogState extends State<MetadataReaderDialog> {
         Container(
           padding: const EdgeInsets.symmetric(
             horizontal: AppSpacing.sm,
-            vertical: 3,
+            vertical: AppSpacing.xxs,
           ),
           decoration: BoxDecoration(
             color: colors.elevatedBackground,
@@ -712,7 +722,7 @@ class _MetadataReaderDialogState extends State<MetadataReaderDialog> {
       margin: const EdgeInsets.only(top: AppSpacing.smMd),
       padding: const EdgeInsets.symmetric(
         horizontal: AppSpacing.md,
-        vertical: 9,
+        vertical: AppSpacing.smMd,
       ),
       radius: AppRadius.md,
       backgroundColor: hasWatermark

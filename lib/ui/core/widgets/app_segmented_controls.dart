@@ -457,7 +457,7 @@ class _AppSegmentedPillBarState<T> extends State<AppSegmentedPillBar<T>>
     }
 
     return Opacity(
-      opacity: widget.onValueChanged == null ? 0.58 : 1.0,
+      opacity: widget.onValueChanged == null ? AppOpacity.mutedHover : 1.0,
       child: result,
     );
   }
@@ -571,7 +571,7 @@ class _AppSegmentedPillBarState<T> extends State<AppSegmentedPillBar<T>>
     } else {
       effectiveItemPadding = const EdgeInsets.symmetric(
         horizontal: AppSpacing.md,
-        vertical: 5,
+        vertical: AppSpacing.xsSm,
       );
     }
 
@@ -687,7 +687,7 @@ class _AppSegmentedPillBarState<T> extends State<AppSegmentedPillBar<T>>
                   ),
                 ],
                 if (item.badgeLabel != null) ...[
-                  const SizedBox(width: 5),
+                  const SizedBox(width: AppSpacing.xsSm),
                   AppBadge(
                     label: item.badgeLabel!,
                     shape: AppBadgeShape.pill,
@@ -702,7 +702,9 @@ class _AppSegmentedPillBarState<T> extends State<AppSegmentedPillBar<T>>
                       alpha: AppOpacity.tintMedium,
                     ),
                     customForegroundColor: currentFg,
-                    customBorderColor: currentFg.withValues(alpha: 0.2),
+                    customBorderColor: currentFg.withValues(
+                      alpha: AppOpacity.borderSubtle,
+                    ),
                   ),
                 ],
               ],

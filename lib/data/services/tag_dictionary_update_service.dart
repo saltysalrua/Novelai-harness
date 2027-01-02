@@ -214,7 +214,14 @@ class TagDictionaryUpdateService {
         try {
           await entity.delete();
           removed++;
-        } catch (_) {}
+        } catch (error, stackTrace) {
+          DiagnosticLogger.logError(
+            scope: 'TagDictUpdate',
+            operation: 'cleanupStaleTempFiles.deleteFile',
+            error: error,
+            stackTrace: stackTrace,
+          );
+        }
       }
       return removed;
     } on MissingPluginException {
@@ -416,7 +423,14 @@ class TagDictionaryUpdateService {
       // 清理 sqlite 临时文件
       try {
         if (await sqliteTemp.exists()) await sqliteTemp.delete();
-      } catch (_) {}
+      } catch (error, stackTrace) {
+        DiagnosticLogger.logError(
+          scope: 'TagDictUpdate',
+          operation: 'performUpdate.deleteTempSqlite',
+          error: error,
+          stackTrace: stackTrace,
+        );
+      }
     }
   }
 
@@ -427,9 +441,23 @@ class TagDictionaryUpdateService {
         if (!_staleTempFilePattern.hasMatch(p.basename(entity.path))) continue;
         try {
           await entity.delete();
-        } catch (_) {}
+        } catch (error, stackTrace) {
+          DiagnosticLogger.logError(
+            scope: 'TagDictUpdate',
+            operation: 'sweepTempFilesInDir.deleteFile',
+            error: error,
+            stackTrace: stackTrace,
+          );
+        }
       }
-    } catch (_) {}
+    } catch (error, stackTrace) {
+      DiagnosticLogger.logError(
+        scope: 'TagDictUpdate',
+        operation: 'sweepTempFilesInDir',
+        error: error,
+        stackTrace: stackTrace,
+      );
+    }
   }
 
   Future<void> _downloadSqliteToFile(
@@ -440,7 +468,17 @@ class TagDictionaryUpdateService {
     final resp = await _client.send(req).timeout(const Duration(seconds: 30));
 
     if (resp.statusCode != 200) {
-      await resp.stream.drain<void>().catchError((_) {});
+      await resp.stream.drain<void>().catchError((
+        Object error,
+        StackTrace stackTrace,
+      ) {
+        DiagnosticLogger.logError(
+          scope: 'TagDictUpdate',
+          operation: 'downloadSqliteToFile.drainErrorResponse',
+          error: error,
+          stackTrace: stackTrace,
+        );
+      });
       throw HttpException('词库下载失败: HTTP ${resp.statusCode}');
     }
 

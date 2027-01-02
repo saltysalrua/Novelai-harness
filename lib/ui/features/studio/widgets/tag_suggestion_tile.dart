@@ -54,7 +54,10 @@ class TagCategoryPill extends StatelessWidget {
     return AnimatedContainer(
       duration: AppMotion.resolveDuration(context, AppMotionDurations.quick),
       curve: AppMotionCurves.smoothOut,
-      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.xsSm,
+        vertical: AppSpacing.xxs,
+      ),
       decoration: BoxDecoration(
         color: color.withValues(alpha: AppOpacity.tintMedium),
         borderRadius: BorderRadius.circular(AppRadius.sm),

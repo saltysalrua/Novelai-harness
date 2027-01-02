@@ -768,7 +768,12 @@ class _PromptComboEditDialogState extends State<PromptComboEditDialog> {
         ],
       ),
       previewPane: Padding(
-        padding: const EdgeInsets.fromLTRB(22, 22, AppSpacing.smMd, 18),
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.xl,
+          AppSpacing.xl,
+          AppSpacing.smMd,
+          AppSpacing.lg,
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -783,7 +788,7 @@ class _PromptComboEditDialogState extends State<PromptComboEditDialog> {
           AppSpacing.mdLg,
           AppSpacing.lg,
           AppSpacing.xl,
-          18,
+          AppSpacing.lg,
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,

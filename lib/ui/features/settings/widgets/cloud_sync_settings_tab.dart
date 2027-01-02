@@ -23,7 +23,7 @@ import 'package:novelai_harness/ui/core/widgets/app_toast.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 import 'package:novelai_harness/ui/core/widgets/smooth_wheel_scroll_controller.dart';
 import 'package:novelai_harness/ui/features/settings/widgets/settings_shared.dart';
-import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
+import 'package:novelai_harness/ui/shared/contracts/settings_studio_host.dart';
 import 'package:novelai_harness/ui/shared/widgets/cloud_sync/cloud_sync_diff_dialog.dart';
 import 'package:novelai_harness/ui/shared/widgets/cloud_sync/cloud_sync_shared.dart';
 import 'package:novelai_harness/ui/shared/widgets/cloud_sync/cloudflare_worker_manager_dialog.dart';
@@ -37,7 +37,7 @@ enum CloudSyncSettingsSegment { config, history }
 
 /// 设置 → 云同步 独立页面 (Cloudflare Workers + D1 全域批量同步中心)
 class CloudSyncSettingsTab extends StatefulWidget {
-  final StudioViewModel viewModel;
+  final SettingsStudioHost viewModel;
   final CloudSyncSettingsDraft draft;
   final CloudSyncSettingsSegment initialSegment;
   final ValueNotifier<CloudSyncSettingsSegment>? segmentNotifier;
@@ -101,7 +101,7 @@ class _CloudSyncSettingsTabState extends State<CloudSyncSettingsTab>
   @override
   void onSegmentSelected(CloudSyncSettingsSegment next) {
     if (next == CloudSyncSettingsSegment.history) {
-      unawaited(widget.viewModel.cloudSync.loadHistory());
+      unawaited(widget.viewModel.settingsCloudSync.loadHistory());
     }
   }
 
@@ -126,8 +126,8 @@ class _CloudSyncSettingsTabState extends State<CloudSyncSettingsTab>
     super.initState();
     _statusListenable = _buildStatusListenable();
     _maintenanceListenable = _buildMaintenanceListenable();
-    if (widget.viewModel.cloudSync.history.isEmpty) {
-      unawaited(widget.viewModel.cloudSync.loadHistory());
+    if (widget.viewModel.settingsCloudSync.history.isEmpty) {
+      unawaited(widget.viewModel.settingsCloudSync.loadHistory());
     }
   }
 
@@ -161,7 +161,9 @@ class _CloudSyncSettingsTabState extends State<CloudSyncSettingsTab>
       return;
     }
     try {
-      final health = await widget.viewModel.cloudSync.testConnection(cfg);
+      final health = await widget.viewModel.settingsCloudSync.testConnection(
+        cfg,
+      );
       if (!mounted) return;
       final sizeMb = (health.blobBytes / (1024 * 1024)).toStringAsFixed(2);
       setState(() {
@@ -192,14 +194,14 @@ class _CloudSyncSettingsTabState extends State<CloudSyncSettingsTab>
       _pendingOverwriteMode = null;
       _statusMessage = '';
     });
-    await widget.viewModel.cloudSync.saveConfig(cfg);
+    await widget.viewModel.settingsCloudSync.saveConfig(cfg);
     if (!mounted) return;
 
     try {
       final result = await runInteractiveCloudSync(
         context,
-        previewSync: widget.viewModel.cloudSync.previewSync,
-        applySyncPlan: widget.viewModel.cloudSync.applySyncPlan,
+        previewSync: widget.viewModel.settingsCloudSync.previewSync,
+        applySyncPlan: widget.viewModel.settingsCloudSync.applySyncPlan,
         mode: mode,
         overrideConfig: cfg,
       );
@@ -240,7 +242,7 @@ class _CloudSyncSettingsTabState extends State<CloudSyncSettingsTab>
   Future<void> _handleOpenWorkerManager({
     CloudflareWorkerManagerMode? initialMode,
   }) async {
-    final ctrl = widget.viewModel.cloudSync;
+    final ctrl = widget.viewModel.settingsCloudSync;
     final draftCfg = _draft.toConfig();
     final isReady =
         draftCfg.isConfigured && draftCfg.resolveApiUri('/api/health') != null;
@@ -343,9 +345,8 @@ class _CloudSyncSettingsTabState extends State<CloudSyncSettingsTab>
     final l10n = context.l10n;
     final cfg = _draft.toConfig();
     try {
-      final deleted = await widget.viewModel.cloudSync.runGarbageCollection(
-        cfg,
-      );
+      final deleted = await widget.viewModel.settingsCloudSync
+          .runGarbageCollection(cfg);
       if (!mounted) return;
       final msg = l10n.cloudSyncGcDone(deleted);
       setState(() {
@@ -423,7 +424,7 @@ class _CloudSyncSettingsTabState extends State<CloudSyncSettingsTab>
                           AppSpacing.md,
                         ),
                         child: CloudSyncHistoryView(
-                          history: widget.viewModel.cloudSync.history,
+                          history: widget.viewModel.settingsCloudSync.history,
                           compact: false,
                         ),
                       ),
@@ -443,7 +444,7 @@ class _CloudSyncSettingsTabState extends State<CloudSyncSettingsTab>
                         ListenableBuilder(
                           listenable: _statusListenable,
                           builder: (context, _) {
-                            final ctrl = widget.viewModel.cloudSync;
+                            final ctrl = widget.viewModel.settingsCloudSync;
                             final syncing = ctrl.isSyncing;
                             final testing = ctrl.isTesting;
                             final cleaning = ctrl.isCleaningUp;
@@ -585,7 +586,7 @@ class _CloudSyncSettingsTabState extends State<CloudSyncSettingsTab>
                         ListenableBuilder(
                           listenable: _maintenanceListenable,
                           builder: (context, _) {
-                            final ctrl = widget.viewModel.cloudSync;
+                            final ctrl = widget.viewModel.settingsCloudSync;
                             final cleaning = ctrl.isCleaningUp;
                             final busy =
                                 ctrl.isSyncing || ctrl.isTesting || cleaning;

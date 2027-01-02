@@ -64,7 +64,7 @@ class InpaintToolDock extends StatelessWidget {
         radius: dockRadius,
         padding: const EdgeInsets.symmetric(
           horizontal: AppSpacing.md,
-          vertical: 7,
+          vertical: AppSpacing.xsSm,
         ),
         enableBlur: false,
         child: SingleChildScrollView(
@@ -115,7 +115,7 @@ class InpaintToolDock extends StatelessWidget {
             fontSize: 11.5,
             iconSize: 13.5,
             height: btnSize,
-            padding: const EdgeInsets.symmetric(horizontal: 9),
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.smMd),
             radius: iconBtnRadius,
             onTap: () => onSelectTool(tool),
           );
@@ -128,7 +128,7 @@ class InpaintToolDock extends StatelessWidget {
               radius: dockRadius,
               padding: const EdgeInsets.symmetric(
                 horizontal: AppSpacing.xs,
-                vertical: 3,
+                vertical: AppSpacing.xs,
               ),
               enableBlur: false,
               child: SingleChildScrollView(
@@ -185,7 +185,9 @@ class InpaintToolDock extends StatelessWidget {
                       fontSize: 11.5,
                       iconSize: 13.5,
                       height: btnSize,
-                      padding: const EdgeInsets.symmetric(horizontal: 9),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.smMd,
+                      ),
                       radius: iconBtnRadius,
                       onTap: hasMask ? onClearMask : null,
                     ),

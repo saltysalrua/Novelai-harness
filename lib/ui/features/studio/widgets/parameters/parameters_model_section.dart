@@ -91,7 +91,7 @@ class ParametersModelSection extends StatelessWidget {
                     width: double.infinity,
                     padding: const EdgeInsets.symmetric(
                       horizontal: AppSpacing.smMd,
-                      vertical: 7,
+                      vertical: AppSpacing.sm,
                     ),
                     decoration: BoxDecoration(
                       color: context.colors.warning.withValues(

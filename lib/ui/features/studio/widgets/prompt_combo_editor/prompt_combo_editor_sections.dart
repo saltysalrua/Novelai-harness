@@ -56,7 +56,9 @@ extension _PromptComboEditorSections on _PromptComboEditDialogState {
                   Icon(
                     Icons.add_photo_alternate_outlined,
                     size: 32,
-                    color: colors.textMuted.withValues(alpha: 0.7),
+                    color: colors.textMuted.withValues(
+                      alpha: AppOpacity.mutedHoverStrong,
+                    ),
                   ),
                   const SizedBox(height: AppSpacing.sm),
                   Text(
@@ -219,7 +221,9 @@ extension _PromptComboEditorSections on _PromptComboEditDialogState {
           hintStyle: TextStyle(
             fontSize: 18,
             fontWeight: FontWeight.w500,
-            color: colors.textMuted.withValues(alpha: 0.75),
+            color: colors.textMuted.withValues(
+              alpha: AppOpacity.mutedHoverStrong,
+            ),
           ),
           contentPadding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
         ),
@@ -781,7 +785,7 @@ extension _PromptComboEditorSections on _PromptComboEditDialogState {
                   padding: const EdgeInsets.fromLTRB(
                     AppSpacing.sm,
                     AppSpacing.xs,
-                    5,
+                    AppSpacing.xsSm,
                     AppSpacing.xs,
                   ),
                   decoration: BoxDecoration(
@@ -801,7 +805,7 @@ extension _PromptComboEditorSections on _PromptComboEditDialogState {
                           shape: BoxShape.circle,
                         ),
                       ),
-                      const SizedBox(width: 5),
+                      const SizedBox(width: AppSpacing.xsSm),
                       Text(
                         entry.title,
                         style: TextStyle(
@@ -818,7 +822,7 @@ extension _PromptComboEditorSections on _PromptComboEditDialogState {
                           color: colors.textMuted,
                         ),
                       ),
-                      const SizedBox(width: 5),
+                      const SizedBox(width: AppSpacing.xsSm),
                       AppMinHitTarget(
                         child: AppTactileSurface(
                           tier: AppTactileTier.micro,

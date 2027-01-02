@@ -111,7 +111,7 @@ class BoardFloatingOverlays extends StatelessWidget {
                       variant: AppActionButtonVariant.primary,
                       padding: const EdgeInsets.symmetric(
                         horizontal: AppSpacing.mdLg,
-                        vertical: 9,
+                        vertical: AppSpacing.smMd,
                       ),
                       onPressed: () => viewModel.board.sendAnnotationsToChat(),
                     ),
@@ -170,7 +170,7 @@ Future<void> showMobileBoardHistoryReferenceSheet(
             AppSpacing.lg,
             AppSpacing.md,
             AppSpacing.lg,
-            28,
+            AppSpacing.xxl + AppSpacing.xs,
           ),
           child: AppEmptyState(
             icon: Icons.photo_library_outlined,

@@ -330,7 +330,7 @@ class CloudSyncStatusCard extends StatelessWidget {
                   alignment: Alignment.center,
                   child: Icon(emblemIcon, size: 19, color: emblemColor),
                 ),
-                const SizedBox(width: 11),
+                const SizedBox(width: AppSpacing.md),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,

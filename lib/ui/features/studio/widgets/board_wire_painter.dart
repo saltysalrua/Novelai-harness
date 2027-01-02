@@ -411,7 +411,7 @@ class BoardWirePainter extends CustomPainter {
     final totalLength = delta.distance;
     if (totalLength > 0.001) {
       final linePaint = Paint()
-        ..color = color.withValues(alpha: 0.85)
+        ..color = color.withValues(alpha: AppOpacity.mutedHoverStrong)
         ..style = PaintingStyle.stroke
         ..strokeWidth = 2.0;
 
@@ -475,7 +475,9 @@ class BoardWirePainter extends CustomPainter {
 
     // 主连线
     final linePaint = Paint()
-      ..color = color.withValues(alpha: isDynamicDragging ? 0.95 : 0.80)
+      ..color = color.withValues(
+        alpha: isDynamicDragging ? 1.0 : AppOpacity.mutedHoverStrong,
+      )
       ..style = PaintingStyle.stroke
       ..strokeWidth = isDynamicDragging ? 2.8 : 2.2;
 

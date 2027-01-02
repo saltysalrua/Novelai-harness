@@ -300,7 +300,7 @@ class _PromptInboxOrganizerLogPanelState
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 statusWidget,
-                                const SizedBox(height: 1),
+                                const SizedBox(height: AppSpacing.xxs / 2),
                                 Text(
                                   modelLabel,
                                   maxLines: 1,
@@ -321,7 +321,7 @@ class _PromptInboxOrganizerLogPanelState
                               Flexible(
                                 child: Container(
                                   padding: const EdgeInsets.symmetric(
-                                    horizontal: 7,
+                                    horizontal: AppSpacing.sm,
                                     vertical: AppSpacing.xxs,
                                   ),
                                   decoration: BoxDecoration(
@@ -354,7 +354,7 @@ class _PromptInboxOrganizerLogPanelState
                         label: l10n.libraryInboxStopOrganizing,
                         variant: AppActionButtonVariant.danger,
                         padding: const EdgeInsets.symmetric(
-                          horizontal: 9,
+                          horizontal: AppSpacing.smMd,
                           vertical: AppSpacing.xs,
                         ),
                         onPressed: () => vm.inboxOrganizer.abort(),
@@ -395,7 +395,7 @@ class _PromptInboxOrganizerLogPanelState
                 child: !hasLogs
                     ? Center(
                         child: Padding(
-                          padding: const EdgeInsets.all(18),
+                          padding: const EdgeInsets.all(AppSpacing.lg),
                           child: Text(
                             l10n.libraryInboxLogsEmpty,
                             style: TextStyle(

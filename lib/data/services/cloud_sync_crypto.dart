@@ -4,6 +4,7 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
+import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
 import 'package:novelai_harness/core/utils/json_read_helpers.dart';
 
 /// 端到端加密/解密异常（口令错误、密文被篡改或格式损坏）
@@ -154,7 +155,14 @@ class CloudSyncCrypto {
       if (decoded is Map) {
         return Map<String, dynamic>.from(decoded);
       }
-    } catch (_) {}
+    } catch (error, stackTrace) {
+      DiagnosticLogger.logError(
+        scope: 'CloudSyncCrypto',
+        operation: 'decryptJson.decodePlaintext',
+        error: error,
+        stackTrace: stackTrace,
+      );
+    }
     throw const CloudSyncCryptoException('解密后的明文 JSON 格式无效');
   }
 

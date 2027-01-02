@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart' show IconData;
 import 'package:novelai_harness/ui/core/models/app_toast_tone.dart';
 import 'package:novelai_harness/ui/core/safe_change_notifier_mixin.dart';
+import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 
 /// 堆叠横幅条目的数据模型 (`32-banner-stacking`)
 class AppBannerItem {
@@ -43,7 +44,7 @@ class AppBannerItem {
 ///
 /// 按最新优先排序；支持自动定时关闭与手动关闭。
 class AppBannerController extends ChangeNotifier with SafeChangeNotifierMixin {
-  static const Duration _minResumeGrace = Duration(milliseconds: 600);
+  static const Duration _minResumeGrace = AppMotionDurations.toastResumeGrace;
 
   final List<AppBannerItem> _items = [];
   final Map<String, Timer> _timers = {};

@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:novelai_harness/core/harness/presets/agent_preset.dart';
-import 'package:novelai_harness/core/harness/skills/skills.dart';
+import 'package:novelai_harness/data/models/harness_ui_models.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/data/models/session_models.dart';
 import 'package:novelai_harness/l10n/app_localizations.dart';

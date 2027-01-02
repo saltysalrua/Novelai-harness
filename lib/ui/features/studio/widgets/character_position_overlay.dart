@@ -395,9 +395,12 @@ class _CharacterPositionOverlayState extends State<CharacterPositionOverlay> {
       top: (centerY - 44).clamp(0.0, math.max(0.0, canvasSize.height - 24)),
       child: IgnorePointer(
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.mdLg / 2,
+            vertical: AppSpacing.xsSm / 2,
+          ),
           decoration: BoxDecoration(
-            color: AppChromeColors.black.withValues(alpha: 0.85),
+            color: AppChromeColors.overlayHudBackground,
             borderRadius: BorderRadius.circular(AppRadius.sm),
             border: Border.all(color: AppChromeColors.overlayHudBorder),
           ),
@@ -457,15 +460,21 @@ class _GridCellTileState extends State<_GridCellTile> {
           curve: AppMotion.resolveCurve(context, AppMotionCurves.smoothOut),
           decoration: BoxDecoration(
             color: isSelected
-                ? AppChromeColors.white.withValues(alpha: 0.22)
+                ? AppChromeColors.white.withValues(
+                    alpha: AppOpacity.borderSubtle,
+                  )
                 : (_isHovered
-                      ? AppChromeColors.white.withValues(alpha: 0.1)
+                      ? AppChromeColors.white.withValues(
+                          alpha: AppOpacity.selectedTint,
+                        )
                       : Colors.transparent),
             border: Border.all(
               color: isSelected
-                  ? AppChromeColors.white.withValues(alpha: 0.95)
+                  ? AppChromeColors.white
                   : (_isHovered
-                        ? AppChromeColors.white.withValues(alpha: 0.34)
+                        ? AppChromeColors.white.withValues(
+                            alpha: AppOpacity.borderActive,
+                          )
                         : AppChromeColors.white.withValues(
                             alpha: AppOpacity.selectedHoverTint,
                           )),
@@ -572,7 +581,7 @@ class CanvasPositionPlaceholderCard extends StatelessWidget {
           maxWidth: maxCardWidth,
           maxHeight: maxCardHeight,
         ),
-        padding: const EdgeInsets.all(1.0),
+        padding: const EdgeInsets.all(AppSpacing.xxs / 2),
         decoration: BoxDecoration(
           color: colors.cardBackground,
           borderRadius: BorderRadius.circular(AppRadius.md),
@@ -601,7 +610,7 @@ class CanvasPositionPlaceholderCard extends StatelessWidget {
                   child: Container(
                     padding: const EdgeInsets.symmetric(
                       horizontal: AppSpacing.mdLg,
-                      vertical: 7,
+                      vertical: AppSpacing.mdLg / 2,
                     ),
                     decoration: BoxDecoration(
                       color: colors.elevatedBackground,

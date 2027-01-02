@@ -470,7 +470,7 @@ class _CompactCharacterSectionState extends State<_CompactCharacterSection> {
           },
           headerPadding: const EdgeInsets.symmetric(
             horizontal: AppSpacing.smMd,
-            vertical: 7,
+            vertical: AppSpacing.mdLg / 2,
           ),
           contentPadding: const EdgeInsets.fromLTRB(
             AppSpacing.smMd,
@@ -574,16 +574,16 @@ class _CompactCharacterItemState extends State<_CompactCharacterItem> {
         child: AppSurfaceToneScope(
           tone: AppSurfaceTone.card,
           child: Opacity(
-            opacity: character.enabled ? 1.0 : 0.6,
+            opacity: character.enabled ? 1.0 : AppOpacity.mutedHover,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Padding(
                   padding: const EdgeInsets.fromLTRB(
                     AppSpacing.sm,
-                    5,
+                    AppSpacing.smMd / 2,
                     AppSpacing.xsSm,
-                    5,
+                    AppSpacing.smMd / 2,
                   ),
                   child: Row(
                     children: [

@@ -69,7 +69,7 @@ class AppSearchField extends StatefulWidget {
     this.onChanged,
     this.onSubmitted,
     this.onClear,
-    this.debounceDuration = const Duration(milliseconds: 250),
+    this.debounceDuration = AppMotionDurations.searchInputDebounce,
     this.height = 34.0,
     this.fontSize = 13,
     this.autofocus = false,
@@ -414,8 +414,8 @@ class _AppSearchFieldState extends State<AppSearchField>
                                 ),
                               Padding(
                                 padding: const EdgeInsets.only(
-                                  left: 34,
-                                  right: 30,
+                                  left: AppSpacing.xxl + AppSpacing.smMd,
+                                  right: AppSpacing.xxl + AppSpacing.xsSm,
                                 ),
                                 child: Align(
                                   alignment: Alignment.centerLeft,
@@ -431,8 +431,8 @@ class _AppSearchFieldState extends State<AppSearchField>
                               if (outOpacity > 0.005)
                                 Padding(
                                   padding: const EdgeInsets.only(
-                                    left: 34,
-                                    right: 30,
+                                    left: AppSpacing.xxl + AppSpacing.smMd,
+                                    right: AppSpacing.xxl + AppSpacing.xsSm,
                                   ),
                                   child: Align(
                                     alignment: Alignment.centerLeft,

@@ -404,7 +404,9 @@ class _AgentProcessTimelineState extends State<AgentProcessTimeline> {
       }),
       header: headerWidget,
       bodyBuilder: (context) {
-        final railColor = colors.borderDefault.withValues(alpha: 0.8);
+        final railColor = colors.borderDefault.withValues(
+          alpha: AppOpacity.mutedHoverStrong,
+        );
         final staticStepItems = <Widget>[
           for (var idx = 0; idx < _visibleEntries.length; idx++)
             _TimelineRailItem(

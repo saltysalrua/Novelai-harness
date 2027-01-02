@@ -21,8 +21,8 @@ import 'package:novelai_harness/ui/core/widgets/app_toast.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toggle_controls.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 import 'package:novelai_harness/ui/core/widgets/smooth_wheel_scroll_controller.dart';
-import 'package:novelai_harness/ui/features/settings/views/settings_dialog.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
+import 'package:novelai_harness/ui/shared/contracts/settings_launcher.dart';
 import 'package:novelai_harness/ui/shared/widgets/cloud_sync/cloud_sync_shared.dart';
 
 /// 格式化一次词库云同步的结果摘要文案
@@ -305,9 +305,9 @@ class _PromptLibrarySyncDialogState extends State<PromptLibrarySyncDialog> {
           body: SingleChildScrollView(
             controller: _scrollController,
             padding: const EdgeInsets.fromLTRB(
-              22,
+              AppSpacing.xl + AppSpacing.xxs,
               AppSpacing.sm,
-              22,
+              AppSpacing.xl + AppSpacing.xxs,
               AppSpacing.lg,
             ),
             child: Column(
@@ -364,7 +364,7 @@ class _PromptLibrarySyncDialogState extends State<PromptLibrarySyncDialog> {
                       AppFieldLabel(
                         label: l10n.settingsLibrarySyncEndpointTitle,
                       ),
-                      const SizedBox(height: 5),
+                      const SizedBox(height: AppSpacing.smMd / 2),
                       AppTextField(
                         controller: _endpointController,
                         enabled: !syncing,
@@ -372,7 +372,7 @@ class _PromptLibrarySyncDialogState extends State<PromptLibrarySyncDialog> {
                       ),
                       const SizedBox(height: AppSpacing.smMd),
                       AppFieldLabel(label: l10n.settingsLibrarySyncTokenTitle),
-                      const SizedBox(height: 5),
+                      const SizedBox(height: AppSpacing.smMd / 2),
                       AppKeyField(
                         controller: _tokenController,
                         hintText: l10n.settingsLibrarySyncTokenHint,
@@ -383,7 +383,7 @@ class _PromptLibrarySyncDialogState extends State<PromptLibrarySyncDialog> {
                       AppFieldLabel(
                         label: l10n.settingsLibrarySyncNamespaceTitle,
                       ),
-                      const SizedBox(height: 5),
+                      const SizedBox(height: AppSpacing.smMd / 2),
                       Row(
                         children: [
                           Expanded(
@@ -510,10 +510,10 @@ class _PromptLibrarySyncDialogState extends State<PromptLibrarySyncDialog> {
                 : () {
                     Navigator.of(context).pop();
                     unawaited(
-                      SettingsDialog.show(
+                      SettingsLauncher.instance.show(
                         context,
                         widget.viewModel,
-                        initialTabIndex: SettingsDialog.cloudSyncTabIndex,
+                        initialTabIndex: SettingsTabIndex.cloudSync,
                       ),
                     );
                   },
@@ -813,7 +813,7 @@ class _OverwriteActionRow extends StatelessWidget {
     return AppSoftContainer(
       padding: const EdgeInsets.symmetric(
         horizontal: AppSpacing.smMd,
-        vertical: 9,
+        vertical: AppSpacing.sm + AppSpacing.xxs / 2,
       ),
       radius: AppRadius.md,
       backgroundColor: isSelected
@@ -838,7 +838,7 @@ class _OverwriteActionRow extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Padding(
-                padding: const EdgeInsets.only(top: 1),
+                padding: const EdgeInsets.only(top: AppSpacing.xxs / 2),
                 child: Icon(
                   icon,
                   size: 16,

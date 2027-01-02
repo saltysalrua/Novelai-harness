@@ -305,7 +305,7 @@ class _TokenFooter extends StatelessWidget {
             AppSpacing.mdLg,
             AppSpacing.xs,
             AppSpacing.md,
-            3,
+            AppSpacing.xs,
           ),
           child: Align(
             alignment: Alignment.centerRight,
@@ -474,13 +474,19 @@ class _TagRow extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
-          padding: const EdgeInsets.only(top: 1.5, right: AppSpacing.xsSm),
+          padding: const EdgeInsets.only(
+            top: AppSpacing.xxs,
+            right: AppSpacing.xsSm,
+          ),
           child: AppBadge(
             label: tag.label,
             variant: AppBadgeVariant.neutral,
             shape: AppBadgeShape.rounded,
             fontSize: 10,
-            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.xsSm,
+              vertical: AppSpacing.xxs,
+            ),
           ),
         ),
         Expanded(

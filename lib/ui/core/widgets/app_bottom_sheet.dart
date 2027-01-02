@@ -81,9 +81,9 @@ Future<T?> showAppBottomSheet<T>({
                 if (header != null)
                   Padding(
                     padding: const EdgeInsets.fromLTRB(
-                      18,
+                      AppSpacing.lg,
                       AppSpacing.md,
-                      18,
+                      AppSpacing.lg,
                       AppSpacing.xsSm,
                     ),
                     child: header,

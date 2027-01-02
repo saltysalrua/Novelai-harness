@@ -1,8 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:novelai_harness/core/harness/reply_marker.dart';
-import 'package:novelai_harness/core/harness/types.dart';
+import 'package:novelai_harness/data/models/harness_ui_models.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
@@ -101,7 +100,7 @@ class CollapsibleTile extends StatefulWidget {
     this.borderRadius = AppRadius.md,
     this.headerPadding = const EdgeInsets.symmetric(
       horizontal: AppSpacing.smMd,
-      vertical: 7,
+      vertical: AppSpacing.mdLg / 2,
     ),
     this.bodyPadding = const EdgeInsets.fromLTRB(
       AppSpacing.smMd,
@@ -438,7 +437,9 @@ class _ThinkingBlockState extends State<ThinkingBlock> {
         widget.isThinking &&
         widget.activeStatusLabel != null &&
         widget.activeStatusLabel!.isNotEmpty;
-    final railColor = colors.borderDefault.withValues(alpha: 0.8);
+    final railColor = colors.borderDefault.withValues(
+      alpha: AppOpacity.mutedHoverStrong,
+    );
 
     final thoughtContent = Container(
       width: double.infinity,
@@ -641,7 +642,11 @@ class TimelineRailStatusNode extends StatelessWidget {
           top: 0,
           height: AppSpacing.xxs,
           width: 1.0,
-          child: ColoredBox(color: colors.borderDefault.withValues(alpha: 0.8)),
+          child: ColoredBox(
+            color: colors.borderDefault.withValues(
+              alpha: AppOpacity.mutedHoverStrong,
+            ),
+          ),
         ),
         row,
       ],

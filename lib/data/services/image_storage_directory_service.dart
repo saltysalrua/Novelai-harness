@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
@@ -82,8 +83,14 @@ class ImageStorageDirectoryService {
       if (probe != null) {
         try {
           await probe.delete(recursive: true);
-        } on FileSystemException {
+        } on FileSystemException catch (error, stackTrace) {
           // 只清理本次独占创建的探针，不触碰用户原有图片与目录。
+          DiagnosticLogger.logError(
+            scope: 'ImageStorageDirectoryService',
+            operation: 'canPersist.cleanupProbeDir',
+            error: error,
+            stackTrace: stackTrace,
+          );
         }
       }
     }

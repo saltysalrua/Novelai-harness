@@ -43,7 +43,7 @@ class FixedAffixesCardContent extends StatelessWidget {
       child: AnimatedOpacity(
         duration: AppMotion.resolveDuration(context, AppMotionDurations.quick),
         curve: AppMotionCurves.smoothOut,
-        opacity: isEnabled ? 1.0 : 0.55,
+        opacity: isEnabled ? 1.0 : AppOpacity.mutedSoft,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -202,7 +202,7 @@ class _BannedWordsCardState extends State<BannedWordsCard> {
                         color: colors.textPrimary,
                       ),
                     ),
-                    const SizedBox(height: 1),
+                    const SizedBox(height: AppSpacing.xxs / 2),
                     Text(
                       l10n.bannedWordsSubtitle,
                       style: TextStyle(fontSize: 11, color: colors.textMuted),
@@ -277,7 +277,7 @@ class _AffixFieldHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(
-        AppSpacing.sm + 2,
+        AppSpacing.smMd,
         AppSpacing.sm,
         AppSpacing.sm,
         AppSpacing.xxs,

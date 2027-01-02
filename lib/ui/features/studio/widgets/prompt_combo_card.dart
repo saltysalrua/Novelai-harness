@@ -500,7 +500,7 @@ class PromptComboCard extends StatelessWidget {
         size: btnSize,
         iconSize: iconSize,
         radius: AppRadius.sm,
-        iconColor: colors.error.withValues(alpha: 0.85),
+        iconColor: colors.error.withValues(alpha: AppOpacity.mutedHoverStrong),
         variant: AppIconButtonVariant.ghost,
         onPressed: onDelete,
       ),
@@ -543,7 +543,10 @@ class PromptComboCard extends StatelessWidget {
 
           Padding(
             padding: compact
-                ? const EdgeInsets.fromLTRB(AppSpacing.sm, 7, AppSpacing.sm, 7)
+                ? const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.sm,
+                    vertical: AppSpacing.xsSm,
+                  )
                 : const EdgeInsets.fromLTRB(
                     AppSpacing.md,
                     AppSpacing.smMd,

@@ -288,7 +288,7 @@ class _NovelAiKeyItemCard extends StatelessWidget {
                     : Padding(
                         padding: EdgeInsets.only(
                           left: statusLeftInset,
-                          top: AppSpacing.xs + 2,
+                          top: AppSpacing.xsSm,
                         ),
                         child: _NovelAiKeyAccountMetaRow(status: status),
                       ),
@@ -438,7 +438,7 @@ class _NovelAiKeyAccountMetaRow extends StatelessWidget {
                   height: 4,
                 ),
               ),
-              const SizedBox(width: 5),
+              const SizedBox(width: AppSpacing.xsSm),
               Text(
                 '${info.staminaPercent.toStringAsFixed(0)}%',
                 style: AppTheme.monoStyle(

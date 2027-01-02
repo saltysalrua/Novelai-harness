@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/widgets.dart';
+import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 
 /// 剪贴板复制反馈状态混入。
 ///
@@ -8,7 +9,7 @@ import 'package:flutter/widgets.dart';
 /// `mounted` 守卫以及 [dispose] 清理逻辑，避免各复制组件重复手写状态机。
 mixin AppCopyFeedbackMixin<T extends StatefulWidget> on State<T> {
   /// 默认复制成功反馈停留时长。
-  static const Duration defaultDuration = Duration(milliseconds: 1600);
+  static const Duration defaultDuration = AppMotionDurations.feedbackHold;
 
   bool _isCopied = false;
   Timer? _copyFeedbackTimer;

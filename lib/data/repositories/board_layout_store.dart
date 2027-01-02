@@ -189,7 +189,14 @@ class BoardLayoutStore {
       if (await entity.exists()) {
         await entity.delete(recursive: true);
       }
-    } catch (_) {}
+    } catch (error, stackTrace) {
+      DiagnosticLogger.logError(
+        scope: 'BoardLayoutStore',
+        operation: 'deleteIfExists',
+        error: error,
+        stackTrace: stackTrace,
+      );
+    }
   }
 
   static Future<NaiGeneratedImage?> _rebuildBoardImageFromFile(
@@ -257,6 +264,13 @@ class BoardLayoutStore {
           await deleteIfExists(entity);
         }
       }
-    } catch (_) {}
+    } catch (error, stackTrace) {
+      DiagnosticLogger.logError(
+        scope: 'BoardLayoutStore',
+        operation: 'pruneBoardRefs',
+        error: error,
+        stackTrace: stackTrace,
+      );
+    }
   }
 }

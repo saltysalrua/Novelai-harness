@@ -3,8 +3,7 @@ import 'dart:async';
 import 'package:desktop_drop/desktop_drop.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:novelai_harness/core/harness/mcp/mcp_models.dart';
-import 'package:novelai_harness/core/harness/skills/skills.dart';
+import 'package:novelai_harness/data/models/harness_ui_models.dart';
 import 'package:novelai_harness/data/models/skill_package.dart';
 import 'package:novelai_harness/l10n/app_localizations.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
@@ -41,7 +40,7 @@ import 'package:novelai_harness/ui/features/settings/widgets/skill_card.dart';
 import 'package:novelai_harness/ui/features/settings/widgets/skill_settings_actions.dart';
 import 'package:novelai_harness/ui/features/settings/widgets/tool_card.dart';
 import 'package:novelai_harness/ui/features/settings/widgets/tool_editor_dialog.dart';
-import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
+import 'package:novelai_harness/ui/shared/contracts/settings_studio_host.dart';
 
 part 'extensions/extensions_cards_and_dialogs.dart';
 part 'extensions/local_mcp_server_section.dart';
@@ -54,7 +53,7 @@ enum _SkillFilterMode { all, builtin, custom, packaged }
 /// - 技能库：拖拽导入压缩包/文件夹、多技能批量导入、筛选搜索、编辑与资源预览、内置恢复默认
 /// - MCP 服务：HTTP/SSE 与 Stdio 配置、mcpServers JSON 一键导入、状态监控与 CodeMode 工具清单
 class ExtensionsSettingsTab extends StatefulWidget {
-  final StudioViewModel viewModel;
+  final SettingsStudioHost viewModel;
   final PresetsSettingsDraft presetsDraft;
   final ValueNotifier<ExtensionsSettingsSegment>? segmentNotifier;
   final bool showSegmentBar;
@@ -476,13 +475,52 @@ class _ExtensionsSettingsTabState extends State<ExtensionsSettingsTab>
 
   // ------------------------- MCP 操作 -------------------------
 
+  static SettingsMcpServerInput _toMcpServerInput(McpServerConfig server) =>
+      SettingsMcpServerInput(
+        id: server.id,
+        name: server.name,
+        transportId: mcpTransportTypeStorage(server.transport),
+        enabled: server.enabled,
+        url: server.url,
+        headers: server.headers,
+        command: server.command,
+        args: server.args,
+        env: server.env,
+        timeoutSeconds: server.timeoutSeconds,
+      );
+
+  static McpServerRuntimeState _toMcpRuntimeState(
+    SettingsMcpServerState state,
+  ) => McpServerRuntimeState(
+    serverId: state.serverId,
+    status: switch (state.status) {
+      SettingsMcpConnectionStatus.disconnected =>
+        McpConnectionStatus.disconnected,
+      SettingsMcpConnectionStatus.connecting => McpConnectionStatus.connecting,
+      SettingsMcpConnectionStatus.connected => McpConnectionStatus.connected,
+      SettingsMcpConnectionStatus.error => McpConnectionStatus.error,
+    },
+    tools: [
+      for (final tool in state.tools)
+        McpToolDescriptor(
+          serverId: state.serverId,
+          serverName: '',
+          originalName: tool.exposedName,
+          exposedName: tool.exposedName,
+          description: tool.description,
+          inputSchema: const {},
+        ),
+    ],
+    errorMessage: state.errorMessage,
+  );
+
   Future<void> _openNewMcpServerDialog() async {
     final created = await AppDialogScaffold.show<McpServerConfig>(
       context: context,
       builder: (_) => const McpServerEditorDialog(),
     );
     if (created != null && mounted) {
-      await widget.viewModel.saveMcpServer(created);
+      await widget.viewModel.saveMcpServerInput(_toMcpServerInput(created));
       if (mounted) setState(() {});
     }
   }
@@ -493,7 +531,10 @@ class _ExtensionsSettingsTabState extends State<ExtensionsSettingsTab>
       builder: (_) => McpServerEditorDialog(server: server),
     );
     if (updated != null && mounted) {
-      await widget.viewModel.saveMcpServer(updated, originalId: server.id);
+      await widget.viewModel.saveMcpServerInput(
+        _toMcpServerInput(updated),
+        originalId: server.id,
+      );
       if (mounted) setState(() {});
     }
   }
@@ -504,7 +545,9 @@ class _ExtensionsSettingsTabState extends State<ExtensionsSettingsTab>
       builder: (_) => const McpJsonImportDialog(),
     );
     if (parsed == null || parsed.isEmpty || !mounted) return;
-    final count = await widget.viewModel.importMcpServers(parsed);
+    final count = await widget.viewModel.importMcpServerInputs(
+      parsed.map(_toMcpServerInput).toList(growable: false),
+    );
     if (!mounted) return;
     setState(() {});
     showAppToast(
@@ -516,7 +559,7 @@ class _ExtensionsSettingsTabState extends State<ExtensionsSettingsTab>
 
   void _copyMcpJson() {
     final json = McpServerConfig.encodeMcpServersJson(
-      widget.viewModel.mcpServers,
+      widget.viewModel.config.mcpServers,
     );
     unawaited(Clipboard.setData(ClipboardData(text: json)));
     showAppToast(
@@ -544,7 +587,7 @@ class _ExtensionsSettingsTabState extends State<ExtensionsSettingsTab>
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final skillCount = widget.viewModel.availableSkills.length;
-    final mcpCount = widget.viewModel.mcpServers.length;
+    final mcpCount = widget.viewModel.config.mcpServers.length;
     final localMcpRunning = widget.viewModel.isLocalMcpServerRunning;
 
     return SettingsSegmentedTabScaffold<ExtensionsSettingsSegment>(
@@ -1054,12 +1097,12 @@ class _ExtensionsSettingsTabState extends State<ExtensionsSettingsTab>
     return ValueListenableBuilder<int>(
       valueListenable: widget.viewModel.mcpStateNotifier,
       builder: (context, _, _) {
-        final servers = widget.viewModel.mcpServers;
-        final totalTools = widget.viewModel.discoveredMcpTools.length;
+        final servers = widget.viewModel.config.mcpServers;
+        final totalTools = widget.viewModel.discoveredMcpToolCount;
         final isAnyConnecting = servers.any(
           (server) =>
-              widget.viewModel.mcpServerState(server.id).status ==
-              McpConnectionStatus.connecting,
+              widget.viewModel.settingsMcpServerState(server.id).status ==
+              SettingsMcpConnectionStatus.connecting,
         );
 
         return Column(
@@ -1147,7 +1190,9 @@ class _ExtensionsSettingsTabState extends State<ExtensionsSettingsTab>
                   for (final server in servers)
                     _McpServerCard(
                       server: server,
-                      state: widget.viewModel.mcpServerState(server.id),
+                      state: _toMcpRuntimeState(
+                        widget.viewModel.settingsMcpServerState(server.id),
+                      ),
                       onToggle: (enabled) =>
                           widget.viewModel.toggleMcpServer(server.id, enabled),
                       onReconnect: () =>

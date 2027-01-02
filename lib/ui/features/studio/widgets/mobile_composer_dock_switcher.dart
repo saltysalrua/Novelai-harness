@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
 import 'package:novelai_harness/ui/core/theme/app_haptics.dart';
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
@@ -234,7 +235,14 @@ class _MobileComposerDockSwitcherState extends State<MobileComposerDockSwitcher>
     } else {
       try {
         await _animController.reverse();
-      } catch (_) {}
+      } catch (e, st) {
+        DiagnosticLogger.logError(
+          scope: 'MobileComposerDockSwitcher',
+          operation: 'closeMenuReverseAnimation',
+          error: e,
+          stackTrace: st,
+        );
+      }
     }
     if (!mounted) return;
     // 若在退场期间被再次打开，不得误隐藏新浮层

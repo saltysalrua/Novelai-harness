@@ -438,7 +438,7 @@ class _LibraryMentionListBodyState extends State<_LibraryMentionListBody> {
       variant: AppPillVariant.soft,
       spacing: 4,
       itemPadding: const EdgeInsets.symmetric(
-        horizontal: 9,
+        horizontal: AppSpacing.smMd,
         vertical: AppSpacing.xs,
       ),
       selectedValue: selected,

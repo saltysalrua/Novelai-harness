@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/gestures.dart' show GestureBinding, PointerScrollEvent;
 import 'package:flutter/material.dart';
+import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/data/models/prompt_image_probe.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
@@ -83,7 +84,14 @@ class _WatermarkPositionOverlayState extends State<WatermarkPositionOverlay> {
               img.dispose();
             }
           })
-          .catchError((_) {}),
+          .catchError((Object e, StackTrace st) {
+            DiagnosticLogger.logError(
+              scope: 'WatermarkPositionOverlay',
+              operation: 'decodeImageAspect',
+              error: e,
+              stackTrace: st,
+            );
+          }),
     );
   }
 

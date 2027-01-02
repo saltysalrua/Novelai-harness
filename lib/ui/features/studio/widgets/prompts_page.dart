@@ -264,7 +264,7 @@ class _PromptsPageState extends State<PromptsPage> {
               _buildStackedSection(l10n, isVisible: isVisible),
 
             // 提示词扩展甲板：多角色提示词 ↔ 固定词缀左右滑动切换
-            const SizedBox(height: 18),
+            const SizedBox(height: AppSpacing.lg),
             PromptExtensionDeck(
               viewModel: viewModel,
               prefixController: _prefixController,

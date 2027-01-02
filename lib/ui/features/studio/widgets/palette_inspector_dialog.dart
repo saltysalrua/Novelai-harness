@@ -143,9 +143,9 @@ class _PaletteInspectorDialogState extends State<PaletteInspectorDialog> {
                       controller: _scrollController,
                       child: Padding(
                         padding: const EdgeInsets.fromLTRB(
-                          22,
+                          AppSpacing.xl,
                           AppSpacing.sm,
-                          22,
+                          AppSpacing.xl,
                           AppSpacing.xl,
                         ),
                         child: Column(
@@ -328,7 +328,7 @@ class _PaletteSwatchTileState extends State<_PaletteSwatchTile> {
               duration: reduceMotion ? Duration.zero : AppMotionDurations.quick,
               curve: AppMotionCurves.smoothOut,
               width: widget.width,
-              padding: const EdgeInsets.all(1.0),
+              padding: const EdgeInsets.all(AppSpacing.xxs / 2),
               decoration: BoxDecoration(
                 color: colors.mutedBackground,
                 borderRadius: BorderRadius.circular(AppRadius.md),

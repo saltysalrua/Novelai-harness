@@ -86,7 +86,10 @@ class _ScopeGroupHeader extends StatelessWidget {
     final colors = context.colors;
     final fg = accentColor ?? colors.textSecondary;
     return Padding(
-      padding: const EdgeInsets.only(top: AppSpacing.xsSm, bottom: 7),
+      padding: const EdgeInsets.only(
+        top: AppSpacing.xsSm,
+        bottom: AppSpacing.sm,
+      ),
       child: Row(
         children: [
           if (icon != null) ...[
@@ -213,7 +216,7 @@ class _DiffItemCard extends StatelessWidget {
     return AnimatedContainer(
       duration: AppMotion.resolveDuration(context, AppMotionDurations.quick),
       curve: AppMotionCurves.smoothOut,
-      margin: const EdgeInsets.only(bottom: 7),
+      margin: const EdgeInsets.only(bottom: AppSpacing.sm),
       decoration: BoxDecoration(
         color: isActiveConflict
             ? colors.warning.withValues(alpha: AppOpacity.tintSubtle)
@@ -241,7 +244,7 @@ class _DiffItemCard extends StatelessWidget {
             ),
             padding: const EdgeInsets.symmetric(
               horizontal: AppSpacing.md,
-              vertical: 9,
+              vertical: AppSpacing.smMd,
             ),
             child: LayoutBuilder(
               builder: (context, constraints) {
@@ -260,7 +263,7 @@ class _DiffItemCard extends StatelessWidget {
                           fontSize: 10.5,
                         ),
                         if (item.isSecret) ...[
-                          const SizedBox(width: 5),
+                          const SizedBox(width: AppSpacing.xsSm),
                           Icon(
                             Icons.lock_outline_rounded,
                             size: 13,
@@ -295,7 +298,7 @@ class _DiffItemCard extends StatelessWidget {
                           ),
                       ],
                     ),
-                    const SizedBox(height: 3),
+                    const SizedBox(height: AppSpacing.xs),
                     Text(
                       _buildSubtitleLine(l10n),
                       maxLines: 2,
@@ -475,7 +478,9 @@ class _DiffItemCard extends StatelessWidget {
           ),
         for (var idx = 0; idx < diffs.length; idx++)
           Padding(
-            padding: EdgeInsets.only(bottom: idx == diffs.length - 1 ? 0 : 8),
+            padding: EdgeInsets.only(
+              bottom: idx == diffs.length - 1 ? 0 : AppSpacing.sm,
+            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -577,12 +582,14 @@ class _DiffValueBox extends StatelessWidget {
     final Color accentColor;
 
     if (isDestructive) {
-      bgColor = colors.errorSurface.withValues(alpha: 0.7);
+      bgColor = colors.errorSurface.withValues(
+        alpha: AppOpacity.mutedHoverStrong,
+      );
       borderColor = colors.error.withValues(alpha: AppOpacity.disabled);
       accentColor = colors.error;
     } else if (isSelected) {
       bgColor = colors.primaryTint.withValues(alpha: AppOpacity.mutedFill);
-      borderColor = colors.primary.withValues(alpha: 0.4);
+      borderColor = colors.primary.withValues(alpha: AppOpacity.borderActive);
       accentColor = colors.primary;
     } else {
       bgColor = colors.elevatedBackground;
@@ -626,7 +633,12 @@ class _DiffValueBox extends StatelessWidget {
     return AnimatedContainer(
       duration: AppMotion.resolveDuration(context, AppMotionDurations.quick),
       curve: AppMotionCurves.smoothOut,
-      padding: const EdgeInsets.fromLTRB(9, AppSpacing.xsSm, 9, 7),
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.smMd,
+        AppSpacing.xsSm,
+        AppSpacing.smMd,
+        AppSpacing.sm,
+      ),
       decoration: BoxDecoration(
         color: bgColor,
         borderRadius: BorderRadius.circular(AppRadius.md),
@@ -726,7 +738,7 @@ class _DeferredDiffDetailsPanelState extends State<_DeferredDiffDetailsPanel> {
           AppMotionDurations.panelClose,
         );
         _unmountTimer = Timer(
-          closeDuration + const Duration(milliseconds: 24),
+          closeDuration + AppMotionDurations.unmountGrace,
           () {
             if (!mounted || widget.expanded) return;
             setState(() => _mounted = false);

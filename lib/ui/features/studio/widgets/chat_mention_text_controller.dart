@@ -106,7 +106,7 @@ class CharacterMentionChip extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
         leading,
-        const SizedBox(width: 3.5),
+        const SizedBox(width: AppSpacing.xs),
         ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 168),
           child: Text(
@@ -128,9 +128,12 @@ class CharacterMentionChip extends StatelessWidget {
           ),
         ),
         if (isSeries && seriesCount != null && seriesCount! > 0) ...[
-          const SizedBox(width: 3),
+          const SizedBox(width: AppSpacing.xsSm / 2),
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 3.5, vertical: 0.5),
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.xs,
+              vertical: AppSpacing.xxs / 4,
+            ),
             decoration: BoxDecoration(
               color: fgColor.withValues(alpha: AppOpacity.selectedHoverTint),
               borderRadius: BorderRadius.circular(AppRadius.sm),
@@ -146,7 +149,7 @@ class CharacterMentionChip extends StatelessWidget {
             ),
           ),
         ] else if (hasVariants && onTap != null) ...[
-          const SizedBox(width: 1.5),
+          const SizedBox(width: AppSpacing.xxs),
           Icon(
             Icons.unfold_more_rounded,
             size: 11,
@@ -154,7 +157,7 @@ class CharacterMentionChip extends StatelessWidget {
           ),
         ],
         if (hasRemove) ...[
-          const SizedBox(width: 2.5),
+          const SizedBox(width: AppSpacing.xxs),
           AppTactilePressable(
             tier: AppTactileTier.micro,
             onTap: onRemove,
@@ -164,7 +167,7 @@ class CharacterMentionChip extends StatelessWidget {
               triggerMode: TooltipTriggerMode.longPress,
               message: removeTooltip ?? '',
               child: Padding(
-                padding: const EdgeInsets.all(0.5),
+                padding: const EdgeInsets.all(AppSpacing.xxs / 4),
                 child: Icon(
                   Icons.close_rounded,
                   size: 12,
@@ -178,15 +181,26 @@ class CharacterMentionChip extends StatelessWidget {
     );
 
     Widget chip = Container(
-      margin: const EdgeInsets.symmetric(horizontal: 1.5),
+      margin: const EdgeInsets.symmetric(horizontal: AppSpacing.xxs),
       padding: hasRemove
-          ? const EdgeInsets.fromLTRB(4.5, 2.5, 3, 2.5)
-          : const EdgeInsets.symmetric(horizontal: 5.5, vertical: 2.5),
+          ? const EdgeInsets.fromLTRB(
+              AppSpacing.xs,
+              AppSpacing.xxs,
+              AppSpacing.xsSm / 2,
+              AppSpacing.xxs,
+            )
+          : const EdgeInsets.symmetric(
+              horizontal: AppSpacing.xsSm,
+              vertical: AppSpacing.xxs,
+            ),
       decoration: BoxDecoration(
         color: bgColor,
         borderRadius: BorderRadius.circular(AppRadius.sm + 1),
         border: isSeries
-            ? Border.all(color: fgColor.withValues(alpha: 0.28), width: 0.8)
+            ? Border.all(
+                color: fgColor.withValues(alpha: AppOpacity.borderSubtle),
+                width: 0.8,
+              )
             : null,
       ),
       child: content,

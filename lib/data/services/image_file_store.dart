@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
 import 'package:path/path.dart' as p;
 
 /// 无覆盖写入：仅路径校验与独占占位同步，生产调用异步写入大图和 flush。
@@ -40,8 +41,14 @@ abstract final class ImageFileStore {
       for (final file in files.reserved) {
         try {
           await file.delete();
-        } on FileSystemException {
-          /* 保留原始错误 */
+        } on FileSystemException catch (cleanupError, cleanupStack) {
+          // 保留原始错误
+          DiagnosticLogger.logError(
+            scope: 'ImageFileStore',
+            operation: 'writeAsync.cleanupReservedFile',
+            error: cleanupError,
+            stackTrace: cleanupStack,
+          );
         }
       }
       rethrow;

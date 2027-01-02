@@ -117,7 +117,10 @@ class PromptSeriesCard extends StatelessWidget {
             _SeriesCollageHeader(imagePaths: previews, loadImage: loadImage),
           Padding(
             padding: compact
-                ? const EdgeInsets.fromLTRB(AppSpacing.sm, 7, AppSpacing.sm, 7)
+                ? const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.sm,
+                    vertical: AppSpacing.xsSm,
+                  )
                 : const EdgeInsets.fromLTRB(
                     AppSpacing.md,
                     AppSpacing.smMd,
@@ -135,7 +138,7 @@ class PromptSeriesCard extends StatelessWidget {
                       size: compact ? 13.5 : 15,
                       color: colors.primary,
                     ),
-                    const SizedBox(width: 5),
+                    const SizedBox(width: AppSpacing.xsSm),
                     Expanded(
                       child: Text(
                         group.name,
@@ -580,9 +583,9 @@ class _PromptSeriesAssignDialogState extends State<PromptSeriesAssignDialog> {
       body: widget.singleEntryMode
           ? SingleChildScrollView(
               padding: const EdgeInsets.fromLTRB(
-                22,
+                AppSpacing.xl,
                 AppSpacing.xsSm,
-                22,
+                AppSpacing.xl,
                 AppSpacing.mdLg,
               ),
               child: Column(
@@ -593,9 +596,9 @@ class _PromptSeriesAssignDialogState extends State<PromptSeriesAssignDialog> {
             )
           : Padding(
               padding: const EdgeInsets.fromLTRB(
-                22,
+                AppSpacing.xl,
                 AppSpacing.xsSm,
-                22,
+                AppSpacing.xl,
                 AppSpacing.mdLg,
               ),
               child: Column(
@@ -648,7 +651,7 @@ class _PromptSeriesAssignDialogState extends State<PromptSeriesAssignDialog> {
                     variant: AppPillVariant.soft,
                     spacing: 4,
                     itemPadding: const EdgeInsets.symmetric(
-                      horizontal: 9,
+                      horizontal: AppSpacing.smMd,
                       vertical: AppSpacing.xs,
                     ),
                     selectedValue: _categoryFilter,

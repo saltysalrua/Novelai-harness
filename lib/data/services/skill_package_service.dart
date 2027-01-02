@@ -4,6 +4,7 @@ import 'dart:isolate';
 import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
+import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
 import 'package:novelai_harness/core/harness/skills/skill_format_exception.dart';
 import 'package:novelai_harness/core/harness/skills/skills.dart';
 import 'package:novelai_harness/data/models/skill_package.dart';
@@ -654,7 +655,14 @@ class SkillPackageService {
           }
           await entity.delete(recursive: true);
           removed++;
-        } catch (_) {}
+        } catch (error, stackTrace) {
+          DiagnosticLogger.logError(
+            scope: 'SkillPackageService',
+            operation: 'pruneOrphanedPackages.deleteDir',
+            error: error,
+            stackTrace: stackTrace,
+          );
+        }
       }
       return removed;
     } catch (_) {

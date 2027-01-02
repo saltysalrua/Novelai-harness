@@ -797,7 +797,7 @@ Future<void> showMobileImageActionSheet(
               if (action is ContextMenuDivider)
                 Padding(
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 18,
+                    horizontal: AppSpacing.lg + AppSpacing.xxs,
                     vertical: AppSpacing.xs,
                   ),
                   child: Divider(height: 1, color: colors.borderSubtle),
@@ -815,7 +815,9 @@ Future<void> showMobileImageActionSheet(
                   child: SizedBox(
                     height: 46,
                     child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 18),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.lg + AppSpacing.xxs,
+                      ),
                       child: Row(
                         children: [
                           Icon(

@@ -471,10 +471,7 @@ class _PromptExtensionDeckState extends State<PromptExtensionDeck> {
         borderWidth: 0,
         child: Text(
           l10n.charPromptUnsupportedModel,
-          style: TextStyle(
-            fontSize: 12,
-            color: colors.warning.withValues(alpha: 0.9),
-          ),
+          style: TextStyle(fontSize: 12, color: colors.warning),
         ),
       );
     }
@@ -931,7 +928,7 @@ class _StylePresetPopoverItem extends StatelessWidget {
       focusBorderRadius: BorderRadius.circular(AppRadius.md),
       padding: const EdgeInsets.symmetric(
         horizontal: AppSpacing.sm,
-        vertical: 7,
+        vertical: AppSpacing.sm,
       ),
       semanticButton: true,
       child: Row(

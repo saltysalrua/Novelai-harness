@@ -24,6 +24,7 @@ import 'package:novelai_harness/core/utils/image_binary_helpers.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/data/models/picked_file_payload.dart';
 import 'package:novelai_harness/data/models/prompt_library_mention.dart';
+import 'package:novelai_harness/data/models/prompt_library_sync_models.dart';
 import 'package:novelai_harness/data/models/skill_package.dart';
 import 'package:novelai_harness/data/repositories/novelai_repository.dart';
 import 'package:novelai_harness/data/services/anlas_calculator.dart';
@@ -82,6 +83,7 @@ import 'package:novelai_harness/ui/features/studio/view_models/sync/cloud_sync_c
 import 'package:novelai_harness/ui/features/studio/view_models/sync/sync_change_bus.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/workbench/tag_search_controller.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/workbench/workbench_controller.dart';
+import 'package:novelai_harness/ui/shared/contracts/settings_studio_host.dart';
 import 'package:path/path.dart' as p;
 
 export 'package:novelai_harness/ui/features/studio/view_models/canvas/canvas_gallery_controller.dart';
@@ -111,7 +113,8 @@ class StudioViewModel extends ChangeNotifier
         _StudioCore,
         _StudioHarnessMixin,
         _StudioGenerationMixin,
-        _StudioSlashMixin {
+        _StudioSlashMixin
+    implements SettingsStudioHost {
   /// 公开入口在主类实现；本地 GPU 生命周期由生图分部管理。
   @override
   Future<void> upscaleRtx(NaiGeneratedImage image) {
@@ -332,8 +335,14 @@ class StudioViewModel extends ChangeNotifier
         try {
           await mediaStore.saveImageToDirectory(bytes, treeUri, relativePath);
           return;
-        } on MediaStoreException {
+        } on MediaStoreException catch (error, stackTrace) {
           // 自选目录授权失效或写入失败：回退默认图库，保证成品始终可见
+          DiagnosticLogger.logError(
+            scope: 'StudioViewModel',
+            operation: 'galleryExportToTreeFallback',
+            error: error,
+            stackTrace: stackTrace,
+          );
         }
       }
       final dir = p.dirname(relativePath);
@@ -1015,7 +1024,120 @@ class StudioViewModel extends ChangeNotifier
   }) => workbench.applyMetadataToWorkbench(metadata, fields: fields);
 
   /// 通过窗口状态服务关闭当前桌面窗口（落盘几何后销毁）。
+  @override
   Future<void> closeWindow() => _windowStateService.closeWindow();
+
+  // ------------------------- SettingsStudioHost 共享契约适配 -------------------------
+
+  late final SettingsCloudSyncHost _settingsCloudSyncHost =
+      _StudioSettingsCloudSyncHost(cloudSync);
+
+  @override
+  bool get isLeftSidebarCollapsed => layout.isLeftSidebarCollapsed;
+
+  @override
+  SettingsCloudSyncHost get settingsCloudSync => _settingsCloudSyncHost;
+
+  @override
+  Future<PromptLibraryVectorStats> getLibraryVectorIndexStats({
+    SemanticSearchConfig? overrideConfig,
+  }) => library.getVectorIndexStats(overrideConfig: overrideConfig);
+
+  @override
+  Future<PromptLibraryVectorSyncResult> syncLibraryVectorIndexNow({
+    SemanticSearchConfig? overrideConfig,
+    bool forceRebuild = false,
+    void Function(int completed, int total)? onProgress,
+  }) => library.syncVectorIndexNow(
+    overrideConfig: overrideConfig,
+    forceRebuild: forceRebuild,
+    onProgress: onProgress,
+  );
+
+  @override
+  int get discoveredMcpToolCount => discoveredMcpTools.length;
+
+  @override
+  SettingsMcpServerState settingsMcpServerState(String serverId) {
+    final runtime = mcpServerState(serverId);
+    return SettingsMcpServerState(
+      serverId: runtime.serverId,
+      status: switch (runtime.status) {
+        McpConnectionStatus.disconnected =>
+          SettingsMcpConnectionStatus.disconnected,
+        McpConnectionStatus.connecting =>
+          SettingsMcpConnectionStatus.connecting,
+        McpConnectionStatus.connected => SettingsMcpConnectionStatus.connected,
+        McpConnectionStatus.error => SettingsMcpConnectionStatus.error,
+      },
+      tools: [
+        for (final t in runtime.tools)
+          SettingsMcpToolSnapshot(
+            exposedName: t.exposedName,
+            description: t.description,
+          ),
+      ],
+      errorMessage: runtime.errorMessage,
+    );
+  }
+
+  @override
+  SettingsLocalMcpState get settingsLocalMcpServerState {
+    final runtime = localMcpServerState;
+    return SettingsLocalMcpState(
+      status: switch (runtime.status) {
+        LocalMcpServerStatus.stopped => SettingsLocalMcpStatus.stopped,
+        LocalMcpServerStatus.starting => SettingsLocalMcpStatus.starting,
+        LocalMcpServerStatus.running => SettingsLocalMcpStatus.running,
+        LocalMcpServerStatus.error => SettingsLocalMcpStatus.error,
+      },
+      boundPort: runtime.boundPort,
+      totalRequests: runtime.totalRequests,
+      lastToolCallName: runtime.lastToolCallName,
+      errorMessage: runtime.errorMessage,
+    );
+  }
+
+  static McpServerConfig _fromSettingsMcpInput(SettingsMcpServerInput input) =>
+      McpServerConfig(
+        id: input.id,
+        name: input.name,
+        transport: parseMcpTransportType(input.transportId),
+        enabled: input.enabled,
+        url: input.url,
+        headers: input.headers,
+        command: input.command,
+        args: input.args,
+        env: input.env,
+        timeoutSeconds: input.timeoutSeconds,
+      );
+
+  @override
+  Future<void> saveMcpServerInput(
+    SettingsMcpServerInput server, {
+    String? originalId,
+  }) => saveMcpServer(_fromSettingsMcpInput(server), originalId: originalId);
+
+  @override
+  Future<int> importMcpServerInputs(List<SettingsMcpServerInput> incoming) =>
+      importMcpServers(
+        incoming.map(_fromSettingsMcpInput).toList(growable: false),
+      );
+
+  @override
+  Future<void> updateLocalMcpServerPatch({
+    int? port,
+    String? paidPolicyStorage,
+    List<String>? enabledTools,
+  }) => updateLocalMcpServerConfig(
+    localMcpServerConfig.copyWith(
+      port: port,
+      paidPolicy: paidPolicyStorage != null
+          ? parseLocalMcpPaidPolicy(paidPolicyStorage)
+          : null,
+      enabledTools: enabledTools,
+    ),
+  );
 
   /// 绑定桌面窗口关闭/销毁前的生命周期钩子。
   void attachWindowLifecycle({
@@ -1088,4 +1210,159 @@ class StudioViewModel extends ChangeNotifier
     unawaited(_usageLedger.flush());
     super.dispose();
   }
+}
+
+class _StudioSettingsCloudSyncHost implements SettingsCloudSyncHost {
+  const _StudioSettingsCloudSyncHost(this._controller);
+
+  final CloudSyncController _controller;
+
+  @override
+  bool get isSyncing => _controller.isSyncing;
+
+  @override
+  bool get isTesting => _controller.isTesting;
+
+  @override
+  bool get isCleaningUp => _controller.isCleaningUp;
+
+  @override
+  int get lastWorkerProtocolVersion => _controller.lastWorkerProtocolVersion;
+
+  @override
+  String? get syncStage => _controller.syncStage;
+
+  @override
+  DateTime? get lastSyncAt => _controller.lastSyncAt;
+
+  @override
+  CloudSyncResult? get lastSyncResult => _controller.lastSyncResult;
+
+  @override
+  int get dailyRequestsUsed => _controller.dailyRequestsUsed;
+
+  @override
+  int get pendingConflictCount => _controller.pendingConflictCount;
+
+  @override
+  bool get isAutoPausedByFailures => _controller.isAutoPausedByFailures;
+
+  @override
+  String? get lastSyncError => _controller.lastSyncError;
+
+  @override
+  CloudSyncWorkerVersionCheck get workerVersionCheck =>
+      _controller.workerVersionCheck;
+
+  @override
+  int get remoteConfigApplyEpoch => _controller.remoteConfigApplyEpoch;
+
+  @override
+  List<CloudSyncHistoryRecord> get history => _controller.history;
+
+  @override
+  Future<List<CloudSyncHistoryRecord>> loadHistory() =>
+      _controller.loadHistory();
+
+  @override
+  Future<void> saveConfig(CloudSyncConfig config) =>
+      _controller.saveConfig(config);
+
+  @override
+  Future<CloudSyncHealth> testConnection([CloudSyncConfig? overrideConfig]) =>
+      _controller.testConnection(overrideConfig);
+
+  @override
+  Future<int> runGarbageCollection([CloudSyncConfig? overrideConfig]) =>
+      _controller.runGarbageCollection(overrideConfig);
+
+  @override
+  Future<CloudSyncPlan> previewSync({
+    PromptLibrarySyncMode mode = PromptLibrarySyncMode.merge,
+    CloudSyncConfig? overrideConfig,
+  }) => _controller.previewSync(mode: mode, overrideConfig: overrideConfig);
+
+  @override
+  Future<CloudSyncResult> applySyncPlan(
+    CloudSyncPlan plan, {
+    Map<String, CloudSyncResolution> resolutions = const {},
+    CloudSyncConflictPolicy conflictPolicy = CloudSyncConflictPolicy.autoMerge,
+  }) => _controller.applySyncPlan(
+    plan,
+    resolutions: resolutions,
+    conflictPolicy: conflictPolicy,
+  );
+
+  @override
+  ({String? scriptName, String? subdomain}) inferWorkerFromEndpoint(
+    String endpoint,
+  ) => _controller.inferWorkerFromEndpoint(endpoint);
+
+  @override
+  String generateWorkerSyncToken() => _controller.generateWorkerSyncToken();
+
+  @override
+  Future<CloudflareDeployProfile> loadDeployProfile() =>
+      _controller.loadDeployProfile();
+
+  @override
+  Future<void> saveDeployProfile(CloudflareDeployProfile profile) =>
+      _controller.saveDeployProfile(profile);
+
+  @override
+  Future<void> clearSavedDeployToken() => _controller.clearSavedDeployToken();
+
+  @override
+  Future<List<CloudflareAccountInfo>> fetchCloudflareAccounts(
+    String apiToken,
+  ) => _controller.fetchCloudflareAccounts(apiToken);
+
+  @override
+  Future<CloudflareAccountOverview> inspectCloudflareAccount({
+    required String apiToken,
+    required String accountId,
+  }) => _controller.inspectCloudflareAccount(
+    apiToken: apiToken,
+    accountId: accountId,
+  );
+
+  @override
+  Future<CloudflareWorkerDeployResult> upgradeCloudflareWorker({
+    required String apiToken,
+    required String accountId,
+    required String scriptName,
+    CloudSyncConfig? currentSyncConfig,
+    bool allowDowngrade = false,
+    void Function(CloudflareWorkerDeployStage stage)? onStage,
+  }) => _controller.upgradeCloudflareWorker(
+    apiToken: apiToken,
+    accountId: accountId,
+    scriptName: scriptName,
+    currentSyncConfig: currentSyncConfig,
+    allowDowngrade: allowDowngrade,
+    onStage: onStage,
+  );
+
+  @override
+  Future<CloudflareWorkerDeployResult> bootstrapCloudflareWorker({
+    required String apiToken,
+    required String accountId,
+    required String scriptName,
+    required String syncToken,
+    required String databaseName,
+    String? existingDatabaseId,
+    String? registerSubdomain,
+    String namespace = 'default',
+    void Function(CloudflareWorkerDeployStage stage)? onStage,
+  }) => _controller.bootstrapCloudflareWorker(
+    apiToken: apiToken,
+    accountId: accountId,
+    scriptName: scriptName,
+    syncToken: syncToken,
+    databaseName: databaseName,
+    existingDatabaseId: existingDatabaseId,
+    registerSubdomain: registerSubdomain,
+    namespace: namespace,
+    onStage: onStage,
+  );
 }

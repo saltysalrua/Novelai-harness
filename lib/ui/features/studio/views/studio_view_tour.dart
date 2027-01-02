@@ -493,10 +493,10 @@ extension _StudioViewTourExt on _StudioViewState {
   Widget? _buildTourFullStagePreview(BuildContext context) {
     if (!_studioTourPreviewOpened) return null;
     if (_studioTourStep == StudioTourStep.presets) {
-      return SettingsDialog(
+      return SettingsLauncher.instance.buildPreview(
         key: const ValueKey('studio_tour_real_settings_presets'),
-        viewModel: _viewModel,
-        initialTabIndex: SettingsDialog.assistantTabIndex,
+        host: _viewModel,
+        initialTabIndex: SettingsTabIndex.assistant,
         previewMode: true,
       );
     }

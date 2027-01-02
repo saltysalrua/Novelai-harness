@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io' show Directory, File, FileSystemException, GZipCodec;
 
 import 'package:flutter/foundation.dart';
+import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
 import 'package:novelai_harness/core/utils/isolated_compute.dart';
 import 'package:novelai_harness/data/models/tag_models.dart';
 import 'package:novelai_harness/data/services/tag_dictionary/tag_dictionary_models.dart';
@@ -227,7 +228,14 @@ void _tryDeleteSidecarFiles(String dbPath) {
     if (sidecar.existsSync()) {
       try {
         sidecar.deleteSync();
-      } catch (_) {}
+      } catch (error, stackTrace) {
+        DiagnosticLogger.logError(
+          scope: 'TagDictionarySqliteImporter',
+          operation: 'deleteSidecarFile',
+          error: error,
+          stackTrace: stackTrace,
+        );
+      }
     }
   }
 }
@@ -253,7 +261,14 @@ Future<String> replaceTagDbFileSafely(
     if (target.existsSync()) {
       try {
         target.deleteSync();
-      } catch (_) {}
+      } catch (error, stackTrace) {
+        DiagnosticLogger.logError(
+          scope: 'TagDictionarySqliteImporter',
+          operation: 'replaceTagDbFileSafely.deleteTarget',
+          error: error,
+          stackTrace: stackTrace,
+        );
+      }
     }
     try {
       tmpFile.renameSync(dbPath);
@@ -298,7 +313,21 @@ void pruneStaleTagDbFiles(String dirPath, {required String keepPath}) {
       try {
         entity.deleteSync();
         _tryDeleteSidecarFiles(entity.path);
-      } catch (_) {}
+      } catch (error, stackTrace) {
+        DiagnosticLogger.logError(
+          scope: 'TagDictionarySqliteImporter',
+          operation: 'pruneStaleTagDbFiles.deleteFile',
+          error: error,
+          stackTrace: stackTrace,
+        );
+      }
     }
-  } catch (_) {}
+  } catch (error, stackTrace) {
+    DiagnosticLogger.logError(
+      scope: 'TagDictionarySqliteImporter',
+      operation: 'pruneStaleTagDbFiles',
+      error: error,
+      stackTrace: stackTrace,
+    );
+  }
 }

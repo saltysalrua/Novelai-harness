@@ -259,7 +259,7 @@ class _DanbooruVectorPackDialogState extends State<DanbooruVectorPackDialog> {
                       ],
                     ],
                   ),
-                  const SizedBox(height: 3),
+                  const SizedBox(height: AppSpacing.xs),
                   Text(
                     '${l10n.settingsDanbooruVectorIndexInfo(pack.count, pack.dimensions, pack.quantLabel, pack.sizeMb.toStringAsFixed(1))} · ${pack.model}',
                     style: TextStyle(

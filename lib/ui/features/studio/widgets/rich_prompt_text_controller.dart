@@ -263,7 +263,9 @@ class RichPromptTextController extends TextEditingController {
                 ? colors.primary.withValues(alpha: AppOpacity.disabled)
                 : (isDown
                       ? colors.warning.withValues(alpha: AppOpacity.disabled)
-                      : colors.textMuted.withValues(alpha: 0.40)));
+                      : colors.textMuted.withValues(
+                          alpha: AppOpacity.disabled,
+                        )));
 
       // 权重区间柔和背景微色
       final Color? bgColor = disabled

@@ -143,9 +143,9 @@ class _TagBrowserDialogState extends State<TagBrowserDialog> {
           // 顶部搜索条
           Padding(
             padding: const EdgeInsets.fromLTRB(
-              22,
+              AppSpacing.xl,
               AppSpacing.xsSm,
-              22,
+              AppSpacing.xl,
               AppSpacing.smMd,
             ),
             child: AppSearchField(

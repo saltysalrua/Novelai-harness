@@ -172,6 +172,30 @@ abstract final class AppMotionDurations {
 
   /// 1200ms - 新手引导高亮脉冲周期
   static const Duration tourPulse = matrixCycle;
+
+  /// 24ms - 折叠面板退场动画完成后的延迟卸载缓冲
+  static const Duration unmountGrace = Duration(milliseconds: 24);
+
+  /// 140ms - 悬浮毛玻璃运动暂停后静止恢复防抖延迟
+  static const Duration blurSettleDelay = compactState;
+
+  /// 250ms - 通用搜索框默认防抖延迟 (`AppSearchField.debounceDuration`)
+  static const Duration searchInputDebounce = fast;
+
+  /// 400ms - Tooltip 关闭后维持 Warm 态的冷却窗口时长
+  static const Duration tooltipWarmCooldown = slow;
+
+  /// 450ms - Tooltip 首次悬停防误触等待时长
+  static const Duration tooltipHoverWait = semanticSearchDebounce;
+
+  /// 600ms - 悬停暂停恢复后 Toast / Banner 最短剩余展示宽限时长
+  static const Duration toastResumeGrace = tooltipChromeDelay;
+
+  /// 900ms - 滚动条停止滚动后自动淡出延迟
+  static const Duration scrollbarFadeDelay = Duration(milliseconds: 900);
+
+  /// 1400ms - Toast 简短即时确认反馈停留时长 (`AppToastDurations.brief`)
+  static const Duration toastBrief = Duration(milliseconds: 1400);
 }
 
 /// 全局动效缓动曲线令牌 (Motion Curve Tokens)

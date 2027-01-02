@@ -372,7 +372,9 @@ class _TitleBarKeySwitchChipState extends State<_TitleBarKeySwitchChip> {
               ),
               curve: AppMotionCurves.smoothOut,
               height: isMacOs ? 26 : 30,
-              padding: EdgeInsets.symmetric(horizontal: showLabel ? 8 : 7),
+              padding: EdgeInsets.symmetric(
+                horizontal: showLabel ? AppSpacing.sm : AppSpacing.mdLg / 2,
+              ),
               alignment: Alignment.center,
               decoration: BoxDecoration(
                 color: _isHovered
@@ -460,7 +462,7 @@ class _TitleBarDotSeparator extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 7),
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.mdLg / 2),
       child: Container(
         width: 3,
         height: 3,
@@ -506,7 +508,7 @@ class _TitleBarAccountChip extends StatelessWidget {
                 WidgetSpan(
                   alignment: PlaceholderAlignment.middle,
                   child: Padding(
-                    padding: const EdgeInsets.only(right: 7),
+                    padding: const EdgeInsets.only(right: AppSpacing.mdLg / 2),
                     child: Container(
                       padding: AppPillMetrics.paddingForContent(
                         fontSize: 10.5,
@@ -568,7 +570,9 @@ class _TitleBarAccountChip extends StatelessWidget {
                   WidgetSpan(
                     alignment: PlaceholderAlignment.middle,
                     child: Padding(
-                      padding: const EdgeInsets.only(right: 5),
+                      padding: const EdgeInsets.only(
+                        right: AppSpacing.smMd / 2,
+                      ),
                       child: SizedBox(
                         width: 12,
                         height: 12,
@@ -692,7 +696,7 @@ class _TitleBarComfyChip extends StatelessWidget {
             WidgetSpan(
               alignment: PlaceholderAlignment.middle,
               child: Padding(
-                padding: const EdgeInsets.only(right: 7),
+                padding: const EdgeInsets.only(right: AppSpacing.mdLg / 2),
                 child: AnimatedContainer(
                   duration: AppMotion.resolveDuration(
                     context,
@@ -937,7 +941,7 @@ class _DockAccountStatusRow extends StatelessWidget {
                         height: 4,
                       ),
                     ),
-                    const SizedBox(width: 5),
+                    const SizedBox(width: AppSpacing.smMd / 2),
                     Text(
                       '${info.staminaPercent.toStringAsFixed(0)}%',
                       style: AppTheme.monoStyle(

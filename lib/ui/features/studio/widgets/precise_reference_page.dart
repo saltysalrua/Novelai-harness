@@ -323,7 +323,7 @@ class _PreciseReferencePageState extends State<PreciseReferencePage> {
                 expand: true,
                 itemPadding: const EdgeInsets.symmetric(
                   horizontal: AppSpacing.xsSm,
-                  vertical: 5,
+                  vertical: AppSpacing.xsSm,
                 ),
                 fontSize: 12,
                 onValueChanged: vm.workbench.setReferenceSubTab,
@@ -510,7 +510,9 @@ class _PreciseReferencePageState extends State<PreciseReferencePage> {
                 size: 28,
                 iconSize: 15,
                 variant: AppIconButtonVariant.ghost,
-                iconColor: colors.error.withValues(alpha: 0.85),
+                iconColor: colors.error.withValues(
+                  alpha: AppOpacity.mutedHoverStrong,
+                ),
                 tooltip: l10n.clear,
                 onPressed: () => _confirmClearPrecise(context, vm),
               ),
@@ -655,7 +657,9 @@ class _PreciseReferencePageState extends State<PreciseReferencePage> {
                 size: 28,
                 iconSize: 15,
                 variant: AppIconButtonVariant.ghost,
-                iconColor: colors.error.withValues(alpha: 0.85),
+                iconColor: colors.error.withValues(
+                  alpha: AppOpacity.mutedHoverStrong,
+                ),
                 tooltip: l10n.clear,
                 onPressed: () => _confirmClearVibes(context, vm),
               ),
@@ -809,7 +813,9 @@ class _PreciseReferencePageState extends State<PreciseReferencePage> {
                 size: 28,
                 iconSize: 15,
                 variant: AppIconButtonVariant.ghost,
-                iconColor: colors.error.withValues(alpha: 0.85),
+                iconColor: colors.error.withValues(
+                  alpha: AppOpacity.mutedHoverStrong,
+                ),
                 tooltip: l10n.clear,
                 onPressed: vm.workbench.clearImg2ImgReference,
               ),

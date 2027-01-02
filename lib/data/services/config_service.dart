@@ -503,13 +503,30 @@ abstract class _ConfigServiceCore {
   }
 
   Future<T> _enqueueWrite<T>(Future<T> Function() action) {
-    final task = _writeQueue.catchError((Object _) {}).then((_) => action());
+    final task = _writeQueue
+        .catchError((Object error, StackTrace stackTrace) {
+          DiagnosticLogger.logError(
+            scope: 'ConfigService',
+            operation: 'enqueueWrite.previousTask',
+            error: error,
+            stackTrace: stackTrace,
+          );
+        })
+        .then((_) => action());
     _writeQueue = task;
     return task;
   }
 
   /// 等待当前写队列中已提交的持久化任务完成（无待写任务时零延迟返回）。
-  Future<void> flushPendingWrites() => _writeQueue.catchError((Object _) {});
+  Future<void> flushPendingWrites() =>
+      _writeQueue.catchError((Object error, StackTrace stackTrace) {
+        DiagnosticLogger.logError(
+          scope: 'ConfigService',
+          operation: 'flushPendingWrites',
+          error: error,
+          stackTrace: stackTrace,
+        );
+      });
 
   Future<void> saveConfig(AppConfig config) =>
       _enqueueWrite(() => _saveConfig(config));

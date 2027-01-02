@@ -29,47 +29,8 @@ import 'package:novelai_harness/ui/core/widgets/custom_title_bar.dart';
 import 'package:novelai_harness/ui/core/widgets/smooth_wheel_scroll_controller.dart';
 import 'package:novelai_harness/ui/core/widgets/zoom_safe_scrollable_selection.dart';
 
-class _PackageLicenseGroup {
-  final String packageName;
-  final List<LicenseEntry> rawEntries;
-
-  const _PackageLicenseGroup({
-    required this.packageName,
-    required this.rawEntries,
-  });
-
-  int get entryCount => rawEntries.length;
-}
-
-sealed class _LicenseDetailRow {
-  const _LicenseDetailRow();
-}
-
-final class _LicenseCardTopRow extends _LicenseDetailRow {
-  final int entryIndex;
-  final int totalEntries;
-
-  const _LicenseCardTopRow({
-    required this.entryIndex,
-    required this.totalEntries,
-  });
-}
-
-final class _LicenseParagraphRow extends _LicenseDetailRow {
-  final LicenseParagraph paragraph;
-  final bool isFirstInCard;
-
-  const _LicenseParagraphRow({
-    required this.paragraph,
-    required this.isFirstInCard,
-  });
-}
-
-final class _LicenseCardBottomRow extends _LicenseDetailRow {
-  final bool hasSpacingBelow;
-
-  const _LicenseCardBottomRow({required this.hasSpacingBelow});
-}
+part 'licenses/open_source_licenses_detail.dart';
+part 'licenses/open_source_licenses_sidebar.dart';
 
 /// 自研开源许可整页视图（完全沿用设置页的 Notion 极简圆润双栏 / 窄屏目录设计语言）
 class OpenSourceLicensesPage extends StatefulWidget {
@@ -125,8 +86,7 @@ class _OpenSourceLicensesPageState extends State<OpenSourceLicensesPage> {
 
   List<_PackageLicenseGroup> _allGroups = const [];
   List<_PackageLicenseGroup> _filteredGroups = const [];
-  final Map<String, List<List<LicenseParagraph>>> _materializedCache = {};
-  final Map<String, List<_LicenseDetailRow>> _flattenedRowCache = {};
+  final _LicenseDocumentCache _documentCache = _LicenseDocumentCache();
 
   String? _selectedPackage;
   String _query = '';
@@ -170,8 +130,7 @@ class _OpenSourceLicensesPageState extends State<OpenSourceLicensesPage> {
           _PackageLicenseGroup(packageName: name, rawEntries: grouped[name]!),
       ];
       if (!mounted) return;
-      _materializedCache.clear();
-      _flattenedRowCache.clear();
+      _documentCache.clear();
       final filtered = _query.isEmpty
           ? groups
           : groups
@@ -199,52 +158,6 @@ class _OpenSourceLicensesPageState extends State<OpenSourceLicensesPage> {
         _hasLoadError = true;
       });
     }
-  }
-
-  List<List<LicenseParagraph>> _materializeGroup(_PackageLicenseGroup group) {
-    return _materializedCache.putIfAbsent(group.packageName, () {
-      return [
-        for (final entry in group.rawEntries)
-          entry.paragraphs.toList(growable: false),
-      ];
-    });
-  }
-
-  List<_LicenseDetailRow> _flattenedRowsFor(_PackageLicenseGroup group) {
-    return _flattenedRowCache.putIfAbsent(group.packageName, () {
-      final entries = _materializeGroup(group);
-      final rows = <_LicenseDetailRow>[];
-      for (var i = 0; i < entries.length; i++) {
-        rows.add(
-          _LicenseCardTopRow(entryIndex: i + 1, totalEntries: entries.length),
-        );
-        final paragraphs = entries[i];
-        for (var p = 0; p < paragraphs.length; p++) {
-          rows.add(
-            _LicenseParagraphRow(
-              paragraph: paragraphs[p],
-              isFirstInCard: p == 0,
-            ),
-          );
-        }
-        rows.add(
-          _LicenseCardBottomRow(hasSpacingBelow: i < entries.length - 1),
-        );
-      }
-      return rows;
-    });
-  }
-
-  String _plainTextFor(_PackageLicenseGroup group) {
-    final entries = _materializeGroup(group);
-    final buffer = StringBuffer();
-    for (var i = 0; i < entries.length; i++) {
-      if (i > 0) buffer.writeln('\n---\n');
-      for (final p in entries[i]) {
-        buffer.writeln(p.text);
-      }
-    }
-    return buffer.toString().trim();
   }
 
   void _onSearchChanged(String raw) {
@@ -276,6 +189,13 @@ class _OpenSourceLicensesPageState extends State<OpenSourceLicensesPage> {
     _searchController.clear();
     _onSearchChanged('');
   }
+
+  void _retryLoadLicenses() => unawaited(_loadLicenses());
+
+  void _onCopyLicense(_PackageLicenseGroup group) =>
+      unawaited(_copyActiveLicense(group));
+
+  void _closeNarrowDetail() => setState(() => _narrowShowingDetail = false);
 
   _PackageLicenseGroup? get _activeGroup {
     if (_filteredGroups.isEmpty) return null;
@@ -335,7 +255,9 @@ class _OpenSourceLicensesPageState extends State<OpenSourceLicensesPage> {
 
   Future<void> _copyActiveLicense(_PackageLicenseGroup group) async {
     try {
-      await Clipboard.setData(ClipboardData(text: _plainTextFor(group)));
+      await Clipboard.setData(
+        ClipboardData(text: _documentCache.plainTextFor(group)),
+      );
       if (!mounted) return;
       AppHaptics.light();
       showAppToast(
@@ -419,6 +341,48 @@ class _OpenSourceLicensesPageState extends State<OpenSourceLicensesPage> {
   int get _displayedPackageCount =>
       _query.isNotEmpty ? _filteredGroups.length : _allGroups.length;
 
+  Widget _buildPackageListWidget(
+    BuildContext context, {
+    required bool openDetailOnTap,
+  }) {
+    return _LicensesPackageList(
+      isLoading: _isLoading,
+      hasLoadError: _hasLoadError,
+      isAllEmpty: _allGroups.isEmpty,
+      hasQuery: _query.isNotEmpty,
+      filteredGroups: _filteredGroups,
+      activePackageName: _activeGroup?.packageName,
+      openDetailOnTap: openDetailOnTap,
+      scrollController: _listScrollController,
+      itemExtent: _packageItemExtentFor(context),
+      onSelectGroup: (group) =>
+          _selectGroup(group, openDetail: openDetailOnTap),
+      onRetry: _retryLoadLicenses,
+      onClearSearch: _clearSearch,
+    );
+  }
+
+  Widget _buildDetailPanelWidget({required bool isNarrow}) {
+    final group = _activeGroup;
+    return _LicensesDetailPanel(
+      isNarrow: isNarrow,
+      isLoading: _isLoading,
+      hasLoadError: _hasLoadError,
+      group: group,
+      rows: group != null ? _documentCache.flattenedRowsFor(group) : null,
+      scrollController: _detailScrollController,
+      emptyOrErrorState: _LicensesEmptyOrErrorState(
+        hasLoadError: _hasLoadError,
+        isAllEmpty: _allGroups.isEmpty,
+        hasQuery: _query.isNotEmpty,
+        onRetry: _retryLoadLicenses,
+        onClearSearch: _clearSearch,
+      ),
+      onBack: _closeNarrowDetail,
+      onCopy: _onCopyLicense,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
@@ -463,7 +427,24 @@ class _OpenSourceLicensesPageState extends State<OpenSourceLicensesPage> {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SizedBox(width: _sidebarWidth, child: _buildSidebar(context)),
+        SizedBox(
+          width: _sidebarWidth,
+          child: _LicensesSidebar(
+            applicationName: widget.applicationName,
+            applicationVersion: widget.applicationVersion,
+            displayedPackageCount: _displayedPackageCount,
+            isLoading: _isLoading,
+            hasLoadError: _hasLoadError,
+            searchController: _searchController,
+            searchFocusNode: _searchFocusNode,
+            onSearchChanged: _onSearchChanged,
+            onClose: () => Navigator.of(context).pop(),
+            packageList: _buildPackageListWidget(
+              context,
+              openDetailOnTap: false,
+            ),
+          ),
+        ),
         Expanded(
           child: AppSoftContainer(
             margin: const EdgeInsets.fromLTRB(
@@ -477,7 +458,7 @@ class _OpenSourceLicensesPageState extends State<OpenSourceLicensesPage> {
             backgroundColor: colors.cardBackground,
             elevation: AppSurfaceElevation.panel,
             clipBehavior: Clip.antiAlias,
-            child: _buildDetailPanel(context, isNarrow: false),
+            child: _buildDetailPanelWidget(isNarrow: false),
           ),
         ),
       ],
@@ -497,699 +478,20 @@ class _OpenSourceLicensesPageState extends State<OpenSourceLicensesPage> {
         elevation: AppSurfaceElevation.panel,
         clipBehavior: Clip.antiAlias,
         child: index == 0
-            ? _buildNarrowDirectory(context)
-            : _buildDetailPanel(context, isNarrow: true),
-      ),
-    );
-  }
-
-  Widget _buildSidebar(BuildContext context) {
-    final l10n = context.l10n;
-    final colors = context.colors;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpacing.smMd,
-            AppSpacing.mdLg,
-            AppSpacing.smMd,
-            AppSpacing.xsSm,
-          ),
-          child: _LicensesBackBar(
-            title: l10n.aboutOpenLicenses,
-            tooltip: l10n.close,
-            onTap: () => Navigator.of(context).pop(),
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpacing.lg,
-            0,
-            AppSpacing.md,
-            AppSpacing.smMd,
-          ),
-          child: Row(
-            children: [
-              Expanded(
-                child: Text(
-                  '${widget.applicationName} ${widget.applicationVersion}',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 11.5, color: colors.textMuted),
+            ? _LicensesNarrowDirectory(
+                displayedPackageCount: _displayedPackageCount,
+                isLoading: _isLoading,
+                hasLoadError: _hasLoadError,
+                searchController: _searchController,
+                searchFocusNode: _searchFocusNode,
+                onSearchChanged: _onSearchChanged,
+                onClose: () => Navigator.of(context).pop(),
+                packageList: _buildPackageListWidget(
+                  context,
+                  openDetailOnTap: true,
                 ),
-              ),
-              if (!_isLoading && !_hasLoadError)
-                Text(
-                  l10n.licensesPackageCount(_displayedPackageCount),
-                  style: TextStyle(
-                    fontSize: 11.5,
-                    color: colors.textMuted,
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                  ),
-                ),
-            ],
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpacing.md,
-            0,
-            AppSpacing.md,
-            AppSpacing.sm,
-          ),
-          child: AppSearchField(
-            controller: _searchController,
-            focusNode: _searchFocusNode,
-            hintText: l10n.licensesSearchHint,
-            debounceDuration: AppMotionDurations.searchDebounce,
-            onChanged: _onSearchChanged,
-            onClear: () => _onSearchChanged(''),
-          ),
-        ),
-        Expanded(child: _buildPackageList(context, openDetailOnTap: false)),
-      ],
-    );
-  }
-
-  Widget _buildNarrowDirectory(BuildContext context) {
-    final l10n = context.l10n;
-    final colors = context.colors;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpacing.lg,
-            AppSpacing.lg,
-            AppSpacing.lg,
-            AppSpacing.smMd,
-          ),
-          child: Row(
-            children: [
-              AppIconButton(
-                icon: Icons.arrow_back_rounded,
-                size: 32,
-                iconSize: 18,
-                radius: AppRadius.pill,
-                variant: AppIconButtonVariant.outlined,
-                tooltip: l10n.close,
-                onPressed: () => Navigator.of(context).pop(),
-              ),
-              const SizedBox(width: AppSpacing.sm),
-              Expanded(
-                child: Text(
-                  l10n.aboutOpenLicenses,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.w700,
-                    color: colors.textPrimary,
-                    letterSpacing: -0.2,
-                  ),
-                ),
-              ),
-              if (!_isLoading && !_hasLoadError)
-                Text(
-                  l10n.licensesPackageCount(_displayedPackageCount),
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: colors.textMuted,
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                  ),
-                ),
-            ],
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpacing.lg,
-            0,
-            AppSpacing.lg,
-            AppSpacing.sm,
-          ),
-          child: AppSearchField(
-            controller: _searchController,
-            focusNode: _searchFocusNode,
-            hintText: l10n.licensesSearchHint,
-            debounceDuration: AppMotionDurations.searchDebounce,
-            onChanged: _onSearchChanged,
-            onClear: () => _onSearchChanged(''),
-          ),
-        ),
-        Expanded(child: _buildPackageList(context, openDetailOnTap: true)),
-      ],
-    );
-  }
-
-  Widget _buildEmptyOrErrorState(BuildContext context) {
-    final l10n = context.l10n;
-    if (_hasLoadError) {
-      return Center(
-        child: AppEmptyState(
-          icon: Icons.error_outline_rounded,
-          title: l10n.licensesLoadError,
-          isCompact: true,
-          action: AppActionButton(
-            label: l10n.licensesRetry,
-            icon: Icons.refresh_rounded,
-            variant: AppActionButtonVariant.tonal,
-            onPressed: () => unawaited(_loadLicenses()),
-          ),
-        ),
-      );
-    }
-    if (_allGroups.isEmpty) {
-      return Center(
-        child: AppEmptyState(
-          icon: Icons.description_outlined,
-          title: l10n.licensesEmptyList,
-          isCompact: true,
-        ),
-      );
-    }
-    return Center(
-      child: AppEmptyState(
-        icon: Icons.search_off_rounded,
-        title: l10n.licensesEmptySearch,
-        isCompact: true,
-        action: _query.isNotEmpty
-            ? AppActionButton(
-                label: l10n.licensesClearSearch,
-                icon: Icons.close_rounded,
-                variant: AppActionButtonVariant.tonal,
-                onPressed: _clearSearch,
               )
-            : null,
-      ),
-    );
-  }
-
-  Widget _buildPackageList(
-    BuildContext context, {
-    required bool openDetailOnTap,
-  }) {
-    final colors = context.colors;
-
-    if (_isLoading) {
-      return ListView(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.md,
-          vertical: AppSpacing.sm,
-        ),
-        children: [
-          for (var i = 0; i < 8; i++)
-            const Padding(
-              padding: EdgeInsets.only(bottom: AppSpacing.sm),
-              child: AppSkeletonBox(height: 36, radius: AppRadius.lg),
-            ),
-        ],
-      );
-    }
-
-    if (_hasLoadError || _filteredGroups.isEmpty) {
-      return _buildEmptyOrErrorState(context);
-    }
-
-    final activeName = _activeGroup?.packageName;
-    return Stack(
-      children: [
-        ListView.builder(
-          controller: _listScrollController,
-          itemExtent: _packageItemExtentFor(context),
-          padding: const EdgeInsets.fromLTRB(
-            AppSpacing.smMd,
-            AppSpacing.xs,
-            AppSpacing.smMd,
-            AppSpacing.lg,
-          ),
-          itemCount: _filteredGroups.length,
-          itemBuilder: (context, index) {
-            final group = _filteredGroups[index];
-            final isSelected =
-                !openDetailOnTap && group.packageName == activeName;
-            return Padding(
-              padding: const EdgeInsets.only(bottom: AppSpacing.xxs),
-              child: AppTactileSurface(
-                tier: AppTactileTier.row,
-                hapticTier: AppHapticTier.none,
-                semanticButton: true,
-                semanticSelected: isSelected,
-                borderRadius: BorderRadius.circular(AppRadius.lg),
-                backgroundColor: isSelected
-                    ? colors.primaryTint
-                    : Colors.transparent,
-                hoverColor: isSelected
-                    ? colors.primaryTint
-                    : colors.mutedBackground.withValues(
-                        alpha: AppOpacity.mutedHover,
-                      ),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.md,
-                  vertical: AppSpacing.sm,
-                ),
-                onTap: () => _selectGroup(group, openDetail: openDetailOnTap),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        group.packageName,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: isSelected
-                              ? FontWeight.w600
-                              : FontWeight.w500,
-                          color: isSelected
-                              ? colors.primary
-                              : colors.textPrimary,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: AppSpacing.xsSm),
-                    Text(
-                      '${group.entryCount}',
-                      style: AppTheme.monoStyle(
-                        fontSize: 11,
-                        color: isSelected ? colors.primary : colors.textMuted,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            );
-          },
-        ),
-        Positioned(
-          top: 0,
-          left: 0,
-          right: 0,
-          child: AppEdgeScrim.smooth(
-            side: AppEdgeScrimSide.top,
-            height: AppEdgeScrim.heightXs,
-            scrimColor: openDetailOnTap
-                ? colors.cardBackground
-                : colors.canvasBackground,
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildDetailHeader(
-    BuildContext context, {
-    required bool isNarrow,
-    required _PackageLicenseGroup? group,
-  }) {
-    final l10n = context.l10n;
-    final colors = context.colors;
-
-    if (isNarrow) {
-      return Padding(
-        padding: const EdgeInsets.fromLTRB(
-          AppSpacing.lg,
-          AppSpacing.lg,
-          AppSpacing.lg,
-          AppSpacing.sm,
-        ),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            AppIconButton(
-              icon: Icons.arrow_back_rounded,
-              size: 32,
-              iconSize: 18,
-              radius: AppRadius.pill,
-              variant: AppIconButtonVariant.outlined,
-              tooltip: l10n.aboutOpenLicenses,
-              onPressed: () => setState(() => _narrowShowingDetail = false),
-            ),
-            const SizedBox(width: AppSpacing.sm),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  AppTextSwap(
-                    text: group?.packageName ?? l10n.aboutOpenLicenses,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    distance: AppMotionDistances.micro,
-                    enableBlur: false,
-                    style: TextStyle(
-                      fontSize: 16.5,
-                      fontWeight: FontWeight.w700,
-                      color: colors.textPrimary,
-                      letterSpacing: -0.3,
-                    ),
-                  ),
-                  if (group != null) ...[
-                    const SizedBox(height: AppSpacing.xxs),
-                    Text(
-                      l10n.licensesEntryCount(group.entryCount),
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        color: colors.textMuted,
-                        fontFeatures: const [FontFeature.tabularFigures()],
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-            if (group != null) ...[
-              const SizedBox(width: AppSpacing.sm),
-              AppIconButton(
-                icon: Icons.content_copy_rounded,
-                size: 32,
-                iconSize: 16,
-                radius: AppRadius.pill,
-                variant: AppIconButtonVariant.outlined,
-                tooltip: l10n.licensesCopyAll,
-                onPressed: () => unawaited(_copyActiveLicense(group)),
-              ),
-            ],
-          ],
-        ),
-      );
-    }
-
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        AppSpacing.xxl,
-        AppSpacing.lg,
-        AppSpacing.xxl,
-        AppSpacing.sm,
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: Row(
-              children: [
-                Flexible(
-                  child: AppTextSwap(
-                    text: group?.packageName ?? l10n.aboutOpenLicenses,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    distance: AppMotionDistances.micro,
-                    enableBlur: false,
-                    style: TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.w700,
-                      color: colors.textPrimary,
-                      letterSpacing: -0.3,
-                    ),
-                  ),
-                ),
-                if (group != null) ...[
-                  const SizedBox(width: AppSpacing.sm),
-                  Text(
-                    l10n.licensesEntryCount(group.entryCount),
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      color: colors.textMuted,
-                      fontFeatures: const [FontFeature.tabularFigures()],
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
-          if (group != null) ...[
-            const SizedBox(width: AppSpacing.sm),
-            AppActionButton(
-              label: l10n.licensesCopyAll,
-              icon: Icons.content_copy_rounded,
-              variant: AppActionButtonVariant.tonal,
-              onPressed: () => unawaited(_copyActiveLicense(group)),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-
-  Widget _buildDetailPanel(BuildContext context, {required bool isNarrow}) {
-    final group = _activeGroup;
-    final rows = group != null ? _flattenedRowsFor(group) : null;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        _buildDetailHeader(context, isNarrow: isNarrow, group: group),
-        Expanded(
-          child: Stack(
-            children: [
-              if (_isLoading)
-                Padding(
-                  padding: EdgeInsets.symmetric(
-                    horizontal: isNarrow ? AppSpacing.lg : AppSpacing.xxl,
-                    vertical: AppSpacing.md,
-                  ),
-                  child: const Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      AppSkeletonBox(width: 220, height: 18),
-                      SizedBox(height: AppSpacing.md),
-                      AppSkeletonBox(height: 12),
-                      SizedBox(height: AppSpacing.sm),
-                      AppSkeletonBox(height: 12),
-                      SizedBox(height: AppSpacing.sm),
-                      AppSkeletonBox(width: 280, height: 12),
-                    ],
-                  ),
-                )
-              else if (_hasLoadError || group == null || rows == null)
-                _buildEmptyOrErrorState(context)
-              else
-                ZoomSafeScrollableSelection(
-                  controller: _detailScrollController,
-                  child: ListView.builder(
-                    controller: _detailScrollController,
-                    padding: EdgeInsets.fromLTRB(
-                      isNarrow ? AppSpacing.lg : AppSpacing.xxl,
-                      AppSpacing.md,
-                      isNarrow ? AppSpacing.lg : AppSpacing.xxl,
-                      AppSpacing.xxl,
-                    ),
-                    itemCount: rows.length,
-                    itemBuilder: (context, index) => ZoomSafeSelectableItem(
-                      child: _VirtualizedLicenseDetailItem(row: rows[index]),
-                    ),
-                  ),
-                ),
-              const Positioned(
-                top: 0,
-                left: 0,
-                right: 0,
-                child: AppEdgeScrim.smooth(
-                  side: AppEdgeScrimSide.top,
-                  height: AppEdgeScrim.heightMd,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _VirtualizedLicenseDetailItem extends StatelessWidget {
-  final _LicenseDetailRow row;
-
-  const _VirtualizedLicenseDetailItem({required this.row});
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.colors;
-    final side = context.surfaceBorderSide;
-
-    return switch (row) {
-      _LicenseCardTopRow(
-        entryIndex: final entryIndex,
-        totalEntries: final totalEntries,
-      ) =>
-        Container(
-          padding: EdgeInsets.fromLTRB(
-            AppSpacing.lg,
-            AppSpacing.lg,
-            AppSpacing.lg,
-            totalEntries > 1 ? AppSpacing.smMd : 0,
-          ),
-          decoration: BoxDecoration(
-            color: colors.elevatedBackground,
-            borderRadius: const BorderRadius.vertical(
-              top: Radius.circular(AppRadius.lg),
-            ),
-            border: Border(top: side, left: side, right: side),
-          ),
-          child: totalEntries > 1
-              ? Row(
-                  children: [
-                    Text(
-                      '#$entryIndex',
-                      style: AppTheme.monoStyle(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w600,
-                        fontFeatures: const [FontFeature.tabularFigures()],
-                        color: colors.textMuted,
-                      ),
-                    ),
-                  ],
-                )
-              : const SizedBox.shrink(),
-        ),
-      _LicenseParagraphRow(
-        paragraph: final paragraph,
-        isFirstInCard: final isFirstInCard,
-      ) =>
-        _buildParagraphRow(
-          context,
-          paragraph,
-          isFirstInCard: isFirstInCard,
-          side: side,
-        ),
-      _LicenseCardBottomRow(hasSpacingBelow: final hasSpacingBelow) => Padding(
-        padding: EdgeInsets.only(bottom: hasSpacingBelow ? AppSpacing.md : 0),
-        child: Container(
-          height: AppSpacing.lg,
-          decoration: BoxDecoration(
-            color: colors.elevatedBackground,
-            borderRadius: const BorderRadius.vertical(
-              bottom: Radius.circular(AppRadius.lg),
-            ),
-            border: Border(bottom: side, left: side, right: side),
-          ),
-        ),
-      ),
-    };
-  }
-
-  Widget _buildParagraphRow(
-    BuildContext context,
-    LicenseParagraph paragraph, {
-    required bool isFirstInCard,
-    required BorderSide side,
-  }) {
-    final colors = context.colors;
-    final isCentered = paragraph.indent == LicenseParagraph.centeredIndent;
-    final indentFactor = paragraph.indent > 0
-        ? paragraph.indent.clamp(0, 4)
-        : 0;
-
-    return Container(
-      padding: EdgeInsets.fromLTRB(
-        AppSpacing.lg + indentFactor * AppSpacing.md,
-        isFirstInCard ? 0 : AppSpacing.sm,
-        AppSpacing.lg,
-        0,
-      ),
-      decoration: BoxDecoration(
-        color: colors.elevatedBackground,
-        border: Border(left: side, right: side),
-      ),
-      child: Text(
-        paragraph.text,
-        textAlign: isCentered ? TextAlign.center : TextAlign.start,
-        style: TextStyle(
-          fontSize: isCentered ? 13 : 12.5,
-          height: 1.6,
-          fontWeight: isCentered ? FontWeight.w600 : FontWeight.w400,
-          color: isCentered ? colors.textPrimary : colors.textSecondary,
-        ),
-      ),
-    );
-  }
-}
-
-class _LicensesBackBar extends StatefulWidget {
-  final String title;
-  final String tooltip;
-  final VoidCallback onTap;
-
-  const _LicensesBackBar({
-    required this.title,
-    required this.tooltip,
-    required this.onTap,
-  });
-
-  @override
-  State<_LicensesBackBar> createState() => _LicensesBackBarState();
-}
-
-class _LicensesBackBarState extends State<_LicensesBackBar> {
-  bool _hovered = false;
-  int _hoverTrigger = 0;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.colors;
-    return AppTooltip(
-      message: widget.tooltip,
-      child: MouseRegion(
-        onEnter: (_) => setState(() {
-          _hovered = true;
-          _hoverTrigger++;
-        }),
-        onExit: (_) => setState(() => _hovered = false),
-        child: AppTactilePressable(
-          tier: AppTactileTier.row,
-          hapticTier: AppHapticTier.light,
-          focusBorderRadius: BorderRadius.circular(AppRadius.lg),
-          onTap: widget.onTap,
-          child: AnimatedContainer(
-            duration: AppMotion.resolveDuration(
-              context,
-              AppMotionDurations.quick,
-            ),
-            curve: AppMotionCurves.smoothOut,
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.smMd,
-              vertical: AppSpacing.sm,
-            ),
-            decoration: BoxDecoration(
-              color: _hovered
-                  ? colors.mutedBackground.withValues(
-                      alpha: AppOpacity.mutedHover,
-                    )
-                  : Colors.transparent,
-              borderRadius: BorderRadius.circular(AppRadius.lg),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                AppTactileIconMotion(
-                  semantic: AppTactileIconSemantic.none,
-                  triggerCount: _hoverTrigger,
-                  child: Icon(
-                    Icons.arrow_back_rounded,
-                    size: 16,
-                    color: _hovered ? colors.primary : colors.textSecondary,
-                  ),
-                ),
-                const SizedBox(width: AppSpacing.sm),
-                Flexible(
-                  child: Text(
-                    widget.title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w700,
-                      color: colors.textPrimary,
-                      letterSpacing: -0.2,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
+            : _buildDetailPanelWidget(isNarrow: true),
       ),
     );
   }

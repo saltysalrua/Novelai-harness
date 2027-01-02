@@ -392,7 +392,9 @@ class _BoardImageCardState extends State<BoardImageCard> {
       child: IgnorePointer(
         child: Container(
           decoration: BoxDecoration(
-            color: context.colors.primary.withValues(alpha: 0.22),
+            color: context.colors.primary.withValues(
+              alpha: AppOpacity.borderSubtle,
+            ),
             border: Border.all(color: context.colors.primary, width: 2.0),
             borderRadius: BorderRadius.circular(AppRadius.sm),
           ),
@@ -516,7 +518,7 @@ class _BoardImageCardHeader extends StatelessWidget {
                 size: 13,
                 color: headerForeground,
               ),
-              const SizedBox(width: 5),
+              const SizedBox(width: AppSpacing.xsSm),
               Expanded(
                 child: Text(
                   isMain

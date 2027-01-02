@@ -113,7 +113,9 @@ class _GenerateDockState extends State<GenerateDock> {
         return Container(
           padding: EdgeInsets.fromLTRB(
             compact ? AppSpacing.md : AppSpacing.md,
-            compact ? AppSpacing.sm : (showStatusStrip ? 6 : 8),
+            compact
+                ? AppSpacing.sm
+                : (showStatusStrip ? AppSpacing.xsSm : AppSpacing.sm),
             compact ? AppSpacing.md : AppSpacing.md,
             bottomPadding,
           ),
@@ -210,7 +212,9 @@ class _GenerateDockState extends State<GenerateDock> {
                               return AppShimmerText(
                                 text: label,
                                 style: labelStyle.copyWith(color: effectiveFg),
-                                baseColor: effectiveFg.withValues(alpha: 0.78),
+                                baseColor: effectiveFg.withValues(
+                                  alpha: AppOpacity.mutedHoverStrong,
+                                ),
                                 highlightColor: effectiveFg,
                                 textAlign: TextAlign.center,
                               );
@@ -256,7 +260,7 @@ class _GenerateDockState extends State<GenerateDock> {
                         ),
                         padding: EdgeInsets.symmetric(
                           horizontal: AppSpacing.md,
-                          vertical: compact ? 10 : 8,
+                          vertical: compact ? AppSpacing.smMd : AppSpacing.sm,
                         ),
                         decoration: BoxDecoration(
                           color: effectiveBg,

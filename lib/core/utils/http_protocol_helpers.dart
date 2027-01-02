@@ -8,6 +8,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
+import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
 
 /// 从已解码的 JSON 对象中提取错误信息，供不同协议按需配置匹配规则。
 String? extractJsonErrorMessage(
@@ -108,8 +109,14 @@ String extractHttpErrorMessage(
       );
       if (extracted != null) return extracted;
     }
-  } on FormatException {
+  } on FormatException catch (error, stackTrace) {
     // 非 JSON 错误响应体，回退到原始文本。
+    DiagnosticLogger.logError(
+      scope: 'HttpProtocolHelpers',
+      operation: 'extractHttpErrorMessage.decodeJson',
+      error: error,
+      stackTrace: stackTrace,
+    );
   }
 
   final fallback = trimFallback ? trimmed : rawBody;

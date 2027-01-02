@@ -263,7 +263,7 @@ class CanvasSaveButton extends StatelessWidget {
                                 gap: (16.5 * 0.10).clamp(0.8, 2.0),
                                 activeColor: colors.primary,
                                 baseColor: colors.primary.withValues(
-                                  alpha: 0.28,
+                                  alpha: AppOpacity.borderSubtle,
                                 ),
                               ),
                             ),

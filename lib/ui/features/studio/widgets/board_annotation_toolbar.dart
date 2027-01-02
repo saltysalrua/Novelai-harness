@@ -48,7 +48,7 @@ class BoardAnnotationToolbar extends StatelessWidget {
       surface: AppFloatingDockSurface.glassDock,
       padding: const EdgeInsets.symmetric(
         horizontal: AppSpacing.sm,
-        vertical: 5,
+        vertical: AppSpacing.smMd / 2,
       ),
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,

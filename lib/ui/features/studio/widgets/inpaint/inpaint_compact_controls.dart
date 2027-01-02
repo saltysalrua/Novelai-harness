@@ -104,7 +104,12 @@ class InpaintCompactTopBar extends StatelessWidget {
             child: AppFloatingDock(
               surface: AppFloatingDockSurface.glassPill,
               radius: AppRadius.pill,
-              padding: const EdgeInsets.fromLTRB(3, 3, 11, 3),
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.xs,
+                AppSpacing.xs,
+                AppSpacing.md,
+                AppSpacing.xs,
+              ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -119,7 +124,9 @@ class InpaintCompactTopBar extends StatelessWidget {
                     onPressed: isExecuting ? null : onExit,
                   ),
                   Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 5),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.xsSm,
+                    ),
                     child: Container(
                       width: 1,
                       height: 15,
@@ -197,7 +204,7 @@ class InpaintCompactTopBar extends StatelessWidget {
               key: const ValueKey('inpaint-history-dock'),
               surface: AppFloatingDockSurface.glassPill,
               radius: AppRadius.pill,
-              padding: const EdgeInsets.all(3),
+              padding: const EdgeInsets.all(AppSpacing.xs),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -262,7 +269,7 @@ class InpaintCompactTopBar extends StatelessWidget {
             AppFloatingDock(
               surface: AppFloatingDockSurface.glassPill,
               radius: AppRadius.pill,
-              padding: const EdgeInsets.all(3),
+              padding: const EdgeInsets.all(AppSpacing.xs),
               child: AppAsyncIconButton(
                 key: const Key('inpaint_save_result_button'),
                 isLoading: isSavingActiveResult,
@@ -526,7 +533,12 @@ class InpaintCompactBottomStack extends StatelessWidget {
                   key: const Key('mobile_inpaint_floating_dock'),
                   surface: AppFloatingDockSurface.glassDock,
                   radius: AppRadius.pill,
-                  padding: const EdgeInsets.fromLTRB(AppSpacing.xsSm, 5, 5, 5),
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.xsSm,
+                    AppSpacing.xs,
+                    AppSpacing.xs,
+                    AppSpacing.xs,
+                  ),
                   child: SizedBox(
                     height: 40,
                     child: Row(
@@ -547,21 +559,21 @@ class InpaintCompactBottomStack extends StatelessWidget {
                                 : null,
                             onPressed: hasImage ? onTogglePanMode : null,
                           ),
-                          const SizedBox(width: 1),
+                          const SizedBox(width: AppSpacing.xxs / 2),
                           toolIcon(
                             key: const Key('inpaint_tool_rect_button'),
                             tool: InpaintTool.rect,
                             icon: Icons.crop_free_rounded,
                             tooltip: l10n.inpaintToolRect,
                           ),
-                          const SizedBox(width: 1),
+                          const SizedBox(width: AppSpacing.xxs / 2),
                           toolIcon(
                             key: const Key('inpaint_tool_brush_button'),
                             tool: InpaintTool.brush,
                             icon: Icons.brush_rounded,
                             tooltip: l10n.inpaintToolBrush,
                           ),
-                          const SizedBox(width: 1),
+                          const SizedBox(width: AppSpacing.xxs / 2),
                           toolIcon(
                             key: const Key('inpaint_tool_eraser_button'),
                             tool: InpaintTool.eraser,
@@ -604,7 +616,7 @@ class InpaintCompactBottomStack extends StatelessWidget {
                               : null,
                           onPressed: onToggleParams,
                         ),
-                        const SizedBox(width: 5),
+                        const SizedBox(width: AppSpacing.xsSm),
                         Semantics(
                           container: true,
                           button: true,
@@ -654,7 +666,7 @@ class InpaintCompactBottomStack extends StatelessWidget {
                                               dotSize: 2.0,
                                               gap: 1.5,
                                               baseColor: ctaFg.withValues(
-                                                alpha: 0.28,
+                                                alpha: AppOpacity.borderSubtle,
                                               ),
                                               activeColor: ctaFg,
                                             )
@@ -670,7 +682,7 @@ class InpaintCompactBottomStack extends StatelessWidget {
                                             ),
                                     ),
                                   ),
-                                  const SizedBox(width: 5),
+                                  const SizedBox(width: AppSpacing.xsSm),
                                   ConstrainedBox(
                                     constraints: BoxConstraints(
                                       minWidth: ctaLockedLabelWidth,

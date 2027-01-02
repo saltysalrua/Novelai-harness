@@ -236,8 +236,8 @@ class AppDialogScaffold extends StatelessWidget {
                           Container(
                             padding: minimalChrome
                                 ? const EdgeInsets.fromLTRB(
-                                    22,
-                                    18,
+                                    AppSpacing.xl,
+                                    AppSpacing.lg,
                                     AppSpacing.lg,
                                     AppSpacing.sm,
                                   )
@@ -399,10 +399,14 @@ class AppDialogScaffold extends StatelessWidget {
                                 return Container(
                                   padding: minimalChrome
                                       ? EdgeInsets.fromLTRB(
-                                          availWidth < 400 ? 16 : 22,
+                                          availWidth < 400
+                                              ? AppSpacing.lg
+                                              : AppSpacing.xl,
                                           AppSpacing.smMd,
-                                          availWidth < 400 ? 16 : 22,
-                                          18,
+                                          availWidth < 400
+                                              ? AppSpacing.lg
+                                              : AppSpacing.xl,
+                                          AppSpacing.lg,
                                         )
                                       : const EdgeInsets.symmetric(
                                           horizontal: AppSpacing.xl,

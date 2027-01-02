@@ -81,7 +81,9 @@ class _ChatModelErrorCardState extends State<ChatModelErrorCard> {
         ),
         border: Border.all(
           color: colors.error.withValues(
-            alpha: context.showSurfaceBorders ? 0.38 : 0.20,
+            alpha: context.showSurfaceBorders
+                ? AppOpacity.borderActive
+                : AppOpacity.tintStrong,
           ),
         ),
         child: Column(
@@ -283,7 +285,9 @@ class _ChatModelErrorCardState extends State<ChatModelErrorCard> {
                   children: [
                     Divider(
                       height: AppSpacing.md,
-                      color: colors.error.withValues(alpha: 0.16),
+                      color: colors.error.withValues(
+                        alpha: AppOpacity.tintStrong,
+                      ),
                     ),
                     BoundedSelectableText(
                       text: widget.attemptReasons.join('\n'),

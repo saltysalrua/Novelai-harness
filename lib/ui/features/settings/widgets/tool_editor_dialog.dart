@@ -3,7 +3,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:novelai_harness/core/harness/tools/agent_tool.dart';
+import 'package:novelai_harness/data/models/harness_ui_models.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_theme.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
@@ -141,9 +141,9 @@ class _ToolEditorDialogState extends State<ToolEditorDialog>
         child: SingleChildScrollView(
           controller: _scrollController,
           padding: const EdgeInsets.fromLTRB(
-            22,
+            AppSpacing.xl,
             AppSpacing.sm,
-            22,
+            AppSpacing.xl,
             AppSpacing.md,
           ),
           child: isReadOnly
@@ -204,7 +204,7 @@ class _ToolEditorDialogState extends State<ToolEditorDialog>
               Container(
                 padding: const EdgeInsets.symmetric(
                   horizontal: AppSpacing.sm,
-                  vertical: 3,
+                  vertical: AppSpacing.xs,
                 ),
                 decoration: BoxDecoration(
                   color: colors.elevatedBackground,

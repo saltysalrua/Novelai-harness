@@ -301,7 +301,13 @@ class NovelAiMsgpackStreamExecutor {
     final sub = response.stream.listen((_) {}, onError: (_) {});
     try {
       await sub.asFuture<void>().timeout(const Duration(seconds: 2));
-    } catch (_) {
+    } catch (error, stackTrace) {
+      DiagnosticLogger.logError(
+        scope: 'NovelAiService',
+        operation: 'discardResponseStream',
+        error: error,
+        stackTrace: stackTrace,
+      );
     } finally {
       await sub.cancel();
     }

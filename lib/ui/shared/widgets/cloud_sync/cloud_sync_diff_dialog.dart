@@ -394,9 +394,9 @@ class _CloudSyncDiffDialogState extends State<CloudSyncDiffDialog> {
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(
-              22,
+              AppSpacing.xl,
               AppSpacing.xs,
-              22,
+              AppSpacing.xl,
               AppSpacing.smMd,
             ),
             child: Column(

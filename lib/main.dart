@@ -30,10 +30,31 @@ import 'package:novelai_harness/ui/core/widgets/custom_title_bar.dart';
 import 'package:novelai_harness/ui/developer/developer_showcase_board_page.dart';
 import 'package:novelai_harness/ui/developer/token_inspector/design_token_inspector_page.dart';
 import 'package:novelai_harness/ui/features/onboarding/views/onboarding_view.dart';
+import 'package:novelai_harness/ui/features/settings/views/settings_dialog.dart';
 import 'package:novelai_harness/ui/features/studio/views/studio_view.dart';
+import 'package:novelai_harness/ui/shared/contracts/settings_launcher.dart';
 import 'package:window_manager/window_manager.dart';
 
 bool _bundledThirdPartyLicensesRegistered = false;
+
+void _ensureSettingsLauncherRegistered() {
+  if (SettingsLauncher.instance.isRegistered) return;
+  SettingsLauncher.instance.register(
+    onShow: SettingsDialog.show,
+    onBuildPreview:
+        ({
+          Key? key,
+          required host,
+          int initialTabIndex = SettingsTabIndex.drawing,
+          bool previewMode = true,
+        }) => SettingsDialog(
+          key: key,
+          viewModel: host,
+          initialTabIndex: initialTabIndex,
+          previewMode: previewMode,
+        ),
+  );
+}
 
 void _registerBundledThirdPartyLicenses() {
   if (_bundledThirdPartyLicensesRegistered) return;
@@ -111,6 +132,7 @@ Future<void> main() async {
     openShowcaseBoard: DeveloperShowcaseBoardPage.show,
     openDesignTokenInspector: DesignTokenInspectorPage.show,
   );
+  _ensureSettingsLauncherRegistered();
   _registerBundledThirdPartyLicenses();
   DiagnosticLogger.setSink((
     message, {
@@ -490,6 +512,7 @@ class NovelAiHarnessApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    _ensureSettingsLauncherRegistered();
     final debugController = AppDeveloperDebugController.instance;
     return ValueListenableBuilder<ThemeMode>(
       valueListenable: AppThemeModeController.instance.mode,

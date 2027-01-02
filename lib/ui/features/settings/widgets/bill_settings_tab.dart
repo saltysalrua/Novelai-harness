@@ -18,7 +18,7 @@ import 'package:novelai_harness/ui/core/widgets/smooth_wheel_scroll_controller.d
 import 'package:novelai_harness/ui/features/settings/view_models/settings_controller.dart';
 import 'package:novelai_harness/ui/features/settings/widgets/bill_metric_widgets.dart';
 import 'package:novelai_harness/ui/features/settings/widgets/settings_shared.dart';
-import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
+import 'package:novelai_harness/ui/shared/contracts/settings_studio_host.dart';
 
 /// 账单设置页内子分段
 enum BillSettingsSegment { models, images }
@@ -111,7 +111,7 @@ class _ImageBillViewCache {
 
 /// Bill 页：按周期与维度统计 LLM Token 费用账单及独立生图统计 (只读)
 class BillSettingsTab extends StatefulWidget {
-  final StudioViewModel viewModel;
+  final SettingsStudioHost viewModel;
   final SettingsController? controller;
   final BillSettingsSegment initialSegment;
   final ValueNotifier<BillSettingsSegment>? segmentNotifier;

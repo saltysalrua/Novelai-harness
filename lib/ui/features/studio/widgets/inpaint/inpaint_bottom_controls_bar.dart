@@ -216,7 +216,7 @@ class InpaintBottomControlsBar extends StatelessWidget {
           radius: dockRadius,
           padding: const EdgeInsets.symmetric(
             horizontal: AppSpacing.xs,
-            vertical: 3,
+            vertical: AppSpacing.xs,
           ),
           enableBlur: false,
           child: ValueListenableBuilder<Matrix4>(
@@ -256,7 +256,7 @@ class InpaintBottomControlsBar extends StatelessWidget {
                       child: Padding(
                         padding: const EdgeInsets.symmetric(
                           horizontal: AppSpacing.xs,
-                          vertical: 5,
+                          vertical: AppSpacing.xs,
                         ),
                         child: ConstrainedBox(
                           constraints: const BoxConstraints(minWidth: 38),
@@ -323,7 +323,7 @@ class InpaintBottomControlsBar extends StatelessWidget {
             radius: dockRadius,
             padding: const EdgeInsets.symmetric(
               horizontal: AppSpacing.xs,
-              vertical: 3,
+              vertical: AppSpacing.xs,
             ),
             enableBlur: false,
             child: Row(
@@ -410,7 +410,7 @@ class InpaintBottomActionCard extends StatelessWidget {
       radius: dockRadius,
       padding: const EdgeInsets.symmetric(
         horizontal: AppSpacing.xs,
-        vertical: 3,
+        vertical: AppSpacing.xs,
       ),
       enableBlur: false,
       child: SingleChildScrollView(

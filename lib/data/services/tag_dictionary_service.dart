@@ -137,10 +137,19 @@ class TagDictionaryService {
 
   /// 用外部下载的新词库内容整体热替换当前词库 (后台流式事务建库 + 原子 rename)
   Future<void> replaceWithContent(String rawTsv, {bool fromInstalled = false}) {
-    final task = _replaceQueue.catchError((Object _) {}).then((_) async {
-      await _loadingFuture;
-      await _rebuildFromTsv(rawTsv, fromInstalled: fromInstalled);
-    });
+    final task = _replaceQueue
+        .catchError((Object error, StackTrace stackTrace) {
+          DiagnosticLogger.logError(
+            scope: 'TagDictionaryService',
+            operation: 'replaceWithContent.previousQueueTask',
+            error: error,
+            stackTrace: stackTrace,
+          );
+        })
+        .then((_) async {
+          await _loadingFuture;
+          await _rebuildFromTsv(rawTsv, fromInstalled: fromInstalled);
+        });
     _replaceQueue = task;
     return task;
   }
@@ -429,11 +438,25 @@ class TagDictionaryService {
   void _closeDb() {
     try {
       _lookupStmt?.close();
-    } catch (_) {}
+    } catch (error, stackTrace) {
+      DiagnosticLogger.logError(
+        scope: 'TagDictionaryService',
+        operation: 'closeDb.closeLookupStmt',
+        error: error,
+        stackTrace: stackTrace,
+      );
+    }
     _lookupStmt = null;
     try {
       _db?.close();
-    } catch (_) {}
+    } catch (error, stackTrace) {
+      DiagnosticLogger.logError(
+        scope: 'TagDictionaryService',
+        operation: 'closeDb.closeDatabase',
+        error: error,
+        stackTrace: stackTrace,
+      );
+    }
     _db = null;
   }
 

@@ -167,7 +167,9 @@ class _BoardNoteCardState extends State<BoardNoteCard> {
                                   horizontal: AppSpacing.sm,
                                 ),
                                 decoration: BoxDecoration(
-                                  color: color.withValues(alpha: 0.20),
+                                  color: color.withValues(
+                                    alpha: AppOpacity.tintStrong,
+                                  ),
                                   borderRadius: const BorderRadius.vertical(
                                     top: Radius.circular(AppRadius.smMd),
                                   ),

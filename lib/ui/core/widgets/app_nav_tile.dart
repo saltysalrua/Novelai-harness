@@ -290,12 +290,14 @@ class _AppNavTileState extends State<AppNavTile> {
                         Container(
                           padding: const EdgeInsets.symmetric(
                             horizontal: AppSpacing.xsSm,
-                            vertical: 1.5,
+                            vertical: AppSpacing.xxs,
                           ),
                           decoration: BoxDecoration(
                             color: widget.isSelected
                                 ? (widget.badgeColor ?? resolvedActiveColor)
-                                      .withValues(alpha: 0.15)
+                                      .withValues(
+                                        alpha: AppOpacity.selectedHoverTint,
+                                      )
                                 : colors.mutedBackground,
                             borderRadius: BorderRadius.circular(AppRadius.pill),
                           ),

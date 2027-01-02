@@ -114,7 +114,10 @@ class PromptInboxCard extends StatelessWidget {
             ),
           Padding(
             padding: compact
-                ? const EdgeInsets.fromLTRB(AppSpacing.sm, 7, AppSpacing.sm, 7)
+                ? const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.sm,
+                    vertical: AppSpacing.xsSm,
+                  )
                 : const EdgeInsets.fromLTRB(
                     AppSpacing.md,
                     AppSpacing.smMd,
@@ -178,11 +181,11 @@ class PromptInboxCard extends StatelessWidget {
                   ),
                 ],
                 if (item.hasCharacters) ...[
-                  const SizedBox(height: 5),
+                  const SizedBox(height: AppSpacing.xsSm),
                   Container(
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 7,
-                      vertical: 5,
+                      horizontal: AppSpacing.sm,
+                      vertical: AppSpacing.xsSm,
                     ),
                     decoration: BoxDecoration(
                       color: compact
@@ -201,7 +204,7 @@ class PromptInboxCard extends StatelessWidget {
                           i < item.characterPrompts.length && i < 2;
                           i++
                         ) ...[
-                          if (i > 0) const SizedBox(height: 3),
+                          if (i > 0) const SizedBox(height: AppSpacing.xs),
                           Text(
                             '${item.characterPrompts[i].name.isNotEmpty ? item.characterPrompts[i].name : '#${i + 1}'}: '
                             '${item.characterPrompts[i].prompt}',
@@ -273,7 +276,9 @@ class PromptInboxCard extends StatelessWidget {
                       size: compact ? 26 : 28,
                       iconSize: compact ? 13.5 : 14.5,
                       radius: AppRadius.sm,
-                      iconColor: colors.error.withValues(alpha: 0.85),
+                      iconColor: colors.error.withValues(
+                        alpha: AppOpacity.mutedHoverStrong,
+                      ),
                       variant: AppIconButtonVariant.ghost,
                       onPressed: onDelete,
                     ),

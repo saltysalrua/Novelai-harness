@@ -38,7 +38,7 @@ when_to_do:
     - 查既有组件与令牌: 动笔写 UI 前先查 lib/ui/core/widgets/、lib/ui/shared/widgets/、lib/ui/core/theme/ (AppTokens / AppMotion / AppHaptics)、studio_shared.dart、settings_shared.dart，优先复用
   during_coding:
     - 分层实现: View 纯写布局和事件传递；业务状态收敛在 StudioViewModel / Scoped 领域控制器 / SettingsController；底层计算与数据收敛在 lib/data/ Service 与 Repository
-    - 遵守架构硬边界: lib/core/ 零容忍不依赖 data/、ui/、package:flutter/ 与 dart:ui；view_models/ 不依赖 widgets/；非控制器 lib/ui/ 不直接依赖 data/services/ 或 data/repositories/；lib/ui/core/ 不依赖 lib/ui/shared/ 或 lib/ui/features/；lib/ui/shared/ 不依赖 lib/ui/features/；lib/ui/developer/ 作为顶层只读聚合宿主仅可单向导入纯展示组件（禁止导入 view_models/、data/services/、data/repositories/ 与 dart:io），且除 lib/main.dart 外任何业务模块禁止反向导入 lib/ui/developer/；全量 lib/ui/features/<feature>/ 目录（含 onboarding、settings、studio 及未来特性）保持严格跨特性隔离（仅保留 settings <-> studio 历史基线棘轮），禁止新增任何跨层或跨特性依赖，保持零循环依赖
+    - 遵守架构硬边界: lib/core/ 零容忍不依赖 data/、ui/、package:flutter/ 与 dart:ui；view_models/ 不依赖 widgets/；非控制器 lib/ui/ 不直接依赖 core/harness/、data/services/ 或 data/repositories/（纯数据模型经 lib/data/models/harness_ui_models.dart 出口消费）；lib/ui/core/ 不依赖 lib/ui/shared/ 或 lib/ui/features/；lib/ui/shared/ 不依赖 lib/ui/features/；lib/ui/developer/ 作为顶层只读聚合宿主仅可单向导入纯展示组件（禁止导入 view_models/、data/services/、data/repositories/ 与 dart:io），且除 lib/main.dart 外任何业务模块禁止反向导入 lib/ui/developer/；全量 lib/ui/features/<feature>/ 目录（含 onboarding、settings、studio 及未来特性）保持严格零跨特性依赖（经 lib/ui/shared/contracts/ 单向契约交互），禁止新增任何跨层或跨特性依赖，保持零循环依赖
     - 核心业务调用单一服务:
         点数与免费判定: AnlasCalculator
         局部修复与几何回贴: InpaintService

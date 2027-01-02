@@ -79,7 +79,7 @@ class AppEmptyState extends StatelessWidget {
               )
             : const EdgeInsets.symmetric(
                 horizontal: AppSpacing.xxl,
-                vertical: 36,
+                vertical: AppSpacing.xxl + AppSpacing.md,
               ));
 
     Widget? actionWidget = action;

@@ -440,8 +440,14 @@ class StdioMcpClient extends JsonRpcMcpClientBase {
       if (id != null && _pending.containsKey(id)) {
         _pending.remove(id)!.complete(map);
       }
-    } catch (_) {
+    } catch (error, stackTrace) {
       // 忽略子进程输出到 stdout 的非 JSON 日志行
+      DiagnosticLogger.logError(
+        scope: 'McpClient',
+        operation: 'parseStdioStdoutLine',
+        error: error,
+        stackTrace: stackTrace,
+      );
     }
   }
 
@@ -502,7 +508,14 @@ class StdioMcpClient extends JsonRpcMcpClientBase {
     if (process != null) {
       try {
         await process.stdin.close();
-      } catch (_) {}
+      } catch (error, stackTrace) {
+        DiagnosticLogger.logError(
+          scope: 'McpClient',
+          operation: 'closeStdioStdin',
+          error: error,
+          stackTrace: stackTrace,
+        );
+      }
       process.kill();
     }
     _stderrTail.clear();

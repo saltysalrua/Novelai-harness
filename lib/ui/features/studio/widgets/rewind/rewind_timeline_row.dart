@@ -182,10 +182,10 @@ class _RewindGraphRowTileState extends State<RewindGraphRowTile>
     final hasSecondary = secondaryText.isNotEmpty;
 
     final branchColors = <Color>[
-      colors.tagArtist.withValues(alpha: 0.62),
-      colors.success.withValues(alpha: 0.62),
-      colors.warning.withValues(alpha: 0.68),
-      colors.info.withValues(alpha: 0.62),
+      colors.tagArtist.withValues(alpha: AppOpacity.mutedHover),
+      colors.success.withValues(alpha: AppOpacity.mutedHover),
+      colors.warning.withValues(alpha: AppOpacity.mutedFill),
+      colors.info.withValues(alpha: AppOpacity.mutedHover),
     ];
 
     final titleColor = node.isOnActivePath || isSelected
@@ -324,7 +324,7 @@ class _RewindGraphRowTileState extends State<RewindGraphRowTile>
                 ),
                 backgroundColor: bgColor,
                 hoverColor: isSelected
-                    ? colors.primaryTint.withValues(alpha: 0.56)
+                    ? colors.primaryTint.withValues(alpha: AppOpacity.mutedSoft)
                     : colors.mutedBackground.withValues(
                         alpha: AppOpacity.mutedFill,
                       ),

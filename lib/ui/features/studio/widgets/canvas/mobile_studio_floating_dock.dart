@@ -100,7 +100,12 @@ class _MobileStudioFloatingDockState extends State<MobileStudioFloatingDock> {
           key: const Key('mobile_studio_floating_dock'),
           surface: AppFloatingDockSurface.glassDock,
           radius: AppRadius.pill,
-          padding: const EdgeInsets.fromLTRB(AppSpacing.xsSm, 5, 5, 5),
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.xsSm,
+            AppSpacing.smMd / 2,
+            AppSpacing.smMd / 2,
+            AppSpacing.smMd / 2,
+          ),
           child: SizedBox(
             height: 40,
             child: Row(
@@ -137,7 +142,7 @@ class _MobileStudioFloatingDockState extends State<MobileStudioFloatingDock> {
                 AppMorphVisibility(
                   visible: hasAnyVisibleLeftItem,
                   hiddenScale: 1.0,
-                  child: const SizedBox(width: 5),
+                  child: const SizedBox(width: AppSpacing.smMd / 2),
                 ),
                 AppCardResize(
                   duration: AppMotionDurations.quick,

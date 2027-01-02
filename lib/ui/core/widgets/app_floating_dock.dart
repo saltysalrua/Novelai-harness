@@ -5,6 +5,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart' show ValueListenable, listEquals;
 import 'package:flutter/material.dart';
 import 'package:novelai_harness/ui/core/safe_change_notifier_mixin.dart';
+import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 
@@ -35,7 +36,7 @@ class AppFloatingDockMotionController extends ValueNotifier<bool>
   Timer? _settleTimer;
 
   AppFloatingDockMotionController({
-    this.settleDelay = const Duration(milliseconds: 140),
+    this.settleDelay = AppMotionDurations.blurSettleDelay,
   }) : super(false);
 
   /// 标记持续手势开始 (需与 [endMotion] 成对调用)

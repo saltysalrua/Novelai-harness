@@ -41,7 +41,14 @@ class DanbooruVectorBundleDownloader {
       try {
         await entity.delete();
         removed++;
-      } catch (_) {}
+      } catch (error, stackTrace) {
+        DiagnosticLogger.logError(
+          scope: 'DanbooruVectorBundleDownloader',
+          operation: 'sweepTempFilesForTarget.delete',
+          error: error,
+          stackTrace: stackTrace,
+        );
+      }
     }
     return removed;
   }
@@ -143,14 +150,28 @@ class DanbooruVectorBundleDownloader {
     } catch (_) {
       try {
         await fileSink.close();
-      } catch (_) {}
+      } catch (closeError, closeStack) {
+        DiagnosticLogger.logError(
+          scope: 'DanbooruVectorBundleDownloader',
+          operation: 'downloadAndInstall.closeFileSink',
+          error: closeError,
+          stackTrace: closeStack,
+        );
+      }
       rethrow;
     } finally {
       try {
         if (await downloadTmp.exists()) {
           await downloadTmp.delete();
         }
-      } catch (_) {}
+      } catch (cleanupError, cleanupStack) {
+        DiagnosticLogger.logError(
+          scope: 'DanbooruVectorBundleDownloader',
+          operation: 'downloadAndInstall.cleanupTempFile',
+          error: cleanupError,
+          stackTrace: cleanupStack,
+        );
+      }
     }
   }
 }

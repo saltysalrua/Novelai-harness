@@ -235,7 +235,7 @@ extension _PromptLibraryToolbarControls on _PromptLibraryViewState {
           ],
           variant: AppActionButtonVariant.outlined,
           isLoading: syncing,
-          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 0),
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
           onPressed: syncing
               ? null
               : () => _handleSync(PromptLibrarySyncMode.merge),
@@ -610,7 +610,7 @@ extension _PromptLibraryToolbarControls on _PromptLibraryViewState {
               iconSize: 16,
               label: l10n.libraryManageButton,
               variant: AppActionButtonVariant.outlined,
-              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 0),
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
               onPressed: () => openMenu(btnContext),
             ),
           ),
@@ -655,7 +655,7 @@ extension _PromptLibraryToolbarControls on _PromptLibraryViewState {
         iconSize: 16,
         label: l10n.libraryNewCombo,
         variant: AppActionButtonVariant.primary,
-        padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 0),
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.mdLg),
         onPressed: openCreateDialog,
       ),
     );

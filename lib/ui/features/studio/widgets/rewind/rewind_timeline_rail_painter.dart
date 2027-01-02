@@ -195,7 +195,7 @@ class RewindGitGraphPainter extends CustomPainter {
       canvas.drawCircle(
         Offset(cx, cy),
         7.2,
-        Paint()..color = primaryColor.withValues(alpha: 0.16),
+        Paint()..color = primaryColor.withValues(alpha: AppOpacity.tintStrong),
       );
       canvas.drawCircle(Offset(cx, cy), 5.0, Paint()..color = cardBackground);
       canvas.drawCircle(Offset(cx, cy), 3.7, Paint()..color = primaryColor);

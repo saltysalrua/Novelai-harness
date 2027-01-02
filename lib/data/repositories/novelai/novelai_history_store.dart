@@ -639,7 +639,14 @@ class NovelAiHistoryStore {
       if (await historyFile.exists()) {
         try {
           await historyFile.delete();
-        } catch (_) {}
+        } catch (error, stackTrace) {
+          DiagnosticLogger.logError(
+            scope: 'NovelAiHistoryStore',
+            operation: 'savePersistedHistory.deleteHistoryFile',
+            error: error,
+            stackTrace: stackTrace,
+          );
+        }
       }
       return;
     }
@@ -752,8 +759,14 @@ class NovelAiHistoryStore {
               ? rawBytes
               : null,
         );
-      } on FileSystemException {
+      } on FileSystemException catch (error, stackTrace) {
         // 导出失败仍保留原图缓存与未保存状态，允许用户更换目录后重试。
+        DiagnosticLogger.logError(
+          scope: 'NovelAiHistoryStore',
+          operation: 'persistImageFiles.exportImage',
+          error: error,
+          stackTrace: stackTrace,
+        );
       }
     }
     final galleryExport = galleryExportFn;
@@ -870,7 +883,14 @@ class NovelAiHistoryStore {
       if (file.existsSync()) {
         try {
           file.deleteSync();
-        } catch (_) {}
+        } catch (error, stackTrace) {
+          DiagnosticLogger.logError(
+            scope: 'NovelAiHistoryStore',
+            operation: 'deleteImage.deleteLocalFile',
+            error: error,
+            stackTrace: stackTrace,
+          );
+        }
       }
     }
 
@@ -889,7 +909,14 @@ class NovelAiHistoryStore {
       if (historyFile.existsSync()) {
         try {
           historyFile.deleteSync();
-        } catch (_) {}
+        } catch (error, stackTrace) {
+          DiagnosticLogger.logError(
+            scope: 'NovelAiHistoryStore',
+            operation: 'clearHistory.deleteHistoryFile',
+            error: error,
+            stackTrace: stackTrace,
+          );
+        }
       }
     }
   }

@@ -40,7 +40,7 @@ class CanvasGeneratingCard extends StatelessWidget {
                 maxWidth: maxCardWidth,
                 maxHeight: maxCardHeight,
               ),
-              padding: const EdgeInsets.all(1.0),
+              padding: const EdgeInsets.all(AppSpacing.xxs / 2),
               decoration: _canvasCardDecoration(context, isSelected),
               foregroundDecoration: _canvasCardForegroundDecoration(
                 context,
@@ -258,7 +258,7 @@ class _CanvasImageCardState extends State<CanvasImageCard> {
                   maxWidth: maxCardWidth,
                   maxHeight: maxCardHeight,
                 ),
-                padding: const EdgeInsets.all(1.0),
+                padding: const EdgeInsets.all(AppSpacing.xxs / 2),
                 decoration: _canvasCardDecoration(
                   context,
                   isSelected,
@@ -425,7 +425,9 @@ class _CanvasImageBytesSlotState extends State<_CanvasImageBytesSlot> {
           child: Icon(
             Icons.image_outlined,
             size: 28,
-            color: context.colors.textSecondary.withValues(alpha: 0.4),
+            color: context.colors.textSecondary.withValues(
+              alpha: AppOpacity.disabled,
+            ),
           ),
         ),
       );

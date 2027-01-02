@@ -44,7 +44,7 @@ class PageHeader extends StatelessWidget {
           ),
         ),
         if (subtitle != null && subtitle!.isNotEmpty) ...[
-          const SizedBox(height: 3),
+          const SizedBox(height: AppSpacing.xs),
           Text(
             subtitle!,
             style: TextStyle(fontSize: 12, color: colors.textSecondary),
@@ -68,7 +68,9 @@ class ClearTextLink extends StatelessWidget {
       tier: AppTactileTier.micro,
       onTap: onTap,
       borderRadius: BorderRadius.circular(AppRadius.sm),
-      hoverColor: colors.mutedBackground.withValues(alpha: 0.7),
+      hoverColor: colors.mutedBackground.withValues(
+        alpha: AppOpacity.mutedHoverStrong,
+      ),
       padding: const EdgeInsets.symmetric(
         horizontal: AppSpacing.xs,
         vertical: AppSpacing.xxs,

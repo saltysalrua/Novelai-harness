@@ -53,7 +53,7 @@ class ChatToolsPopoverContent extends StatelessWidget {
         ),
         padding: const EdgeInsets.symmetric(
           horizontal: AppSpacing.smMd,
-          vertical: 9,
+          vertical: AppSpacing.sm,
         ),
         semanticLabel: title,
         semanticButton: true,
@@ -162,7 +162,9 @@ class AgentChatCompactFloatingComposer extends StatelessWidget {
               radius: AppRadius.pill,
               tooltip: l10n.chatAddAttachmentTooltip,
               variant: AppIconButtonVariant.ghost,
-              backgroundColor: colors.mutedBackground.withValues(alpha: 0.7),
+              backgroundColor: colors.mutedBackground.withValues(
+                alpha: AppOpacity.mutedHoverStrong,
+              ),
               onPressed: () => onOpenToolsPopover(btnCtx),
             ),
             Positioned(
@@ -233,9 +235,9 @@ class AgentChatCompactFloatingComposer extends StatelessWidget {
                       children: [
                         Padding(
                           padding: const EdgeInsets.fromLTRB(
-                            9,
+                            AppSpacing.smMd,
                             AppSpacing.xxs,
-                            9,
+                            AppSpacing.smMd,
                             AppSpacing.sm,
                           ),
                           child: fieldWidget,
@@ -325,7 +327,12 @@ class AgentChatCompactFloatingComposer extends StatelessWidget {
                 child: Material(
                   type: MaterialType.transparency,
                   child: Padding(
-                    padding: EdgeInsets.fromLTRB(7, isExpanded ? 10 : 7, 7, 7),
+                    padding: EdgeInsets.fromLTRB(
+                      AppSpacing.mdLg / 2,
+                      isExpanded ? AppSpacing.smMd : AppSpacing.mdLg / 2,
+                      AppSpacing.mdLg / 2,
+                      AppSpacing.mdLg / 2,
+                    ),
                     child: AppSurfaceToneScope(
                       tone: surfaceTone,
                       child: child!,
@@ -392,7 +399,9 @@ class AgentChatDesktopComposer extends StatelessWidget {
               : AppIconButtonVariant.ghost,
           backgroundColor: libraryPickerOpen
               ? null
-              : colors.mutedBackground.withValues(alpha: 0.7),
+              : colors.mutedBackground.withValues(
+                  alpha: AppOpacity.mutedHoverStrong,
+                ),
           onPressed: () => onOpenToolsPopover(btnCtx),
         ),
       ),
@@ -572,7 +581,7 @@ class AgentChatMessageField extends StatelessWidget {
                       : (compactSingleLine
                             ? const EdgeInsets.symmetric(
                                 horizontal: AppSpacing.xs,
-                                vertical: 7,
+                                vertical: AppSpacing.mdLg / 2,
                               )
                             : const EdgeInsets.fromLTRB(
                                 AppSpacing.lg,

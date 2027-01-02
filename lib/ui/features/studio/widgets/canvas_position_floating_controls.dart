@@ -213,7 +213,7 @@ class CanvasPositionFloatingControls extends StatelessWidget {
                   radius: AppRadius.pill,
                   padding: const EdgeInsets.symmetric(
                     horizontal: AppSpacing.xsSm,
-                    vertical: 5,
+                    vertical: AppSpacing.smMd / 2,
                   ),
                   child: SingleChildScrollView(
                     scrollDirection: Axis.horizontal,
@@ -279,7 +279,9 @@ class _FloatingCharacterChip extends StatelessWidget {
       backgroundColor: isSelected ? colors.primary : colors.mutedBackground,
       hoverColor: isSelected
           ? colors.primary
-          : colors.mutedBackground.withValues(alpha: 0.8),
+          : colors.mutedBackground.withValues(
+              alpha: AppOpacity.mutedHoverStrong,
+            ),
       padding: AppPillMetrics.paddingForContent(
         fontSize: 12.0,
         vertical: AppSpacing.xs,
@@ -304,7 +306,7 @@ class _FloatingCharacterChip extends StatelessWidget {
             ),
           ),
           if (display.genderIcon != null) ...[
-            const SizedBox(width: 3),
+            const SizedBox(width: AppSpacing.xsSm / 2),
             Icon(
               display.genderIcon,
               size: 13,

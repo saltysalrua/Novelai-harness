@@ -66,9 +66,9 @@ class AppConfirmDialog extends StatelessWidget {
       onClose: barrierDismissible ? cancelAction : null,
       body: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(
-          22,
+          AppSpacing.xl,
           AppSpacing.xsSm,
-          22,
+          AppSpacing.xl,
           AppSpacing.md,
         ),
         child:

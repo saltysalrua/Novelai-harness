@@ -208,7 +208,7 @@ class SessionTileSurface extends StatelessWidget {
             ? colors.primaryTint.withValues(alpha: AppOpacity.half)
             : null,
         hoverColor: highlighted
-            ? colors.primaryTint.withValues(alpha: 0.58)
+            ? colors.primaryTint.withValues(alpha: AppOpacity.mutedHover)
             : colors.mutedBackground.withValues(alpha: AppOpacity.mutedFill),
         borderColor: highlighted
             ? colors.primary.withValues(alpha: AppOpacity.borderActive)

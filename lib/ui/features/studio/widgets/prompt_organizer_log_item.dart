@@ -91,7 +91,7 @@ class PromptOrganizerLogItem extends StatelessWidget {
         title: entry.title?.isNotEmpty == true
             ? entry.title!
             : l10n.organizerLogFallbackToolCall,
-        titleColor: colors.textPrimary.withValues(alpha: 0.88),
+        titleColor: colors.textPrimary,
         summary: _resolvedSingleLinePreview(),
         summaryColor: colors.textMuted,
         bodyTextBuilder: _resolvedPrettyBodyText,
@@ -108,12 +108,10 @@ class PromptOrganizerLogItem extends StatelessWidget {
         title: entry.title?.isNotEmpty == true
             ? entry.title!
             : l10n.organizerLogFallbackToolResult,
-        titleColor: entry.isError
-            ? colors.error
-            : colors.textPrimary.withValues(alpha: 0.85),
+        titleColor: entry.isError ? colors.error : colors.textPrimary,
         summary: _resolvedSingleLinePreview(),
         summaryColor: entry.isError
-            ? colors.error.withValues(alpha: 0.85)
+            ? colors.error.withValues(alpha: AppOpacity.mutedHoverStrong)
             : colors.textMuted,
         bodyTextBuilder: entry.text.trim,
         bodyColor: entry.isError ? colors.error : colors.textSecondary,
@@ -138,12 +136,14 @@ class PromptOrganizerLogItem extends StatelessWidget {
           AppSpacing.smMd,
           AppSpacing.sm,
           AppSpacing.smMd,
-          9,
+          AppSpacing.smMd,
         ),
         decoration: BoxDecoration(
           color: colors.error.withValues(alpha: AppOpacity.tintSubtle),
           borderRadius: BorderRadius.circular(AppRadius.md),
-          border: Border.all(color: colors.error.withValues(alpha: 0.28)),
+          border: Border.all(
+            color: colors.error.withValues(alpha: AppOpacity.borderSubtle),
+          ),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -206,7 +206,7 @@ class PromptOrganizerLogItem extends StatelessWidget {
         inlineChevron: true,
         rotateChevronRightToDown: true,
         isExpanded: isLive ? true : null,
-        headerPadding: const EdgeInsets.symmetric(horizontal: 0, vertical: 3),
+        headerPadding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
         bodyPadding: const EdgeInsets.fromLTRB(
           _contentIndent,
           AppSpacing.xs,
@@ -254,7 +254,9 @@ class PromptOrganizerLogItem extends StatelessWidget {
                 fontSize: 10.5,
                 fontFamily: AppTheme.monoFontFamily,
                 fontFamilyFallback: AppTheme.monoFontFamilyFallback,
-                color: colors.textMuted.withValues(alpha: 0.75),
+                color: colors.textMuted.withValues(
+                  alpha: AppOpacity.mutedHoverStrong,
+                ),
               ),
             ),
           ],
@@ -301,7 +303,7 @@ class PromptOrganizerLogItem extends StatelessWidget {
         borderRadius: AppRadius.sm,
         inlineChevron: true,
         rotateChevronRightToDown: true,
-        headerPadding: const EdgeInsets.symmetric(horizontal: 0, vertical: 3),
+        headerPadding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
         bodyPadding: const EdgeInsets.fromLTRB(
           _contentIndent,
           AppSpacing.xs,
@@ -348,7 +350,9 @@ class PromptOrganizerLogItem extends StatelessWidget {
                 fontSize: 10.5,
                 fontFamily: AppTheme.monoFontFamily,
                 fontFamilyFallback: AppTheme.monoFontFamilyFallback,
-                color: colors.textMuted.withValues(alpha: 0.75),
+                color: colors.textMuted.withValues(
+                  alpha: AppOpacity.mutedHoverStrong,
+                ),
               ),
             ),
           ],
@@ -357,7 +361,9 @@ class PromptOrganizerLogItem extends StatelessWidget {
           width: double.infinity,
           padding: const EdgeInsets.all(AppSpacing.sm),
           decoration: BoxDecoration(
-            color: colors.elevatedBackground.withValues(alpha: 0.75),
+            color: colors.elevatedBackground.withValues(
+              alpha: AppOpacity.mutedHoverStrong,
+            ),
             borderRadius: BorderRadius.circular(AppRadius.sm),
           ),
           child: BoundedSelectableText(
@@ -430,7 +436,9 @@ class PromptOrganizerLogItem extends StatelessWidget {
                     fontSize: 10.5,
                     fontFamily: AppTheme.monoFontFamily,
                     fontFamilyFallback: AppTheme.monoFontFamilyFallback,
-                    color: colors.textMuted.withValues(alpha: 0.75),
+                    color: colors.textMuted.withValues(
+                      alpha: AppOpacity.mutedHoverStrong,
+                    ),
                   ),
                 ),
               ],
@@ -507,7 +515,9 @@ class PromptOrganizerLogItem extends StatelessWidget {
               fontSize: 10.5,
               fontFamily: AppTheme.monoFontFamily,
               fontFamilyFallback: AppTheme.monoFontFamilyFallback,
-              color: colors.textMuted.withValues(alpha: 0.75),
+              color: colors.textMuted.withValues(
+                alpha: AppOpacity.mutedHoverStrong,
+              ),
             ),
           ),
         ],

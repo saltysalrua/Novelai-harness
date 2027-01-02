@@ -116,7 +116,7 @@ class _AppThumbnailCardState extends State<AppThumbnailCard> {
                 width: isSelected ? 2.0 : 1.0,
               ),
             ),
-            padding: const EdgeInsets.all(1.0),
+            padding: const EdgeInsets.all(AppSpacing.xxs / 2),
             child: ClipRRect(
               borderRadius: BorderRadius.circular(
                 (widget.radius - 1.0).clamp(0.0, widget.radius),
@@ -145,12 +145,12 @@ class _AppThumbnailCardState extends State<AppThumbnailCard> {
                         right: badgeOnLeft ? null : 5,
                         child: Container(
                           padding: const EdgeInsets.symmetric(
-                            horizontal: 5,
+                            horizontal: AppSpacing.xsSm,
                             vertical: AppSpacing.xxs,
                           ),
                           decoration: BoxDecoration(
                             color: (widget.badgeColor ?? colors.primary)
-                                .withValues(alpha: 0.88),
+                                .withValues(alpha: AppOpacity.mutedHoverStrong),
                             borderRadius: BorderRadius.circular(AppRadius.sm),
                             boxShadow: AppShadows.overlayBadge,
                           ),

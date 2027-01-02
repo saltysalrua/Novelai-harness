@@ -145,7 +145,9 @@ class _TagAutocompleteCardState extends State<TagAutocompleteCard>
                               item.translation != null &&
                               item.translation!.isNotEmpty)
                             Padding(
-                              padding: const EdgeInsets.only(top: 1),
+                              padding: const EdgeInsets.only(
+                                top: AppSpacing.xxs / 2,
+                              ),
                               child: Text(
                                 item.translation!,
                                 maxLines: 1,
@@ -172,15 +174,15 @@ class _TagAutocompleteCardState extends State<TagAutocompleteCard>
                         if (item.isPromptCombo)
                           Container(
                             padding: const EdgeInsets.symmetric(
-                              horizontal: 5,
-                              vertical: 1.5,
+                              horizontal: AppSpacing.xsSm,
+                              vertical: AppSpacing.xxs,
                             ),
                             decoration: BoxDecoration(
                               color: colors.mutedBackground,
                               borderRadius: BorderRadius.circular(AppRadius.sm),
                               border: Border.all(
                                 color: colors.textSecondary.withValues(
-                                  alpha: 0.3,
+                                  alpha: AppOpacity.borderSubtle,
                                 ),
                               ),
                             ),
@@ -377,7 +379,7 @@ class MobileTagAutocompleteBar extends StatelessWidget {
                     scrollDirection: Axis.horizontal,
                     padding: const EdgeInsets.symmetric(
                       horizontal: AppSpacing.smMd,
-                      vertical: 5,
+                      vertical: AppSpacing.xsSm,
                     ),
                     itemCount: suggestions.length,
                     separatorBuilder: (_, _) =>
@@ -472,7 +474,9 @@ class _MobileTagChip extends StatelessWidget {
         vertical: AppSpacing.xs,
       ),
       backgroundColor: colors.elevatedBackground,
-      hoverColor: colors.mutedBackground.withValues(alpha: 0.8),
+      hoverColor: colors.mutedBackground.withValues(
+        alpha: AppOpacity.mutedHoverStrong,
+      ),
       borderColor: colors.borderSubtle,
       hoverBorderColor: colors.borderDefault,
       semanticButton: true,
@@ -482,7 +486,7 @@ class _MobileTagChip extends StatelessWidget {
         children: [
           if (item.isPromptCombo)
             Padding(
-              padding: const EdgeInsets.only(right: 5),
+              padding: const EdgeInsets.only(right: AppSpacing.xsSm),
               child: Icon(
                 Icons.collections_bookmark_outlined,
                 size: 12,

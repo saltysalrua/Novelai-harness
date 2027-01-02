@@ -624,7 +624,9 @@ class _MacOsTrackSliderPainter extends CustomPainter {
           trackRadius,
         ),
         Paint()
-          ..color = enabled ? activeColor : activeColor.withValues(alpha: 0.38),
+          ..color = enabled
+              ? activeColor
+              : activeColor.withValues(alpha: AppOpacity.disabled),
       );
     }
 

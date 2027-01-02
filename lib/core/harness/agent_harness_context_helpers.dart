@@ -598,7 +598,19 @@ class _HarnessRun {
     void cancelSource() {
       // 上游可能阻塞在网络或 async* await；清理不能反向阻塞中断。
       if (subscription != null) {
-        unawaited(subscription!.cancel().catchError((Object _) {}));
+        unawaited(
+          subscription!.cancel().catchError((
+            Object error,
+            StackTrace stackTrace,
+          ) {
+            DiagnosticLogger.logError(
+              scope: 'AgentHarness',
+              operation: 'cancelSourceStream',
+              error: error,
+              stackTrace: stackTrace,
+            );
+          }),
+        );
         subscription = null;
       }
     }

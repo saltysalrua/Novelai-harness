@@ -66,7 +66,10 @@ class InpaintResultReviewPill extends StatelessWidget {
         key: const ValueKey('inpaint-result-resume-pill'),
         surface: surface,
         radius: AppRadius.pill,
-        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 3),
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.xsSm,
+          vertical: AppSpacing.xs,
+        ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -228,7 +231,9 @@ class InpaintResultReviewPill extends StatelessWidget {
                 fontSize: 11.5,
                 iconSize: 13.5,
                 height: 28,
-                padding: const EdgeInsets.symmetric(horizontal: 9),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.smMd,
+                ),
                 radius: AppRadius.pill,
                 onTap: onEditMask,
               ),
@@ -241,7 +246,7 @@ class InpaintResultReviewPill extends StatelessWidget {
           surface: surface,
           radius: AppRadius.pill,
           padding: const EdgeInsets.symmetric(
-            horizontal: 5,
+            horizontal: AppSpacing.xsSm,
             vertical: AppSpacing.xs,
           ),
           child: Row(

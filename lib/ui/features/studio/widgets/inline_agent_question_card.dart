@@ -264,7 +264,9 @@ class _InlineAgentQuestionCardState extends State<InlineAgentQuestionCard>
         border: Border.all(
           color: isPayment
               ? colors.warning.withValues(
-                  alpha: context.showSurfaceBorders ? 0.5 : 0.35,
+                  alpha: context.showSurfaceBorders
+                      ? AppOpacity.half
+                      : AppOpacity.borderActive,
                 )
               : colors.borderSubtle,
         ),
@@ -479,7 +481,9 @@ class _InlineAgentQuestionCardState extends State<InlineAgentQuestionCard>
                     color: i == activeIndex
                         ? colors.primary
                         : (_isQuestionAnswered(i)
-                              ? colors.primary.withValues(alpha: 0.42)
+                              ? colors.primary.withValues(
+                                  alpha: AppOpacity.disabled,
+                                )
                               : colors.borderSubtle),
                   ),
                 ),
@@ -649,7 +653,9 @@ class _BinaryConfirmTileState extends State<_BinaryConfirmTile> {
     final fallbackBorder = context.surfaceBorderColor;
     final Color? borderColor = widget.isPrimary
         ? (context.showSurfaceBorders || _hovered
-              ? accent.withValues(alpha: _hovered ? 0.6 : 0.42)
+              ? accent.withValues(
+                  alpha: _hovered ? AppOpacity.mutedHover : AppOpacity.disabled,
+                )
               : accent.withValues(alpha: AppOpacity.borderSubtle))
         : (fallbackBorder != null
               ? (_hovered ? colors.borderHover : fallbackBorder)

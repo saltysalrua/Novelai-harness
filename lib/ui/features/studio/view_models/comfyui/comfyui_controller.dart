@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
-
+import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
 import 'package:novelai_harness/data/models/comfyui_models.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/data/repositories/novelai_repository.dart';
@@ -163,8 +163,14 @@ class ComfyUiController extends ChangeNotifier with SafeChangeNotifierMixin {
         return;
       }
       _options = fetched;
-    } on ComfyUiBridgeException {
+    } on ComfyUiBridgeException catch (error, stackTrace) {
       // 旧版插件无 /object_info 或节点未注册时保持 null，不阻断主流程
+      DiagnosticLogger.logError(
+        scope: 'ComfyUiController',
+        operation: 'refreshOptions',
+        error: error,
+        stackTrace: stackTrace,
+      );
     }
   }
 

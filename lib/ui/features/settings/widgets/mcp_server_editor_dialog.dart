@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:novelai_harness/core/harness/mcp/mcp_models.dart';
+import 'package:novelai_harness/data/models/harness_ui_models.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_theme.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
@@ -171,9 +171,9 @@ class _McpServerEditorDialogState extends State<McpServerEditorDialog> {
       body: SingleChildScrollView(
         controller: _scrollController,
         padding: const EdgeInsets.fromLTRB(
-          22,
+          AppSpacing.xl,
           AppSpacing.sm,
-          22,
+          AppSpacing.xl,
           AppSpacing.mdLg,
         ),
         child: Column(
@@ -208,7 +208,7 @@ class _McpServerEditorDialogState extends State<McpServerEditorDialog> {
                 child: AppSoftContainer(
                   padding: const EdgeInsets.symmetric(
                     horizontal: AppSpacing.smMd,
-                    vertical: 7,
+                    vertical: AppSpacing.sm,
                   ),
                   child: Text(
                     l10n.mcpStdioDesktopOnly,
@@ -448,9 +448,9 @@ class _McpJsonImportDialogState extends State<McpJsonImportDialog> {
       height: 460,
       body: Padding(
         padding: const EdgeInsets.fromLTRB(
-          22,
+          AppSpacing.xl,
           AppSpacing.sm,
-          22,
+          AppSpacing.xl,
           AppSpacing.md,
         ),
         child: Column(

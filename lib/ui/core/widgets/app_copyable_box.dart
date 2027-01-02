@@ -225,7 +225,7 @@ class _AppCopyableBoxState extends State<AppCopyableBox>
                 borderRadius: BorderRadius.circular(AppRadius.sm),
                 hoverColor: isCopied
                     ? colors.success.withValues(alpha: AppOpacity.tintStrong)
-                    : colors.primary.withValues(alpha: 0.16),
+                    : colors.primary.withValues(alpha: AppOpacity.tintStrong),
                 semanticButton: true,
                 child: AnimatedContainer(
                   duration: AppMotion.resolveDuration(
@@ -234,8 +234,8 @@ class _AppCopyableBoxState extends State<AppCopyableBox>
                   ),
                   curve: AppMotionCurves.smoothOut,
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 7,
-                    vertical: 3,
+                    horizontal: AppSpacing.sm,
+                    vertical: AppSpacing.xs,
                   ),
                   decoration: BoxDecoration(
                     color: isCopied

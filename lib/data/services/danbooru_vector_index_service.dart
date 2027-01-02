@@ -136,8 +136,13 @@ class DanbooruVectorIndexService {
       try {
         final spawned = await starting;
         await spawned.shutdown();
-      } on StateError {
+      } on StateError catch (e) {
         // Expected when startup detects generation change and self-terminates.
+        DiagnosticLogger.logInfo(
+          scope: 'DanbooruVectorIndexService',
+          operation: 'terminateWorker',
+          message: 'in-flight worker startup cancelled: $e',
+        );
       } catch (e, st) {
         DiagnosticLogger.logError(
           scope: 'DanbooruVectorIndexService',

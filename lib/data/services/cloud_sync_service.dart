@@ -36,10 +36,14 @@ import 'package:path_provider/path_provider.dart';
 part 'cloud_sync/cloud_sync_apply_plan.dart';
 part 'cloud_sync/cloud_sync_apply_providers_sessions.dart';
 part 'cloud_sync/cloud_sync_apply_scopes.dart';
+part 'cloud_sync/cloud_sync_blob_cache.dart';
+part 'cloud_sync/cloud_sync_http_client.dart';
+part 'cloud_sync/cloud_sync_local_tracking.dart';
 part 'cloud_sync/cloud_sync_prepare_content.dart';
 part 'cloud_sync/cloud_sync_prepare_docs.dart';
 part 'cloud_sync/cloud_sync_prepare_providers.dart';
 part 'cloud_sync/cloud_sync_preview_scopes.dart';
+part 'cloud_sync/cloud_sync_pull_pagination.dart';
 part 'cloud_sync_plan_helpers.dart';
 
 /// 全域云同步本地数据宿主接口（解耦 ViewModel 与底层服务，便于纯 Dart 单测注入）
@@ -54,43 +58,6 @@ abstract interface class CloudSyncHost {
   Future<void> onSessionsApplied();
   Future<void> onUsageLedgerApplied();
   Future<void> onVectorsApplied();
-}
-
-/// 精确记录每次 HTTP 请求数的包装客户端
-class _CountingHttpClient {
-  _CountingHttpClient(this._inner);
-
-  final http.Client _inner;
-  int requestCount = 0;
-
-  Future<http.Response> get(
-    Uri url, {
-    Map<String, String>? headers,
-    Duration timeout = const Duration(seconds: 30),
-  }) {
-    requestCount++;
-    return _inner.get(url, headers: headers).timeout(timeout);
-  }
-
-  Future<http.Response> post(
-    Uri url, {
-    Map<String, String>? headers,
-    Object? body,
-    Duration timeout = const Duration(seconds: 45),
-  }) {
-    requestCount++;
-    return _inner.post(url, headers: headers, body: body).timeout(timeout);
-  }
-
-  Future<http.Response> put(
-    Uri url, {
-    Map<String, String>? headers,
-    Object? body,
-    Duration timeout = const Duration(seconds: 60),
-  }) {
-    requestCount++;
-    return _inner.put(url, headers: headers, body: body).timeout(timeout);
-  }
 }
 
 /// 全域云同步核心服务 (Cloudflare Workers + D1, Protocol v2)
@@ -126,6 +93,8 @@ class CloudSyncService {
   static const int _inlineSessionLimitBytes = 48 * 1024;
   static const int _inlineLedgerLimitBytes = 128 * 1024;
   static const int _pushPromptBatchSize = 100;
+  static const CloudSyncPreviewPlanner _previewPlanner =
+      CloudSyncPreviewPlanner();
 
   /// 单测辅助：统计预览计划上下文中暂存的本地二进制 Blob 数量（用于验证零提前缓冲）
   static int debugPreparedBlobCount(CloudSyncPlan plan) {
@@ -148,62 +117,7 @@ class CloudSyncService {
   /// 用于在每次配置落盘时准确记录每个文档真实发生变更的 UTC 时间戳。
   static Map<String, String> computeLocalConfigTrackDigests(
     AppConfig localConfig,
-  ) {
-    final digests = <String, String>{};
-    final ppScope = CloudSyncScope.providerProfiles.id;
-    for (final provider in localConfig.llmProviders) {
-      final key = '${CloudSyncCodecs.llmProviderDocPrefix}${provider.id}';
-      digests['$ppScope:$key'] = CloudSyncCodecs.stableJsonDigest(
-        CloudSyncCodecs.extractRedactedLlmProvider(provider),
-      );
-    }
-    for (final server in localConfig.mcpServers) {
-      if (server.transport != McpTransportType.http) continue;
-      final key = '${CloudSyncCodecs.mcpHttpDocPrefix}${server.id}';
-      digests['$ppScope:$key'] = CloudSyncCodecs.stableJsonDigest(
-        CloudSyncCodecs.extractRedactedHttpMcp(server),
-      );
-    }
-    digests['$ppScope:${CloudSyncCodecs.semanticSearchDocKey}'] =
-        CloudSyncCodecs.stableJsonDigest(
-          localConfig.semanticSearch.toPublicJson(),
-        );
-    digests['$ppScope:${CloudSyncCodecs.providerSelectionDocKey}'] =
-        CloudSyncCodecs.stableJsonDigest(
-          CloudSyncCodecs.extractProviderSelection(localConfig),
-        );
-
-    final prefScope = CloudSyncScope.preferences.id;
-    final prefPayload = CloudSyncCodecs.extractSyncablePreferences(localConfig);
-    digests['$prefScope:main'] = CloudSyncCodecs.stableJsonDigest({
-      'preferences': prefPayload,
-      'watermarkImagePath': localConfig.watermarkConfig.imagePath?.trim() ?? '',
-    });
-
-    final abScope = CloudSyncScope.agentBundle.id;
-    for (final preset in localConfig.presets) {
-      if (preset.isBuiltin) continue;
-      digests['$abScope:preset:${preset.id}'] =
-          CloudSyncCodecs.stableJsonDigest(preset.toJson());
-    }
-    for (final tool in localConfig.customTools) {
-      digests['$abScope:tool:${tool.name}'] = CloudSyncCodecs.stableJsonDigest(
-        tool.toJson(),
-      );
-    }
-    for (final skill in localConfig.customSkills) {
-      if (skill.isBuiltin) continue;
-      digests['$abScope:skill:${skill.id}'] = CloudSyncCodecs.stableJsonDigest({
-        'skill': CloudSyncCodecs.encodeCustomSkillDoc(
-          skill,
-          resourceBlobHashes: const {},
-        ),
-        'packageId': skill.packageId ?? '',
-        'resourcePaths': skill.resourcePaths,
-      });
-    }
-    return digests;
-  }
+  ) => _CloudSyncLocalTracking.computeTrackDigests(localConfig);
 
   /// 记录本地配置的真实修改时间戳（仅对内容摘要实际变动的文档更新，无改动零写盘）。
   Future<void> recordLocalConfigChange(
@@ -222,57 +136,6 @@ class CloudSyncService {
         .then((_) => _recordLocalConfigChangeImpl(localConfig, nowUtc: nowUtc));
     _localTrackWriteQueue = task;
     return task;
-  }
-
-  Future<void> _recordLocalConfigChangeImpl(
-    AppConfig localConfig, {
-    DateTime? nowUtc,
-  }) async {
-    if (_inFlightSync != null) return;
-    final state = await _library.loadCloudSyncState();
-    final currentTrack = computeLocalConfigTrackDigests(localConfig);
-    final nextDigests = Map<String, String>.from(state.localDocDigests);
-    final nextModified = Map<String, String>.from(state.localDocModifiedAt);
-    final tsIso = (nowUtc ?? DateTime.now()).toUtc().toIso8601String();
-    var mutated = false;
-
-    for (final entry in currentTrack.entries) {
-      final compositeKey = entry.key;
-      final newDigest = entry.value;
-      final prevTracked = nextDigests[compositeKey];
-      if (prevTracked == newDigest) continue;
-
-      // 首次初始化本地追踪摘要时，若与上次同步摘要一致，只需补齐追踪基线而不记为新修改。
-      final sep = compositeKey.indexOf(':');
-      final scopeId = sep > 0 ? compositeKey.substring(0, sep) : '';
-      final docKey = sep > 0 ? compositeKey.substring(sep + 1) : '';
-      final pushedDigest = state.pushedDocDigests[scopeId]?[docKey];
-      nextDigests[compositeKey] = newDigest;
-      if (prevTracked != null ||
-          (pushedDigest != null && pushedDigest != newDigest) ||
-          pushedDigest == null) {
-        nextModified[compositeKey] = tsIso;
-      }
-      mutated = true;
-    }
-
-    // 清理已被删除的配置键追踪缓存，避免状态文件无限累积
-    final staleKeys = nextDigests.keys
-        .where((k) => !currentTrack.containsKey(k))
-        .toList(growable: false);
-    for (final k in staleKeys) {
-      nextDigests.remove(k);
-      nextModified.remove(k);
-      mutated = true;
-    }
-
-    if (!mutated) return;
-    await _library.saveCloudSyncState(
-      state.copyWith(
-        localDocDigests: nextDigests,
-        localDocModifiedAt: nextModified,
-      ),
-    );
   }
 
   /// 测试连接并读取 Worker 协议版本、能力声明、各模块统计与存储占用 (1 次 HTTP 请求)
@@ -320,9 +183,6 @@ class CloudSyncService {
           readJsonInt(data, 'deletedImages');
     });
   }
-
-  static const CloudSyncPreviewPlanner _previewPlanner =
-      CloudSyncPreviewPlanner();
 
   /// 阶段一：拉取云端增量并构建差异与冲突预览计划（零本地写入、零远端写入）
   Future<CloudSyncPlan> previewSync(
@@ -399,167 +259,32 @@ class CloudSyncService {
         );
       }
 
-      final pullJson = await _decodeJsonResponseAsync(pullResp);
-      final workerProto = readJsonInt(pullJson, 'protocolVersion', 2);
-      final rawCapabilities = pullJson['capabilities'];
-      final workerCapabilities = rawCapabilities is List
-          ? rawCapabilities.map((e) => e.toString()).toSet()
-          : const <String>{};
-      final serverTimeUtc = pullJson['serverTime'] is String
-          ? DateTime.tryParse(pullJson['serverTime'] as String)?.toUtc()
-          : null;
-      final clockOffsetMs = CloudSyncMergeEngine.computeClockOffsetMs(
-        serverTimeUtc: serverTimeUtc,
-        clientNowUtc: DateTime.now().toUtc(),
+      final pullOutcome = await _resolvePaginatedPull(
+        client: client,
+        config: config,
+        pullUri: pullUri,
+        pullRequest: pullRequest,
+        firstPullResp: pullResp,
+        mode: mode,
+        state: state,
+        isAuto: isAuto,
+        usedToday: usedToday,
+        budget: budget,
+        nowUtc: nowUtc,
+        status: status,
       );
-      final remoteScopesRaw = _normalizeRawScopesMap(pullJson['scopes']);
-      final previousPageCursors = <String, ({int revision, String key})>{};
-      var nextPageState = _extractNextPageState(
-        remoteScopesRaw,
-        pullRequest.enabledScopes,
-        previousPageCursors,
-      );
-      var pageCount = 1;
-
-      while (nextPageState.pendingScopes.isNotEmpty) {
-        if (pageCount >= CloudSyncPullRequest.maxPullPages) {
-          await _recordDailyRequests(
-            state,
-            client.requestCount,
-            protocolVersion: workerProto,
-          );
-          throw const PromptLibrarySyncException(
-            '云端拉取分页超过安全上限 (${CloudSyncPullRequest.maxPullPages} 页)，已中止以防止无限循环',
-          );
-        }
-        if (isAuto && usedToday + client.requestCount >= budget) {
-          await _recordDailyRequests(
-            state,
-            client.requestCount,
-            protocolVersion: workerProto,
-          );
-          final usedAfter = (await _library.loadCloudSyncState())
-              .requestsUsedToday(nowUtc);
-          return _previewPlanner.buildBudgetSkippedPlan(
-            mode: mode,
-            state: state,
-            usedToday: usedAfter,
-            budget: budget,
-            nowUtc: nowUtc,
-          );
-        }
-
-        pageCount++;
-        status('正在分页拉取云端数据 (第 $pageCount 页)...');
-        final pendingScopes = nextPageState.pendingScopes;
-        previousPageCursors.addAll(nextPageState.pageCursors);
-
-        final pageCursorPayload = nextPageState.pageCursors.isEmpty
-            ? null
-            : <String, Map<String, Object>>{
-                for (final entry in nextPageState.pageCursors.entries)
-                  entry.key: {
-                    'revision': entry.value.revision,
-                    'key': entry.value.key,
-                  },
-              };
-        final nextPullResp = await client.post(
-          pullUri,
-          headers: _authHeaders(
-            config,
-            extra: const {'Content-Type': 'application/json'},
-          ),
-          body: jsonEncode(
-            pullRequest.toPayload(
-              config.normalizedNamespace,
-              pageCursors: pageCursorPayload,
-              scopesOverride: pendingScopes,
-            ),
-          ),
-        );
-        final nextPullJson = await _decodeJsonResponseAsync(nextPullResp);
-        final rawNextScopes = nextPullJson['scopes'];
-        if (rawNextScopes is! Map<Object?, Object?>) {
-          await _recordDailyRequests(
-            state,
-            client.requestCount,
-            protocolVersion: workerProto,
-          );
-          throw const PromptLibrarySyncException(
-            '云端分页拉取响应缺少有效的 scopes 对象，已中止同步预览以避免提交不完整数据',
-          );
-        }
-        final nextScopesRaw = Map<String, dynamic>.from(rawNextScopes);
-        final validatedNextScopes = <String, dynamic>{};
-        for (final scope in pendingScopes) {
-          final rawIncoming = nextScopesRaw[scope.id];
-          if (rawIncoming is! Map<Object?, Object?>) {
-            await _recordDailyRequests(
-              state,
-              client.requestCount,
-              protocolVersion: workerProto,
-            );
-            throw PromptLibrarySyncException(
-              '云端分页拉取缺少作用域 ${scope.id} 的续页数据，已中止同步预览以避免提交不完整数据',
-            );
-          }
-          final incoming = Map<String, dynamic>.from(rawIncoming);
-          final isPromptLibrary = scope == CloudSyncScope.promptLibrary;
-          final itemsField = isPromptLibrary ? 'entries' : 'documents';
-          final rawItems = incoming[itemsField];
-          if (rawItems is! List ||
-              rawItems.any((item) => item is! Map<Object?, Object?>)) {
-            await _recordDailyRequests(
-              state,
-              client.requestCount,
-              protocolVersion: workerProto,
-            );
-            throw PromptLibrarySyncException(
-              '云端分页拉取作用域 ${scope.id} 缺少有效的 $itemsField 列表，已中止同步预览以避免提交不完整数据',
-            );
-          }
-          if (incoming.containsKey('hasMore') && incoming['hasMore'] is! bool) {
-            await _recordDailyRequests(
-              state,
-              client.requestCount,
-              protocolVersion: workerProto,
-            );
-            throw PromptLibrarySyncException(
-              '云端分页拉取作用域 ${scope.id} 的 hasMore 字段格式无效，已中止同步预览',
-            );
-          }
-          validatedNextScopes[scope.id] = incoming;
-          final rawExisting = remoteScopesRaw[scope.id];
-          if (rawExisting is! Map<Object?, Object?>) {
-            remoteScopesRaw[scope.id] = incoming;
-          } else {
-            remoteScopesRaw[scope.id] = _mergePaginatedScope(
-              Map<String, dynamic>.from(rawExisting),
-              incoming,
-              isPromptLibrary: isPromptLibrary,
-            );
-          }
-        }
-        try {
-          nextPageState = _extractNextPageState(
-            validatedNextScopes,
-            pendingScopes,
-            previousPageCursors,
-          );
-        } on PromptLibrarySyncException {
-          await _recordDailyRequests(
-            state,
-            client.requestCount,
-            protocolVersion: workerProto,
-          );
-          rethrow;
-        }
+      final _PullRemotePagesLoaded loaded;
+      switch (pullOutcome) {
+        case _PullRemotePagesBudgetSkipped(:final plan):
+          return plan;
+        case _PullRemotePagesLoaded():
+          loaded = pullOutcome;
       }
 
       await _recordDailyRequests(
         state,
         client.requestCount,
-        protocolVersion: workerProto,
+        protocolVersion: loaded.workerProtocolVersion,
       );
       final updatedStateAfterPull = await _library.loadCloudSyncState();
 
@@ -571,12 +296,12 @@ class CloudSyncService {
         isAuto: isAuto,
         initialState: state,
         updatedStateAfterPull: updatedStateAfterPull,
-        workerProtocolVersion: workerProto,
-        workerCapabilities: workerCapabilities,
+        workerProtocolVersion: loaded.workerProtocolVersion,
+        workerCapabilities: loaded.workerCapabilities,
         cursors: pullRequest.cursors,
-        remoteScopesRaw: remoteScopesRaw,
+        remoteScopesRaw: loaded.remoteScopesRaw,
         nowUtc: nowUtc,
-        clockOffsetMs: clockOffsetMs,
+        clockOffsetMs: loaded.clockOffsetMs,
         warnings: warnings,
       );
 
@@ -584,7 +309,7 @@ class CloudSyncService {
         mode: mode,
         items: List.unmodifiable(prepared.items),
         warnings: List.unmodifiable(warnings),
-        workerProtocolVersion: workerProto,
+        workerProtocolVersion: loaded.workerProtocolVersion,
         httpRequests: client.requestCount,
         dailyRequestsUsed: updatedStateAfterPull.requestsUsedToday(nowUtc),
         dailyRequestBudget: budget,
@@ -716,547 +441,8 @@ class CloudSyncService {
     );
   }
 
-  // ------------------------- HTTP & Blob 工具 -------------------------
-
-  void _validateConfig(CloudSyncConfig config) =>
-      CloudSyncTransport.validateConfig(
-        endpoint: config.endpoint,
-        healthUri: config.resolveApiUri('/api/health'),
-        token: config.token,
-        normalizedNamespace: config.normalizedNamespace,
-      );
-
-  Map<String, String> _authHeaders(
-    CloudSyncConfig config, {
-    Map<String, String>? extra,
-  }) => CloudSyncTransport.authHeaders(config.token, extra: extra);
-
-  Future<T> _withClient<T>(
-    Future<T> Function(_CountingHttpClient client) action,
-  ) => CloudSyncTransport.withHttpClient(
-    _injectedClient,
-    (client) => action(_CountingHttpClient(client)),
-  );
-
-  Future<Map<String, dynamic>> _decodeJsonResponseAsync(http.Response resp) =>
-      CloudSyncTransport.decodeJsonResponseAsync(resp);
-
-  Future<List<String>> _checkMissingBlobs(
-    _CountingHttpClient client,
-    CloudSyncConfig config,
-    List<String> hashes,
-  ) async {
-    final uri = config.resolveApiUri('/api/blobs/check')!;
-    final resp = await client.post(
-      uri,
-      headers: _authHeaders(
-        config,
-        extra: const {'Content-Type': 'application/json'},
-      ),
-      body: jsonEncode({'hashes': hashes}),
-    );
-    final data = await _decodeJsonResponseAsync(resp);
-    final rawMissing = data['missing'];
-    if (rawMissing is! List) return const [];
-    return rawMissing.map((e) => e.toString()).toList(growable: false);
-  }
-
-  Future<void> _uploadBlob(
-    _CountingHttpClient client,
-    CloudSyncConfig config,
-    CloudPendingBlob blob,
-  ) async {
-    if (blob.bytes.length > _maxBlobBytes) {
-      throw PromptLibrarySyncException(
-        '文件超过 8 MiB 上传限制 (${blob.hash.substring(0, 8)})',
-      );
-    }
-    final uri = config.resolveApiUri('/api/blobs/${blob.hash}')!;
-    final resp = await client.put(
-      uri,
-      headers: _authHeaders(
-        config,
-        extra: {
-          'Content-Type': blob.mimeType,
-          'X-Blob-Ext': blob.ext,
-          'X-Image-Ext': blob.ext,
-        },
-      ),
-      body: blob.bytes,
-    );
-    await _decodeJsonResponseAsync(resp);
-  }
-
-  Future<Uint8List?> _downloadBlob(
-    _CountingHttpClient client,
-    CloudSyncConfig config,
-    String hash,
-  ) async {
-    final uri = config.resolveApiUri('/api/blobs/$hash')!;
-    final resp = await client.get(
-      uri,
-      headers: _authHeaders(config),
-      timeout: const Duration(seconds: 60),
-    );
-    if (resp.statusCode == 404) {
-      DiagnosticLogger.logInfo(
-        scope: 'CloudSync',
-        operation: 'downloadBlob',
-        message: 'missing remote blob: $hash',
-      );
-      return null;
-    }
-    if (resp.statusCode >= 400) {
-      throw PromptLibrarySyncException(
-        '下载文件失败 (HTTP ${resp.statusCode})',
-        statusCode: resp.statusCode,
-      );
-    }
-    final bytes = resp.bodyBytes;
-    if (bytes.isEmpty) return null;
-    if (bytes.length > _maxBlobBytes) {
-      throw PromptLibrarySyncException(
-        '下载的文件超过 8 MiB 限制 (${hash.substring(0, 8)})',
-      );
-    }
-    final actualHash = await CloudSyncCodecs.sha256BytesAsync(bytes);
-    if (actualHash != hash) {
-      throw const PromptLibrarySyncException('下载的文件 SHA-256 校验失败');
-    }
-    return bytes;
-  }
-
-  Future<Map<String, int>> _pushV2Batch(
-    _CountingHttpClient client,
-    CloudSyncConfig config, {
-    required String mode,
-    List<RemotePromptEntryRecord>? promptEntries,
-    required Map<String, List<CloudSyncDocumentRecord>> documentsByScope,
-  }) async {
-    final uri = config.resolveApiUri('/api/v2/sync/push')!;
-    final payload = <String, dynamic>{
-      'namespace': config.normalizedNamespace,
-      'mode': mode,
-      if (promptEntries != null)
-        'prompt_library': {
-          'entries': [
-            for (final e in promptEntries)
-              e.toJson(includeEmptyStyleParams: true),
-          ],
-        },
-      if (documentsByScope.isNotEmpty)
-        'documents': {
-          for (final entry in documentsByScope.entries)
-            entry.key: [for (final d in entry.value) d.toJson()],
-        },
-    };
-    final encodedBody = await jsonEncodeIsolated(payload);
-    final resp = await client.post(
-      uri,
-      headers: _authHeaders(
-        config,
-        extra: const {'Content-Type': 'application/json'},
-      ),
-      body: encodedBody,
-      timeout: const Duration(seconds: 60),
-    );
-    final Map<String, dynamic> data;
-    try {
-      data = await _decodeJsonResponseAsync(resp);
-    } on PromptLibrarySyncException catch (e) {
-      final hasStyleParamsOnly =
-          promptEntries != null &&
-          promptEntries.any(
-            (r) =>
-                !r.isDeleted &&
-                r.isStyle &&
-                r.prompt.trim().isEmpty &&
-                r.prefixPrompt.trim().isEmpty &&
-                r.suffixPrompt.trim().isEmpty &&
-                r.negativePrompt.trim().isEmpty &&
-                r.styleParams != null,
-          );
-      if (e.statusCode == 400 &&
-          hasStyleParamsOnly &&
-          e.message.contains('缺少 title 或 prompt')) {
-        throw PromptLibrarySyncException(
-          '云端 Worker 版本过旧，不支持仅含画风参数的词条同步，请在 cloudflare/prompt-library-sync 目录重新执行 npm run deploy 升级后重试 (${e.message})',
-          statusCode: e.statusCode,
-        );
-      }
-      rethrow;
-    }
-    final out = <String, int>{};
-    final scopes = data['scopes'];
-    if (scopes is Map<Object?, Object?>) {
-      for (final e in scopes.entries) {
-        if (e.value case final Map<Object?, Object?> scopeMap) {
-          if (scopeMap['revision'] case final num rev) {
-            out[e.key.toString()] = rev.toInt();
-          }
-        }
-      }
-    }
-    return out;
-  }
-
-  Future<void> _recordDailyRequests(
-    CloudSyncState state,
-    int delta, {
-    int? protocolVersion,
-    String? workerVersion,
-    String? workerBuildHash,
-  }) async {
-    if (delta <= 0 &&
-        protocolVersion == null &&
-        workerVersion == null &&
-        workerBuildHash == null) {
-      return;
-    }
-    final today = CloudSyncState.todayUtcDateKey();
-    final nextCount =
-        (state.dailyRequestDate == today ? state.dailyRequestCount : 0) + delta;
-    await _library.saveCloudSyncState(
-      state.copyWith(
-        dailyRequestDate: today,
-        dailyRequestCount: nextCount,
-        lastWorkerProtocolVersion:
-            protocolVersion ?? state.lastWorkerProtocolVersion,
-        lastWorkerVersion: workerVersion ?? state.lastWorkerVersion,
-        lastWorkerBuildHash: workerBuildHash ?? state.lastWorkerBuildHash,
-      ),
-    );
-  }
-
-  Future<String> _resolveSyncCacheRoot() async {
-    if (blobCacheRootProvider != null) {
-      return blobCacheRootProvider!();
-    }
-    try {
-      return p.join(
-        (await getApplicationSupportDirectory()).path,
-        'cloud_sync',
-      );
-    } catch (error, stackTrace) {
-      DiagnosticLogger.logError(
-        scope: 'CloudSyncService',
-        operation: 'resolveSyncCacheRoot',
-        error: error,
-        stackTrace: stackTrace,
-      );
-      return p.join(Directory.systemTemp.path, 'novelai_harness_cloud_sync');
-    }
-  }
-
-  Future<String> _saveSyncedBlobFile(
-    String category,
-    String hash,
-    String ext,
-    Uint8List bytes,
-  ) async {
-    final root = await _resolveSyncCacheRoot();
-    final dir = Directory(p.join(root, category));
-    if (!dir.existsSync()) dir.createSync(recursive: true);
-    final safeExt = ext.replaceAll(RegExp(r'[^a-zA-Z0-9]'), '');
-    final file = File(
-      p.join(
-        dir.path,
-        '${hash.substring(0, 16)}.${safeExt.isEmpty ? 'bin' : safeExt}',
-      ),
-    );
-    await AtomicFileWriter.writeBytes(file, bytes);
-    if (category == 'watermark') {
-      final keepPath = p.normalize(file.path);
-      try {
-        await for (final entity in dir.list(followLinks: false)) {
-          if (entity is! File) continue;
-          if (p.normalize(entity.path) == keepPath) continue;
-          try {
-            await entity.delete();
-          } catch (_) {}
-        }
-      } catch (_) {}
-    }
-    return file.path;
-  }
-
-  Future<Map<String, LocalPreviewHashInfo>> _collectLocalPathHashes(
-    Set<String> uniquePaths,
-    Map<String, PromptPreviewHashCacheEntry> hashCache,
-  ) async {
-    final previewDir = await _library.getPreviewDirectory();
-    return CloudSyncTransport.collectLocalPathHashes(
-      uniquePaths,
-      hashCache,
-      allowedRoots: [previewDir.path],
-    );
-  }
-
-  Future<void> _collectFileBlobsForHashes(
-    Iterable<String> hashes,
-    Map<String, LocalPreviewHashInfo> localPathHashes,
-    Map<String, _PendingUploadBlobDescriptor> pendingMap, {
-    int concurrency = CloudSyncTransport.defaultFileIoConcurrency,
-  }) async {
-    final previewDir = await _library.getPreviewDirectory();
-    final canonicalRoots = PathConfinement.canonicalizeExistingDirs([
-      previewDir.path,
-    ]);
-    final hashToSource = <String, ({String path, String ext})>{};
-    for (final e in localPathHashes.entries) {
-      hashToSource.putIfAbsent(
-        e.value.hash,
-        () => (path: e.key, ext: e.value.ext),
-      );
-    }
-
-    final targets = <({String hash, String path, String ext})>[];
-    final seenHashes = <String>{};
-    for (final h in hashes) {
-      if (pendingMap.containsKey(h) || !seenHashes.add(h)) continue;
-      final src = hashToSource[h];
-      if (src == null) continue;
-      targets.add((hash: h, path: src.path, ext: src.ext));
-    }
-    if (targets.isEmpty) return;
-
-    final descriptors =
-        await CloudSyncTransport.runBounded<
-          ({String hash, String path, String ext}),
-          _PendingUploadBlobDescriptor?
-        >(targets, (target, _) async {
-          final f = PathConfinement.resolveConfinedFile(
-            target.path,
-            canonicalRoots,
-          );
-          if (f == null) return null;
-          try {
-            final stat = await f.stat();
-            if (stat.type != FileSystemEntityType.file ||
-                stat.size <= 0 ||
-                stat.size > _maxBlobBytes) {
-              return null;
-            }
-            return _PendingUploadBlobDescriptor(
-              hash: target.hash,
-              ext: target.ext,
-              mimeType: _mimeFromExt(target.ext),
-              loadBytes: () async {
-                final confined = PathConfinement.resolveConfinedFile(
-                  target.path,
-                  canonicalRoots,
-                );
-                if (confined == null) return null;
-                try {
-                  final bytes = await confined.readAsBytes();
-                  if (bytes.isEmpty || bytes.length > _maxBlobBytes) {
-                    return null;
-                  }
-                  return bytes;
-                } catch (error, stackTrace) {
-                  DiagnosticLogger.logError(
-                    scope: 'CloudSyncService',
-                    operation: 'readPendingBlobBytes',
-                    error: error,
-                    stackTrace: stackTrace,
-                  );
-                  return null;
-                }
-              },
-            );
-          } catch (error, stackTrace) {
-            DiagnosticLogger.logError(
-              scope: 'CloudSyncService',
-              operation: 'statPendingBlobFile',
-              error: error,
-              stackTrace: stackTrace,
-            );
-            return null;
-          }
-        }, concurrency: concurrency);
-
-    for (final descriptor in descriptors) {
-      if (descriptor != null) {
-        pendingMap.putIfAbsent(descriptor.hash, () => descriptor);
-      }
-    }
-  }
-
-  Map<String, String> _buildHashToLocalPath(
-    Map<String, LocalPreviewHashInfo> localPathHashes,
-    Map<String, PromptPreviewHashCacheEntry> hashCache,
-  ) => CloudSyncTransport.buildHashToLocalPath(localPathHashes, hashCache);
-
-  Map<String, PromptPreviewHashCacheEntry> _pruneHashCache(
-    Map<String, PromptPreviewHashCacheEntry> hashCache,
-    List<PromptComboEntry> entries, {
-    Iterable<PromptInboxItem> inboxItems = const [],
-  }) => CloudSyncTransport.prunePreviewHashCache(
-    hashCache,
-    entries,
-    activeInboxItems: inboxItems,
-  );
-
-  void _recordHashCache(
-    Map<String, PromptPreviewHashCacheEntry> hashCache,
-    String savedPath,
-    String hash,
-    String ext,
-  ) {
-    try {
-      final stat = File(savedPath).statSync();
-      hashCache[savedPath] = PromptPreviewHashCacheEntry(
-        sha256: hash,
-        ext: ext,
-        sizeBytes: stat.size,
-        modifiedMs: stat.modified.millisecondsSinceEpoch,
-      );
-    } catch (error, stackTrace) {
-      DiagnosticLogger.logError(
-        scope: 'CloudSyncService',
-        operation: 'recordHashCache',
-        error: error,
-        stackTrace: stackTrace,
-      );
-    }
-  }
-
   static Map<String, dynamic> _mapOf(Object? raw) =>
       raw is Map ? Map<String, dynamic>.from(raw) : const <String, dynamic>{};
-
-  static Map<String, dynamic> _normalizeRawScopesMap(Object? raw) =>
-      switch (raw) {
-        final Map<Object?, Object?> rawScopes => Map<String, dynamic>.from(
-          rawScopes,
-        ),
-        _ => <String, dynamic>{},
-      };
-
-  static ({
-    List<CloudSyncScope> pendingScopes,
-    Map<String, ({int revision, String key})> pageCursors,
-  })
-  _extractNextPageState(
-    Map<String, dynamic> pageScopesRaw,
-    List<CloudSyncScope> requestedScopes,
-    Map<String, ({int revision, String key})> previousCursors,
-  ) {
-    final pendingScopes = <CloudSyncScope>[];
-    final nextCursors = <String, ({int revision, String key})>{};
-    var pageMadeProgress = false;
-    var hasDeferredScope = false;
-
-    for (final scope in requestedScopes) {
-      final scopeData = _mapOf(pageScopesRaw[scope.id]);
-      final itemsField = scope == CloudSyncScope.promptLibrary
-          ? 'entries'
-          : 'documents';
-      final rawItems = scopeData[itemsField];
-      final itemCount = rawItems is List ? rawItems.length : 0;
-
-      if (scopeData['hasMore'] != true) {
-        if (scopeData.isNotEmpty) {
-          pageMadeProgress = true;
-        }
-        continue;
-      }
-
-      final prev = previousCursors[scope.id];
-      final hasRawCursor =
-          scopeData.containsKey('nextPageCursor') &&
-          scopeData['nextPageCursor'] != null;
-
-      if (!hasRawCursor) {
-        // A scope deferred on its first page by the Worker byte budget emits
-        // `hasMore: true`, empty items, and omits `nextPageCursor`.
-        if (itemCount == 0 && prev == null) {
-          hasDeferredScope = true;
-          pendingScopes.add(scope);
-          continue;
-        }
-        throw PromptLibrarySyncException('云端同步分页游标格式无效 (${scope.id})');
-      }
-
-      final cursorRaw = _mapOf(scopeData['nextPageCursor']);
-      final revRaw = cursorRaw['revision'];
-      final keyRaw = cursorRaw['key'];
-      if (revRaw is! num ||
-          revRaw.toInt() != revRaw ||
-          revRaw < 0 ||
-          keyRaw is! String ||
-          keyRaw.isEmpty) {
-        throw PromptLibrarySyncException('云端同步分页游标格式无效 (${scope.id})');
-      }
-      final cursor = (revision: revRaw.toInt(), key: keyRaw);
-      final cursorUnchanged =
-          prev != null &&
-          prev.revision == cursor.revision &&
-          prev.key == cursor.key;
-      if (cursorUnchanged) {
-        // Deferred scope on a subsequent page keeps its previous cursor with 0 items;
-        // allowed only if another scope made forward progress on this page.
-        if (itemCount > 0) {
-          throw PromptLibrarySyncException(
-            '云端同步分页游标未推进 (${scope.id})，已中止以防止无限循环',
-          );
-        }
-        hasDeferredScope = true;
-      } else {
-        pageMadeProgress = true;
-      }
-      pendingScopes.add(scope);
-      nextCursors[scope.id] = cursor;
-    }
-
-    if (pendingScopes.isNotEmpty && hasDeferredScope && !pageMadeProgress) {
-      throw const PromptLibrarySyncException('云端同步分页游标未推进，已中止以防止无限循环');
-    }
-
-    return (pendingScopes: pendingScopes, pageCursors: nextCursors);
-  }
-
-  static Map<String, dynamic> _mergePaginatedScope(
-    Map<String, dynamic> existing,
-    Map<String, dynamic> incoming, {
-    required bool isPromptLibrary,
-  }) {
-    final itemsField = isPromptLibrary ? 'entries' : 'documents';
-    final keyField = isPromptLibrary ? 'id' : 'docKey';
-    final mergedByKey = <String, Map<String, dynamic>>{};
-    final passthrough = <Object?>[];
-
-    void appendItems(Object? rawList) {
-      if (rawList is! List) return;
-      for (final item in rawList) {
-        if (item is Map) {
-          final map = Map<String, dynamic>.from(item);
-          final key = map[keyField];
-          if (key is String && key.isNotEmpty) {
-            mergedByKey[key] = map;
-          } else {
-            passthrough.add(map);
-          }
-        }
-      }
-    }
-
-    appendItems(existing[itemsField]);
-    appendItems(incoming[itemsField]);
-
-    final existingRev = readJsonInt(existing, 'revision');
-    final incomingRev = readJsonInt(incoming, 'revision');
-    final merged = Map<String, dynamic>.from(existing)
-      ..['revision'] = incomingRev > existingRev ? incomingRev : existingRev
-      ..['unchanged'] = false
-      ..['hasMore'] = incoming['hasMore'] == true
-      ..[itemsField] = <Object?>[...mergedByKey.values, ...passthrough];
-    if (incoming.containsKey('nextPageCursor')) {
-      merged['nextPageCursor'] = incoming['nextPageCursor'];
-    } else {
-      merged.remove('nextPageCursor');
-    }
-    return merged;
-  }
 
   static List<CloudSyncDocumentRecord> _parseDocs(Object? raw) {
     if (raw is! List) return const [];

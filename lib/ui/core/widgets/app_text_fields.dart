@@ -99,9 +99,12 @@ InputDecoration appSoftInputDecoration(
         (singleLine
             ? const EdgeInsets.symmetric(
                 horizontal: AppSpacing.smMd,
-                vertical: 9,
+                vertical: AppSpacing.sm + AppSpacing.xxs / 2,
               )
-            : const EdgeInsets.symmetric(horizontal: 11, vertical: 9)),
+            : const EdgeInsets.symmetric(
+                horizontal: AppSpacing.md,
+                vertical: AppSpacing.smMd,
+              )),
     suffixIcon: suffixIcon,
     suffixIconConstraints:
         suffixIconConstraints ??
@@ -288,7 +291,7 @@ class AppTextField extends StatelessWidget {
                 (singleLine
                     ? const EdgeInsets.symmetric(
                         horizontal: AppSpacing.smMd,
-                        vertical: 9,
+                        vertical: AppSpacing.sm + AppSpacing.xxs / 2,
                       )
                     : const EdgeInsets.all(AppSpacing.smMd)),
           );

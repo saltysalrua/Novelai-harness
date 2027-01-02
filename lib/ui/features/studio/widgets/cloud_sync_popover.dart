@@ -20,8 +20,8 @@ import 'package:novelai_harness/ui/core/widgets/app_surface_containers.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toast.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 import 'package:novelai_harness/ui/core/widgets/overlay_anchor.dart';
-import 'package:novelai_harness/ui/features/settings/views/settings_dialog.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
+import 'package:novelai_harness/ui/shared/contracts/settings_launcher.dart';
 import 'package:novelai_harness/ui/shared/widgets/cloud_sync/cloud_sync_diff_dialog.dart';
 import 'package:novelai_harness/ui/shared/widgets/cloud_sync/cloud_sync_shared.dart';
 
@@ -138,10 +138,10 @@ class _CloudSyncPopoverState extends State<CloudSyncPopover> {
     Navigator.of(context).pop();
     if (!rootContext.mounted) return;
     unawaited(
-      SettingsDialog.show(
+      SettingsLauncher.instance.show(
         rootContext,
         widget.viewModel,
-        initialTabIndex: SettingsDialog.cloudSyncTabIndex,
+        initialTabIndex: SettingsTabIndex.cloudSync,
       ),
     );
   }
@@ -407,7 +407,9 @@ class _CloudSyncPopoverState extends State<CloudSyncPopover> {
                 ),
                 const SizedBox(height: AppSpacing.xs),
                 Padding(
-                  padding: const EdgeInsets.only(left: 15),
+                  padding: const EdgeInsets.only(
+                    left: AppSpacing.lg - AppSpacing.xxs / 2,
+                  ),
                   child: Text(
                     metaLine,
                     maxLines: 1,
@@ -440,7 +442,7 @@ class _CloudSyncPopoverState extends State<CloudSyncPopover> {
               child: Container(
                 padding: const EdgeInsets.symmetric(
                   horizontal: AppSpacing.smMd,
-                  vertical: 7,
+                  vertical: AppSpacing.mdLg / 2,
                 ),
                 decoration: BoxDecoration(
                   color: colors.errorSurface,

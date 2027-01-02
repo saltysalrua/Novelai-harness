@@ -273,7 +273,7 @@ class _AppActionButtonState extends State<AppActionButton> {
             dotSize: dotSize,
             gap: gap,
             activeColor: foreground,
-            baseColor: foreground.withValues(alpha: 0.28),
+            baseColor: foreground.withValues(alpha: AppOpacity.borderSubtle),
           ),
         ),
       );

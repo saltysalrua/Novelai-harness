@@ -95,7 +95,9 @@ class AppAsyncIconButton extends StatelessWidget {
                     dotSize: (loadingIndicatorSize * 0.15).clamp(1.2, 3.0),
                     gap: (loadingIndicatorSize * 0.10).clamp(0.8, 2.0),
                     activeColor: effectiveLoadingColor,
-                    baseColor: effectiveLoadingColor.withValues(alpha: 0.28),
+                    baseColor: effectiveLoadingColor.withValues(
+                      alpha: AppOpacity.borderSubtle,
+                    ),
                   ),
                 ),
               )

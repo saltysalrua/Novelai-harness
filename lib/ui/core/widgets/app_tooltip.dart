@@ -19,10 +19,12 @@ class AppTooltipCoordinator {
   static final AppTooltipCoordinator instance = AppTooltipCoordinator._();
 
   /// 首次悬停防误触等待时长
-  static const Duration defaultWaitDuration = Duration(milliseconds: 450);
+  static const Duration defaultWaitDuration =
+      AppMotionDurations.tooltipHoverWait;
 
   /// 关闭后维持 Warm 态的冷却窗口时长
-  static const Duration cooldownDuration = Duration(milliseconds: 400);
+  static const Duration cooldownDuration =
+      AppMotionDurations.tooltipWarmCooldown;
 
   _AppTooltipState? _active;
   DateTime? _cooldownUntil;
@@ -135,7 +137,7 @@ class AppTooltip extends StatefulWidget {
 class _AppTooltipState extends State<AppTooltip>
     with SingleTickerProviderStateMixin {
   static const Duration _coldEnterDuration = AppMotionDurations.compactState;
-  static const Duration _defaultShowDuration = Duration(milliseconds: 1600);
+  static const Duration _defaultShowDuration = AppMotionDurations.feedbackHold;
 
   // 与 Flutter RawTooltip 一致，鼠标只走悬停，避免长按抢走点击或拖拽。
   static const _triggerDevices = <PointerDeviceKind>{

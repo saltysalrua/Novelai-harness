@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
 import 'package:path/path.dart' as p;
 
 class RtxUpscaleException implements Exception {
@@ -52,7 +53,14 @@ class RtxUpscaleService {
           }
           await entity.delete(recursive: true);
           removed++;
-        } catch (_) {}
+        } catch (error, stackTrace) {
+          DiagnosticLogger.logError(
+            scope: 'RtxUpscaleService',
+            operation: 'cleanupStaleTempDirs.deleteDir',
+            error: error,
+            stackTrace: stackTrace,
+          );
+        }
       }
       return removed;
     } catch (_) {

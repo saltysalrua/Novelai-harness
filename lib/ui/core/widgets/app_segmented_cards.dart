@@ -22,7 +22,7 @@ class AppSegmentedCardBar<T> extends StatelessWidget {
   /// 选项之间的水平间距，默认 3.0
   final double spacing;
 
-  /// 轨道容器内边距，默认全向 3.0
+  /// 轨道容器内边距，默认全向 [AppSpacing.xxs] (2.0)
   final EdgeInsetsGeometry trackPadding;
 
   /// 单个选项的内边距，默认水平 12，垂直 6
@@ -34,7 +34,7 @@ class AppSegmentedCardBar<T> extends StatelessWidget {
   /// 外层轨道圆角大小，默认 [AppRadius.md] (8.0)；内层选项自动按同心圆角收敛
   final double radius;
 
-  /// 最小点击高度，默认 30.0 (配合 3px 轨道内边距总高 36px，与表单控件齐平)
+  /// 最小点击高度，默认 32.0 (配合 2px 轨道内边距总高 36px，与表单控件齐平)
   final double minHeight;
 
   /// 文字字号，默认 13.0
@@ -59,14 +59,14 @@ class AppSegmentedCardBar<T> extends StatelessWidget {
     this.onValueChanged,
     this.scrollable = false,
     this.spacing = 3.0,
-    this.trackPadding = const EdgeInsets.all(3),
+    this.trackPadding = const EdgeInsets.all(AppSpacing.xxs),
     this.itemPadding = const EdgeInsets.symmetric(
       horizontal: AppSpacing.md,
       vertical: AppSpacing.xsSm,
     ),
     this.expand = false,
     this.radius = AppRadius.md,
-    this.minHeight = 30.0,
+    this.minHeight = 32.0,
     this.fontSize = 13.0,
     this.iconSize = 14.0,
     this.highlightSelectedIcon = false,
@@ -310,7 +310,7 @@ class _SegmentedCardItemState<T> extends State<_SegmentedCardItem<T>> {
                 else if (item.icon != null)
                   Icon(item.icon, size: widget.iconSize, color: iconFg),
                 if (item.badge) ...[
-                  const SizedBox(width: 5),
+                  const SizedBox(width: AppSpacing.xs),
                   Container(
                     width: 5,
                     height: 5,
@@ -321,20 +321,22 @@ class _SegmentedCardItemState<T> extends State<_SegmentedCardItem<T>> {
                   ),
                 ],
                 if (item.badgeLabel != null) ...[
-                  const SizedBox(width: 5),
+                  const SizedBox(width: AppSpacing.xsSm),
                   AppBadge(
                     label: item.badgeLabel!,
                     shape: AppBadgeShape.pill,
                     fontSize: 10,
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 5,
-                      vertical: 1,
+                      horizontal: AppSpacing.xsSm,
+                      vertical: AppSpacing.xxs / 2,
                     ),
                     customBackgroundColor: fg.withValues(
                       alpha: AppOpacity.tintMedium,
                     ),
                     customForegroundColor: fg,
-                    customBorderColor: fg.withValues(alpha: 0.2),
+                    customBorderColor: fg.withValues(
+                      alpha: AppOpacity.borderSubtle,
+                    ),
                   ),
                 ],
               ],
@@ -463,7 +465,7 @@ class _AppOptionCardState<T> extends State<AppOptionCard<T>> {
         : null;
     final titleColor = widget.isSelected ? colors.primary : colors.textPrimary;
     final subtitleColor = widget.isSelected
-        ? colors.primary.withValues(alpha: 0.75)
+        ? colors.primary.withValues(alpha: AppOpacity.mutedHoverStrong)
         : colors.textSecondary;
 
     return MouseRegion(
@@ -507,7 +509,7 @@ class _AppOptionCardState<T> extends State<AppOptionCard<T>> {
             builder: (context, animatedTitle, _) {
               final currentTitle = animatedTitle ?? titleColor;
               final currentSubtitle = widget.isSelected
-                  ? currentTitle.withValues(alpha: 0.75)
+                  ? currentTitle.withValues(alpha: AppOpacity.mutedHoverStrong)
                   : subtitleColor;
               return Row(
                 mainAxisSize: MainAxisSize.min,

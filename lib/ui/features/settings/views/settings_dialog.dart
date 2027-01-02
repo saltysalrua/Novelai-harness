@@ -3,9 +3,10 @@ import 'dart:async';
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:novelai_harness/core/harness/presets/agent_preset.dart';
+import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
 import 'package:novelai_harness/data/models/app_config.dart';
 import 'package:novelai_harness/data/models/cloud_sync_models.dart';
+import 'package:novelai_harness/data/models/harness_ui_models.dart';
 import 'package:novelai_harness/data/models/llm_models.dart';
 import 'package:novelai_harness/l10n/app_localizations.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
@@ -45,7 +46,8 @@ import 'package:novelai_harness/ui/features/settings/widgets/library_search_sett
 import 'package:novelai_harness/ui/features/settings/widgets/models_settings_tab.dart';
 import 'package:novelai_harness/ui/features/settings/widgets/presets_settings_tab.dart';
 import 'package:novelai_harness/ui/features/settings/widgets/workspace_settings_tab.dart';
-import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
+import 'package:novelai_harness/ui/shared/contracts/settings_launcher.dart';
+import 'package:novelai_harness/ui/shared/contracts/settings_studio_host.dart';
 
 part 'settings_dialog_dirty_checks.dart';
 part 'settings_dialog_layout.dart';
@@ -56,21 +58,21 @@ part 'settings_dialog_layout.dart';
 /// AppPageStack 首次激活时懒构建标签页，轻量过渡并保留输入与滚动状态；
 /// 仅在检测到未保存更改时于右下角浮现「放弃更改 / 保存设置」胶囊条。
 class SettingsDialog extends StatefulWidget {
-  static const int drawingTabIndex = 0;
-  static const int librarySearchTabIndex = 1;
-  static const int modelsTabIndex = 2;
-  static const int assistantTabIndex = 3;
-  static const int workspaceTabIndex = 4;
-  static const int extensionsTabIndex = 5;
-  static const int appearanceTabIndex = 6;
-  static const int billTabIndex = 7;
-  static const int cloudSyncTabIndex = 8;
-  static const int aboutTabIndex = 9;
+  static const int drawingTabIndex = SettingsTabIndex.drawing;
+  static const int librarySearchTabIndex = SettingsTabIndex.librarySearch;
+  static const int modelsTabIndex = SettingsTabIndex.models;
+  static const int assistantTabIndex = SettingsTabIndex.assistant;
+  static const int workspaceTabIndex = SettingsTabIndex.workspace;
+  static const int extensionsTabIndex = SettingsTabIndex.extensions;
+  static const int appearanceTabIndex = SettingsTabIndex.appearance;
+  static const int billTabIndex = SettingsTabIndex.bill;
+  static const int cloudSyncTabIndex = SettingsTabIndex.cloudSync;
+  static const int aboutTabIndex = SettingsTabIndex.about;
 
   static const double _expandedStudioCardLeftInset = 68.0;
   static const double _collapsedStudioCardLeftInset = 8.0;
 
-  final StudioViewModel viewModel;
+  final SettingsStudioHost viewModel;
   final int initialTabIndex;
   final SettingsController? controller;
 
@@ -95,15 +97,21 @@ class SettingsDialog extends StatefulWidget {
 
   static Future<void> show(
     BuildContext context,
-    StudioViewModel viewModel, {
+    SettingsStudioHost viewModel, {
     int initialTabIndex = drawingTabIndex,
   }) async {
     AppTooltipCoordinator.dismissAll();
     bool isStudioLeftCollapsed = false;
     try {
-      isStudioLeftCollapsed = viewModel.layout.isLeftSidebarCollapsed;
-    } on NoSuchMethodError {
+      isStudioLeftCollapsed = viewModel.isLeftSidebarCollapsed;
+    } on NoSuchMethodError catch (error, stackTrace) {
       // 极简测试替身未实现 layout 时保持默认展开位置
+      DiagnosticLogger.logError(
+        scope: 'SettingsDialog',
+        operation: 'readLeftSidebarCollapsed',
+        error: error,
+        stackTrace: stackTrace,
+      );
     }
     final startLeftInset = isStudioLeftCollapsed
         ? _collapsedStudioCardLeftInset
@@ -297,12 +305,18 @@ class _SettingsDialogState extends State<SettingsDialog> {
     _bindRouteCurve(widget.transitionAnimation);
     try {
       _lastSyncedConfigEpoch =
-          widget.viewModel.cloudSync.remoteConfigApplyEpoch;
+          widget.viewModel.settingsCloudSync.remoteConfigApplyEpoch;
       final notifier = widget.viewModel.cloudSyncNotifier;
       notifier.addListener(_onCloudSyncStateChanged);
       _attachedCloudSyncNotifier = notifier;
-    } on NoSuchMethodError {
+    } on NoSuchMethodError catch (error, stackTrace) {
       // 极简测试替身未实现 cloudSync 时安全跳过监听
+      DiagnosticLogger.logError(
+        scope: 'SettingsDialog',
+        operation: 'attachCloudSyncNotifier',
+        error: error,
+        stackTrace: stackTrace,
+      );
     }
     _initDrafts();
     AppUiZoomController.instance.zoom.addListener(_onExternalUiZoomChanged);
@@ -326,7 +340,7 @@ class _SettingsDialogState extends State<SettingsDialog> {
   /// 防止切回其他设置页仍看到同步前的旧缓存，或在点击“保存设置”时用旧草稿覆盖同步产物。
   void _onCloudSyncStateChanged() {
     if (!mounted) return;
-    final epoch = widget.viewModel.cloudSync.remoteConfigApplyEpoch;
+    final epoch = widget.viewModel.settingsCloudSync.remoteConfigApplyEpoch;
     if (epoch == _lastSyncedConfigEpoch) return;
     _lastSyncedConfigEpoch = epoch;
     _reloadSyncedDrafts();
@@ -418,9 +432,12 @@ class _SettingsDialogState extends State<SettingsDialog> {
         draft: _librarySearchDraft,
         controller: _settingsController,
         loadLibraryVectorStats: (cfg) =>
-            widget.viewModel.library.getVectorIndexStats(overrideConfig: cfg),
-        syncLibraryVectors: (cfg, onProgress) => widget.viewModel.library
-            .syncVectorIndexNow(overrideConfig: cfg, onProgress: onProgress),
+            widget.viewModel.getLibraryVectorIndexStats(overrideConfig: cfg),
+        syncLibraryVectors: (cfg, onProgress) =>
+            widget.viewModel.syncLibraryVectorIndexNow(
+              overrideConfig: cfg,
+              onProgress: onProgress,
+            ),
         getProviders: () => _modelsDraft.providers,
         getActiveProviderId: () => _modelsDraft.selectedProviderId,
         getPresetOptions: () => _presetsDraft.presets
@@ -535,8 +552,8 @@ class _SettingsDialogState extends State<SettingsDialog> {
         onCloseWindow: widget.viewModel.closeWindow,
         controller: _settingsController,
         localMcpStatusBuilder: () {
-          final cfg = widget.viewModel.localMcpServerConfig;
-          final runtime = widget.viewModel.localMcpServerState;
+          final cfg = widget.viewModel.config.localMcpServer;
+          final runtime = widget.viewModel.settingsLocalMcpServerState;
           final effectivePort = runtime.boundPort ?? cfg.port;
           final enabledLabel = cfg.enabled ? 'enabled' : 'disabled';
           return '$enabledLabel · ${runtime.status.name} · port $effectivePort';

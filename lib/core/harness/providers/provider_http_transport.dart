@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:http/http.dart' as http;
+import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
 import 'package:novelai_harness/core/harness/providers/endpoint_capability_cache.dart';
 import 'package:novelai_harness/core/harness/providers/prompt_tool_codec.dart';
 import 'package:novelai_harness/core/harness/providers/tool_call_ids.dart';
@@ -62,7 +63,14 @@ class ProviderHttpTransport {
             final targetTime = HttpDate.parse(rawAfter);
             final diff = targetTime.difference(now ?? DateTime.now().toUtc());
             retryAfter = diff.isNegative ? Duration.zero : diff;
-          } catch (_) {}
+          } catch (error, stackTrace) {
+            DiagnosticLogger.logError(
+              scope: 'ProviderHttpTransport',
+              operation: 'parseRetryAfterHttpDate',
+              error: error,
+              stackTrace: stackTrace,
+            );
+          }
         }
       }
     }

@@ -81,7 +81,7 @@ extension _AgentChatCardViews on AgentChatCardState {
                         ),
                         curve: AppMotionCurves.smoothOut,
                         padding: EdgeInsets.only(
-                          bottom: keyboardVisible ? 0 : 20,
+                          bottom: keyboardVisible ? 0 : AppSpacing.xl,
                         ),
                         child: inputBar,
                       );
@@ -1093,7 +1093,7 @@ class _MobileModelTriggerButtonState extends State<_MobileModelTriggerButton> {
                 ),
               ],
             ),
-            const SizedBox(height: 1.5),
+            const SizedBox(height: AppSpacing.xxs),
             Row(
               mainAxisSize: MainAxisSize.min,
               children: [

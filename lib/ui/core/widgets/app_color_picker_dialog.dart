@@ -181,9 +181,9 @@ class _AppColorPickerDialogState extends State<AppColorPickerDialog> {
       body: SingleChildScrollView(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(
-            22,
+            AppSpacing.xl,
             AppSpacing.sm,
-            22,
+            AppSpacing.xl,
             AppSpacing.md,
           ),
           child: Column(
@@ -221,7 +221,7 @@ class _AppColorPickerDialogState extends State<AppColorPickerDialog> {
                           ),
                         ),
                         if (_hexError != null) ...[
-                          const SizedBox(height: 3),
+                          const SizedBox(height: AppSpacing.xs),
                           Text(
                             _hexError!,
                             style: TextStyle(fontSize: 11, color: colors.error),
@@ -492,9 +492,11 @@ class _GradientSlider extends StatelessWidget {
                     alignment: Alignment.centerLeft,
                     children: [
                       // 渐变条带
-                      Positioned.fill(
+                      Positioned(
+                        left: 0,
+                        right: 0,
                         child: Container(
-                          margin: const EdgeInsets.symmetric(vertical: 11),
+                          height: 8,
                           decoration: BoxDecoration(
                             gradient: LinearGradient(colors: gradient),
                             borderRadius: BorderRadius.circular(AppRadius.pill),

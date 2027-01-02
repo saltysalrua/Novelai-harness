@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:novelai_harness/core/harness/types.dart';
+import 'package:novelai_harness/data/models/harness_ui_models.dart';
 import 'package:novelai_harness/data/models/prompt_library_mention.dart';
 import 'package:novelai_harness/data/models/prompt_library_models.dart';
 import 'package:novelai_harness/data/models/session_models.dart';
@@ -173,7 +173,10 @@ class UserMessageRow extends StatelessWidget {
     final files = message.files;
 
     return Padding(
-      padding: const EdgeInsets.only(bottom: AppSpacing.mdLg, left: 36),
+      padding: const EdgeInsets.only(
+        bottom: AppSpacing.mdLg,
+        left: AppSpacing.xl + AppSpacing.lg,
+      ),
       child: HoverableMessageActionScope(
         builder: (context, hoveredListenable) => Column(
           crossAxisAlignment: CrossAxisAlignment.end,
@@ -184,7 +187,9 @@ class UserMessageRow extends StatelessWidget {
                 vertical: AppSpacing.smMd,
               ),
               decoration: BoxDecoration(
-                color: colors.mutedBackground.withValues(alpha: 0.85),
+                color: colors.mutedBackground.withValues(
+                  alpha: AppOpacity.mutedHoverStrong,
+                ),
                 borderRadius: const BorderRadius.only(
                   topLeft: Radius.circular(AppRadius.bubble),
                   topRight: Radius.circular(AppRadius.smMd),

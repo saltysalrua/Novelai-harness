@@ -202,9 +202,11 @@ class _CloudSyncHistoryViewState extends State<CloudSyncHistoryView> {
         child: Padding(
           padding: EdgeInsets.fromLTRB(
             AppSpacing.xl,
-            28 + (widget.compact ? widget.compactTopInset : 0),
+            AppSpacing.xxl +
+                AppSpacing.xs +
+                (widget.compact ? widget.compactTopInset : 0),
             AppSpacing.xl,
-            28,
+            AppSpacing.xxl + AppSpacing.xs,
           ),
           child: AppEmptyState(
             icon: Icons.history_rounded,
@@ -308,7 +310,7 @@ class _CloudSyncHistoryViewState extends State<CloudSyncHistoryView> {
       controller: _listScroll,
       padding: EdgeInsets.fromLTRB(
         AppSpacing.mdLg,
-        8 + widget.compactTopInset,
+        AppSpacing.sm + widget.compactTopInset,
         AppSpacing.mdLg,
         AppSpacing.mdLg,
       ),
@@ -323,9 +325,14 @@ class _CloudSyncHistoryViewState extends State<CloudSyncHistoryView> {
         return AppTactileSurface(
           tier: AppTactileTier.row,
           onTap: () => _selectRecord(idx, openCompactDetail: true),
-          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.md,
+            vertical: AppSpacing.smMd,
+          ),
           backgroundColor: colors.elevatedBackground,
-          hoverColor: colors.mutedBackground.withValues(alpha: 0.75),
+          hoverColor: colors.mutedBackground.withValues(
+            alpha: AppOpacity.mutedHoverStrong,
+          ),
           borderColor: colors.borderSubtle,
           hoverBorderColor: colors.borderHover,
           borderRadius: BorderRadius.circular(AppRadius.md),
@@ -359,7 +366,7 @@ class _CloudSyncHistoryViewState extends State<CloudSyncHistoryView> {
                         ),
                       ],
                     ),
-                    const SizedBox(height: 5),
+                    const SizedBox(height: AppSpacing.xsSm),
                     Row(
                       children: [
                         if (rec.hasChanges) ...[
@@ -432,7 +439,7 @@ class _CloudSyncHistoryViewState extends State<CloudSyncHistoryView> {
         Padding(
           padding: EdgeInsets.fromLTRB(
             AppSpacing.smMd,
-            4 + widget.compactTopInset,
+            AppSpacing.xs + widget.compactTopInset,
             AppSpacing.md,
             AppSpacing.xs,
           ),
@@ -509,7 +516,9 @@ class _CloudSyncHistoryViewState extends State<CloudSyncHistoryView> {
                   child: IgnorePointer(
                     child: DecoratedBox(
                       decoration: BoxDecoration(
-                        color: colors.mutedBackground.withValues(alpha: 0.7),
+                        color: colors.mutedBackground.withValues(
+                          alpha: AppOpacity.mutedHoverStrong,
+                        ),
                         borderRadius: BorderRadius.circular(AppRadius.lg),
                       ),
                     ),
@@ -659,17 +668,17 @@ class _CloudSyncHistoryViewState extends State<CloudSyncHistoryView> {
         Padding(
           padding: EdgeInsets.fromLTRB(
             hPad,
-            compactPadding ? 4 : AppSpacing.mdLg,
+            compactPadding ? AppSpacing.xs : AppSpacing.mdLg,
             hPad,
-            compactPadding ? 8 : AppSpacing.smMd,
+            compactPadding ? AppSpacing.sm : AppSpacing.smMd,
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               AppSoftContainer(
                 padding: EdgeInsets.symmetric(
-                  horizontal: compactPadding ? 10 : 12,
-                  vertical: compactPadding ? 8 : 10,
+                  horizontal: compactPadding ? AppSpacing.smMd : AppSpacing.md,
+                  vertical: compactPadding ? AppSpacing.sm : AppSpacing.smMd,
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -730,7 +739,7 @@ class _CloudSyncHistoryViewState extends State<CloudSyncHistoryView> {
                       CloudSyncWarningBanner(
                         warnings: selected.warnings,
                         padding: const EdgeInsets.symmetric(
-                          horizontal: 9,
+                          horizontal: AppSpacing.smMd,
                           vertical: AppSpacing.xsSm,
                         ),
                         borderRadius: AppRadius.sm,
@@ -865,7 +874,7 @@ class _HistoryRecordRowContent extends StatelessWidget {
 
     return Padding(
       padding: const EdgeInsets.symmetric(
-        horizontal: 11,
+        horizontal: AppSpacing.md,
         vertical: AppSpacing.sm,
       ),
       child: Column(
@@ -895,7 +904,9 @@ class _HistoryRecordRowContent extends StatelessWidget {
                   fontSize: 10,
                   height: 1.25,
                   color: isSelected
-                      ? colors.primary.withValues(alpha: 0.85)
+                      ? colors.primary.withValues(
+                          alpha: AppOpacity.mutedHoverStrong,
+                        )
                       : colors.textMuted,
                 ),
               ),

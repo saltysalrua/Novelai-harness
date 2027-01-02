@@ -436,7 +436,7 @@ class _PromptComboApplyDialogState extends State<PromptComboApplyDialog> {
         selectedValue: _promptMode,
         onValueChanged: (v) => setState(() => _promptMode = v),
         itemPadding: const EdgeInsets.symmetric(
-          horizontal: 9,
+          horizontal: AppSpacing.smMd,
           vertical: AppSpacing.xs,
         ),
         items: items,
@@ -531,7 +531,7 @@ class _SectionCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Padding(
-                  padding: const EdgeInsets.only(top: 1),
+                  padding: const EdgeInsets.only(top: AppSpacing.xxs / 2),
                   child: ExcludeSemantics(
                     child: IgnorePointer(
                       child: AppCheckbox(value: checked, onChanged: (_) {}),
@@ -609,7 +609,7 @@ class _SelectableAssetTile extends StatelessWidget {
           : colors.borderHover,
       padding: const EdgeInsets.symmetric(
         horizontal: AppSpacing.smMd,
-        vertical: 7,
+        vertical: AppSpacing.sm,
       ),
       semanticLabel: title,
       semanticToggled: checked,
@@ -665,7 +665,7 @@ class _SelectableAssetTile extends StatelessWidget {
                     color: colors.textPrimary,
                   ),
                 ),
-                const SizedBox(height: 3),
+                const SizedBox(height: AppSpacing.xs),
                 Wrap(
                   spacing: 4,
                   runSpacing: 4,

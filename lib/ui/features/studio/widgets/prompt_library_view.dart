@@ -1073,9 +1073,9 @@ class _PromptLibraryImportDialogState
       onClose: _importing ? null : () => Navigator.of(context).pop(),
       body: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(
-          22,
+          AppSpacing.xl,
           AppSpacing.sm,
-          22,
+          AppSpacing.xl,
           AppSpacing.mdLg,
         ),
         child: AppErrorShake(

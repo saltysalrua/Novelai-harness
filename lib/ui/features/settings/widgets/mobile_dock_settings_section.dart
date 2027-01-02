@@ -328,7 +328,7 @@ class _DockLivePreview extends StatelessWidget {
           child: AppFloatingDock(
             surface: AppFloatingDockSurface.glassDock,
             radius: AppRadius.pill,
-            padding: const EdgeInsets.fromLTRB(AppSpacing.xsSm, 5, 5, 5),
+            padding: const EdgeInsets.all(AppSpacing.xsSm),
             child: SizedBox(
               height: 40,
               child: AppCardResize(
@@ -351,10 +351,11 @@ class _DockLivePreview extends StatelessWidget {
                           ),
                         )
                       else if (i > 0)
-                        const SizedBox(width: 1),
+                        const SizedBox(width: AppSpacing.xxs / 2),
                       _PreviewDockIcon(item: config.items[i]),
                     ],
-                    if (config.items.isNotEmpty) const SizedBox(width: 5),
+                    if (config.items.isNotEmpty)
+                      const SizedBox(width: AppSpacing.xsSm),
                     // 右侧常驻主生成胶囊占位
                     Container(
                       height: 36,
@@ -448,10 +449,7 @@ class _ActiveDockItemRow extends StatelessWidget {
     final condition = MobileDockSettingsSection.conditionBadgeOf(l10n, item);
 
     return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.xsSm,
-        vertical: 5,
-      ),
+      padding: const EdgeInsets.all(AppSpacing.xsSm),
       decoration: BoxDecoration(
         border: index < total - 1
             ? Border(
@@ -598,7 +596,7 @@ class _HiddenDockItemChip extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             Icon(Icons.add_rounded, size: 14, color: colors.primary),
-            const SizedBox(width: 3),
+            const SizedBox(width: AppSpacing.xxs),
             Icon(
               MobileDockSettingsSection.iconOf(item),
               size: 14.5,

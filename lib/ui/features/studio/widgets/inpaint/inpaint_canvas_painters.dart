@@ -328,7 +328,7 @@ class _InpaintMaskPainter extends CustomPainter {
   void _drawLiveStroke(Canvas canvas, Size size, double radius) {
     final Color strokeColor = liveStrokeIsEraser
         ? AppChromeColors.black
-        : maskColor.withValues(alpha: 0.42);
+        : maskColor.withValues(alpha: AppOpacity.disabled);
     final BlendMode strokeBlend = liveStrokeIsEraser
         ? BlendMode.clear
         : BlendMode.srcOver;
@@ -386,7 +386,10 @@ class _InpaintMaskPainter extends CustomPainter {
         ..fillType = ui.PathFillType.evenOdd;
       canvas.drawPath(
         dimPath,
-        Paint()..color = AppChromeColors.black.withValues(alpha: 0.28),
+        Paint()
+          ..color = AppChromeColors.black.withValues(
+            alpha: AppOpacity.borderSubtle,
+          ),
       );
     }
 
@@ -495,7 +498,11 @@ class _InpaintSelectionBorderPainter extends CustomPainter {
         ..style = PaintingStyle.stroke
         ..strokeWidth = 2.0 / viewScale,
     );
-    canvas.drawRect(r, Paint()..color = selectionColor.withValues(alpha: 0.10));
+    canvas.drawRect(
+      r,
+      Paint()
+        ..color = selectionColor.withValues(alpha: AppOpacity.selectedTint),
+    );
   }
 
   @override
@@ -579,10 +586,14 @@ class _CompareSplitOverlay extends StatelessWidget {
                 normalHorizontal: AppSpacing.xsSm,
               ),
               decoration: BoxDecoration(
-                color: AppChromeColors.black.withValues(alpha: 0.56),
+                color: AppChromeColors.black.withValues(
+                  alpha: AppOpacity.mutedSoft,
+                ),
                 borderRadius: BorderRadius.circular(AppRadius.pill),
                 border: Border.all(
-                  color: AppChromeColors.white.withValues(alpha: 0.22),
+                  color: AppChromeColors.white.withValues(
+                    alpha: AppOpacity.borderSubtle,
+                  ),
                 ),
               ),
               child: Text(

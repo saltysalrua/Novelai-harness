@@ -487,7 +487,9 @@ extension _InpaintCanvasLayout on _InpaintRepairCanvasState {
                                                       child: Container(
                                                         padding:
                                                             const EdgeInsets.symmetric(
-                                                              horizontal: 5,
+                                                              horizontal:
+                                                                  AppSpacing
+                                                                      .xsSm,
                                                               vertical:
                                                                   AppSpacing
                                                                       .xxs,

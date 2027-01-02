@@ -218,7 +218,14 @@ class McpManager {
       }
       try {
         await client.close();
-      } catch (_) {}
+      } catch (closeError, closeStack) {
+        DiagnosticLogger.logError(
+          scope: 'McpManager',
+          operation: 'connectServer.closeClient',
+          error: closeError,
+          stackTrace: closeStack,
+        );
+      }
       final next = McpServerRuntimeState(
         serverId: serverId,
         status: McpConnectionStatus.error,
@@ -292,7 +299,14 @@ class McpManager {
     if (old != null) {
       try {
         await old.close();
-      } catch (_) {}
+      } catch (error, stackTrace) {
+        DiagnosticLogger.logError(
+          scope: 'McpManager',
+          operation: 'disconnectInternal.closeClient',
+          error: error,
+          stackTrace: stackTrace,
+        );
+      }
     }
     if (removeState) {
       _states.remove(serverId);

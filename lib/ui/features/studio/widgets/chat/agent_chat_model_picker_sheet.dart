@@ -548,7 +548,7 @@ class _QuickUseProviderRow extends StatelessWidget {
       focusBorderRadius: BorderRadius.circular(AppRadius.md),
       padding: const EdgeInsets.symmetric(
         horizontal: AppSpacing.smMd,
-        vertical: 7,
+        vertical: AppSpacing.mdLg / 2,
       ),
       backgroundColor: colors.primaryTint.withValues(
         alpha: AppOpacity.mutedHoverStrong,
@@ -613,7 +613,7 @@ class _ModelPickerSectionTabs extends StatelessWidget {
           radius: AppRadius.md,
           itemPadding: const EdgeInsets.symmetric(
             horizontal: AppSpacing.mdLg,
-            vertical: 5,
+            vertical: AppSpacing.smMd / 2,
           ),
           fontSize: 12.5,
           onValueChanged: onSectionChanged,
@@ -743,7 +743,7 @@ class _ModelPickerThinkingBar extends StatelessWidget {
             fontSize: 11.5,
             itemPadding: EdgeInsets.symmetric(
               horizontal: itemHorizontalPadding,
-              vertical: 5,
+              vertical: AppSpacing.smMd / 2,
             ),
             onValueChanged: onEffortChanged,
           );

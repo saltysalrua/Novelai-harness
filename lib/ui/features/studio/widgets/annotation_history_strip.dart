@@ -119,7 +119,7 @@ class AnnotationHistoryStrip extends StatelessWidget {
                                   : AppMotionDurations.quick,
                               curve: AppMotionCurves.smoothOut,
                               width: double.infinity,
-                              padding: const EdgeInsets.all(1.0),
+                              padding: const EdgeInsets.all(AppSpacing.xxs / 2),
                               decoration: BoxDecoration(
                                 color: colors.mutedBackground,
                                 borderRadius: BorderRadius.circular(

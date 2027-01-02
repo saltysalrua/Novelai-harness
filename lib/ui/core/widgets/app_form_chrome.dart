@@ -46,8 +46,8 @@ class AppFormSegmentedControl<T> extends StatelessWidget {
       radius: AppRadius.md,
       fontSize: 12,
       iconSize: 13.5,
-      minHeight: 30,
-      trackPadding: const EdgeInsets.all(3),
+      minHeight: 32,
+      trackPadding: const EdgeInsets.all(AppSpacing.xxs),
       itemPadding:
           itemPadding ??
           EdgeInsets.symmetric(
@@ -313,7 +313,7 @@ class AppInlineLink extends StatelessWidget {
       borderRadius: BorderRadius.circular(AppRadius.sm),
       focusBorderRadius: BorderRadius.circular(AppRadius.sm),
       padding: const EdgeInsets.symmetric(
-        horizontal: 5,
+        horizontal: AppSpacing.xsSm,
         vertical: AppSpacing.xxs,
       ),
       semanticButton: true,

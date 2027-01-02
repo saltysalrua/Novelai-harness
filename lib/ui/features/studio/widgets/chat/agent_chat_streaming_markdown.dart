@@ -286,7 +286,7 @@ class _ReasoningStreamPreviewState extends State<_ReasoningStreamPreview> {
     final lineStyle = TextStyle(
       fontSize: 12.5,
       height: 1.55,
-      color: colors.textMuted.withValues(alpha: 0.88),
+      color: colors.textMuted,
     );
     final prevClean = sanitizeProcessLine(_tail.previousLine);
     final currClean = sanitizeProcessLine(_tail.currentLine);
@@ -302,7 +302,9 @@ class _ReasoningStreamPreviewState extends State<_ReasoningStreamPreview> {
       decoration: BoxDecoration(
         border: Border(
           left: BorderSide(
-            color: colors.borderDefault.withValues(alpha: 0.8),
+            color: colors.borderDefault.withValues(
+              alpha: AppOpacity.mutedHoverStrong,
+            ),
             width: 1.0,
           ),
         ),

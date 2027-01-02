@@ -125,9 +125,9 @@ class _AppPromptDialogState extends State<AppPromptDialog> {
       onClose: widget.barrierDismissible ? cancelAction : null,
       body: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(
-          22,
+          AppSpacing.xl,
           AppSpacing.sm,
-          22,
+          AppSpacing.xl,
           AppSpacing.md,
         ),
         child: AppErrorShake(

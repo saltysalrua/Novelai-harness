@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:novelai_harness/core/harness/presets/agent_preset.dart';
+import 'package:novelai_harness/data/models/harness_ui_models.dart';
 import 'package:novelai_harness/data/models/llm_models.dart';
 import 'package:novelai_harness/data/models/prompt_library_models.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
@@ -202,9 +202,9 @@ class _PromptInboxOrganizerSettingsDialogState
       body: SingleChildScrollView(
         controller: _scrollController,
         padding: const EdgeInsets.fromLTRB(
-          22,
+          AppSpacing.xl,
           AppSpacing.sm,
-          22,
+          AppSpacing.xl,
           AppSpacing.lg,
         ),
         child: Column(
@@ -345,7 +345,7 @@ class _PromptInboxOrganizerSettingsDialogState
                             color: colors.textPrimary,
                           ),
                         ),
-                        const SizedBox(height: 3),
+                        const SizedBox(height: AppSpacing.xs),
                         Text(
                           l10n.libraryInboxOrganizerAutoRerunSubtitle,
                           style: TextStyle(
@@ -383,7 +383,7 @@ class _PromptInboxOrganizerSettingsDialogState
                       color: colors.textPrimary,
                     ),
                   ),
-                  const SizedBox(height: 3),
+                  const SizedBox(height: AppSpacing.xs),
                   Text(
                     l10n.libraryInboxOrganizerCategoriesHint,
                     style: TextStyle(

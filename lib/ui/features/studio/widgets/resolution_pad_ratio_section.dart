@@ -108,7 +108,7 @@ extension _ResolutionPadRatioSectionExt on _ResolutionPadPickerState {
 
               // 2. 规整 2 × 4 等宽比例网格（严格对齐，零硬边）
               _buildAspectGridRow(_ratioRow1, matchedPreset?.label),
-              const SizedBox(height: 5),
+              const SizedBox(height: AppSpacing.xsSm),
               _buildAspectGridRow(_ratioRow2, matchedPreset?.label),
               const SizedBox(height: AppSpacing.md),
 
@@ -142,7 +142,9 @@ extension _ResolutionPadRatioSectionExt on _ResolutionPadPickerState {
                           )
                         : colors.mutedBackground,
                     hoverColor: _lockOpusFree
-                        ? colors.success.withValues(alpha: 0.2)
+                        ? colors.success.withValues(
+                            alpha: AppOpacity.tintStrong,
+                          )
                         : colors.borderSubtle,
                     semanticButton: true,
                     semanticSelected: _lockOpusFree,
@@ -181,7 +183,7 @@ extension _ResolutionPadRatioSectionExt on _ResolutionPadPickerState {
                     i < ResolutionMath.quickMegapixelPresets.length;
                     i++
                   ) ...[
-                    if (i > 0) const SizedBox(width: 5),
+                    if (i > 0) const SizedBox(width: AppSpacing.xsSm),
                     Expanded(
                       child: _buildMpPresetCell(
                         mp: ResolutionMath.quickMegapixelPresets[i],
@@ -237,7 +239,7 @@ extension _ResolutionPadRatioSectionExt on _ResolutionPadPickerState {
     return Row(
       children: [
         for (var i = 0; i < row.length; i++) ...[
-          if (i > 0) const SizedBox(width: 5),
+          if (i > 0) const SizedBox(width: AppSpacing.xsSm),
           Expanded(
             child: _ResolutionGridCell(
               key: ValueKey('resolution_ratio_pill_${row[i].label}'),
@@ -566,7 +568,7 @@ class _SavedResolutionChipState extends State<_SavedResolutionChip> {
                         fontFeatures: const [FontFeature.tabularFigures()],
                       ),
                     ),
-                    const SizedBox(height: 1),
+                    const SizedBox(height: AppSpacing.xxs / 2),
                     Text(
                       subLabel,
                       maxLines: 1,
@@ -574,7 +576,9 @@ class _SavedResolutionChipState extends State<_SavedResolutionChip> {
                       style: TextStyle(
                         fontSize: 11,
                         color: isCurrent
-                            ? colors.primary.withValues(alpha: 0.8)
+                            ? colors.primary.withValues(
+                                alpha: AppOpacity.mutedHoverStrong,
+                              )
                             : colors.textSecondary,
                       ),
                     ),

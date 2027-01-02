@@ -12,7 +12,7 @@ extension _InpaintCanvasGestures on _InpaintRepairCanvasState {
     if (points.isEmpty || radiusPx <= 0) return;
     final ui.Color color = isEraser
         ? AppChromeColors.black
-        : maskColor.withValues(alpha: 0.42);
+        : maskColor.withValues(alpha: AppOpacity.disabled);
     final ui.BlendMode blend = isEraser
         ? ui.BlendMode.clear
         : ui.BlendMode.srcOver;

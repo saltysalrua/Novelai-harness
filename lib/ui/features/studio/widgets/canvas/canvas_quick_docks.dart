@@ -11,11 +11,11 @@ import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tool_chip.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tooltip.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
-import 'package:novelai_harness/ui/features/settings/views/settings_dialog.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/compact_prompt_popover.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/notification_center_popover.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/studio_shared.dart';
+import 'package:novelai_harness/ui/shared/contracts/settings_launcher.dart';
 
 /// 画板快捷生成 / 终止按钮 (窄屏融合底栏 CTA 与宽屏收起左卡片时复用，统一 L1 药丸主 CTA)
 class CanvasQuickGenerateButton extends StatefulWidget {
@@ -210,7 +210,7 @@ class _CanvasQuickGenerateButtonState extends State<CanvasQuickGenerateButton> {
                               color: fgColor,
                             ),
                           ),
-                          const SizedBox(width: 5),
+                          const SizedBox(width: AppSpacing.smMd / 2),
                           ExcludeSemantics(
                             child: ConstrainedBox(
                               constraints: BoxConstraints(
@@ -277,7 +277,7 @@ class _CanvasCollapsedQuickDockState extends State<CanvasCollapsedQuickDock> {
       radius: AppRadius.pill,
       padding: const EdgeInsets.symmetric(
         horizontal: AppSpacing.xsSm,
-        vertical: 3,
+        vertical: AppSpacing.xsSm / 2,
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -296,7 +296,9 @@ class _CanvasCollapsedQuickDockState extends State<CanvasCollapsedQuickDock> {
             },
           ),
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 5),
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.smMd / 2,
+            ),
             child: Container(width: 1, height: 18, color: colors.borderSubtle),
           ),
           AppToolChip(
@@ -346,7 +348,7 @@ class _CanvasCollapsedQuickDockState extends State<CanvasCollapsedQuickDock> {
             radius: AppRadius.pill,
             variant: AppIconButtonVariant.ghost,
             tooltip: l10n.settings,
-            onPressed: () => SettingsDialog.show(context, viewModel),
+            onPressed: () => SettingsLauncher.instance.show(context, viewModel),
           ),
         ],
       ),

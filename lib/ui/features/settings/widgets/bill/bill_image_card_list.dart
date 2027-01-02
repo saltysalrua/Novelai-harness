@@ -78,7 +78,7 @@ class _BillImageMobileCard extends StatelessWidget {
                         color: colors.textPrimary,
                       ),
                     ),
-                    const SizedBox(height: 5),
+                    const SizedBox(height: AppSpacing.xsSm),
                     AppBadge(
                       label: sourceLabel(l10n, row.source),
                       variant: billBadgeVariantForImageSource(row.source),

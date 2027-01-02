@@ -25,6 +25,10 @@ import 'package:novelai_harness/ui/core/widgets/app_toast.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 import 'package:novelai_harness/ui/core/widgets/smooth_wheel_scroll_controller.dart';
 
+part 'cloudflare_worker_deploy_sections.dart';
+part 'cloudflare_worker_manager_actions.dart';
+part 'cloudflare_worker_status_and_credentials.dart';
+
 /// Worker 管理弹窗操作模式
 enum CloudflareWorkerManagerMode { upgrade, bootstrap }
 
@@ -270,6 +274,8 @@ class _CloudflareWorkerManagerDialogState
     return true;
   }
 
+  void _applyState(VoidCallback fn) => setState(fn);
+
   @override
   void initState() {
     super.initState();
@@ -279,39 +285,6 @@ class _CloudflareWorkerManagerDialogState
         : _defaultScriptName;
     _syncTokenController.text = widget.onGenerateSyncToken();
     unawaited(_loadInitialProfile());
-  }
-
-  Future<void> _loadInitialProfile() async {
-    try {
-      final profile = await widget.onLoadProfile();
-      if (!mounted) return;
-      setState(() {
-        if (profile.apiToken.isNotEmpty) {
-          _apiTokenController.text = profile.apiToken;
-        }
-        if (profile.accountId.isNotEmpty) {
-          _accountIdController.text = profile.accountId;
-        }
-        final inferred = widget.inferredScriptName?.trim() ?? '';
-        if (inferred.isNotEmpty) {
-          _scriptNameController.text = inferred;
-        } else if (profile.scriptName.isNotEmpty) {
-          _scriptNameController.text = profile.scriptName;
-        }
-        if (profile.databaseName.isNotEmpty) {
-          _databaseNameController.text = profile.databaseName;
-        }
-        _saveTokenLocally = profile.saveTokenLocally;
-        _hasSavedTokenOnDisk = profile.saveTokenLocally;
-      });
-    } catch (error, stackTrace) {
-      DiagnosticLogger.logError(
-        scope: 'CloudflareWorkerManagerDialog',
-        operation: 'loadInitialProfile',
-        error: error,
-        stackTrace: stackTrace,
-      );
-    }
   }
 
   @override
@@ -324,772 +297,6 @@ class _CloudflareWorkerManagerDialogState
     _databaseNameController.dispose();
     _syncTokenController.dispose();
     super.dispose();
-  }
-
-  CloudflareDeployProfile _currentProfile() => CloudflareDeployProfile(
-    apiToken: _apiTokenController.text.trim(),
-    accountId: _accountIdController.text.trim(),
-    scriptName: _scriptNameController.text.trim(),
-    databaseName: _databaseNameController.text.trim(),
-    saveTokenLocally: _saveTokenLocally,
-  );
-
-  Future<void> _persistProfileSilently() async {
-    try {
-      final profile = _currentProfile();
-      await widget.onSaveProfile(profile);
-      if (mounted) {
-        setState(() {
-          _hasSavedTokenOnDisk =
-              profile.saveTokenLocally && profile.apiToken.isNotEmpty;
-        });
-      }
-    } catch (error, stackTrace) {
-      DiagnosticLogger.logError(
-        scope: 'CloudflareWorkerManagerDialog',
-        operation: 'persistProfileSilently',
-        error: error,
-        stackTrace: stackTrace,
-      );
-    }
-  }
-
-  Future<void> _handleCheckVersion() async {
-    final checker = widget.onCheckVersion;
-    if (checker == null || _isBusy) return;
-    setState(() {
-      _checkingVersion = true;
-      _feedbackMessage = null;
-      _feedbackIsError = false;
-    });
-    try {
-      final health = await checker();
-      if (!mounted) return;
-      setState(() {
-        _versionCheck = health.versionCheck;
-      });
-    } catch (error, stackTrace) {
-      DiagnosticLogger.logError(
-        scope: 'CloudflareWorkerManagerDialog',
-        operation: 'checkVersion',
-        error: error,
-        stackTrace: stackTrace,
-      );
-      if (!mounted) return;
-      setState(() {
-        _feedbackMessage = DiagnosticLogger.sanitizeError(error);
-        _feedbackIsError = true;
-      });
-    } finally {
-      if (mounted) {
-        setState(() => _checkingVersion = false);
-      }
-    }
-  }
-
-  Future<void> _handleLoadAccounts() async {
-    final token = _apiTokenController.text.trim();
-    if (token.isEmpty || _isBusy) return;
-    setState(() {
-      _loadingAccounts = true;
-      _activeStage = CloudflareWorkerDeployStage.loadingAccounts;
-      _feedbackMessage = null;
-      _feedbackIsError = false;
-    });
-    try {
-      final accounts = await widget.onLoadAccounts(token);
-      if (!mounted) return;
-      setState(() {
-        _accounts = accounts;
-        if (accounts.isNotEmpty) {
-          final currentId = _accountIdController.text.trim();
-          final exists = accounts.any((a) => a.id == currentId);
-          if (!exists) {
-            _accountIdController.text = accounts.first.id;
-          }
-        }
-      });
-      await _persistProfileSilently();
-      if (mounted && _accountIdController.text.trim().isNotEmpty) {
-        await _inspectCurrentAccount(silentOnStart: true);
-      }
-    } catch (error, stackTrace) {
-      DiagnosticLogger.logError(
-        scope: 'CloudflareWorkerManagerDialog',
-        operation: 'loadAccounts',
-        error: error,
-        stackTrace: stackTrace,
-      );
-      if (!mounted) return;
-      setState(() {
-        _feedbackMessage = DiagnosticLogger.sanitizeError(error);
-        _feedbackIsError = true;
-      });
-    } finally {
-      if (mounted) {
-        setState(() {
-          _loadingAccounts = false;
-          _activeStage = null;
-        });
-      }
-    }
-  }
-
-  Future<void> _inspectCurrentAccount({bool silentOnStart = false}) async {
-    final token = _apiTokenController.text.trim();
-    final accountId = _accountIdController.text.trim();
-    if (token.isEmpty || accountId.isEmpty) return;
-    if (!silentOnStart && _isBusy) return;
-    setState(() {
-      _inspectingAccount = true;
-      if (!silentOnStart) {
-        _feedbackMessage = null;
-        _feedbackIsError = false;
-      }
-    });
-    try {
-      final overview = await widget.onInspectAccount(
-        apiToken: token,
-        accountId: accountId,
-      );
-      if (!mounted) return;
-      setState(() {
-        _accountOverview = overview;
-        if (overview.scripts.isNotEmpty) {
-          final curScript = _scriptNameController.text.trim();
-          if (curScript.isEmpty ||
-              (_mode == CloudflareWorkerManagerMode.upgrade &&
-                  !overview.scripts.any((s) => s.id == curScript))) {
-            final matchingDefault = overview.scripts.where(
-              (s) => s.id == _defaultScriptName,
-            );
-            _scriptNameController.text = matchingDefault.isNotEmpty
-                ? matchingDefault.first.id
-                : overview.scripts.first.id;
-          }
-        }
-        if (overview.databases.isNotEmpty) {
-          final curDb = _selectedDatabaseId;
-          if (curDb == null ||
-              !overview.databases.any((d) => d.uuid == curDb)) {
-            final matchingDefault = overview.databases.where(
-              (d) => d.name == _defaultDatabaseName,
-            );
-            _selectedDatabaseId = matchingDefault.isNotEmpty
-                ? matchingDefault.first.uuid
-                : overview.databases.first.uuid;
-          }
-        } else {
-          _selectedDatabaseId = null;
-          _databaseMode = _BootstrapDatabaseMode.createNew;
-        }
-      });
-      await _persistProfileSilently();
-    } catch (error, stackTrace) {
-      DiagnosticLogger.logError(
-        scope: 'CloudflareWorkerManagerDialog',
-        operation: 'inspectAccount',
-        error: error,
-        stackTrace: stackTrace,
-      );
-      if (!mounted) return;
-      setState(() {
-        _feedbackMessage = DiagnosticLogger.sanitizeError(error);
-        _feedbackIsError = true;
-      });
-    } finally {
-      if (mounted) {
-        setState(() => _inspectingAccount = false);
-      }
-    }
-  }
-
-  Future<void> _handleClearSavedToken() async {
-    if (_isBusy) return;
-    try {
-      await widget.onClearSavedToken();
-      if (!mounted) return;
-      setState(() {
-        _saveTokenLocally = false;
-        _hasSavedTokenOnDisk = false;
-        _apiTokenController.clear();
-      });
-    } catch (error, stackTrace) {
-      DiagnosticLogger.logError(
-        scope: 'CloudflareWorkerManagerDialog',
-        operation: 'clearSavedToken',
-        error: error,
-        stackTrace: stackTrace,
-      );
-      if (!mounted) return;
-      setState(() {
-        _feedbackMessage = DiagnosticLogger.sanitizeError(error);
-        _feedbackIsError = true;
-      });
-    }
-  }
-
-  Future<void> _handleExecuteAction() async {
-    if (!_canExecuteAction) return;
-    final l10n = context.l10n;
-    final token = _apiTokenController.text.trim();
-    final accountId = _accountIdController.text.trim();
-    final scriptName = _scriptNameController.text.trim();
-
-    setState(() {
-      _deploying = true;
-      _feedbackMessage = null;
-      _feedbackIsError = false;
-      _lastDeployResult = null;
-    });
-
-    try {
-      await _persistProfileSilently();
-      final CloudflareWorkerDeployResult result;
-      if (_mode == CloudflareWorkerManagerMode.upgrade) {
-        result = await widget.onUpgradeWorker(
-          apiToken: token,
-          accountId: accountId,
-          scriptName: scriptName,
-          onStage: (stage) {
-            if (mounted) setState(() => _activeStage = stage);
-          },
-        );
-      } else {
-        final reuseId = _databaseMode == _BootstrapDatabaseMode.reuseExisting
-            ? _selectedDatabaseId
-            : null;
-        final registerSub =
-            (_accountOverview?.workersSubdomain == null ||
-                _accountOverview!.workersSubdomain!.isEmpty)
-            ? _subdomainController.text.trim()
-            : null;
-        result = await widget.onBootstrapWorker(
-          apiToken: token,
-          accountId: accountId,
-          scriptName: scriptName,
-          syncToken: _syncTokenController.text.trim(),
-          databaseName: _databaseNameController.text.trim(),
-          existingDatabaseId: reuseId,
-          registerSubdomain: registerSub,
-          onStage: (stage) {
-            if (mounted) setState(() => _activeStage = stage);
-          },
-        );
-      }
-
-      if (widget.onDeploySucceeded != null) {
-        await widget.onDeploySucceeded!(result);
-      }
-      if (!mounted) return;
-
-      final successMsg = _mode == CloudflareWorkerManagerMode.upgrade
-          ? l10n.cloudSyncWorkerUpgradeSuccess(
-              result.health?.workerVersion ??
-                  CloudflareWorkerBundle.workerVersion,
-            )
-          : l10n.cloudSyncWorkerBootstrapSuccess;
-      final fullMsg = result.warnings.isEmpty
-          ? successMsg
-          : '$successMsg\n${result.warnings.join('\n')}';
-
-      setState(() {
-        _lastDeployResult = result;
-        if (result.health != null) {
-          _versionCheck = result.health!.versionCheck;
-        }
-        _feedbackMessage = fullMsg;
-        _feedbackIsError = false;
-      });
-      showAppToast(
-        context,
-        message: successMsg,
-        tone: result.warnings.isEmpty
-            ? AppToastTone.success
-            : AppToastTone.warning,
-        duration: AppToastDurations.standard,
-      );
-    } catch (error, stackTrace) {
-      DiagnosticLogger.logError(
-        scope: 'CloudflareWorkerManagerDialog',
-        operation: _mode == CloudflareWorkerManagerMode.upgrade
-            ? 'upgradeWorker'
-            : 'bootstrapWorker',
-        error: error,
-        stackTrace: stackTrace,
-      );
-      if (!mounted) return;
-      setState(() {
-        _feedbackMessage = DiagnosticLogger.sanitizeError(error);
-        _feedbackIsError = true;
-      });
-    } finally {
-      if (mounted) {
-        setState(() {
-          _deploying = false;
-          _activeStage = null;
-        });
-      }
-    }
-  }
-
-  Widget _buildVersionSummaryCard(BuildContext context) {
-    final l10n = context.l10n;
-    final colors = context.colors;
-    final check = _versionCheck;
-
-    final (
-      String badgeText,
-      AppBadgeVariant badgeVariant,
-    ) = switch (check.status) {
-      CloudSyncWorkerVersionStatus.upToDate => (
-        l10n.cloudSyncWorkerVersionUpToDate(check.bundledVersion),
-        AppBadgeVariant.success,
-      ),
-      CloudSyncWorkerVersionStatus.updateAvailable => (
-        l10n.cloudSyncWorkerVersionUpdateAvailable,
-        AppBadgeVariant.warning,
-      ),
-      CloudSyncWorkerVersionStatus.remoteNewer => (
-        l10n.cloudSyncWorkerVersionRemoteNewer,
-        AppBadgeVariant.primary,
-      ),
-      CloudSyncWorkerVersionStatus.unknown => (
-        l10n.cloudSyncWorkerVersionUnknown,
-        AppBadgeVariant.neutral,
-      ),
-    };
-
-    final remoteLabel = check.status == CloudSyncWorkerVersionStatus.unknown
-        ? '—'
-        : formatCloudSyncWorkerVersionLabel(
-            check.remoteVersion,
-            check.remoteBuildHash,
-          );
-    final bundledLabel = formatCloudSyncWorkerVersionLabel(
-      check.bundledVersion,
-      check.bundledBuildHash,
-    );
-
-    return AppSoftContainer(
-      padding: const EdgeInsets.all(AppSpacing.md),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Wrap(
-            spacing: AppSpacing.md,
-            runSpacing: AppSpacing.sm,
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              Wrap(
-                spacing: AppSpacing.md,
-                runSpacing: AppSpacing.xsSm,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  _VersionPairLabel(
-                    title: l10n.cloudSyncWorkerRemoteVersionLabel,
-                    value: remoteLabel,
-                  ),
-                  _VersionPairLabel(
-                    title: l10n.cloudSyncWorkerBundledVersionLabel,
-                    value: bundledLabel,
-                  ),
-                ],
-              ),
-              Wrap(
-                spacing: AppSpacing.sm,
-                runSpacing: AppSpacing.xsSm,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  AppBadge(
-                    label: badgeText,
-                    variant: badgeVariant,
-                    shape: AppBadgeShape.pill,
-                    animate: false,
-                  ),
-                  if (widget.canCheckRemoteVersion &&
-                      widget.onCheckVersion != null)
-                    AppActionButton(
-                      icon: Icons.refresh_rounded,
-                      label: l10n.cloudSyncWorkerCheckVersionButton,
-                      height: AppFormMetrics.controlHeight,
-                      isLoading: _checkingVersion,
-                      onPressed: _isBusy ? null : _handleCheckVersion,
-                    ),
-                ],
-              ),
-            ],
-          ),
-          if (check.isRemoteNewer) ...[
-            const SizedBox(height: AppSpacing.sm),
-            Text(
-              l10n.cloudSyncWorkerRemoteNewerBanner(remoteLabel, bundledLabel),
-              style: TextStyle(fontSize: 12, color: colors.textSecondary),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-
-  Widget _buildCredentialsSection(BuildContext context) {
-    final l10n = context.l10n;
-    final colors = context.colors;
-    final permissionNote = _mode == CloudflareWorkerManagerMode.upgrade
-        ? l10n.cloudSyncWorkerTokenPermissionUpgrade
-        : l10n.cloudSyncWorkerTokenPermissionBootstrap;
-
-    final accountItems = <AppDropdownItem<String>>[
-      for (final acc in _accounts)
-        AppDropdownItem<String>(
-          value: acc.id,
-          label: acc.name.isNotEmpty ? '${acc.name} (${acc.id})' : acc.id,
-        ),
-    ];
-    final currentAccountId = _accountIdController.text.trim();
-
-    return AppSettingGroup(
-      title: l10n.cloudSyncWorkerApiTokenLabel,
-      children: [
-        AppSettingTile(
-          title: l10n.cloudSyncWorkerApiTokenLabel,
-          subtitle: permissionNote,
-          bottomChild: LayoutBuilder(
-            builder: (context, constraints) {
-              final fieldWidth = constraints.maxWidth
-                  .clamp(0.0, AppFormMetrics.fieldWidth)
-                  .toDouble();
-              return Wrap(
-                spacing: AppSpacing.sm,
-                runSpacing: AppSpacing.xs,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  AppKeyField(
-                    controller: _apiTokenController,
-                    hintText: l10n.cloudSyncWorkerApiTokenHint,
-                    width: fieldWidth,
-                    enabled: !_isBusy,
-                    fillColor: colors.cardBackground,
-                  ),
-                  ListenableBuilder(
-                    listenable: _formListenable,
-                    builder: (context, _) => AppActionButton(
-                      icon: Icons.cloud_download_outlined,
-                      label: l10n.cloudSyncWorkerLoadAccountsButton,
-                      height: AppFormMetrics.controlHeight,
-                      isLoading: _loadingAccounts,
-                      onPressed: (_isBusy || !_hasApiToken)
-                          ? null
-                          : _handleLoadAccounts,
-                    ),
-                  ),
-                ],
-              );
-            },
-          ),
-        ),
-        AppSettingTile.switchTile(
-          title: l10n.cloudSyncWorkerSaveTokenLocally,
-          value: _saveTokenLocally,
-          onChanged: _isBusy
-              ? null
-              : (val) {
-                  setState(() => _saveTokenLocally = val);
-                  unawaited(_persistProfileSilently());
-                },
-        ),
-        if (_hasSavedTokenOnDisk)
-          Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.sm,
-              vertical: AppSpacing.xs,
-            ),
-            child: Align(
-              alignment: Alignment.centerRight,
-              child: AppActionButton(
-                icon: Icons.delete_outline_rounded,
-                label: l10n.cloudSyncWorkerClearTokenButton,
-                variant: AppActionButtonVariant.ghost,
-                height: AppFormMetrics.controlHeight,
-                onPressed: _isBusy ? null : _handleClearSavedToken,
-              ),
-            ),
-          ),
-        AppSettingTile(
-          title: l10n.cloudSyncWorkerAccountIdLabel,
-          bottomChild: LayoutBuilder(
-            builder: (context, constraints) {
-              final fieldWidth = constraints.maxWidth
-                  .clamp(0.0, AppFormMetrics.fieldWidth)
-                  .toDouble();
-              return Wrap(
-                spacing: AppSpacing.sm,
-                runSpacing: AppSpacing.xs,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  if (accountItems.isNotEmpty)
-                    AppDropdown<String>(
-                      value:
-                          accountItems.any((e) => e.value == currentAccountId)
-                          ? currentAccountId
-                          : accountItems.first.value,
-                      items: accountItems,
-                      width: fieldWidth,
-                      enabled: !_isBusy,
-                      onChanged: (val) {
-                        setState(() => _accountIdController.text = val);
-                        unawaited(_inspectCurrentAccount());
-                      },
-                    )
-                  else
-                    AppTextField(
-                      controller: _accountIdController,
-                      hintText: l10n.cloudSyncWorkerAccountIdHint,
-                      maxWidth: fieldWidth,
-                      enabled: !_isBusy,
-                      fillColor: colors.cardBackground,
-                    ),
-                  ListenableBuilder(
-                    listenable: _formListenable,
-                    builder: (context, _) => AppActionButton(
-                      icon: Icons.sync_rounded,
-                      label: l10n.cloudSyncWorkerInspectAccountButton,
-                      height: AppFormMetrics.controlHeight,
-                      isLoading: _inspectingAccount,
-                      onPressed: (_isBusy || !_hasApiToken || !_hasAccountId)
-                          ? null
-                          : _inspectCurrentAccount,
-                    ),
-                  ),
-                ],
-              );
-            },
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildUpgradeBody(BuildContext context) {
-    final l10n = context.l10n;
-    final colors = context.colors;
-    final scripts =
-        _accountOverview?.scripts ?? const <CloudflareWorkerScriptInfo>[];
-    final currentScript = _scriptNameController.text.trim();
-
-    return AppSettingGroup(
-      title: l10n.cloudSyncWorkerModeUpgrade,
-      children: [
-        AppSettingTile(
-          title: l10n.cloudSyncWorkerScriptNameLabel,
-          control: scripts.isNotEmpty
-              ? Wrap(
-                  spacing: AppSpacing.sm,
-                  runSpacing: AppSpacing.xs,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    AppDropdown<String>(
-                      value: scripts.any((s) => s.id == currentScript)
-                          ? currentScript
-                          : scripts.first.id,
-                      items: [
-                        for (final s in scripts)
-                          AppDropdownItem<String>(value: s.id, label: s.id),
-                      ],
-                      width: AppFormMetrics.fieldWidth,
-                      enabled: !_isBusy,
-                      onChanged: (val) =>
-                          setState(() => _scriptNameController.text = val),
-                    ),
-                  ],
-                )
-              : AppTextField(
-                  controller: _scriptNameController,
-                  hintText: l10n.cloudSyncWorkerScriptNameHint,
-                  maxWidth: AppFormMetrics.fieldWidth,
-                  enabled: !_isBusy,
-                  fillColor: colors.cardBackground,
-                ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildBootstrapBody(BuildContext context) {
-    final l10n = context.l10n;
-    final colors = context.colors;
-    final overview = _accountOverview;
-    final activeSubdomain = overview?.workersSubdomain;
-    final existingDbs =
-        overview?.databases ?? const <CloudflareD1DatabaseInfo>[];
-
-    return AppSettingGroup(
-      title: l10n.cloudSyncWorkerModeBootstrap,
-      children: [
-        AppSettingTile(
-          title: l10n.cloudSyncWorkerScriptNameLabel,
-          control: AppTextField(
-            controller: _scriptNameController,
-            hintText: l10n.cloudSyncWorkerScriptNameHint,
-            maxWidth: AppFormMetrics.fieldWidth,
-            enabled: !_isBusy,
-            fillColor: colors.cardBackground,
-          ),
-        ),
-        AppSettingTile(
-          title: l10n.cloudSyncWorkerSubdomainLabel,
-          control: (activeSubdomain != null && activeSubdomain.isNotEmpty)
-              ? AppBadge(
-                  label: l10n.cloudSyncWorkerSubdomainReady(activeSubdomain),
-                  variant: AppBadgeVariant.success,
-                  shape: AppBadgeShape.pill,
-                  animate: false,
-                )
-              : AppTextField(
-                  controller: _subdomainController,
-                  hintText: l10n.cloudSyncWorkerSubdomainHint,
-                  maxWidth: AppFormMetrics.fieldWidth,
-                  enabled: !_isBusy,
-                  fillColor: colors.cardBackground,
-                ),
-        ),
-        AppSettingTile(
-          title: l10n.cloudSyncWorkerDatabaseModeLabel,
-          control: AppSegmentedCardBar<_BootstrapDatabaseMode>(
-            scrollable: true,
-            enabled: !_isBusy,
-            items: [
-              AppSegmentedItem(
-                value: _BootstrapDatabaseMode.createNew,
-                label: l10n.cloudSyncWorkerDatabaseModeCreate,
-              ),
-              if (existingDbs.isNotEmpty)
-                AppSegmentedItem(
-                  value: _BootstrapDatabaseMode.reuseExisting,
-                  label: l10n.cloudSyncWorkerDatabaseModeReuse,
-                ),
-            ],
-            selectedValue: existingDbs.isEmpty
-                ? _BootstrapDatabaseMode.createNew
-                : _databaseMode,
-            onValueChanged: (next) {
-              if (_isBusy) return;
-              setState(() => _databaseMode = next);
-            },
-          ),
-        ),
-        if (_databaseMode == _BootstrapDatabaseMode.reuseExisting &&
-            existingDbs.isNotEmpty)
-          AppSettingTile(
-            title: l10n.cloudSyncWorkerDatabaseSelectLabel,
-            control: AppDropdown<String>(
-              value: existingDbs.any((d) => d.uuid == _selectedDatabaseId)
-                  ? _selectedDatabaseId!
-                  : existingDbs.first.uuid,
-              items: [
-                for (final db in existingDbs)
-                  AppDropdownItem<String>(value: db.uuid, label: db.name),
-              ],
-              width: AppFormMetrics.fieldWidth,
-              enabled: !_isBusy,
-              onChanged: (val) => setState(() => _selectedDatabaseId = val),
-            ),
-          )
-        else
-          AppSettingTile(
-            title: l10n.cloudSyncWorkerDatabaseNameLabel,
-            control: AppTextField(
-              controller: _databaseNameController,
-              hintText: _defaultDatabaseName,
-              maxWidth: AppFormMetrics.fieldWidth,
-              enabled: !_isBusy,
-              fillColor: colors.cardBackground,
-            ),
-          ),
-        AppSettingTile(
-          title: l10n.cloudSyncWorkerSyncTokenLabel,
-          bottomChild: LayoutBuilder(
-            builder: (context, constraints) {
-              final fieldWidth = constraints.maxWidth
-                  .clamp(0.0, AppFormMetrics.fieldWidth)
-                  .toDouble();
-              return Wrap(
-                spacing: AppSpacing.xsSm,
-                runSpacing: AppSpacing.xs,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  AppKeyField(
-                    controller: _syncTokenController,
-                    hintText: l10n.settingsLibrarySyncTokenHint,
-                    width: fieldWidth,
-                    enabled: !_isBusy,
-                    fillColor: colors.cardBackground,
-                  ),
-                  AppActionButton(
-                    icon: Icons.casino_outlined,
-                    label: l10n.cloudSyncWorkerGenerateTokenButton,
-                    height: AppFormMetrics.controlHeight,
-                    onPressed: _isBusy
-                        ? null
-                        : () => setState(() {
-                            _syncTokenController.text = widget
-                                .onGenerateSyncToken();
-                          }),
-                  ),
-                  AppIconButton(
-                    icon: Icons.copy_rounded,
-                    tooltip: l10n.copy,
-                    onPressed: () {
-                      final text = _syncTokenController.text.trim();
-                      if (text.isEmpty) return;
-                      unawaited(Clipboard.setData(ClipboardData(text: text)));
-                      showAppToast(
-                        context,
-                        message: l10n.commonCopied,
-                        tone: AppToastTone.success,
-                        duration: AppToastDurations.short,
-                      );
-                    },
-                  ),
-                ],
-              );
-            },
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildFeedbackBanner(BuildContext context) {
-    final colors = context.colors;
-    final msg = _feedbackMessage;
-    final hasMsg = msg != null && msg.isNotEmpty;
-    final accent = _feedbackIsError ? colors.error : colors.success;
-    final endpoint = _lastDeployResult?.endpoint;
-
-    return AppPanelReveal(
-      visible: hasMsg,
-      enableBlur: false,
-      child: !hasMsg
-          ? null
-          : Padding(
-              padding: const EdgeInsets.only(top: AppSpacing.md),
-              child: AppNoticeBanner(
-                tone: _feedbackIsError
-                    ? AppNoticeTone.error
-                    : AppNoticeTone.success,
-                message: msg,
-                monoDetail: !_feedbackIsError ? endpoint : null,
-                selectable: true,
-                padding: const EdgeInsets.all(AppSpacing.smMd),
-                iconSize: 16,
-                fontSize: 12,
-                contentAlignment: CrossAxisAlignment.start,
-                borderColor: accent.withValues(alpha: AppOpacity.disabled),
-              ),
-            ),
-    );
   }
 
   @override
@@ -1138,7 +345,15 @@ class _CloudflareWorkerManagerDialogState
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _buildVersionSummaryCard(context),
+            _WorkerVersionSummaryCard(
+              versionCheck: _versionCheck,
+              canCheckRemoteVersion: widget.canCheckRemoteVersion,
+              isBusy: _isBusy,
+              isCheckingVersion: _checkingVersion,
+              onCheckVersion: widget.onCheckVersion == null
+                  ? null
+                  : _handleCheckVersion,
+            ),
             const SizedBox(height: AppSpacing.md),
             Align(
               alignment: Alignment.centerLeft,
@@ -1170,15 +385,63 @@ class _CloudflareWorkerManagerDialogState
               ),
             ),
             const SizedBox(height: AppSpacing.md),
-            _buildCredentialsSection(context),
+            _WorkerCredentialsSection(
+              mode: _mode,
+              apiTokenController: _apiTokenController,
+              accountIdController: _accountIdController,
+              formListenable: _formListenable,
+              accounts: _accounts,
+              saveTokenLocally: _saveTokenLocally,
+              hasSavedTokenOnDisk: _hasSavedTokenOnDisk,
+              isBusy: _isBusy,
+              isLoadingAccounts: _loadingAccounts,
+              isInspectingAccount: _inspectingAccount,
+              hasApiToken: () => _hasApiToken,
+              hasAccountId: () => _hasAccountId,
+              onLoadAccounts: _handleLoadAccounts,
+              onSaveTokenLocallyChanged: (val) {
+                setState(() => _saveTokenLocally = val);
+                unawaited(_persistProfileSilently());
+              },
+              onClearSavedToken: _handleClearSavedToken,
+              onAccountSelected: (val) {
+                setState(() => _accountIdController.text = val);
+                unawaited(_inspectCurrentAccount());
+              },
+              onInspectAccount: _inspectCurrentAccount,
+            ),
             const SizedBox(height: AppSpacing.md),
             AppCardResize(
               duration: AppMotionDurations.quick,
               curve: AppMotionCurves.smoothOut,
               alignment: Alignment.topCenter,
               child: _mode == CloudflareWorkerManagerMode.upgrade
-                  ? _buildUpgradeBody(context)
-                  : _buildBootstrapBody(context),
+                  ? _WorkerUpgradeSection(
+                      accountOverview: _accountOverview,
+                      scriptNameController: _scriptNameController,
+                      isBusy: _isBusy,
+                      onScriptSelected: (val) =>
+                          setState(() => _scriptNameController.text = val),
+                    )
+                  : _WorkerBootstrapSection(
+                      accountOverview: _accountOverview,
+                      scriptNameController: _scriptNameController,
+                      subdomainController: _subdomainController,
+                      databaseNameController: _databaseNameController,
+                      syncTokenController: _syncTokenController,
+                      databaseMode: _databaseMode,
+                      selectedDatabaseId: _selectedDatabaseId,
+                      defaultDatabaseName: _defaultDatabaseName,
+                      isBusy: _isBusy,
+                      onDatabaseModeChanged: (next) =>
+                          setState(() => _databaseMode = next),
+                      onSelectedDatabaseChanged: (val) =>
+                          setState(() => _selectedDatabaseId = val),
+                      onGenerateSyncToken: () => setState(() {
+                        _syncTokenController.text = widget
+                            .onGenerateSyncToken();
+                      }),
+                    ),
             ),
             AppPanelReveal(
               visible: _activeStage != null,
@@ -1203,38 +466,14 @@ class _CloudflareWorkerManagerDialogState
                       ),
                     ),
             ),
-            _buildFeedbackBanner(context),
+            _WorkerFeedbackBanner(
+              message: _feedbackMessage,
+              isError: _feedbackIsError,
+              deployedEndpoint: _lastDeployResult?.endpoint,
+            ),
           ],
         ),
       ),
-    );
-  }
-}
-
-class _VersionPairLabel extends StatelessWidget {
-  final String title;
-  final String value;
-
-  const _VersionPairLabel({required this.title, required this.value});
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.colors;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(title, style: TextStyle(fontSize: 11, color: colors.textMuted)),
-        const SizedBox(height: AppSpacing.xxs),
-        Text(
-          value,
-          style: AppTheme.monoStyle(
-            fontSize: 12.5,
-            fontWeight: FontWeight.w600,
-            color: colors.textPrimary,
-          ),
-        ),
-      ],
     );
   }
 }

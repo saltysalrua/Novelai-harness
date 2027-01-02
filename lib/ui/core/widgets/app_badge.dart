@@ -234,7 +234,7 @@ class _AppBadgeState extends State<AppBadge>
                     : null,
               )
             : const EdgeInsets.symmetric(
-                horizontal: 5.5,
+                horizontal: AppSpacing.xsSm,
                 vertical: AppSpacing.xxs,
               ));
 

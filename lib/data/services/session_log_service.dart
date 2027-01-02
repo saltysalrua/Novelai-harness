@@ -108,8 +108,16 @@ class SessionLogService implements SessionRecorder, SessionCheckpointReader {
     return next;
   }
 
-  void _enqueueFireAndForget(Future<void> Function() action) =>
-      unawaited(_enqueue(action).catchError((Object _) {}));
+  void _enqueueFireAndForget(Future<void> Function() action) => unawaited(
+    _enqueue(action).catchError((Object error, StackTrace stackTrace) {
+      DiagnosticLogger.logError(
+        scope: 'SessionLogService',
+        operation: 'enqueueFireAndForget',
+        error: error,
+        stackTrace: stackTrace,
+      );
+    }),
+  );
 
   Future<int> _runPruneInDir(String basePath) => _enqueuePrune(
     () => runIsolated(

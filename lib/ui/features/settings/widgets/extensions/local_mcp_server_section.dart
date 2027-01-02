@@ -3,7 +3,7 @@ part of '../extensions_settings_tab.dart';
 /// 设置页「扩展 -> 本机 MCP」管理面板：
 /// 将本应用能力以标准 Streamable HTTP MCP Server 暴露给外部 Agent 调用。
 class _LocalMcpServerSection extends StatefulWidget {
-  final StudioViewModel viewModel;
+  final SettingsStudioHost viewModel;
 
   const _LocalMcpServerSection({required this.viewModel});
 
@@ -25,7 +25,7 @@ class _LocalMcpServerSectionState extends State<_LocalMcpServerSection> {
   void initState() {
     super.initState();
     _portController = TextEditingController(
-      text: '${widget.viewModel.localMcpServerConfig.port}',
+      text: '${widget.viewModel.config.localMcpServer.port}',
     );
   }
 
@@ -63,10 +63,7 @@ class _LocalMcpServerSectionState extends State<_LocalMcpServerSection> {
       _busy = true;
     });
     try {
-      final current = widget.viewModel.localMcpServerConfig;
-      await widget.viewModel.updateLocalMcpServerConfig(
-        current.copyWith(port: parsed),
-      );
+      await widget.viewModel.updateLocalMcpServerPatch(port: parsed);
     } finally {
       if (mounted) {
         setState(() => _busy = false);
@@ -89,8 +86,8 @@ class _LocalMcpServerSectionState extends State<_LocalMcpServerSection> {
   Future<void> _regenerateToken() async {
     if (_busy) return;
     final l10n = context.l10n;
-    final state = widget.viewModel.localMcpServerState;
-    if (state.status == LocalMcpServerStatus.running) {
+    final state = widget.viewModel.settingsLocalMcpServerState;
+    if (state.status == SettingsLocalMcpStatus.running) {
       final confirmed = await showAppConfirmDialog(
         context,
         title: l10n.localMcpTokenRegenerateTitle,
@@ -117,34 +114,31 @@ class _LocalMcpServerSectionState extends State<_LocalMcpServerSection> {
   }
 
   Future<void> _updatePaidPolicy(LocalMcpPaidPolicy policy) async {
-    final current = widget.viewModel.localMcpServerConfig;
+    final current = widget.viewModel.config.localMcpServer;
     if (current.paidPolicy == policy) return;
-    await widget.viewModel.updateLocalMcpServerConfig(
-      current.copyWith(paidPolicy: policy),
+    await widget.viewModel.updateLocalMcpServerPatch(
+      paidPolicyStorage: localMcpPaidPolicyStorage(policy),
     );
   }
 
   Future<void> _toggleTool(String toolName, bool enabled) async {
-    final current = widget.viewModel.localMcpServerConfig;
+    final current = widget.viewModel.config.localMcpServer;
     final nextSet = current.enabledTools.toSet();
     if (enabled) {
       nextSet.add(toolName);
     } else {
       nextSet.remove(toolName);
     }
-    await widget.viewModel.updateLocalMcpServerConfig(
-      current.copyWith(enabledTools: nextSet.toList()),
+    await widget.viewModel.updateLocalMcpServerPatch(
+      enabledTools: nextSet.toList(),
     );
   }
 
   Future<void> _setAllTools(bool enabled) async {
-    final current = widget.viewModel.localMcpServerConfig;
-    await widget.viewModel.updateLocalMcpServerConfig(
-      current.copyWith(
-        enabledTools: enabled
-            ? LocalMcpToolCatalog.allExposableTools
-            : const <String>[],
-      ),
+    await widget.viewModel.updateLocalMcpServerPatch(
+      enabledTools: enabled
+          ? LocalMcpToolCatalog.allExposableTools
+          : const <String>[],
     );
   }
 
@@ -170,8 +164,8 @@ class _LocalMcpServerSectionState extends State<_LocalMcpServerSection> {
         widget.viewModel.localMcpServerStateNotifier,
       ]),
       builder: (context, _) {
-        final config = widget.viewModel.localMcpServerConfig;
-        final runtime = widget.viewModel.localMcpServerState;
+        final config = widget.viewModel.config.localMcpServer;
+        final runtime = widget.viewModel.settingsLocalMcpServerState;
         final exposableTools = widget.viewModel.localMcpExposableTools;
         final enabledToolSet = config.enabledTools.toSet();
         final activePort = runtime.boundPort ?? config.port;
@@ -183,22 +177,22 @@ class _LocalMcpServerSectionState extends State<_LocalMcpServerSection> {
           statusVariant,
           statusColor,
         ) = switch (runtime.status) {
-          LocalMcpServerStatus.running => (
+          SettingsLocalMcpStatus.running => (
             l10n.localMcpStatusRunning,
             AppBadgeVariant.success,
             colors.success,
           ),
-          LocalMcpServerStatus.starting => (
+          SettingsLocalMcpStatus.starting => (
             l10n.localMcpStatusStarting,
             AppBadgeVariant.primary,
             colors.primary,
           ),
-          LocalMcpServerStatus.error => (
+          SettingsLocalMcpStatus.error => (
             l10n.localMcpStatusError,
             AppBadgeVariant.error,
             colors.error,
           ),
-          LocalMcpServerStatus.stopped => (
+          SettingsLocalMcpStatus.stopped => (
             l10n.localMcpStatusStopped,
             AppBadgeVariant.neutral,
             colors.textMuted,
@@ -458,7 +452,7 @@ class _LocalMcpServerSectionState extends State<_LocalMcpServerSection> {
                     ],
                   ),
                 ),
-                if (runtime.status == LocalMcpServerStatus.running ||
+                if (runtime.status == SettingsLocalMcpStatus.running ||
                     runtime.totalRequests > 0)
                   Padding(
                     padding: const EdgeInsets.fromLTRB(

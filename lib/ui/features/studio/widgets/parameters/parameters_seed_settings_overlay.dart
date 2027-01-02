@@ -86,7 +86,7 @@ class _SeedSettingsOverlay extends StatelessWidget {
                 expand: true,
                 itemPadding: const EdgeInsets.symmetric(
                   horizontal: AppSpacing.xsSm,
-                  vertical: 5,
+                  vertical: AppSpacing.xsSm,
                 ),
                 onValueChanged: viewModel.setSeedMode,
               ),
@@ -107,7 +107,7 @@ class _SeedSettingsOverlay extends StatelessWidget {
                 expand: true,
                 itemPadding: const EdgeInsets.symmetric(
                   horizontal: AppSpacing.sm,
-                  vertical: 5,
+                  vertical: AppSpacing.xsSm,
                 ),
                 onValueChanged: viewModel.setSeedTiming,
               ),

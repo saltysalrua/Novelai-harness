@@ -54,7 +54,12 @@ class _MobileStageATopBar extends StatelessWidget {
           AppFloatingDock(
             surface: AppFloatingDockSurface.glassPill,
             radius: AppRadius.pill,
-            padding: const EdgeInsets.fromLTRB(AppSpacing.xs, 3, 3, 3),
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.xs,
+              AppSpacing.xsSm / 2,
+              AppSpacing.xsSm / 2,
+              AppSpacing.xsSm / 2,
+            ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -78,7 +83,9 @@ class _MobileStageATopBar extends StatelessWidget {
                         iconSize: 14,
                         height: 30,
                         padding: EdgeInsets.symmetric(
-                          horizontal: iconOnly ? AppSpacing.sm : 10,
+                          horizontal: iconOnly
+                              ? AppSpacing.sm
+                              : AppSpacing.smMd,
                         ),
                         radius: AppRadius.pill,
                         onTap: onOpenLibrary,
@@ -87,7 +94,9 @@ class _MobileStageATopBar extends StatelessWidget {
                   },
                 ),
                 Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 5),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.smMd / 2,
+                  ),
                   child: Container(
                     width: 1,
                     height: 16,
@@ -427,9 +436,9 @@ class _MobileStatusPillState extends State<_MobileStatusPill> {
                           : viewModel.refreshAccountInfo,
                       child: Padding(
                         padding: EdgeInsets.fromLTRB(
-                          11,
+                          AppSpacing.smMd,
                           0,
-                          isComfy ? 11 : AppSpacing.sm,
+                          isComfy ? AppSpacing.smMd : AppSpacing.sm,
                           0,
                         ),
                         child: Row(
@@ -623,8 +632,10 @@ class _MobileStageIndicatorState extends State<_MobileStageIndicator> {
     final colors = context.colors;
     final l10n = context.l10n;
     final reduceMotion = AppMotion.shouldReduceMotion(context);
-    final inactiveColor = colors.textMuted.withValues(alpha: 0.34);
-    final activityColor = colors.primary.withValues(alpha: 0.52);
+    final inactiveColor = colors.textMuted.withValues(
+      alpha: AppOpacity.borderActive,
+    );
+    final activityColor = colors.primary.withValues(alpha: AppOpacity.half);
     final controller = widget.controller;
     final pageIndexListenable = widget.pageIndexListenable;
 
@@ -882,7 +893,7 @@ class _MobileComposerHeader extends StatelessWidget {
               expand: true,
               radius: AppRadius.pill,
               spacing: 2,
-              trackPadding: const EdgeInsets.all(3),
+              trackPadding: const EdgeInsets.all(AppSpacing.xsSm / 2),
               itemPadding: const EdgeInsets.symmetric(
                 horizontal: AppSpacing.sm,
                 vertical: AppSpacing.xsSm,

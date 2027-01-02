@@ -97,7 +97,7 @@ class SessionFilterButton extends StatelessWidget {
                 )
               : colors.borderDefault,
           borderColor: isFiltered
-              ? colors.primary.withValues(alpha: 0.42)
+              ? colors.primary.withValues(alpha: AppOpacity.borderActive)
               : null,
           alignment: Alignment.center,
           semanticLabel: l10n.sessionFilterTooltip,
@@ -402,7 +402,9 @@ class SessionManageToggleButton extends StatelessWidget {
         hoverColor: selecting
             ? colors.primaryTint.withValues(alpha: AppOpacity.mutedHoverStrong)
             : colors.borderDefault,
-        borderColor: selecting ? colors.primary.withValues(alpha: 0.42) : null,
+        borderColor: selecting
+            ? colors.primary.withValues(alpha: AppOpacity.borderActive)
+            : null,
         alignment: Alignment.center,
         semanticLabel: tooltip,
         semanticButton: true,

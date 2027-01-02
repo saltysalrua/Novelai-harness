@@ -242,7 +242,9 @@ class _SeedInputFieldBox extends StatelessWidget {
                   : colors.primaryTint,
               hoverColor: params.seedMode == NaiSeedMode.fixed
                   ? context.mutedHoverColor
-                  : colors.primaryTint.withValues(alpha: 0.85),
+                  : colors.primaryTint.withValues(
+                      alpha: AppOpacity.mutedHoverStrong,
+                    ),
               semanticButton: true,
               child: AppIconSwap(
                 swapKey: params.seedMode,

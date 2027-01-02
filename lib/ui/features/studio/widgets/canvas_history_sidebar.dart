@@ -567,7 +567,12 @@ class HistorySidebarHeader extends StatelessWidget {
       // 内高 36px + AppFloatingDock 顶部 1px 边框 + 3px 右内边距 + 30px 圆形关闭键：
       // 按钮中心距浮岛右上角精确 (19, 19)，与桌面 38px 历史圆钮及窄屏合并胶囊最右端历史键 0px 同心重合
       height: 36,
-      padding: const EdgeInsets.fromLTRB(AppSpacing.md, 0, 3, 0),
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.md,
+        0,
+        AppSpacing.xsSm / 2,
+        0,
+      ),
       decoration: BoxDecoration(
         border: Border(
           bottom: BorderSide(

@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
 import 'package:novelai_harness/core/harness/tools/agent_tool.dart';
 import 'package:novelai_harness/core/harness/tools/tool_aliases.dart';
 import 'package:novelai_harness/core/harness/tools/tool_arg_helpers.dart';
@@ -683,7 +684,14 @@ class RunPipelineTool extends AgentTool {
       RegExp? pattern;
       try {
         pattern = RegExp(grep, caseSensitive: false);
-      } catch (_) {}
+      } catch (error, stackTrace) {
+        DiagnosticLogger.logError(
+          scope: 'RunPipelineTool',
+          operation: 'compileGrepPattern',
+          error: error,
+          stackTrace: stackTrace,
+        );
+      }
       final matched = _nonEmptyLines(current).where((line) {
         if (pattern != null) return pattern.hasMatch(line);
         return line.toLowerCase().contains(grep.toLowerCase());

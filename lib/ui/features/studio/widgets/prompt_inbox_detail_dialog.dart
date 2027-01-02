@@ -219,9 +219,9 @@ class _PromptInboxDetailDialogState extends State<PromptInboxDetailDialog> {
       body: SingleChildScrollView(
         controller: _scrollController,
         padding: const EdgeInsets.fromLTRB(
-          22,
+          AppSpacing.xl,
           AppSpacing.sm,
-          22,
+          AppSpacing.xl,
           AppSpacing.lg,
         ),
         child: Column(

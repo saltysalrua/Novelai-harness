@@ -6,6 +6,7 @@ import 'dart:ui' as ui;
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart' show visibleForTesting;
+import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
 import 'package:novelai_harness/data/services/atomic_file_writer.dart';
 import 'package:path/path.dart' as p;
 
@@ -72,8 +73,14 @@ abstract final class ImageThumbnailService {
           (index[prefix] ??= <String>{}).add(base);
         }
       }
-    } on FileSystemException {
+    } on FileSystemException catch (error, stackTrace) {
       // 目录不可读或尚未创建时视为空索引，写入时按需创建
+      DiagnosticLogger.logError(
+        scope: 'ImageThumbnailService',
+        operation: 'scanDirectoryIndex',
+        error: error,
+        stackTrace: stackTrace,
+      );
     }
     _dirIndex[dirKey] = index;
     return index;
@@ -160,8 +167,14 @@ abstract final class ImageThumbnailService {
           for (final oldName in stale) {
             try {
               await File(p.join(cacheDirectory, oldName)).delete();
-            } on FileSystemException {
-              /* 外部或并发清理已删除旧文件属正常情况 */
+            } on FileSystemException catch (error, stackTrace) {
+              // 外部或并发清理已删除旧文件属正常情况
+              DiagnosticLogger.logError(
+                scope: 'ImageThumbnailService',
+                operation: 'load.deleteStaleThumbnail',
+                error: error,
+                stackTrace: stackTrace,
+              );
             }
             existingNames.remove(oldName);
           }
@@ -202,12 +215,24 @@ abstract final class ImageThumbnailService {
       for (final fileName in names) {
         try {
           await File(p.join(cacheDirectory, fileName)).delete();
-        } on FileSystemException {
-          /* 外部或并发已移除 */
+        } on FileSystemException catch (error, stackTrace) {
+          // 外部或并发已移除
+          DiagnosticLogger.logError(
+            scope: 'ImageThumbnailService',
+            operation: 'remove.deleteThumbnailFile',
+            error: error,
+            stackTrace: stackTrace,
+          );
         }
       }
-    } on FileSystemException {
-      /* 不阻塞历史删除 */
+    } on FileSystemException catch (error, stackTrace) {
+      // 不阻塞历史删除
+      DiagnosticLogger.logError(
+        scope: 'ImageThumbnailService',
+        operation: 'remove',
+        error: error,
+        stackTrace: stackTrace,
+      );
     }
   }
 }

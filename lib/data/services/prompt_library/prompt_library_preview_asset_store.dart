@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
+import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
 import 'package:novelai_harness/data/models/prompt_image_probe.dart';
 import 'package:novelai_harness/data/models/prompt_library_models.dart';
 import 'package:novelai_harness/data/models/prompt_library_sync_models.dart';
@@ -254,7 +255,14 @@ class PromptLibraryPreviewAssetStore {
       if (confined.path != path) {
         PromptImageProbe.invalidate(confined.path);
       }
-    } catch (_) {}
+    } catch (error, stackTrace) {
+      DiagnosticLogger.logError(
+        scope: 'PromptLibraryPreviewAssetStore',
+        operation: 'deleteManagedPreviewFile',
+        error: error,
+        stackTrace: stackTrace,
+      );
+    }
   }
 
   Future<void> pruneOrphanedManagedPreviews(
@@ -280,9 +288,23 @@ class PromptLibraryPreviewAssetStore {
           }
           await entity.delete();
           PromptImageProbe.invalidate(entity.path);
-        } catch (_) {}
+        } catch (error, stackTrace) {
+          DiagnosticLogger.logError(
+            scope: 'PromptLibraryPreviewAssetStore',
+            operation: 'pruneOrphanedManagedPreviews.deleteFile',
+            error: error,
+            stackTrace: stackTrace,
+          );
+        }
       }
-    } catch (_) {}
+    } catch (error, stackTrace) {
+      DiagnosticLogger.logError(
+        scope: 'PromptLibraryPreviewAssetStore',
+        operation: 'pruneOrphanedManagedPreviews',
+        error: error,
+        stackTrace: stackTrace,
+      );
+    }
   }
 
   Future<int> cleanupStaleFiles({
@@ -332,9 +354,23 @@ class PromptLibraryPreviewAssetStore {
           await entity.delete();
           PromptImageProbe.invalidate(entity.path);
           removed++;
-        } catch (_) {}
+        } catch (error, stackTrace) {
+          DiagnosticLogger.logError(
+            scope: 'PromptLibraryPreviewAssetStore',
+            operation: 'cleanupStaleFiles.deleteFile',
+            error: error,
+            stackTrace: stackTrace,
+          );
+        }
       }
-    } catch (_) {}
+    } catch (error, stackTrace) {
+      DiagnosticLogger.logError(
+        scope: 'PromptLibraryPreviewAssetStore',
+        operation: 'cleanupStaleFiles',
+        error: error,
+        stackTrace: stackTrace,
+      );
+    }
     return removed;
   }
 
@@ -356,9 +392,23 @@ class PromptLibraryPreviewAssetStore {
             }
             await entity.delete();
             removed++;
-          } catch (_) {}
+          } catch (error, stackTrace) {
+            DiagnosticLogger.logError(
+              scope: 'PromptLibraryPreviewAssetStore',
+              operation: 'deleteStaleTempFiles.deleteFile',
+              error: error,
+              stackTrace: stackTrace,
+            );
+          }
         }
-      } catch (_) {}
+      } catch (error, stackTrace) {
+        DiagnosticLogger.logError(
+          scope: 'PromptLibraryPreviewAssetStore',
+          operation: 'deleteStaleTempFiles',
+          error: error,
+          stackTrace: stackTrace,
+        );
+      }
     }
     return removed;
   }
