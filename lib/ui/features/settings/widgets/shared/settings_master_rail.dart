@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_haptics.dart';
+import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_action_button.dart';
@@ -236,7 +237,7 @@ class _SettingsSwitchBottomSheetState<T>
               padding: const EdgeInsets.only(bottom: AppSpacing.sm),
               child: AppSearchField(
                 hintText: widget.searchHintText,
-                debounceDuration: const Duration(milliseconds: 120),
+                debounceDuration: AppMotionDurations.searchDebounce,
                 onChanged: (q) =>
                     setState(() => _query = q.trim().toLowerCase()),
               ),

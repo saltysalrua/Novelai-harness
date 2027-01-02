@@ -161,45 +161,28 @@ class _AgentRewindViewState extends State<AgentRewindView> {
 
     final ratio = (rowIndex / (totalRows - 1)).clamp(0.0, 1.0);
     final targetOffset = (maxExtent * ratio).clamp(0.0, maxExtent);
-    final duration = animate
-        ? AppMotion.resolveDuration(context, AppMotionDurations.quick)
-        : Duration.zero;
-
-    if (duration == Duration.zero) {
-      _scrollController.jumpTo(targetOffset);
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        _scrollToNodeAttempt(
-          nodeId,
-          rowIndex: rowIndex,
-          totalRows: totalRows,
-          animate: false,
-          epoch: epoch,
-          remainingAttempts: remainingAttempts - 1,
-        );
-      });
-    } else {
-      unawaited(
-        _scrollController
-            .animateTo(
-              targetOffset,
-              duration: duration,
-              curve: AppMotionCurves.smoothOut,
-            )
-            .then((_) {
-              if (!mounted || epoch != _scrollRequestEpoch) return;
-              WidgetsBinding.instance.addPostFrameCallback((_) {
-                _scrollToNodeAttempt(
-                  nodeId,
-                  rowIndex: rowIndex,
-                  totalRows: totalRows,
-                  animate: true,
-                  epoch: epoch,
-                  remainingAttempts: remainingAttempts - 1,
-                );
-              });
-            }),
-      );
-    }
+    final shouldAnimate = animate && !AppMotion.shouldReduceMotion(context);
+    unawaited(
+      AppMotion.scrollTo(
+        _scrollController,
+        targetOffset,
+        context: context,
+        duration: shouldAnimate ? AppMotionDurations.quick : Duration.zero,
+        curve: AppMotionCurves.smoothOut,
+      ).then((_) {
+        if (!mounted || epoch != _scrollRequestEpoch) return;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          _scrollToNodeAttempt(
+            nodeId,
+            rowIndex: rowIndex,
+            totalRows: totalRows,
+            animate: shouldAnimate,
+            epoch: epoch,
+            remainingAttempts: remainingAttempts - 1,
+          );
+        });
+      }),
+    );
   }
 
   int _selectedIndexIn(SessionTurnGraph graph) {
@@ -245,7 +228,7 @@ class _AgentRewindViewState extends State<AgentRewindView> {
         !widget.compact &&
         _lastTappedNodeId == node.id &&
         _lastTapAt != null &&
-        now.difference(_lastTapAt!) <= const Duration(milliseconds: 340);
+        now.difference(_lastTapAt!) <= AppMotionDurations.segmentGlide;
     _lastTappedNodeId = node.id;
     _lastTapAt = now;
 

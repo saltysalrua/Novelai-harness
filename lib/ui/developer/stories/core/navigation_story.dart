@@ -24,24 +24,21 @@ Widget buildCoreNavigationStory(
   BuildContext context,
   DevStoryContext storyContext,
 ) {
-  return DeveloperNavigationShowcase(
-    triggerAllEpoch: storyContext.triggerAllEpoch,
-  );
+  return _NavigationStory(triggerAllEpoch: storyContext.triggerAllEpoch);
 }
 
 /// 节点 4：分段控制器、滑块轨道与切页堆栈动效
-class DeveloperNavigationShowcase extends StatefulWidget {
+class _NavigationStory extends StatefulWidget {
   final int triggerAllEpoch;
 
-  const DeveloperNavigationShowcase({super.key, required this.triggerAllEpoch});
+  const _NavigationStory({required this.triggerAllEpoch});
 
   @override
-  State<DeveloperNavigationShowcase> createState() =>
-      _DeveloperNavigationShowcaseState();
+  State<_NavigationStory> createState() => _NavigationStoryState();
 }
 
-class _DeveloperNavigationShowcaseState
-    extends State<DeveloperNavigationShowcase> {
+class _NavigationStoryState extends State<_NavigationStory>
+    with DevStoryTriggerMixin<_NavigationStory> {
   int _pillSolid = 0;
   int _pillSoft = 1;
   int _pillUnderline = 0;
@@ -52,20 +49,20 @@ class _DeveloperNavigationShowcaseState
   int _stackIndex = 0;
 
   @override
-  void didUpdateWidget(covariant DeveloperNavigationShowcase oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (widget.triggerAllEpoch != oldWidget.triggerAllEpoch) {
-      setState(() {
-        _pillSolid = (_pillSolid + 1) % 3;
-        _pillSoft = (_pillSoft + 1) % 3;
-        _pillUnderline = (_pillUnderline + 1) % 3;
-        _cardSeg = (_cardSeg + 1) % 3;
-        _formSeg = (_formSeg + 1) % 3;
-        _optionCard = (_optionCard + 1) % 2;
-        _slidingIndex = (_slidingIndex + 1) % 3;
-        _stackIndex = (_stackIndex + 1) % 3;
-      });
-    }
+  int get storyTriggerAllEpoch => widget.triggerAllEpoch;
+
+  @override
+  void onStoryTriggerAll() {
+    setState(() {
+      _pillSolid = (_pillSolid + 1) % 3;
+      _pillSoft = (_pillSoft + 1) % 3;
+      _pillUnderline = (_pillUnderline + 1) % 3;
+      _cardSeg = (_cardSeg + 1) % 3;
+      _formSeg = (_formSeg + 1) % 3;
+      _optionCard = (_optionCard + 1) % 2;
+      _slidingIndex = (_slidingIndex + 1) % 3;
+      _stackIndex = (_stackIndex + 1) % 3;
+    });
   }
 
   static const List<AppSegmentedItem<int>> _demoItems = [

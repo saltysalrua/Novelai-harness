@@ -7,7 +7,7 @@ import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
-import 'package:novelai_harness/core/harness/mcp/local_mcp_server_models.dart';
+import 'package:novelai_harness/core/harness/mcp/mcp_models.dart';
 import 'package:novelai_harness/core/harness/tools/agent_tool.dart';
 import 'package:novelai_harness/core/harness/types.dart';
 
@@ -21,9 +21,9 @@ import 'package:novelai_harness/core/harness/types.dart';
 /// - 安全边界：严格仅监听环回网卡、Host/Origin 环回校验（防 DNS Rebinding 与跨站调用）、
 ///   常量时间 Bearer Token 鉴权、2 MiB 请求体上限，以及串行工具队列保护。
 class LocalMcpServer {
-  static const String defaultProtocolVersion = '2025-03-26';
+  static const String defaultProtocolVersion = kMcpProtocolVersion;
   static const Set<String> _supportedProtocolVersions = {
-    '2025-03-26',
+    kMcpProtocolVersion,
     '2024-11-05',
   };
   static const int _maxBodyBytes = 2 * 1024 * 1024;
@@ -623,9 +623,6 @@ class LocalMcpServer {
             active.complete();
           }
         }
-        return (reply: null, createdSessionId: null, sessionNotFound: false);
-      }
-      if (method == 'notifications/initialized') {
         return (reply: null, createdSessionId: null, sessionNotFound: false);
       }
       return (reply: null, createdSessionId: null, sessionNotFound: false);

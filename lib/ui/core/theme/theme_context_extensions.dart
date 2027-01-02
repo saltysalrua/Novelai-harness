@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:novelai_harness/data/models/tag_models.dart';
 import 'package:novelai_harness/ui/core/theme/app_colors_extension.dart';
@@ -27,12 +28,32 @@ extension ThemeContextX on BuildContext {
 
   /// 当前运行目标平台是否为桌面端 (Windows / macOS / Linux)
   bool get isDesktopPlatform =>
-      platform == TargetPlatform.windows ||
-      platform == TargetPlatform.macOS ||
-      platform == TargetPlatform.linux;
+      !kIsWeb &&
+      (platform == TargetPlatform.windows ||
+          platform == TargetPlatform.macOS ||
+          platform == TargetPlatform.linux);
 
   /// 当前运行目标平台是否为 macOS
-  bool get isMacPlatform => platform == TargetPlatform.macOS;
+  bool get isMacPlatform => !kIsWeb && platform == TargetPlatform.macOS;
+
+  /// 当前运行目标平台是否为 Windows
+  bool get isWindowsPlatform => !kIsWeb && platform == TargetPlatform.windows;
+
+  /// 当前运行目标平台是否为 Linux
+  bool get isLinuxPlatform => !kIsWeb && platform == TargetPlatform.linux;
+
+  /// 当前运行目标平台是否使用自绘窗口标题栏 (Windows / Linux)
+  bool get usesCustomWindowChrome =>
+      !kIsWeb &&
+      (platform == TargetPlatform.windows || platform == TargetPlatform.linux);
+
+  /// 当前运行目标平台是否为移动端 (Android / iOS)
+  bool get isMobilePlatform =>
+      !kIsWeb &&
+      (platform == TargetPlatform.android || platform == TargetPlatform.iOS);
+
+  /// 当前运行目标平台是否为 Android
+  bool get isAndroidPlatform => !kIsWeb && platform == TargetPlatform.android;
 
   /// 当前是否处于「关闭阴影 (纯扁平)」模式 (`shadowScale <= 0.01`)
   ///

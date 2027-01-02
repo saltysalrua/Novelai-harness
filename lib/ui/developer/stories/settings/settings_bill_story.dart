@@ -36,7 +36,8 @@ class _SettingsBillStory extends StatefulWidget {
   State<_SettingsBillStory> createState() => _SettingsBillStoryState();
 }
 
-class _SettingsBillStoryState extends State<_SettingsBillStory> {
+class _SettingsBillStoryState extends State<_SettingsBillStory>
+    with DevStoryTriggerMixin<_SettingsBillStory> {
   bool _billMobileMode = false;
 
   static const List<BillKpiItem> _kpiItems = <BillKpiItem>[
@@ -95,11 +96,11 @@ class _SettingsBillStoryState extends State<_SettingsBillStory> {
   ];
 
   @override
-  void didUpdateWidget(covariant _SettingsBillStory oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (widget.triggerAllEpoch != oldWidget.triggerAllEpoch) {
-      setState(() => _billMobileMode = !_billMobileMode);
-    }
+  int get storyTriggerAllEpoch => widget.triggerAllEpoch;
+
+  @override
+  void onStoryTriggerAll() {
+    setState(() => _billMobileMode = !_billMobileMode);
   }
 
   @override

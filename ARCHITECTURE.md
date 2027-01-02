@@ -12,7 +12,7 @@
 graph TD
     subgraph UI ["表现层 (UI Layer - MVVM)"]
         StudioView["StudioView (宽屏三栏 / 窄屏双舞台)"]
-        Settings["SettingsDialog (九栏设置中枢 + SettingsController)"]
+        Settings["SettingsDialog (十栏设置中枢 + SettingsController)"]
         DesignSys["视觉与触觉体系 (AppTheme / AppTokens / AppOpacity / AppMotion / AppHaptics)"]
         VM["StudioViewModel (薄协调器 + 10 Scoped 领域控制器 + 底层状态总线)"]
     end
@@ -51,21 +51,24 @@ graph TD
 | 层级 / 子域 | 目录 / 入口 | 核心入口类或文件 | 职责与边界 |
 | :--- | :--- | :--- | :--- |
 | **应用入口与原生桥** | `lib/main.dart`<br>`windows/runner/`<br>`android/` | `main.dart`<br>`rtx_upscale.cpp`<br>`MainActivity` | 跨平台初始化、桌面窗口托管与根主题装配；Windows 原生 RTX VSR 独立进程；Android MediaStore / SAF / 剪贴板平台通道 |
-| **静态资产与本地化** | `assets/`<br>`lib/l10n/` | `danbooru.tsv.gz`<br>`assets/tokenizers/`<br>`AppLocalizations` | Gzip 压缩离线 Danbooru 词表、T5 SentencePiece 与 Qwen3.5 BPE 词表、多语言 ARB 资源 |
+| **静态资产与本地化** | `assets/`<br>`assets/cloudflare_worker/`<br>`lib/l10n/` | `danbooru.tsv.gz`<br>`assets/tokenizers/`<br>`assets/cloudflare_worker/`<br>`AppLocalizations` | Gzip 压缩离线 Danbooru 词表、T5 SentencePiece 与 Qwen3.5 BPE 词表、内置 Cloudflare Worker 同步打包资产、多语言 ARB 资源 |
 | **云同步后端** | `cloudflare/prompt-library-sync/` | `src/worker.js`<br>`src/sync_push_plan.js`<br>`src/sync_v1_handlers.js`<br>`src/sync_v2_pull.js`<br>`src/sync_v2_push.js`<br>`src/blobs.js` | Cloudflare Workers + D1 SQLite 后端；提供 v2 批量拉推、revision 短路与 SHA-256 分块 Blob 去重存储（兼容 v1） |
-| **Core: Agent 运行时** | `lib/core/harness/` | `AgentHarness`<br>`HarnessToolExecutor`<br>`HarnessInputQueue`<br>`HarnessRetryPolicy` | 纯 Dart 事件流驱动调度器；包含单飞后台压缩（`agent_compaction.dart`）、上下文记忆（`ContextMemory`）、中段缓存锚点（`HarnessMidConversationAnchor`）与会话落盘抽象 |
+| **Core: Agent 运行时与网络** | `lib/core/harness/`<br>`lib/core/network/` | `AgentHarness`<br>`HarnessToolExecutor`<br>`HarnessInputQueue`<br>`HarnessRetryPolicy`<br>`HttpProxyResolver` | 纯 Dart 事件流驱动调度器与 HTTP 代理探测解析（`http_proxy_resolver.dart`）；包含单飞后台压缩（`agent_compaction.dart`）、上下文记忆（`ContextMemory`）、中段缓存锚点（`HarnessMidConversationAnchor`）与会话落盘抽象 |
 | **Core: 多协议 LLM** | `lib/core/harness/providers/` | `LlmProviderFactory`<br>`OpenAiCompatibleProvider`<br>`GoogleInteractionsProvider` | 统一装配 OpenAI Chat、OpenAI Responses、Anthropic Messages 与 Google Gemini Interactions 四协议；含 `ProviderHttpTransport`、跨模型清洗 `message_transformer.dart`、溢出检测 `context_overflow.dart`、`PromptToolCodec` 与 `EndpointCapabilityCache` |
 | **Core: 工具 / 技能 / 预设** | `lib/core/harness/tools/`<br>`.../skills/`, `.../presets/` | `ToolRegistry`<br>`SkillRegistry`<br>`AgentPreset` | 20+ 内置绘图/修复/批注/词库/搜索/CodeMode 编排工具、`compressVisionImage`（`VisionImagePayload`）、标准技能包注册与预设权限白名单 |
-| **Core: MCP 扩展** | `lib/core/harness/mcp/` | `McpManager`<br>`HttpMcpClient`<br>`StdioMcpClient` | 跨平台 Streamable HTTP/SSE 与桌面端 Stdio MCP 客户端、多服务连接生命周期及 `McpAgentTool` 适配 |
+| **Core: MCP 扩展** | `lib/core/harness/mcp/` | `McpManager`<br>`HttpMcpClient`<br>`StdioMcpClient`<br>`LocalMcpServer` | 跨平台 Streamable HTTP/SSE 与桌面端 Stdio MCP 客户端、本地回环 MCP 服务端（`local_mcp_server.dart`）、多服务连接生命周期及 `McpAgentTool` 适配 |
 | **Data: 领域模型与仓储** | `lib/data/models/`<br>`lib/data/repositories/` | `AppConfig`<br>`NaiGenerationParams`<br>`NovelAiRepository`<br>`BoardLayoutStore` | 强类型不可变领域模型；图片历史索引、原图 LRU 缓存、缩略图与生成/修复/超分仓储管线；大画布布局独立持久化 |
 | **Data: 生图 / 修复 / 导出** | `lib/data/services/` | `NovelAiService`<br>`AnlasCalculator`<br>`InpaintService`<br>`WatermarkService`<br>`ImageFileStore` | 官方 HTTP 通信与全局并发锁、计费单一事实源、精准参考与 Vibe 预处理、潜空间修复合成、导出管道、命名宏与无覆盖落盘、Android 存储探测与 MediaStore |
 | **Data: 词库 / 分词 / 向量** | `lib/data/services/`<br>`.../tokenizers/` | `TagDictionaryService`<br>`PromptAstEngine`<br>`PromptTokenCounterService`<br>`DanbooruVectorIndexService`<br>`PromptLibraryVectorService` | SQLite + FTS5 离线词库、提示词 AST 与真分词计数、本地量化语义向量（`.nhvec` 与 SQLite Int8）、`EmbeddingService`、`RerankService` 与 `VectorQuantizer` |
-| **Data: 云同步与配置账本** | `lib/data/services/cloud_sync/`<br>`.../config/`, `.../prompt_library/` | `CloudSyncService`<br>`CloudSyncCrypto`<br>`ConfigService`<br>`SessionLogService`<br>`UsageLedgerService` | 全域云同步 v2 两阶段计划/应用与 E2EE 加解密；全局配置串行写队列与密钥边界 `SecretStore`；Pi JSONL 会话日志（id/parentId 树形分支：编辑/回溯只移动叶子不删条目，版本按最近消息祖先分组，可从任意消息分叉为新会话，叶子指针与分支检查点随 `.context.json` 持久化）与 Token 用量账本 |
+| **Data: 云同步与配置账本** | `lib/data/services/cloud_sync/`<br>`.../config/`, `.../prompt_library/` | `CloudSyncService`<br>`CloudSyncCrypto`<br>`CloudflareWorkerDeployService`<br>`ConfigService`<br>`SessionLogService`<br>`UsageLedgerService` | 全域云同步 v2 两阶段计划/应用、E2EE 加解密与 Cloudflare Worker 一键部署/升级服务；全局配置串行写队列与密钥边界 `SecretStore`；Pi JSONL 会话日志（id/parentId 树形分支：编辑/回溯只移动叶子不删条目，版本按最近消息祖先分组，可从任意消息分叉为新会话，叶子指针与分支检查点随 `.context.json` 持久化）与 Token 用量账本 |
+| **Data: 工作区沙箱与媒体桥** | `lib/data/services/workspace/`<br>`lib/data/tools/workspace/` | `WorkspaceSandboxService`<br>`WorkspaceMediaService`<br>`WorkspaceFilesTool`<br>`WorkspaceExecTool` | 工作区路径边界校验与跨平台文件/命令执行、桌面端 ffmpeg 与 Android 原生通道视频抽帧与音频转码桥接 |
 | **Data: 外部集成服务** | `lib/data/services/` | `ComfyUiService`<br>`AnySearchService`<br>`ImageEditService`<br>`RtxUpscaleService` | ComfyUI PromptToolkit Bridge、AnySearch 联网搜索、外部多模态整图重绘、Windows RTX VSR 本地放大与技能包托管 `SkillPackageService` |
 | **UI Core: 设计系统与原子件** | `lib/ui/core/theme/`<br>`lib/ui/core/widgets/`<br>`lib/ui/core/locale/` | `AppTheme`, `AppTokens`<br>`AppOpacity`, `ThemeContextX`<br>`AppMotion`, `AppHaptics`<br>`AppAccentController`<br>`AppPageStack`, `AppIconLabel`, `AppTooltip` | MD3 动态强调色、亮暗主题、UI 缩放、帧率与语言控制器；无业务状态的原子组件库、统一过渡动效与二维/捏合手势区域（禁止依赖 `lib/ui/shared/` 与 `lib/ui/features/`） |
-| **UI Shared: 跨特性共享组件** | `lib/ui/shared/widgets/` | `cloud_sync/`<br>`prompt_organizer_category_selector.dart` | 跨 `studio` / `settings` 共享、耦合 `lib/data/models/` 领域模型的业务组件；仅依赖 `lib/ui/core/` 与领域模型，禁止反向依赖 `lib/ui/features/` |
-| **UI Features: 设置域** | `lib/ui/features/settings/` | `SettingsDialog`<br>`SettingsController` | 九栏全局设置整页壳（绘图 / 词库与搜索 / 模型 / 助手 / 扩展 / 外观 / 账单 / 云同步 / 关于，索引 0–8）+ 草稿隔离与悬浮保存坞；业务服务调用统一收口于 `SettingsController` |
-| **UI Features: 工作台域** | `lib/ui/features/studio/` | `StudioView`<br>`StudioNarrowLayout`<br>`StudioViewModel` | 宽屏三栏与窄屏双舞台壳层、10 个独立 Scoped 领域控制器、底层总线与全部画布/修复/大画布/词库/对话视图组件 |
+| **UI Shared: 跨特性共享组件** | `lib/ui/shared/widgets/` | `cloud_sync/`<br>`prompt_organizer_category_selector.dart` | 跨 `studio` / `settings` / `onboarding` 共享、耦合 `lib/data/models/` 领域模型的业务组件；仅依赖 `lib/ui/core/` 与领域模型，禁止反向依赖 `lib/ui/features/` |
+| **UI Features: 首次引导域** | `lib/ui/features/onboarding/` | `OnboardingView`<br>`OnboardingController` | 全屏分步首次使用引导（外观语言 / 云同步恢复与一键部署 / 绘图引擎 / AI 助手模型），与 `studio`、`settings` 保持特性隔离 |
+| **UI Features: 设置域** | `lib/ui/features/settings/` | `SettingsDialog`<br>`SettingsController` | 十栏全局设置整页壳（绘图 / 词库与搜索 / 模型 / 助手 / 工作区 / 扩展 / 外观 / 账单 / 云同步 / 关于，索引 0–9，其中工作区 `WorkspaceSettingsTab` 位于索引 4）+ 草稿隔离与悬浮保存坞；业务服务调用统一收口于 `SettingsController` |
+| **UI Features: 工作台域** | `lib/ui/features/studio/`<br>`.../widgets/tour/` | `StudioView`<br>`StudioNarrowLayout`<br>`StudioViewModel`<br>`StudioTourOverlay` | 宽屏三栏与窄屏双舞台壳层、10 个独立 Scoped 领域控制器、底层总线、交互式新手引导覆盖层（`widgets/tour/`）与全部画布/修复/大画布/词库/对话视图组件 |
+| **UI Developer: 开发者画板** | `lib/ui/developer/` | `DeveloperShowcaseBoardPage`<br>`DevStory`<br>`generated_story_registry.g.dart` | 顶层只读组件与动效画板宿主，通过 `stories/` 下的 `@DevStory` 注解与 `tool/gen_dev_stories.dart` 自动注册真实生产组件（禁止导入 `view_models/`、`data/services/`、`data/repositories/` 与 `dart:io`） |
 
 ---
 

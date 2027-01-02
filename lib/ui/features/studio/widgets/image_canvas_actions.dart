@@ -42,6 +42,7 @@ Future<void> copyImageToClipboard(
   NaiGeneratedImage image, {
   bool raw = false,
 }) async {
+  final isLinux = context.isLinuxPlatform;
   var success = false;
   try {
     final bytes = await viewModel.canvas.getExportImageBytes(image, raw: raw);
@@ -50,8 +51,7 @@ Future<void> copyImageToClipboard(
       // 走原生通道写缓存文件 + FileProvider URI，完整 PNG 字节含元数据。
       await viewModel.canvas.copyImageToAndroidClipboard(bytes);
       success = true;
-    } else if (raw ||
-        (!kIsWeb && defaultTargetPlatform == TargetPlatform.linux)) {
+    } else if (raw || isLinux) {
       // 原图复制走临时文件路径保留完整 PNG Chunks 元数据；
       // Linux 端 pasteboard 插件未实现 writeImage，同样回退到 writeFiles。
       final tempPath = await viewModel.stageClipboardTempPng(bytes, raw: raw);
@@ -596,7 +596,7 @@ List<ContextMenuAction> buildImageContextMenuActions(
       label: l10n.canvasActionUpscale,
       onTap: isGenerating ? null : () => viewModel.upscaleSelected(),
     ),
-    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.windows)
+    if (context.isWindowsPlatform)
       ContextMenuItem(
         icon: Icons.hd_outlined,
         label: l10n.canvasActionRtxUpscale,

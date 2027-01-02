@@ -6,6 +6,7 @@ import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_copy_feedback_mixin.dart';
+import 'package:novelai_harness/ui/core/widgets/app_icon_label.dart';
 import 'package:novelai_harness/ui/core/widgets/app_skeleton.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
@@ -168,24 +169,19 @@ class PromptSoftActionPill extends StatelessWidget {
       semanticButton: true,
       child: isIconOnly
           ? Icon(icon, size: 13.5, color: foregroundColor)
-          : Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(icon, size: compact ? 11.5 : 12.5, color: foregroundColor),
-                SizedBox(width: compact ? 2.5 : 3.5),
-                Flexible(
-                  child: Text(
-                    label!,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: compact ? 10.5 : 11,
-                      fontWeight: FontWeight.w600,
-                      color: foregroundColor,
-                    ),
-                  ),
-                ),
-              ],
+          : AppIconLabel(
+              gap: compact ? 2.5 : 3.5,
+              leading: Icon(
+                icon,
+                size: compact ? 11.5 : 12.5,
+                color: foregroundColor,
+              ),
+              label: label!,
+              style: TextStyle(
+                fontSize: compact ? 10.5 : 11,
+                fontWeight: FontWeight.w600,
+                color: foregroundColor,
+              ),
             ),
     );
 
@@ -233,24 +229,15 @@ class PromptQuietBadge extends StatelessWidget {
           color: backgroundColor,
           borderRadius: BorderRadius.circular(AppRadius.sm),
         ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: compact ? 10 : 11, color: foregroundColor),
-            const SizedBox(width: 3),
-            Flexible(
-              child: Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: compact ? 9.5 : 10,
-                  fontWeight: FontWeight.w600,
-                  color: foregroundColor,
-                ),
-              ),
-            ),
-          ],
+        child: AppIconLabel(
+          gap: 3,
+          leading: Icon(icon, size: compact ? 10 : 11, color: foregroundColor),
+          label: label,
+          style: TextStyle(
+            fontSize: compact ? 9.5 : 10,
+            fontWeight: FontWeight.w600,
+            color: foregroundColor,
+          ),
         ),
       ),
     );

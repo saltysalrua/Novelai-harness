@@ -91,21 +91,21 @@ Future<bool> runFormatGate({int? stepIndex, int? totalGates}) async {
 Future<bool> runAnalyzeGate({int? stepIndex, int? totalGates}) async {
   final selfCheckTitle = switch ((stepIndex, totalGates)) {
     (final int idx, final int total) => '门禁 ${idx}a/$total · gates self-check',
-    _ => '门禁 1/18 · gates self-check',
+    _ => '门禁 1/19 · gates self-check',
   };
   final okSelfCheck = runGatesSelfCheck(selfCheckTitle, scriptStart);
   if (!okSelfCheck) return false;
 
   final analyzeTitle = switch ((stepIndex, totalGates)) {
     (final int idx, final int total) => '门禁 ${idx}b/$total · dart analyze',
-    _ => '门禁 2/18 · dart analyze',
+    _ => '门禁 2/19 · dart analyze',
   };
   final okAnalyze = await runDartAnalyzeGate(analyzeTitle);
   if (!okAnalyze) return false;
 
   final emptyCatchTitle = switch ((stepIndex, totalGates)) {
     (final int idx, final int total) => '门禁 ${idx}c/$total · empty catch gate',
-    _ => '门禁 3/18 · empty catch gate',
+    _ => '门禁 3/19 · empty catch gate',
   };
   final okEmptyCatch = runEmptyCatchGate(emptyCatchTitle, scriptStart);
   if (!okEmptyCatch) return false;
@@ -113,7 +113,7 @@ Future<bool> runAnalyzeGate({int? stepIndex, int? totalGates}) async {
   final boundaryTitle = switch ((stepIndex, totalGates)) {
     (final int idx, final int total) =>
       '门禁 ${idx}d/$total · MVVM layer boundary',
-    _ => '门禁 4/18 · MVVM layer boundary',
+    _ => '门禁 4/19 · MVVM layer boundary',
   };
   final okBoundary = runLayerBoundaryGate(boundaryTitle, scriptStart);
   if (!okBoundary) return false;
@@ -121,7 +121,7 @@ Future<bool> runAnalyzeGate({int? stepIndex, int? totalGates}) async {
   final radiusTitle = switch ((stepIndex, totalGates)) {
     (final int idx, final int total) =>
       '门禁 ${idx}e/$total · AppRadius token guard',
-    _ => '门禁 5/18 · AppRadius token guard',
+    _ => '门禁 5/19 · AppRadius token guard',
   };
   final okRadius = runAppRadiusTokenGate(radiusTitle, scriptStart);
   if (!okRadius) return false;
@@ -129,7 +129,7 @@ Future<bool> runAnalyzeGate({int? stepIndex, int? totalGates}) async {
   final spacingTitle = switch ((stepIndex, totalGates)) {
     (final int idx, final int total) =>
       '门禁 ${idx}f/$total · AppSpacing token guard',
-    _ => '门禁 6/18 · AppSpacing token guard',
+    _ => '门禁 6/19 · AppSpacing token guard',
   };
   final okSpacing = runAppSpacingTokenGate(spacingTitle, scriptStart);
   if (!okSpacing) return false;
@@ -137,70 +137,78 @@ Future<bool> runAnalyzeGate({int? stepIndex, int? totalGates}) async {
   final opacityTitle = switch ((stepIndex, totalGates)) {
     (final int idx, final int total) =>
       '门禁 ${idx}g/$total · AppOpacity token guard',
-    _ => '门禁 7/18 · AppOpacity token guard',
+    _ => '门禁 7/19 · AppOpacity token guard',
   };
   final okOpacity = runAppOpacityTokenGate(opacityTitle, scriptStart);
   if (!okOpacity) return false;
 
+  final motionTitle = switch ((stepIndex, totalGates)) {
+    (final int idx, final int total) =>
+      '门禁 ${idx}h/$total · AppMotion token guard',
+    _ => '门禁 8/19 · AppMotion token guard',
+  };
+  final okMotion = runAppMotionTokenGate(motionTitle, scriptStart);
+  if (!okMotion) return false;
+
   final monoTitle = switch ((stepIndex, totalGates)) {
     (final int idx, final int total) =>
-      '门禁 ${idx}h/$total · monospace token guard',
-    _ => '门禁 8/18 · monospace token guard',
+      '门禁 ${idx}i/$total · monospace token guard',
+    _ => '门禁 9/19 · monospace token guard',
   };
   final okMono = runMonospaceTokenGate(monoTitle, scriptStart);
   if (!okMono) return false;
 
   final l10nTitle = switch ((stepIndex, totalGates)) {
     (final int idx, final int total) =>
-      '门禁 ${idx}i/$total · l10n hygiene guard',
-    _ => '门禁 9/18 · l10n hygiene guard',
+      '门禁 ${idx}j/$total · l10n hygiene guard',
+    _ => '门禁 10/19 · l10n hygiene guard',
   };
   final okL10n = runL10nHygieneGate(l10nTitle, scriptStart);
   if (!okL10n) return false;
 
   final debugPrintTitle = switch ((stepIndex, totalGates)) {
-    (final int idx, final int total) => '门禁 ${idx}j/$total · debugPrint guard',
-    _ => '门禁 10/18 · debugPrint guard',
+    (final int idx, final int total) => '门禁 ${idx}k/$total · debugPrint guard',
+    _ => '门禁 11/19 · debugPrint guard',
   };
   final okDebugPrint = runDebugPrintGate(debugPrintTitle, scriptStart);
   if (!okDebugPrint) return false;
 
   final rawColorTitle = switch ((stepIndex, totalGates)) {
     (final int idx, final int total) =>
-      '门禁 ${idx}k/$total · raw Color literal guard',
-    _ => '门禁 11/18 · raw Color literal guard',
+      '门禁 ${idx}l/$total · raw Color literal guard',
+    _ => '门禁 12/19 · raw Color literal guard',
   };
   final okRawColor = runRawColorLiteralGate(rawColorTitle, scriptStart);
   if (!okRawColor) return false;
 
   final uiChromeTitle = switch ((stepIndex, totalGates)) {
     (final int idx, final int total) =>
-      '门禁 ${idx}l/$total · UI shadow & brightness guard',
-    _ => '门禁 12/18 · UI shadow & brightness guard',
+      '门禁 ${idx}m/$total · UI shadow & brightness guard',
+    _ => '门禁 13/19 · UI shadow & brightness guard',
   };
   final okUiChrome = runUiChromeTokenGate(uiChromeTitle, scriptStart);
   if (!okUiChrome) return false;
 
   final uiTokenTitle = switch ((stepIndex, totalGates)) {
     (final int idx, final int total) =>
-      '门禁 ${idx}m/$total · UI haptics & tooltip token guard',
-    _ => '门禁 13/18 · UI haptics & tooltip token guard',
+      '门禁 ${idx}n/$total · UI haptics & tooltip token guard',
+    _ => '门禁 14/19 · UI haptics & tooltip token guard',
   };
   final okUiToken = runUiHapticsAndTooltipTokenGate(uiTokenTitle, scriptStart);
   if (!okUiToken) return false;
 
   final rawCastTitle = switch ((stepIndex, totalGates)) {
     (final int idx, final int total) =>
-      '门禁 ${idx}n/$total · raw collection cast guard',
-    _ => '门禁 14/18 · raw collection cast guard',
+      '门禁 ${idx}o/$total · raw collection cast guard',
+    _ => '门禁 15/19 · raw collection cast guard',
   };
   final okRawCast = runRawCollectionCastGate(rawCastTitle, scriptStart);
   if (!okRawCast) return false;
 
   final dataNumericCastTitle = switch ((stepIndex, totalGates)) {
     (final int idx, final int total) =>
-      '门禁 ${idx}o/$total · data numeric cast guard',
-    _ => '门禁 15/18 · data numeric cast guard',
+      '门禁 ${idx}p/$total · data numeric cast guard',
+    _ => '门禁 16/19 · data numeric cast guard',
   };
   final okDataNumericCast = runDataNumericCastGate(
     dataNumericCastTitle,
@@ -210,16 +218,16 @@ Future<bool> runAnalyzeGate({int? stepIndex, int? totalGates}) async {
 
   final versionSyncTitle = switch ((stepIndex, totalGates)) {
     (final int idx, final int total) =>
-      '门禁 ${idx}p/$total · about version sync guard',
-    _ => '门禁 16/18 · about version sync guard',
+      '门禁 ${idx}q/$total · about version sync guard',
+    _ => '门禁 17/19 · about version sync guard',
   };
   final okAboutVersion = runAboutVersionSyncGate(versionSyncTitle, scriptStart);
   if (!okAboutVersion) return false;
 
   final workerSyncTitle = switch ((stepIndex, totalGates)) {
     (final int idx, final int total) =>
-      '门禁 ${idx}q/$total · cloudflare worker asset sync guard',
-    _ => '门禁 17/18 · cloudflare worker asset sync guard',
+      '门禁 ${idx}r/$total · cloudflare worker asset sync guard',
+    _ => '门禁 18/19 · cloudflare worker asset sync guard',
   };
   final okWorkerSync = runCloudflareWorkerSyncGate(
     workerSyncTitle,
@@ -229,8 +237,8 @@ Future<bool> runAnalyzeGate({int? stepIndex, int? totalGates}) async {
 
   final devStorySyncTitle = switch ((stepIndex, totalGates)) {
     (final int idx, final int total) =>
-      '门禁 ${idx}r/$total · dev story registry sync guard',
-    _ => '门禁 18/18 · dev story registry sync guard',
+      '门禁 ${idx}s/$total · dev story registry sync guard',
+    _ => '门禁 19/19 · dev story registry sync guard',
   };
   return runDevStoryRegistrySyncGate(devStorySyncTitle, scriptStart);
 }
@@ -1264,7 +1272,7 @@ Future<bool> runPrePushGate({String? remoteName}) async {
   final cloudflareTargets = <String, List<String>>{};
   final cloudflareSyncCommits = <String>{};
   final workflowLintTargets = <String, List<String>>{};
-  final secretScanRanges = <String>[];
+  final secretScanTargets = <String, List<String>>{};
 
   for (final update in activeUpdates) {
     final commitRes = _runGitSync([
@@ -1330,7 +1338,9 @@ Future<bool> runPrePushGate({String? remoteName}) async {
         return reporter.fail('无法计算推送提交列表');
       }
       if (newCommitsRes.stdout.toString().trim().isNotEmpty) {
-        secretScanRanges.add('${update.remoteSha}..$localCommit');
+        secretScanTargets
+            .putIfAbsent(localCommit, () => <String>[])
+            .add('${update.remoteSha}..$localCommit');
       }
     } else {
       final revListRes = _runGitSync([
@@ -1375,7 +1385,9 @@ Future<bool> runPrePushGate({String? remoteName}) async {
         return reporter.fail('无法读取新分支文件变更');
       }
       changedFiles = const LineSplitter().convert(logRes.stdout.toString());
-      secretScanRanges.add('$localCommit --not $remoteExclude');
+      secretScanTargets
+          .putIfAbsent(localCommit, () => <String>[])
+          .add('$localCommit --not $remoteExclude');
     }
 
     final touchesCloudflare = changedFiles.any((line) {
@@ -1410,11 +1422,10 @@ Future<bool> runPrePushGate({String? remoteName}) async {
     }
   }
 
-  final hasSecretRanges = secretScanRanges.isNotEmpty;
   final totalGates =
       cloudflareTargets.length +
       workflowLintTargets.length +
-      (hasSecretRanges ? 1 : 0);
+      secretScanTargets.length;
   if (totalGates == 0) {
     final reporter = GateReporter('门禁 · pre-push', scriptStart);
     reporter.info('[gates] 待推送引用未包含新的提交，已跳过测试与密钥扫描。');
@@ -1445,14 +1456,46 @@ Future<bool> runPrePushGate({String? remoteName}) async {
     stepIndex++;
   }
 
-  if (hasSecretRanges) {
-    final okSecrets = await runSecretScanGate(
-      stagedOnly: false,
-      logOptsList: secretScanRanges,
-      stepIndex: stepIndex,
-      totalGates: totalGates,
+  for (final entry in secretScanTargets.entries) {
+    final commitSha = entry.key;
+    final ranges = entry.value;
+    final tmpDir = Directory.systemTemp.createTempSync(
+      'novelai_gates_gitleaks_',
     );
-    if (!okSecrets) return false;
+    try {
+      final String configPath;
+      try {
+        configPath = resolveCommitGitleaksConfigPath(
+          commitSha: commitSha,
+          tempDir: tmpDir,
+          runGitSync: _runGitSync,
+        );
+      } on StateError catch (e) {
+        final reporter = GateReporter(
+          '门禁 $stepIndex/$totalGates · secret scan (gitleaks @${_shortSha(commitSha)})',
+          scriptStart,
+        );
+        reporter.error('[gates] ${e.message}');
+        return reporter.fail('提取提交 .gitleaks.toml 失败');
+      }
+      final okSecrets = await runSecretScanGate(
+        stagedOnly: false,
+        logOptsList: ranges,
+        configPath: configPath,
+        stepIndex: stepIndex,
+        totalGates: totalGates,
+      );
+      if (!okSecrets) return false;
+      stepIndex++;
+    } finally {
+      try {
+        if (tmpDir.existsSync()) {
+          tmpDir.deleteSync(recursive: true);
+        }
+      } on FileSystemException catch (e) {
+        stderr.writeln('[gates] 警告：清理临时目录 ${tmpDir.path} 失败: $e');
+      }
+    }
   }
 
   return true;

@@ -8,7 +8,7 @@ import 'package:novelai_harness/ui/core/widgets/app_floating_dock.dart';
 import 'package:novelai_harness/ui/core/widgets/app_floating_header_scrim.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_popover_list_view.dart';
-import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
+import 'package:novelai_harness/ui/core/widgets/app_search_field.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tool_chip.dart';
 import 'package:novelai_harness/ui/core/widgets/overlay_anchor.dart';
@@ -72,159 +72,40 @@ class DeveloperBoardTopToolbar extends StatelessWidget {
     notifier.value = !effective;
   }
 
+  void _cycleThemeModeOverride() {
+    AppHaptics.selection();
+    final notifier = AppDeveloperDebugController.instance.themeModeOverride;
+    notifier.value = switch (notifier.value) {
+      null => ThemeMode.light,
+      ThemeMode.light => ThemeMode.dark,
+      ThemeMode.dark => ThemeMode.system,
+      ThemeMode.system => null,
+    };
+  }
+
+  void _cycleLocaleOverride() {
+    AppHaptics.selection();
+    final notifier = AppDeveloperDebugController.instance.localeOverride;
+    notifier.value = switch (notifier.value?.languageCode) {
+      null => const Locale('zh'),
+      'zh' => const Locale('en'),
+      _ => null,
+    };
+  }
+
   Future<void> _openJumpMenuPopover(BuildContext anchorContext) async {
     AppHaptics.selection();
-    final rows = <_JumpPopoverEntry>[
-      const _JumpPopoverFilterRow(null),
-      for (final category in DevStoryCategory.values)
-        if (allStories.any((s) => s.category == category)) ...[
-          _JumpPopoverCategoryHeader(category),
-          for (final story in allStories)
-            if (story.category == category) _JumpPopoverStoryItem(story),
-        ],
-    ];
-
     final selected = await showAnchoredPopover<_JumpPopoverResult>(
       context: anchorContext,
       preferAbove: false,
-      minWidth: 264,
-      maxWidth: 320,
-      maxHeight: 460,
-      builder: (popoverContext) {
-        final colors = popoverContext.colors;
-        final l10n = popoverContext.l10n;
-        return AppPopoverListView(
-          itemCount: rows.length,
-          padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
-          itemBuilder: (context, index) {
-            final entry = rows[index];
-            return switch (entry) {
-              _JumpPopoverFilterRow(:final category) => Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.xs,
-                  vertical: AppSpacing.xxs,
-                ),
-                child: AppTactileSurface(
-                  tier: AppTactileTier.row,
-                  borderRadius: BorderRadius.circular(AppRadius.md),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.sm,
-                    vertical: AppSpacing.xsSm,
-                  ),
-                  onTap: () =>
-                      Navigator.of(popoverContext)
-                          .pop(_JumpFilterResult(category)),
-                  child: Row(
-                    children: [
-                      Icon(
-                        Icons.apps_rounded,
-                        size: 15,
-                        color: activeCategory == category
-                            ? colors.primary
-                            : colors.textSecondary,
-                      ),
-                      const SizedBox(width: AppSpacing.sm),
-                      Expanded(
-                        child: Text(
-                          '${l10n.devBoardCategoryAll} (${allStories.length})',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 12.5,
-                            fontWeight: activeCategory == category
-                                ? FontWeight.w700
-                                : FontWeight.w500,
-                            color: activeCategory == category
-                                ? colors.primary
-                                : colors.textPrimary,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              _JumpPopoverCategoryHeader(:final category) => Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  AppSpacing.xs,
-                  AppSpacing.sm,
-                  AppSpacing.xs,
-                  AppSpacing.xxs,
-                ),
-                child: AppTactileSurface(
-                  tier: AppTactileTier.row,
-                  borderRadius: BorderRadius.circular(AppRadius.sm),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.sm,
-                    vertical: AppSpacing.xxs,
-                  ),
-                  onTap: () =>
-                      Navigator.of(popoverContext)
-                          .pop(_JumpFilterResult(category)),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          category.labelOf(l10n),
-                          style: TextStyle(
-                            fontSize: 10.5,
-                            fontWeight: FontWeight.w700,
-                            color: activeCategory == category
-                                ? colors.primary
-                                : colors.textMuted,
-                            letterSpacing: 0.4,
-                          ),
-                        ),
-                      ),
-                      if (activeCategory == category)
-                        Icon(
-                          Icons.filter_alt_rounded,
-                          size: 12,
-                          color: colors.primary,
-                        ),
-                    ],
-                  ),
-                ),
-              ),
-              _JumpPopoverStoryItem(:final story) => Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.xs,
-                  vertical: AppSpacing.xxs,
-                ),
-                child: AppTactileSurface(
-                  tier: AppTactileTier.row,
-                  borderRadius: BorderRadius.circular(AppRadius.md),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.sm,
-                    vertical: AppSpacing.xsSm,
-                  ),
-                  onTap: () =>
-                      Navigator.of(popoverContext)
-                          .pop(_JumpFocusStoryResult(story)),
-                  child: Row(
-                    children: [
-                      Icon(story.icon, size: 15, color: colors.textSecondary),
-                      const SizedBox(width: AppSpacing.sm),
-                      Expanded(
-                        child: Text(
-                          story.title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w500,
-                            color: colors.textPrimary,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            };
-          },
-        );
-      },
+      minWidth: 280,
+      maxWidth: 340,
+      maxHeight: 480,
+      builder: (popoverContext) => _JumpMenuPopoverContent(
+        allStories: allStories,
+        activeCategory: activeCategory,
+        onSelect: (result) => Navigator.of(popoverContext).pop(result),
+      ),
     );
 
     if (selected == null) return;
@@ -351,11 +232,51 @@ class DeveloperBoardTopToolbar extends StatelessWidget {
                   final shadowLabel = shadowOverride == null
                       ? l10n.devBoardToggleShadow
                       : '${shadowOverride.toStringAsFixed(shadowOverride == 1.75 ? 2 : 1)}×';
+                  final themeOverride = debug.themeModeOverride.value;
+                  final themeIcon = switch (themeOverride) {
+                    ThemeMode.light => Icons.light_mode_outlined,
+                    ThemeMode.dark => Icons.dark_mode_outlined,
+                    ThemeMode.system || null => Icons.brightness_auto_outlined,
+                  };
+                  final themeLabel = switch (themeOverride) {
+                    ThemeMode.light => l10n.themeModeLight,
+                    ThemeMode.dark => l10n.themeModeDark,
+                    ThemeMode.system => l10n.themeModeSystem,
+                    null => l10n.devBoardToggleTheme,
+                  };
+                  final localeOverride = debug.localeOverride.value;
+                  final localeLabel = switch (localeOverride?.languageCode) {
+                    'zh' => 'ZH',
+                    'en' => 'EN',
+                    _ => l10n.devBoardToggleLocale,
+                  };
 
                   if (compact) {
                     return Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
+                        AppIconButton(
+                          icon: themeIcon,
+                          tooltip:
+                              '${l10n.aboutRuntimeThemeModeOverride} ($themeLabel)',
+                          size: 28,
+                          variant: themeOverride != null
+                              ? AppIconButtonVariant.tonal
+                              : AppIconButtonVariant.ghost,
+                          onPressed: _cycleThemeModeOverride,
+                        ),
+                        const SizedBox(width: AppSpacing.xxs),
+                        AppIconButton(
+                          icon: Icons.translate_rounded,
+                          tooltip:
+                              '${l10n.aboutRuntimeLocaleOverride} ($localeLabel)',
+                          size: 28,
+                          variant: localeOverride != null
+                              ? AppIconButtonVariant.tonal
+                              : AppIconButtonVariant.ghost,
+                          onPressed: _cycleLocaleOverride,
+                        ),
+                        const SizedBox(width: AppSpacing.xxs),
                         AppIconButton(
                           icon: Icons.blur_on_rounded,
                           tooltip: l10n.aboutRuntimeGlassEffectOverride,
@@ -407,6 +328,20 @@ class DeveloperBoardTopToolbar extends StatelessWidget {
                   return Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
+                      AppToolChip(
+                        icon: themeIcon,
+                        label: themeLabel,
+                        isSelected: themeOverride != null,
+                        onTap: _cycleThemeModeOverride,
+                      ),
+                      const SizedBox(width: AppSpacing.xxs),
+                      AppToolChip(
+                        icon: Icons.translate_rounded,
+                        label: localeLabel,
+                        isSelected: localeOverride != null,
+                        onTap: _cycleLocaleOverride,
+                      ),
+                      const SizedBox(width: AppSpacing.xxs),
                       AppToolChip(
                         icon: Icons.blur_on_rounded,
                         label: l10n.devBoardToggleGlass,
@@ -495,6 +430,258 @@ final class _JumpFilterResult extends _JumpPopoverResult {
 final class _JumpFocusStoryResult extends _JumpPopoverResult {
   final DevStoryEntry story;
   const _JumpFocusStoryResult(this.story);
+}
+
+class _JumpMenuPopoverContent extends StatefulWidget {
+  final List<DevStoryEntry> allStories;
+  final DevStoryCategory? activeCategory;
+  final ValueChanged<_JumpPopoverResult> onSelect;
+
+  const _JumpMenuPopoverContent({
+    required this.allStories,
+    required this.activeCategory,
+    required this.onSelect,
+  });
+
+  @override
+  State<_JumpMenuPopoverContent> createState() =>
+      _JumpMenuPopoverContentState();
+}
+
+class _JumpMenuPopoverContentState extends State<_JumpMenuPopoverContent> {
+  final TextEditingController _searchController = TextEditingController();
+  String _query = '';
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final colors = context.colors;
+    final normalizedQuery = _query.trim().toLowerCase();
+
+    final entries = <_JumpPopoverEntry>[];
+    if (normalizedQuery.isEmpty) {
+      entries.add(const _JumpPopoverFilterRow(null));
+      for (final category in DevStoryCategory.values) {
+        entries.add(_JumpPopoverFilterRow(category));
+      }
+      for (final category in DevStoryCategory.values) {
+        final stories = widget.allStories
+            .where((story) => story.category == category)
+            .toList(growable: false);
+        if (stories.isEmpty) continue;
+        entries.add(_JumpPopoverCategoryHeader(category));
+        for (final story in stories) {
+          entries.add(_JumpPopoverStoryItem(story));
+        }
+      }
+    } else {
+      for (final category in DevStoryCategory.values) {
+        final categoryLabel = category.labelOf(l10n).toLowerCase();
+        final matches = widget.allStories
+            .where((story) {
+              if (story.category != category) return false;
+              final title = story.titleOf(l10n).toLowerCase();
+              final subtitle = (story.subtitle ?? '').toLowerCase();
+              final id = story.id.toLowerCase();
+              return title.contains(normalizedQuery) ||
+                  subtitle.contains(normalizedQuery) ||
+                  id.contains(normalizedQuery) ||
+                  categoryLabel.contains(normalizedQuery);
+            })
+            .toList(growable: false);
+        if (matches.isEmpty) continue;
+        entries.add(_JumpPopoverCategoryHeader(category));
+        for (final story in matches) {
+          entries.add(_JumpPopoverStoryItem(story));
+        }
+      }
+    }
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.sm,
+            AppSpacing.sm,
+            AppSpacing.sm,
+            AppSpacing.xs,
+          ),
+          child: AppSearchField(
+            controller: _searchController,
+            hintText: l10n.devBoardSearchStoriesHint,
+            debounceDuration: Duration.zero,
+            autofocus: true,
+            onChanged: (value) => setState(() => _query = value),
+            onClear: () => setState(() => _query = ''),
+          ),
+        ),
+        if (entries.isEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.md,
+              vertical: AppSpacing.lg,
+            ),
+            child: Text(
+              l10n.devBoardSearchNoMatches,
+              style: TextStyle(fontSize: 12, color: colors.textMuted),
+              textAlign: TextAlign.center,
+            ),
+          )
+        else
+          Flexible(
+            child: AppPopoverListView(
+              itemCount: entries.length,
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.xs,
+                vertical: AppSpacing.xsSm,
+              ),
+              itemBuilder: (itemContext, index) {
+                final entry = entries[index];
+                return switch (entry) {
+                  _JumpPopoverFilterRow(:final category) => _buildFilterRow(
+                    itemContext,
+                    category,
+                  ),
+                  _JumpPopoverCategoryHeader(:final category) => Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpacing.smMd,
+                      AppSpacing.smMd,
+                      AppSpacing.smMd,
+                      AppSpacing.xs,
+                    ),
+                    child: Text(
+                      category.labelOf(l10n),
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        color: colors.textMuted,
+                      ),
+                    ),
+                  ),
+                  _JumpPopoverStoryItem(:final story) => _buildStoryRow(
+                    itemContext,
+                    story,
+                  ),
+                };
+              },
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _buildFilterRow(BuildContext context, DevStoryCategory? category) {
+    final l10n = context.l10n;
+    final colors = context.colors;
+    final isSelected = widget.activeCategory == category;
+    final label = category == null
+        ? l10n.devBoardCategoryAll
+        : category.labelOf(l10n);
+    final count = category == null
+        ? widget.allStories.length
+        : widget.allStories.where((s) => s.category == category).length;
+
+    return AppTactileSurface(
+      borderRadius: BorderRadius.circular(AppRadius.md),
+      backgroundColor: isSelected
+          ? colors.primary.withValues(alpha: AppOpacity.selectedTint)
+          : Colors.transparent,
+      hoverColor: isSelected
+          ? colors.primary.withValues(alpha: AppOpacity.selectedHoverTint)
+          : colors.mutedBackground.withValues(alpha: AppOpacity.mutedHover),
+      onTap: () => widget.onSelect(_JumpFilterResult(category)),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.smMd,
+        vertical: AppSpacing.xsSm,
+      ),
+      child: Row(
+        children: [
+          Icon(
+            category == null
+                ? Icons.dashboard_outlined
+                : Icons.filter_list_rounded,
+            size: 15,
+            color: isSelected ? colors.primary : colors.textSecondary,
+          ),
+          const SizedBox(width: AppSpacing.sm),
+          Expanded(
+            child: Text(
+              label,
+              style: TextStyle(
+                fontSize: 12.5,
+                fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
+                color: isSelected ? colors.primary : colors.textPrimary,
+              ),
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+          Text(
+            '$count',
+            style: TextStyle(
+              fontSize: 11,
+              color: isSelected ? colors.primary : colors.textMuted,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildStoryRow(BuildContext context, DevStoryEntry story) {
+    final l10n = context.l10n;
+    final colors = context.colors;
+    return AppTactileSurface(
+      borderRadius: BorderRadius.circular(AppRadius.md),
+      backgroundColor: Colors.transparent,
+      hoverColor: colors.mutedBackground.withValues(
+        alpha: AppOpacity.mutedHover,
+      ),
+      onTap: () => widget.onSelect(_JumpFocusStoryResult(story)),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.smMd,
+        vertical: AppSpacing.xsSm,
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.my_location_rounded, size: 14, color: colors.textMuted),
+          const SizedBox(width: AppSpacing.sm),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  story.titleOf(l10n),
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w500,
+                    color: colors.textPrimary,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                if (story.subtitle case final subtitle?
+                    when subtitle.isNotEmpty)
+                  Text(
+                    subtitle,
+                    style: TextStyle(fontSize: 11, color: colors.textMuted),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class _ToolbarDivider extends StatelessWidget {

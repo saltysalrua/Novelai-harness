@@ -1,5 +1,3 @@
-import 'package:flutter/foundation.dart'
-    show TargetPlatform, defaultTargetPlatform, kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:markdown/markdown.dart' as md;
@@ -567,10 +565,7 @@ class _AgentMarkdownBodyState extends State<AgentMarkdownBody> {
     // SelectionRegistrar.add/remove 与整表 didChangeSelectables 重排序；
     // 已提交块与流式终态均完整支持划选。
     final isolated = SelectionContainer.disabled(child: inner);
-    final isMobile =
-        !kIsWeb &&
-        (defaultTargetPlatform == TargetPlatform.android ||
-            defaultTargetPlatform == TargetPlatform.iOS);
+    final isMobile = context.isMobilePlatform;
     if (isMobile || _committedWidgets.isEmpty) {
       return isolated;
     }

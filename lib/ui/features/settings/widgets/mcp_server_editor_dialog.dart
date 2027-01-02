@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:novelai_harness/core/harness/mcp/mcp_models.dart';
@@ -43,14 +42,7 @@ class _McpServerEditorDialogState extends State<McpServerEditorDialog> {
   int _urlShakeTrigger = 0;
   int _commandShakeTrigger = 0;
 
-  bool get _isDesktop =>
-      !kIsWeb &&
-      switch (defaultTargetPlatform) {
-        TargetPlatform.windows ||
-        TargetPlatform.macOS ||
-        TargetPlatform.linux => true,
-        _ => false,
-      };
+  bool get _isDesktop => context.isDesktopPlatform;
 
   @override
   void initState() {

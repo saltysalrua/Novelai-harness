@@ -122,7 +122,7 @@ class AgentChatCardState extends State<AgentChatCard> {
   /// 流式底部跟随在此后的 [_followCooldown] 内保持沉默，
   /// 防止跟随跳转与用户刚发起的滚轮滑行互相打架把视口强拽回底部。
   DateTime? _lastUserScrollIntentAt;
-  static const Duration _followCooldown = Duration(milliseconds: 350);
+  static const Duration _followCooldown = AppMotionDurations.medium;
 
   /// 上一帧的是否在流式输出标志 (用于收尾瞬间的高度落差结算)
   bool _wasStreaming = false;
@@ -760,8 +760,7 @@ class AgentChatCardState extends State<AgentChatCard> {
   void _handleEscKey() {
     final now = DateTime.now();
     if (_lastEscPressTime != null &&
-        now.difference(_lastEscPressTime!) <=
-            const Duration(milliseconds: 400)) {
+        now.difference(_lastEscPressTime!) <= AppMotionDurations.slow) {
       _lastEscPressTime = null;
       // 连续按两次 ESC：全屏覆盖切换至历史时刻回溯视图
       openRewindView();

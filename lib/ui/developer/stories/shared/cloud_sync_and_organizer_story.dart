@@ -41,7 +41,8 @@ class _SharedCloudSyncStory extends StatefulWidget {
   State<_SharedCloudSyncStory> createState() => _SharedCloudSyncStoryState();
 }
 
-class _SharedCloudSyncStoryState extends State<_SharedCloudSyncStory> {
+class _SharedCloudSyncStoryState extends State<_SharedCloudSyncStory>
+    with DevStoryTriggerMixin<_SharedCloudSyncStory> {
   bool _isSyncing = false;
   int _conflictCount = 1;
   CloudSyncWorkerVersionStatus _workerVersionStatus =
@@ -299,16 +300,16 @@ class _SharedCloudSyncStoryState extends State<_SharedCloudSyncStory> {
   }
 
   @override
-  void didUpdateWidget(covariant _SharedCloudSyncStory oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (widget.triggerAllEpoch != oldWidget.triggerAllEpoch) {
-      const statuses = CloudSyncWorkerVersionStatus.values;
-      setState(() {
-        _workerVersionStatus =
-            statuses[(_workerVersionStatus.index + 1) % statuses.length];
-      });
-      _runSyncDemo();
-    }
+  int get storyTriggerAllEpoch => widget.triggerAllEpoch;
+
+  @override
+  void onStoryTriggerAll() {
+    const statuses = CloudSyncWorkerVersionStatus.values;
+    setState(() {
+      _workerVersionStatus =
+          statuses[(_workerVersionStatus.index + 1) % statuses.length];
+    });
+    _runSyncDemo();
   }
 
   @override

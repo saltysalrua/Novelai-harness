@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:novelai_harness/core/harness/presets/agent_preset.dart';
@@ -534,6 +534,13 @@ class _SettingsDialogState extends State<SettingsDialog> {
         androidLinuxDistro: widget.viewModel.config.androidLinuxDistro,
         onCloseWindow: widget.viewModel.closeWindow,
         controller: _settingsController,
+        localMcpStatusBuilder: () {
+          final cfg = widget.viewModel.localMcpServerConfig;
+          final runtime = widget.viewModel.localMcpServerState;
+          final effectivePort = runtime.boundPort ?? cfg.port;
+          final enabledLabel = cfg.enabled ? 'enabled' : 'disabled';
+          return '$enabledLabel · ${runtime.status.name} · port $effectivePort';
+        },
       ),
     ];
   }
@@ -870,10 +877,7 @@ class _SettingsDialogState extends State<SettingsDialog> {
   Widget build(BuildContext context) {
     final screenSize = MediaQuery.sizeOf(context);
     final isNarrow = screenSize.width < 768;
-    final showCustomTitleBar =
-        !kIsWeb &&
-        (defaultTargetPlatform == TargetPlatform.windows ||
-            defaultTargetPlatform == TargetPlatform.linux);
+    final showCustomTitleBar = context.usesCustomWindowChrome;
     final reduceMotion = AppMotion.shouldReduceMotion(context);
     final routeAnimation = _routeCurve ?? kAlwaysCompleteAnimation;
 

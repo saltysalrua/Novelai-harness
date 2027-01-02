@@ -31,27 +31,21 @@ Widget buildLayoutSurfaceDropdownsStory(
   BuildContext context,
   DevStoryContext storyContext,
 ) {
-  return DeveloperSurfaceDropdownsShowcase(
-    triggerAllEpoch: storyContext.triggerAllEpoch,
-  );
+  return _SurfaceDropdownsStory(triggerAllEpoch: storyContext.triggerAllEpoch);
 }
 
 /// 扩展原子节点 4：AppSurfaceToneScope 对比矩阵、全部 6 种 AppDropdownVariant 与 AppPopoverListView
-class DeveloperSurfaceDropdownsShowcase extends StatefulWidget {
+class _SurfaceDropdownsStory extends StatefulWidget {
   final int triggerAllEpoch;
 
-  const DeveloperSurfaceDropdownsShowcase({
-    super.key,
-    required this.triggerAllEpoch,
-  });
+  const _SurfaceDropdownsStory({required this.triggerAllEpoch});
 
   @override
-  State<DeveloperSurfaceDropdownsShowcase> createState() =>
-      _DeveloperSurfaceDropdownsShowcaseState();
+  State<_SurfaceDropdownsStory> createState() => _SurfaceDropdownsStoryState();
 }
 
-class _DeveloperSurfaceDropdownsShowcaseState
-    extends State<DeveloperSurfaceDropdownsShowcase> {
+class _SurfaceDropdownsStoryState extends State<_SurfaceDropdownsStory>
+    with DevStoryTriggerMixin<_SurfaceDropdownsStory> {
   final TextEditingController _cardSearch = TextEditingController();
   final TextEditingController _elevatedSearch = TextEditingController();
   String _toneCardValue = 'euler';
@@ -79,16 +73,16 @@ class _DeveloperSurfaceDropdownsShowcaseState
   ];
 
   @override
-  void didUpdateWidget(covariant DeveloperSurfaceDropdownsShowcase oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (widget.triggerAllEpoch != oldWidget.triggerAllEpoch) {
-      setState(() {
-        _variantValue = _variantValue == 'euler'
-            ? 'dpmpp'
-            : (_variantValue == 'dpmpp' ? 'ddim' : 'euler');
-        _popoverMode = (_popoverMode + 1) % 3;
-      });
-    }
+  int get storyTriggerAllEpoch => widget.triggerAllEpoch;
+
+  @override
+  void onStoryTriggerAll() {
+    setState(() {
+      _variantValue = _variantValue == 'euler'
+          ? 'dpmpp'
+          : (_variantValue == 'dpmpp' ? 'ddim' : 'euler');
+      _popoverMode = (_popoverMode + 1) % 3;
+    });
   }
 
   @override

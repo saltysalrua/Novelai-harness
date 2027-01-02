@@ -4,11 +4,13 @@ import 'package:novelai_harness/data/models/prompt_library_mention.dart';
 import 'package:novelai_harness/data/models/prompt_library_models.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/l10n/model_label_l10n.dart';
+import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_action_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_empty_state.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
+import 'package:novelai_harness/ui/core/widgets/app_icon_label.dart';
 import 'package:novelai_harness/ui/core/widgets/app_popover_list_view.dart';
 import 'package:novelai_harness/ui/core/widgets/app_search_field.dart';
 import 'package:novelai_harness/ui/core/widgets/app_segmented_controls.dart';
@@ -178,7 +180,7 @@ class _LibraryMentionPickerSheetState extends State<LibraryMentionPickerSheet> {
                 child: AppSearchField(
                   key: const ValueKey('chat_library_picker_search'),
                   hintText: l10n.chatLibraryPickerSearchHint,
-                  debounceDuration: const Duration(milliseconds: 150),
+                  debounceDuration: AppMotionDurations.searchDebounce,
                   onChanged: (v) => setState(() {
                     _query = v;
                     _hoveredIndex = -1;
@@ -391,24 +393,19 @@ class _LibraryMentionListBodyState extends State<_LibraryMentionListBody> {
           ),
           semanticLabel: l10n.commonBack,
           semanticButton: true,
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                Icons.arrow_back_rounded,
-                size: 15,
-                color: colors.textSecondary,
-              ),
-              const SizedBox(width: AppSpacing.xs),
-              Text(
-                l10n.commonBack,
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w500,
-                  color: colors.textSecondary,
-                ),
-              ),
-            ],
+          child: AppIconLabel(
+            gap: AppSpacing.xs,
+            leading: Icon(
+              Icons.arrow_back_rounded,
+              size: 15,
+              color: colors.textSecondary,
+            ),
+            label: l10n.commonBack,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w500,
+              color: colors.textSecondary,
+            ),
           ),
         ),
         const SizedBox(width: AppSpacing.sm),

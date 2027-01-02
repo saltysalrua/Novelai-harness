@@ -527,6 +527,7 @@ class _MobileStatusPillState extends State<_MobileStatusPill> {
     required TextStyle baseStyle,
     required double maxWidth,
   }) {
+    // 按实际富文本测量：数字的无障碍标签比显示文字长，且数字有独立的字重和等宽特性。
     final resolvedStyle = DefaultTextStyle.of(context).style.merge(baseStyle);
     TextSpan label(List<InlineSpan> spans, {bool measure = false}) => TextSpan(
       style: measure ? resolvedStyle : null,

@@ -1,10 +1,10 @@
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
 import 'package:novelai_harness/ui/core/theme/app_haptics.dart';
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
+import 'package:novelai_harness/ui/core/widgets/app_layout_size_reporter.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tooltip.dart';
 
 /// 开发者自由画板尺寸与缩放边界（与批注画板保持同一交互手感）
@@ -133,7 +133,7 @@ class _DeveloperBoardCardState extends State<DeveloperBoardCard> {
       ],
     );
 
-    return _BoardCardSizeReporter(
+    return AppLayoutSizeReporter(
       onSizeChanged: (size) => widget.onSizeChanged?.call(widget.nodeId, size),
       child: RepaintBoundary(
         child: SizedBox(
@@ -254,44 +254,6 @@ class _DeveloperBoardCardState extends State<DeveloperBoardCard> {
         ),
       ),
     );
-  }
-}
-
-class _BoardCardSizeReporter extends SingleChildRenderObjectWidget {
-  final ValueChanged<Size> onSizeChanged;
-
-  const _BoardCardSizeReporter({
-    required this.onSizeChanged,
-    required super.child,
-  });
-
-  @override
-  RenderObject createRenderObject(BuildContext context) =>
-      _RenderBoardCardSizeReporter(onSizeChanged);
-
-  @override
-  void updateRenderObject(
-    BuildContext context,
-    covariant _RenderBoardCardSizeReporter renderObject,
-  ) {
-    renderObject.onSizeChanged = onSizeChanged;
-  }
-}
-
-class _RenderBoardCardSizeReporter extends RenderProxyBox {
-  ValueChanged<Size> onSizeChanged;
-  Size? _lastSize;
-
-  _RenderBoardCardSizeReporter(this.onSizeChanged);
-
-  @override
-  void performLayout() {
-    super.performLayout();
-    final current = size;
-    if (_lastSize != current) {
-      _lastSize = current;
-      onSizeChanged(current);
-    }
   }
 }
 

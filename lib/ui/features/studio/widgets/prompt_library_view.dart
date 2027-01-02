@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart' show RenderProxyBox;
 import 'package:flutter/services.dart';
 import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
 import 'package:novelai_harness/data/models/prompt_image_probe.dart';
@@ -23,6 +22,7 @@ import 'package:novelai_harness/ui/core/widgets/app_dropdown.dart';
 import 'package:novelai_harness/ui/core/widgets/app_empty_state.dart';
 import 'package:novelai_harness/ui/core/widgets/app_floating_header_scrim.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
+import 'package:novelai_harness/ui/core/widgets/app_layout_size_reporter.dart';
 import 'package:novelai_harness/ui/core/widgets/app_nav_tile.dart';
 import 'package:novelai_harness/ui/core/widgets/app_prompt_dialog.dart';
 import 'package:novelai_harness/ui/core/widgets/app_search_field.dart';
@@ -202,35 +202,38 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
         ? ''
         : _selectedCategory;
     final series = _activeSeriesFilter?.trim() ?? '';
-    _semanticDebounceTimer = Timer(const Duration(milliseconds: 450), () async {
-      if (!mounted || epoch != _semanticSearchEpoch) return;
-      try {
-        final result = await widget.viewModel.library.searchEntriesHybrid(
-          q,
-          category: category,
-          series: series,
-          allowRerank: true,
-        );
+    _semanticDebounceTimer = Timer(
+      AppMotionDurations.semanticSearchDebounce,
+      () async {
         if (!mounted || epoch != _semanticSearchEpoch) return;
-        if (!result.usedVector && !result.usedRerank) return;
-        setState(() {
-          _semanticMatchedQuery = q;
-          _semanticMatchedCategory = category;
-          _semanticMatchedSeries = series;
-          _semanticEntries = result.hits
-              .map((h) => h.entry)
-              .toList(growable: false);
-          _cachedQueryFilter = null;
-        });
-      } catch (e, st) {
-        DiagnosticLogger.logError(
-          scope: 'PromptLibraryView',
-          operation: 'hybridSemanticSearchRefresh',
-          error: e,
-          stackTrace: st,
-        );
-      }
-    });
+        try {
+          final result = await widget.viewModel.library.searchEntriesHybrid(
+            q,
+            category: category,
+            series: series,
+            allowRerank: true,
+          );
+          if (!mounted || epoch != _semanticSearchEpoch) return;
+          if (!result.usedVector && !result.usedRerank) return;
+          setState(() {
+            _semanticMatchedQuery = q;
+            _semanticMatchedCategory = category;
+            _semanticMatchedSeries = series;
+            _semanticEntries = result.hits
+                .map((h) => h.entry)
+                .toList(growable: false);
+            _cachedQueryFilter = null;
+          });
+        } catch (e, st) {
+          DiagnosticLogger.logError(
+            scope: 'PromptLibraryView',
+            operation: 'hybridSemanticSearchRefresh',
+            error: e,
+            stackTrace: st,
+          );
+        }
+      },
+    );
   }
 
   @override

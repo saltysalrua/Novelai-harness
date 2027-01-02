@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
 import 'package:novelai_harness/data/models/app_config.dart';
@@ -417,8 +417,7 @@ class _DrawingSettingsTabState extends State<DrawingSettingsTab>
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final draft = widget.draft;
-    final isWindows =
-        !kIsWeb && defaultTargetPlatform == TargetPlatform.windows;
+    final isWindows = context.isWindowsPlatform;
 
     return SettingsSegmentedTabScaffold<DrawingSettingsSegment>(
       showSegmentBar: widget.showSegmentBar,

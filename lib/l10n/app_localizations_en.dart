@@ -8504,4 +8504,156 @@ class AppLocalizationsEn extends AppLocalizations {
   String chatExportFailedToast(String error) {
     return 'Export failed: $error';
   }
+
+  @override
+  String get diagnosticsCopyEntry => 'Copy entry';
+
+  @override
+  String get devBoardSearchStoriesHint =>
+      'Search stories by title, ID, or category';
+
+  @override
+  String get devBoardSearchNoMatches => 'No matching stories';
+
+  @override
+  String get devBoardToggleTheme => 'Theme';
+
+  @override
+  String get devBoardToggleLocale => 'Locale';
+
+  @override
+  String get devStoryTitleCoreButtons => 'Core · Buttons & Actions';
+
+  @override
+  String get devStoryTitleCoreBadges => 'Core · Badges & Avatars';
+
+  @override
+  String get devStoryTitleCoreForms => 'Core · Forms & Inputs';
+
+  @override
+  String get devStoryTitleCoreNavigation => 'Core · Navigation & Controls';
+
+  @override
+  String get devStoryTitleCoreContainers => 'Core · Containers & Empty States';
+
+  @override
+  String get devStoryTitleMotionStates => 'Motion · Stateful Transitions';
+
+  @override
+  String get devStoryTitleMotionReveal => 'Motion · Reveals & Staggers';
+
+  @override
+  String get devStoryTitleMotionCurves => 'Motion · Curves & Springs';
+
+  @override
+  String get devStoryTitleLayoutOverlaysTokens => 'Layout · Overlays & Tokens';
+
+  @override
+  String get devStoryTitleLayoutChrome => 'Layout · Chrome & Docks';
+
+  @override
+  String get devStoryTitleLayoutMediaDialogs => 'Layout · Media & Dialogs';
+
+  @override
+  String get devStoryTitleLayoutSurfaceDropdowns =>
+      'Layout · Surfaces & Dropdowns';
+
+  @override
+  String get devStoryTitleLayoutPanGestures => 'Layout · Pan & Scale Gestures';
+
+  @override
+  String get devStoryTitleLayoutViewportHud => 'Layout · Viewport HUD';
+
+  @override
+  String get devStoryTitleSharedCloudSync => 'Shared · Cloud Sync & Banners';
+
+  @override
+  String get devStoryTitleSharedOnboardingSteps =>
+      'Shared · Onboarding Step Rail';
+
+  @override
+  String get devStoryTitleSharedOnboardingCloudSync =>
+      'Onboarding · Cloud Sync Step';
+
+  @override
+  String get devStoryTitleSharedOnboardingDrawing =>
+      'Onboarding · Drawing Engine Step';
+
+  @override
+  String get devStoryTitleSharedOnboardingLlm =>
+      'Onboarding · LLM Provider Step';
+
+  @override
+  String get devStoryTitleSettingsBillUsage => 'Settings · Billing & Usage';
+
+  @override
+  String get devStoryTitleSettingsModelsRailDock =>
+      'Settings · Models, Rail & Dock';
+
+  @override
+  String get devStoryTitleSettingsSkillCard => 'Settings · Skill Card';
+
+  @override
+  String get devStoryTitleSettingsToolCard => 'Settings · Tool Card';
+
+  @override
+  String get devStoryTitleSettingsImageSaveTemplate =>
+      'Settings · Image Save Template';
+
+  @override
+  String get devStoryTitleStudioChatSurfaces =>
+      'Studio · Chat Branch, Error & Actions';
+
+  @override
+  String get devStoryTitleStudioAgentProcessTimeline =>
+      'Studio · Agent Process Timeline';
+
+  @override
+  String get devStoryTitleStudioInpaint => 'Studio · Inpaint Controls';
+
+  @override
+  String get devStoryTitleStudioRewindGraph => 'Studio · Rewind Graph';
+
+  @override
+  String get devStoryTitleStudioControlsLibrary =>
+      'Studio · Controls & Library';
+
+  @override
+  String get devStoryTitleStudioPromptInboxCard => 'Studio · Prompt Inbox Card';
+
+  @override
+  String get devStoryTitleStudioTagAutocompleteCard =>
+      'Studio · Tag Autocomplete Card';
+
+  @override
+  String get devStoryTitleStudioSessionBoard => 'Studio · Session & Board';
+
+  @override
+  String get devStoryTitleStudioTourCoachCard => 'Studio · Tour Coach Card';
+
+  @override
+  String tokenInspectorShadowScaleBadge(String scale) {
+    return 'Shadow $scale×';
+  }
+
+  @override
+  String get tokenInspectorTapToToggle => 'Click to toggle debug override';
+
+  @override
+  String get tokenInspectorWcagFail => 'FAIL';
+
+  @override
+  String tokenInspectorSectionChromeColors(int count) {
+    return 'AppChromeColors ($count)';
+  }
+
+  @override
+  String tokenInspectorSectionBreakpoints(int count) {
+    return 'Layout Breakpoints ($count)';
+  }
+
+  @override
+  String tokenInspectorCurrentViewport(String width) {
+    return 'Current viewport width: ${width}dp';
+  }
 }

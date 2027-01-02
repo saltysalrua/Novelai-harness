@@ -91,6 +91,176 @@ class AppStatusBanner extends StatelessWidget {
   }
 }
 
+/// 语义提醒横幅等级（信息 / 成功 / 警告 / 错误）
+enum AppNoticeTone { info, success, warning, error }
+
+/// 统一语义提醒横幅（供云同步冲突/警告/错误横幅、Worker 部署反馈与引导页状态提示复用）
+class AppNoticeBanner extends StatelessWidget {
+  final AppNoticeTone tone;
+  final String message;
+  final String? monoDetail;
+  final IconData? icon;
+  final Widget? trailing;
+  final bool selectable;
+  final EdgeInsetsGeometry padding;
+  final EdgeInsetsGeometry? margin;
+  final double borderRadius;
+  final double iconSize;
+  final double gap;
+  final double fontSize;
+  final double lineHeight;
+  final FontWeight? fontWeight;
+  final Color? textColor;
+  final Color? borderColor;
+  final CrossAxisAlignment contentAlignment;
+  final double? stackTrailingBreakpoint;
+
+  const AppNoticeBanner({
+    super.key,
+    required this.tone,
+    required this.message,
+    this.monoDetail,
+    this.icon,
+    this.trailing,
+    this.selectable = false,
+    this.padding = const EdgeInsets.symmetric(
+      horizontal: AppSpacing.smMd,
+      vertical: AppSpacing.sm,
+    ),
+    this.margin,
+    this.borderRadius = AppRadius.md,
+    this.iconSize = 15,
+    this.gap = AppSpacing.sm,
+    this.fontSize = 11.5,
+    this.lineHeight = 1.35,
+    this.fontWeight,
+    this.textColor,
+    this.borderColor,
+    this.contentAlignment = CrossAxisAlignment.center,
+    this.stackTrailingBreakpoint,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final (
+      IconData defaultIcon,
+      Color accent,
+      Color background,
+      Color defaultBorder,
+    ) = switch (tone) {
+      AppNoticeTone.info => (
+        Icons.info_outline_rounded,
+        colors.primary,
+        colors.primaryTint,
+        colors.primary.withValues(alpha: AppOpacity.borderSubtle),
+      ),
+      AppNoticeTone.success => (
+        Icons.check_circle_outline_rounded,
+        colors.success,
+        colors.success.withValues(alpha: AppOpacity.tintSubtle),
+        colors.success.withValues(alpha: AppOpacity.borderSubtle),
+      ),
+      AppNoticeTone.warning => (
+        Icons.warning_amber_rounded,
+        colors.warning,
+        colors.warning.withValues(alpha: AppOpacity.tintSubtle),
+        colors.warning.withValues(alpha: AppOpacity.borderActive),
+      ),
+      AppNoticeTone.error => (
+        Icons.error_outline_rounded,
+        colors.error,
+        colors.errorSurface,
+        colors.error.withValues(alpha: AppOpacity.borderActive),
+      ),
+    };
+
+    final effectiveTextStyle = TextStyle(
+      fontSize: fontSize,
+      height: lineHeight,
+      fontWeight: fontWeight,
+      color: textColor ?? colors.textPrimary,
+    );
+    final hasMonoDetail = monoDetail != null && monoDetail!.isNotEmpty;
+
+    Widget buildMessageText() => selectable
+        ? SelectableText(message, style: effectiveTextStyle)
+        : Text(message, style: effectiveTextStyle);
+
+    Widget buildMainRow({required bool inlineTrailing}) => Row(
+      crossAxisAlignment: contentAlignment,
+      children: [
+        if (contentAlignment == CrossAxisAlignment.start)
+          Padding(
+            padding: const EdgeInsets.only(top: AppSpacing.xxs),
+            child: Icon(icon ?? defaultIcon, size: iconSize, color: accent),
+          )
+        else
+          Icon(icon ?? defaultIcon, size: iconSize, color: accent),
+        SizedBox(width: gap),
+        Expanded(child: buildMessageText()),
+        if (trailing != null && inlineTrailing) ...[
+          const SizedBox(width: AppSpacing.sm),
+          trailing!,
+        ],
+      ],
+    );
+
+    Widget buildBody({required bool stackTrailing}) {
+      final row = buildMainRow(inlineTrailing: !stackTrailing);
+      if (!hasMonoDetail && !stackTrailing) return row;
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          row,
+          if (hasMonoDetail) ...[
+            const SizedBox(height: AppSpacing.xsSm),
+            selectable
+                ? SelectableText(
+                    monoDetail!,
+                    style: AppTheme.monoStyle(
+                      fontSize: 11.5,
+                      color: colors.textSecondary,
+                    ),
+                  )
+                : Text(
+                    monoDetail!,
+                    style: AppTheme.monoStyle(
+                      fontSize: 11.5,
+                      color: colors.textSecondary,
+                    ),
+                  ),
+          ],
+          if (stackTrailing && trailing != null) ...[
+            const SizedBox(height: AppSpacing.xsSm),
+            Align(alignment: Alignment.centerRight, child: trailing!),
+          ],
+        ],
+      );
+    }
+
+    final child = trailing != null && stackTrailingBreakpoint != null
+        ? LayoutBuilder(
+            builder: (context, constraints) => buildBody(
+              stackTrailing: constraints.maxWidth < stackTrailingBreakpoint!,
+            ),
+          )
+        : buildBody(stackTrailing: false);
+
+    return Container(
+      padding: padding,
+      margin: margin,
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: BorderRadius.circular(borderRadius),
+        border: Border.all(color: borderColor ?? defaultBorder),
+      ),
+      child: child,
+    );
+  }
+}
+
 /// 表单小节 / 字段标题行 (11.5px 半粗 muted 文字 + 可选右侧快捷操作)
 class AppFieldLabel extends StatelessWidget {
   final String label;

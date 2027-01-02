@@ -739,7 +739,7 @@ class _NetworkProxySectionState extends State<_NetworkProxySection>
           _refreshSucceeded = succeeded;
         });
         if (succeeded) {
-          _refreshSuccessTimer = Timer(const Duration(milliseconds: 1200), () {
+          _refreshSuccessTimer = Timer(AppMotionDurations.matrixCycle, () {
             if (mounted) {
               setState(() => _refreshSucceeded = false);
             }

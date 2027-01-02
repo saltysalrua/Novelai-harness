@@ -13,6 +13,16 @@ on:
         type: boolean
         required: false
         default: true
+    outputs:
+      docs_only:
+        description: "Whether only documentation or LICENSE files changed"
+        value: ${{ jobs.changes.outputs.docs_only }}
+      run_flutter:
+        description: "Whether Flutter tests ran"
+        value: ${{ jobs.changes.outputs.run_flutter }}
+      run_static_checks:
+        description: "Whether Dart format and static analysis ran"
+        value: ${{ jobs.changes.outputs.run_static_checks }}
 
 permissions:
   contents: read
@@ -38,7 +48,6 @@ jobs:
       run_linux_smoke: ${{ steps.filter.outputs.run_linux_smoke }}
       run_android_smoke: ${{ steps.filter.outputs.run_android_smoke }}
       run_android_lint: ${{ steps.filter.outputs.run_android_lint }}
-      refresh_android_cache: ${{ steps.filter.outputs.refresh_android_cache }}
     steps:
       - if: inputs.skip_heavy_on_docs_only
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -64,7 +73,6 @@ jobs:
             local run_linux_smoke="$5"
             local run_android_smoke="$6"
             local run_android_lint="$7"
-            local refresh_android_cache="$8"
             echo "docs_only=${docs_only}"
             echo "run_flutter=${run_flutter}"
             echo "run_static_checks=${run_static_checks}"
@@ -72,7 +80,6 @@ jobs:
             echo "run_linux_smoke=${run_linux_smoke}"
             echo "run_android_smoke=${run_android_smoke}"
             echo "run_android_lint=${run_android_lint}"
-            echo "refresh_android_cache=${refresh_android_cache}"
             {
               echo "docs_only=${docs_only}"
               echo "run_flutter=${run_flutter}"
@@ -81,13 +88,12 @@ jobs:
               echo "run_linux_smoke=${run_linux_smoke}"
               echo "run_android_smoke=${run_android_smoke}"
               echo "run_android_lint=${run_android_lint}"
-              echo "refresh_android_cache=${refresh_android_cache}"
             } >> "$GITHUB_OUTPUT"
           }
 
           fail_open() {
             echo "$1"
-            emit_outputs "false" "true" "true" "true" "true" "true" "true" "true"
+            emit_outputs "false" "true" "true" "true" "true" "true" "true"
             exit 0
           }
 
@@ -127,7 +133,6 @@ jobs:
           RUN_LINUX_SMOKE="false"
           RUN_ANDROID_SMOKE="false"
           RUN_ANDROID_LINT="false"
-          REFRESH_ANDROID_CACHE="false"
 
           while IFS= read -r file; do
             [ -n "$file" ] || continue
@@ -143,14 +148,20 @@ jobs:
                 DOCS_ONLY="false"
                 RUN_CLOUDFLARE="true"
                 ;;
-              pubspec.yaml|pubspec.lock)
+              pubspec.yaml)
+                DOCS_ONLY="false"
+                RUN_FLUTTER="true"
+                RUN_STATIC_CHECKS="true"
+                RUN_LINUX_SMOKE="true"
+                RUN_ANDROID_SMOKE="true"
+                ;;
+              pubspec.lock)
                 DOCS_ONLY="false"
                 RUN_FLUTTER="true"
                 RUN_STATIC_CHECKS="true"
                 RUN_LINUX_SMOKE="true"
                 RUN_ANDROID_SMOKE="true"
                 RUN_ANDROID_LINT="true"
-                REFRESH_ANDROID_CACHE="true"
                 ;;
               lib/*|l10n.yaml|assets/*)
                 DOCS_ONLY="false"
@@ -170,7 +181,6 @@ jobs:
                 RUN_STATIC_CHECKS="true"
                 RUN_ANDROID_SMOKE="true"
                 RUN_ANDROID_LINT="true"
-                REFRESH_ANDROID_CACHE="true"
                 ;;
               linux/*)
                 DOCS_ONLY="false"
@@ -196,13 +206,12 @@ jobs:
                 RUN_LINUX_SMOKE="true"
                 RUN_ANDROID_SMOKE="true"
                 RUN_ANDROID_LINT="true"
-                REFRESH_ANDROID_CACHE="true"
                 break
                 ;;
             esac
           done <<< "${CHANGED_FILES}"
 
-          emit_outputs "${DOCS_ONLY}" "${RUN_FLUTTER}" "${RUN_STATIC_CHECKS}" "${RUN_CLOUDFLARE}" "${RUN_LINUX_SMOKE}" "${RUN_ANDROID_SMOKE}" "${RUN_ANDROID_LINT}" "${REFRESH_ANDROID_CACHE}"
+          emit_outputs "${DOCS_ONLY}" "${RUN_FLUTTER}" "${RUN_STATIC_CHECKS}" "${RUN_CLOUDFLARE}" "${RUN_LINUX_SMOKE}" "${RUN_ANDROID_SMOKE}" "${RUN_ANDROID_LINT}"
 
   workflow-lint:
     name: Workflow & Shell Lint
@@ -328,9 +337,17 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
         with:
-          cache-cleanup: on-success
-          gradle-home-cache-excludes: caches/build-cache-1
-          cache-read-only: ${{ github.ref != 'refs/heads/master' || needs.changes.outputs.refresh_android_cache != 'true' }}
+          cache-disabled: true
+
+      - name: Cache Gradle dependencies and wrapper
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            ~/.gradle/wrapper
+          key: gradle-deps-${{ runner.os }}-${{ hashFiles('android/gradle/wrapper/gradle-wrapper.properties', 'android/settings.gradle.kts', 'android/build.gradle.kts', 'android/app/build.gradle.kts', 'android/gradle.properties', 'pubspec.lock') }}
+          restore-keys: |
+            gradle-deps-${{ runner.os }}-
 
       - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
         with:
@@ -380,9 +397,17 @@ jobs:
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
         with:
           gradle-version: ${{ steps.gradle-version.outputs.version }}
-          cache-cleanup: on-success
-          gradle-home-cache-excludes: caches/build-cache-1
-          cache-read-only: true
+          cache-disabled: true
+
+      - name: Cache Gradle dependencies and wrapper
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            ~/.gradle/wrapper
+          key: gradle-deps-${{ runner.os }}-${{ hashFiles('android/gradle/wrapper/gradle-wrapper.properties', 'android/settings.gradle.kts', 'android/build.gradle.kts', 'android/app/build.gradle.kts', 'android/gradle.properties', 'pubspec.lock') }}
+          restore-keys: |
+            gradle-deps-${{ runner.os }}-
 
       - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
         with:

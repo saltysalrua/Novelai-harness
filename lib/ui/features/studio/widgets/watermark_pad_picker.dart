@@ -7,6 +7,7 @@ import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
+import 'package:novelai_harness/ui/core/widgets/app_icon_label.dart';
 import 'package:novelai_harness/ui/core/widgets/app_number_slider.dart';
 import 'package:novelai_harness/ui/core/widgets/app_surface_containers.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
@@ -513,20 +514,15 @@ class _WatermarkPositionPill extends StatelessWidget {
         focusBorderRadius: BorderRadius.circular(AppRadius.pill),
         semanticButton: true,
         semanticSelected: isSelected,
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.open_with_rounded, size: 12, color: foreground),
-            const SizedBox(width: AppSpacing.xs),
-            Text(
-              context.l10n.watermarkPositionPillLabel(label),
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w600,
-                color: foreground,
-              ),
-            ),
-          ],
+        child: AppIconLabel(
+          gap: AppSpacing.xs,
+          leading: Icon(Icons.open_with_rounded, size: 12, color: foreground),
+          label: context.l10n.watermarkPositionPillLabel(label),
+          style: TextStyle(
+            fontSize: 11,
+            fontWeight: FontWeight.w600,
+            color: foreground,
+          ),
         ),
       ),
     );

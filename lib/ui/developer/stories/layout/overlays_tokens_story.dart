@@ -34,27 +34,21 @@ Widget buildLayoutOverlaysTokensStory(
   BuildContext context,
   DevStoryContext storyContext,
 ) {
-  return DeveloperOverlaysTokensShowcase(
-    triggerAllEpoch: storyContext.triggerAllEpoch,
-  );
+  return _OverlaysTokensStory(triggerAllEpoch: storyContext.triggerAllEpoch);
 }
 
 /// 节点 8：全局浮层、弹窗、堆叠横幅、触感分级与设计令牌色卡
-class DeveloperOverlaysTokensShowcase extends StatefulWidget {
+class _OverlaysTokensStory extends StatefulWidget {
   final int triggerAllEpoch;
 
-  const DeveloperOverlaysTokensShowcase({
-    super.key,
-    required this.triggerAllEpoch,
-  });
+  const _OverlaysTokensStory({required this.triggerAllEpoch});
 
   @override
-  State<DeveloperOverlaysTokensShowcase> createState() =>
-      _DeveloperOverlaysTokensShowcaseState();
+  State<_OverlaysTokensStory> createState() => _OverlaysTokensStoryState();
 }
 
-class _DeveloperOverlaysTokensShowcaseState
-    extends State<DeveloperOverlaysTokensShowcase> {
+class _OverlaysTokensStoryState extends State<_OverlaysTokensStory>
+    with DevStoryTriggerMixin<_OverlaysTokensStory> {
   final AppBannerController _bannerController = AppBannerController();
   int _bannerSeq = 0;
   bool _hasSeededInitialBanner = false;
@@ -69,14 +63,14 @@ class _DeveloperOverlaysTokensShowcaseState
   }
 
   @override
-  void didUpdateWidget(covariant DeveloperOverlaysTokensShowcase oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (widget.triggerAllEpoch != oldWidget.triggerAllEpoch) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted) return;
-        _pushDemoBanner(stableId: 'dev_board_replay_banner');
-      });
-    }
+  int get storyTriggerAllEpoch => widget.triggerAllEpoch;
+
+  @override
+  void onStoryTriggerAll() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _pushDemoBanner(stableId: 'dev_board_replay_banner');
+    });
   }
 
   @override

@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
 
-import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart'
@@ -16,6 +15,7 @@ import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
+import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_async_icon_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_bounded_image.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
@@ -393,11 +393,7 @@ class _ImageLightboxDialogState extends State<ImageLightboxDialog>
             );
             _viewportSize = viewportSize;
 
-            final isDesktop =
-                !kIsWeb &&
-                (defaultTargetPlatform == TargetPlatform.windows ||
-                    defaultTargetPlatform == TargetPlatform.linux ||
-                    defaultTargetPlatform == TargetPlatform.macOS);
+            final isDesktop = context.isDesktopPlatform;
             final rawDpr = MediaQuery.devicePixelRatioOf(context);
             final safePadding = MediaQuery.paddingOf(context);
             final effectiveDpr = isDesktop ? rawDpr : math.min(rawDpr, 2.0);

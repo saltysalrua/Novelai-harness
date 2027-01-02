@@ -34,7 +34,8 @@ class _StudioInpaintStory extends StatefulWidget {
   State<_StudioInpaintStory> createState() => _StudioInpaintStoryState();
 }
 
-class _StudioInpaintStoryState extends State<_StudioInpaintStory> {
+class _StudioInpaintStoryState extends State<_StudioInpaintStory>
+    with DevStoryTriggerMixin<_StudioInpaintStory> {
   InpaintMode _mode = InpaintMode.focus;
   InpaintTool _activeTool = InpaintTool.brush;
   bool _hasMask = true;
@@ -45,15 +46,15 @@ class _StudioInpaintStoryState extends State<_StudioInpaintStory> {
   final ValueNotifier<double?> _brushPreview = ValueNotifier<double?>(null);
 
   @override
-  void didUpdateWidget(covariant _StudioInpaintStory oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (widget.triggerAllEpoch != oldWidget.triggerAllEpoch) {
-      const tools = InpaintTool.values;
-      setState(() {
-        _activeTool = tools[(_activeTool.index + 1) % tools.length];
-        _opusFreeGeometry = !_opusFreeGeometry;
-      });
-    }
+  int get storyTriggerAllEpoch => widget.triggerAllEpoch;
+
+  @override
+  void onStoryTriggerAll() {
+    const tools = InpaintTool.values;
+    setState(() {
+      _activeTool = tools[(_activeTool.index + 1) % tools.length];
+      _opusFreeGeometry = !_opusFreeGeometry;
+    });
   }
 
   @override

@@ -168,7 +168,7 @@ class AppSegmentedCardBar<T> extends StatelessWidget {
           );
 
     if (_isInteractive) return fittedBar;
-    return Opacity(opacity: 0.58, child: fittedBar);
+    return Opacity(opacity: AppOpacity.mutedHover, child: fittedBar);
   }
 }
 

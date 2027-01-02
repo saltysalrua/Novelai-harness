@@ -23,7 +23,7 @@ class _StudioTourSnapshot {
 /// - 全程纯内存只读预览（零配置落盘、零会话写入、零网络请求），兼容宽屏三栏与窄屏双舞台；
 /// - 随时可切回入口比对、回退、跳步或一键退出并无痕还原用户原有界面状态。
 extension _StudioViewTourExt on _StudioViewState {
-  static const Duration _kAutoOpenDelay = Duration(milliseconds: 1250);
+  static const Duration _kAutoOpenDelay = AppMotionDurations.tourAutoOpenDelay;
 
   void _maybeScheduleAutoStartStudioTour() {
     if (!widget.autoStartStudioTour || _hasAutoStartedStudioTour) return;
@@ -31,7 +31,7 @@ extension _StudioViewTourExt on _StudioViewState {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       _tourAutoStartTimer?.cancel();
-      _tourAutoStartTimer = Timer(const Duration(milliseconds: 360), () {
+      _tourAutoStartTimer = Timer(AppMotionDurations.tactileRelease, () {
         if (!mounted || _isStudioTourActive) return;
         _startStudioTour();
       });
@@ -44,7 +44,7 @@ extension _StudioViewTourExt on _StudioViewState {
       context,
       rootNavigator: true,
     ).popUntil((route) => route.isFirst);
-    await Future<void>.delayed(const Duration(milliseconds: 220));
+    await Future<void>.delayed(AppMotionDurations.tourSettle);
     if (!mounted) return;
     _startStudioTour();
   }
@@ -448,7 +448,7 @@ extension _StudioViewTourExt on _StudioViewState {
       if (!triggeredScroll) {
         measureOnce();
       }
-      _tourMeasureTimer = Timer(const Duration(milliseconds: 280), () {
+      _tourMeasureTimer = Timer(AppMotionDurations.morphVisibility, () {
         if (!mounted || !_isStudioTourActive || epoch != _tourMeasureEpoch) {
           return;
         }

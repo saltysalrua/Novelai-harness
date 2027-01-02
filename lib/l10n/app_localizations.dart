@@ -14772,6 +14772,270 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'导出失败：{error}'**
   String chatExportFailedToast(String error);
+
+  /// No description provided for @diagnosticsCopyEntry.
+  ///
+  /// In zh, this message translates to:
+  /// **'复制日志'**
+  String get diagnosticsCopyEntry;
+
+  /// No description provided for @devBoardSearchStoriesHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'按标题、ID 或分类搜索故事'**
+  String get devBoardSearchStoriesHint;
+
+  /// No description provided for @devBoardSearchNoMatches.
+  ///
+  /// In zh, this message translates to:
+  /// **'没有匹配的故事'**
+  String get devBoardSearchNoMatches;
+
+  /// No description provided for @devBoardToggleTheme.
+  ///
+  /// In zh, this message translates to:
+  /// **'主题'**
+  String get devBoardToggleTheme;
+
+  /// No description provided for @devBoardToggleLocale.
+  ///
+  /// In zh, this message translates to:
+  /// **'语言'**
+  String get devBoardToggleLocale;
+
+  /// No description provided for @devStoryTitleCoreButtons.
+  ///
+  /// In zh, this message translates to:
+  /// **'核心 · 按钮与操作'**
+  String get devStoryTitleCoreButtons;
+
+  /// No description provided for @devStoryTitleCoreBadges.
+  ///
+  /// In zh, this message translates to:
+  /// **'核心 · 徽章与头像'**
+  String get devStoryTitleCoreBadges;
+
+  /// No description provided for @devStoryTitleCoreForms.
+  ///
+  /// In zh, this message translates to:
+  /// **'核心 · 表单与输入'**
+  String get devStoryTitleCoreForms;
+
+  /// No description provided for @devStoryTitleCoreNavigation.
+  ///
+  /// In zh, this message translates to:
+  /// **'核心 · 导航与控件'**
+  String get devStoryTitleCoreNavigation;
+
+  /// No description provided for @devStoryTitleCoreContainers.
+  ///
+  /// In zh, this message translates to:
+  /// **'核心 · 容器与空状态'**
+  String get devStoryTitleCoreContainers;
+
+  /// No description provided for @devStoryTitleMotionStates.
+  ///
+  /// In zh, this message translates to:
+  /// **'动效 · 状态过渡'**
+  String get devStoryTitleMotionStates;
+
+  /// No description provided for @devStoryTitleMotionReveal.
+  ///
+  /// In zh, this message translates to:
+  /// **'动效 · 显隐与错落'**
+  String get devStoryTitleMotionReveal;
+
+  /// No description provided for @devStoryTitleMotionCurves.
+  ///
+  /// In zh, this message translates to:
+  /// **'动效 · 曲线与弹簧'**
+  String get devStoryTitleMotionCurves;
+
+  /// No description provided for @devStoryTitleLayoutOverlaysTokens.
+  ///
+  /// In zh, this message translates to:
+  /// **'布局 · 浮层与令牌'**
+  String get devStoryTitleLayoutOverlaysTokens;
+
+  /// No description provided for @devStoryTitleLayoutChrome.
+  ///
+  /// In zh, this message translates to:
+  /// **'布局 · 标题栏与悬浮坞'**
+  String get devStoryTitleLayoutChrome;
+
+  /// No description provided for @devStoryTitleLayoutMediaDialogs.
+  ///
+  /// In zh, this message translates to:
+  /// **'布局 · 媒体与弹窗'**
+  String get devStoryTitleLayoutMediaDialogs;
+
+  /// No description provided for @devStoryTitleLayoutSurfaceDropdowns.
+  ///
+  /// In zh, this message translates to:
+  /// **'布局 · 材质与下拉框'**
+  String get devStoryTitleLayoutSurfaceDropdowns;
+
+  /// No description provided for @devStoryTitleLayoutPanGestures.
+  ///
+  /// In zh, this message translates to:
+  /// **'布局 · 平移与缩放手势'**
+  String get devStoryTitleLayoutPanGestures;
+
+  /// No description provided for @devStoryTitleLayoutViewportHud.
+  ///
+  /// In zh, this message translates to:
+  /// **'布局 · 视口调试浮层'**
+  String get devStoryTitleLayoutViewportHud;
+
+  /// No description provided for @devStoryTitleSharedCloudSync.
+  ///
+  /// In zh, this message translates to:
+  /// **'共享 · 云同步与横幅'**
+  String get devStoryTitleSharedCloudSync;
+
+  /// No description provided for @devStoryTitleSharedOnboardingSteps.
+  ///
+  /// In zh, this message translates to:
+  /// **'共享 · 引导步骤轨道'**
+  String get devStoryTitleSharedOnboardingSteps;
+
+  /// No description provided for @devStoryTitleSharedOnboardingCloudSync.
+  ///
+  /// In zh, this message translates to:
+  /// **'引导 · 云同步步骤'**
+  String get devStoryTitleSharedOnboardingCloudSync;
+
+  /// No description provided for @devStoryTitleSharedOnboardingDrawing.
+  ///
+  /// In zh, this message translates to:
+  /// **'引导 · 绘图引擎步骤'**
+  String get devStoryTitleSharedOnboardingDrawing;
+
+  /// No description provided for @devStoryTitleSharedOnboardingLlm.
+  ///
+  /// In zh, this message translates to:
+  /// **'引导 · AI 模型步骤'**
+  String get devStoryTitleSharedOnboardingLlm;
+
+  /// No description provided for @devStoryTitleSettingsBillUsage.
+  ///
+  /// In zh, this message translates to:
+  /// **'设置 · 账单与用量'**
+  String get devStoryTitleSettingsBillUsage;
+
+  /// No description provided for @devStoryTitleSettingsModelsRailDock.
+  ///
+  /// In zh, this message translates to:
+  /// **'设置 · 模型、侧栏与底坞'**
+  String get devStoryTitleSettingsModelsRailDock;
+
+  /// No description provided for @devStoryTitleSettingsSkillCard.
+  ///
+  /// In zh, this message translates to:
+  /// **'设置 · 技能卡片'**
+  String get devStoryTitleSettingsSkillCard;
+
+  /// No description provided for @devStoryTitleSettingsToolCard.
+  ///
+  /// In zh, this message translates to:
+  /// **'设置 · 工具卡片'**
+  String get devStoryTitleSettingsToolCard;
+
+  /// No description provided for @devStoryTitleSettingsImageSaveTemplate.
+  ///
+  /// In zh, this message translates to:
+  /// **'设置 · 图片保存路径模板'**
+  String get devStoryTitleSettingsImageSaveTemplate;
+
+  /// No description provided for @devStoryTitleStudioChatSurfaces.
+  ///
+  /// In zh, this message translates to:
+  /// **'工作台 · 对话分支、报错与操作栏'**
+  String get devStoryTitleStudioChatSurfaces;
+
+  /// No description provided for @devStoryTitleStudioAgentProcessTimeline.
+  ///
+  /// In zh, this message translates to:
+  /// **'工作台 · Agent 过程时间线'**
+  String get devStoryTitleStudioAgentProcessTimeline;
+
+  /// No description provided for @devStoryTitleStudioInpaint.
+  ///
+  /// In zh, this message translates to:
+  /// **'工作台 · 局部重绘控件'**
+  String get devStoryTitleStudioInpaint;
+
+  /// No description provided for @devStoryTitleStudioRewindGraph.
+  ///
+  /// In zh, this message translates to:
+  /// **'工作台 · 对话回溯图谱'**
+  String get devStoryTitleStudioRewindGraph;
+
+  /// No description provided for @devStoryTitleStudioControlsLibrary.
+  ///
+  /// In zh, this message translates to:
+  /// **'工作台 · 控件与词库'**
+  String get devStoryTitleStudioControlsLibrary;
+
+  /// No description provided for @devStoryTitleStudioPromptInboxCard.
+  ///
+  /// In zh, this message translates to:
+  /// **'工作台 · 词库待整理卡片'**
+  String get devStoryTitleStudioPromptInboxCard;
+
+  /// No description provided for @devStoryTitleStudioTagAutocompleteCard.
+  ///
+  /// In zh, this message translates to:
+  /// **'工作台 · 标签补全浮卡'**
+  String get devStoryTitleStudioTagAutocompleteCard;
+
+  /// No description provided for @devStoryTitleStudioSessionBoard.
+  ///
+  /// In zh, this message translates to:
+  /// **'工作台 · 会话与画板'**
+  String get devStoryTitleStudioSessionBoard;
+
+  /// No description provided for @devStoryTitleStudioTourCoachCard.
+  ///
+  /// In zh, this message translates to:
+  /// **'工作台 · 新手导览卡片'**
+  String get devStoryTitleStudioTourCoachCard;
+
+  /// No description provided for @tokenInspectorShadowScaleBadge.
+  ///
+  /// In zh, this message translates to:
+  /// **'阴影 {scale}×'**
+  String tokenInspectorShadowScaleBadge(String scale);
+
+  /// No description provided for @tokenInspectorTapToToggle.
+  ///
+  /// In zh, this message translates to:
+  /// **'点击切换实时调试覆写'**
+  String get tokenInspectorTapToToggle;
+
+  /// No description provided for @tokenInspectorWcagFail.
+  ///
+  /// In zh, this message translates to:
+  /// **'未通过'**
+  String get tokenInspectorWcagFail;
+
+  /// No description provided for @tokenInspectorSectionChromeColors.
+  ///
+  /// In zh, this message translates to:
+  /// **'AppChromeColors 固定铬件色 ({count})'**
+  String tokenInspectorSectionChromeColors(int count);
+
+  /// No description provided for @tokenInspectorSectionBreakpoints.
+  ///
+  /// In zh, this message translates to:
+  /// **'响应式布局断点 ({count})'**
+  String tokenInspectorSectionBreakpoints(int count);
+
+  /// No description provided for @tokenInspectorCurrentViewport.
+  ///
+  /// In zh, this message translates to:
+  /// **'当前视口宽度：{width}dp'**
+  String tokenInspectorCurrentViewport(String width);
 }
 
 class _AppLocalizationsDelegate

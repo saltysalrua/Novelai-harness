@@ -89,7 +89,7 @@ class _StudioTourOverlayState extends State<StudioTourOverlay>
     );
     _pulseController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 1200),
+      duration: AppMotionDurations.tourPulse,
     );
     _beginRect = widget.targetRect;
     _endRect = widget.targetRect;
