@@ -523,9 +523,8 @@ extension _ApplyPlanCoreScopesExt on _ApplyPlanRunner {
       if (pref.item != null) {
         final prefItem = pref.item!;
         final res = resolveFor(prefItem.diffItem);
-        _recordedItemsFor(
-          CloudSyncScope.preferences,
-        ).add(prefItem.diffItem.copyWith(appliedResolution: res));
+        _recordedItemsFor(CloudSyncScope.preferences)
+            .add(prefItem.diffItem.copyWith(appliedResolution: res));
         if (res == CloudSyncResolution.skip) {
           if (prefItem.diffItem.isConflict) skippedConflicts++;
           if (pref.remoteDoc != null) hadSkippedRemote = true;
@@ -875,9 +874,8 @@ extension _ApplyPlanCoreScopesExt on _ApplyPlanRunner {
           for (final doc in resolved.pulledActive) {
             if (doc.docKey.startsWith('preset:')) {
               try {
-                final parsed = AgentPreset.fromJson(
-                  doc.payload,
-                ).copyWith(isBuiltin: false);
+                final parsed = AgentPreset.fromJson(doc.payload)
+                    .copyWith(isBuiltin: false);
                 customPresetsMap[parsed.id] = parsed;
               } catch (error, stackTrace) {
                 DiagnosticLogger.logError(

@@ -441,9 +441,10 @@ class UsageLedgerService {
       final rec = _deepCopyJsonMap(entry.value as Map<Object?, Object?>);
       final day = rec['day'] as String? ?? '';
       final bucket = bucketFor(day);
-      final target =
-          bucket.putIfAbsent('imageKeys', () => <String, dynamic>{})
-              as Map<String, dynamic>;
+      final target = bucket.putIfAbsent(
+        'imageKeys',
+        () => <String, dynamic>{},
+      ) as Map<String, dynamic>;
       target[entry.key] = rec;
     }
 
@@ -451,9 +452,10 @@ class UsageLedgerService {
     for (final dayEntry in archivedImageDays.entries) {
       if (dayEntry.value is! Map<Object?, Object?>) continue;
       final bucket = bucketFor(dayEntry.key);
-      final target =
-          bucket.putIfAbsent('archivedImageDays', () => <String, dynamic>{})
-              as Map<String, dynamic>;
+      final target = bucket.putIfAbsent(
+        'archivedImageDays',
+        () => <String, dynamic>{},
+      ) as Map<String, dynamic>;
       target[dayEntry.key] = _deepCopyJsonMap(
         dayEntry.value as Map<Object?, Object?>,
       );

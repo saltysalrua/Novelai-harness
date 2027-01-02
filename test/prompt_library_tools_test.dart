@@ -409,9 +409,8 @@ void main() {
   });
 
   test('工具 Schema: OpenAI Function Definition 格式正确', () {
-    final search = SearchPromptLibraryTool(
-      getEntries: () => entries,
-    ).toOpenAiFunction();
+    final search = SearchPromptLibraryTool(getEntries: () => entries)
+        .toOpenAiFunction();
     expect(search['function']['name'], 'search_prompt_library');
 
     final add = AddPromptLibraryEntryTool(
@@ -786,247 +785,241 @@ void main() {
   });
 
   group('ReferenceGuidesTool & Library-Reference Linkage', () {
-    test(
-      'ReferenceGuidesTool supports add_from_canvas, list, update, remove, clear and add_from_library',
-      () async {
-        var params = const NaiGenerationParams(
-          prompt: '1girl',
-          model: NaiModel.v5Full,
-        );
-        var refSeq = 0;
+    test('ReferenceGuidesTool supports add_from_canvas, list, update, remove, clear and add_from_library', () async {
+      var params = const NaiGenerationParams(
+        prompt: '1girl',
+        model: NaiModel.v5Full,
+      );
+      var refSeq = 0;
 
-        final refImgPath = await PromptLibraryService.instance
-            .savePreviewImageBytes(
-              Uint8List.fromList(kTestPngBytes),
-              prefix: 'ref',
-            );
-        expect(refImgPath, isNotNull);
+      final refImgPath = await PromptLibraryService.instance
+          .savePreviewImageBytes(
+            Uint8List.fromList(kTestPngBytes),
+            prefix: 'ref',
+          );
+      expect(refImgPath, isNotNull);
 
-        final charWithRef = PromptComboEntry(
-          id: 'char_ref_1',
-          title: '白丝祈酱',
-          category: PromptComboCategories.character,
-          prompt: '1girl, black hair, white thighhighs',
-          preciseReferences: [
-            PromptLibraryPreciseRef(
-              id: 'lib_p1',
-              imagePath: refImgPath!,
-              fileName: 'inori.png',
-              type: NaiPreciseRefType.character,
-              preferSameOutfit: true,
-              strength: 1.2,
-            ),
-          ],
-          createdAt: DateTime(2026, 11, 25),
-          updatedAt: DateTime(2026, 11, 25),
-        );
-        await addEntry(charWithRef);
-
-        final history = [
-          NaiGeneratedImage(
-            id: 'canvas_0',
-            bytes: Uint8List.fromList(kTestPngBytes),
-            params: params,
-            seed: 42,
-            isOpusFree: true,
-            createdAt: DateTime(2026, 11, 25),
+      final charWithRef = PromptComboEntry(
+        id: 'char_ref_1',
+        title: '白丝祈酱',
+        category: PromptComboCategories.character,
+        prompt: '1girl, black hair, white thighhighs',
+        preciseReferences: [
+          PromptLibraryPreciseRef(
+            id: 'lib_p1',
+            imagePath: refImgPath!,
+            fileName: 'inori.png',
+            type: NaiPreciseRefType.character,
+            preferSameOutfit: true,
+            strength: 1.2,
           ),
-        ];
+        ],
+        createdAt: DateTime(2026, 11, 25),
+        updatedAt: DateTime(2026, 11, 25),
+      );
+      await addEntry(charWithRef);
 
-        final tool = ReferenceGuidesTool(
-          getCurrentParams: () => params,
-          addPreciseReference:
-              (
-                bytes, {
-                fileName,
-                type,
-                preferSameOutfit,
-                strength,
-                fidelity,
-                replace = false,
-              }) {
-                final resolvedType =
-                    type ?? NaiPreciseRefType.characterAndStyle;
-                final ref = NaiPreciseReference(
-                  id: 'pref_${++refSeq}',
-                  imageBytes: bytes,
-                  fileName: fileName,
-                  type: resolvedType,
-                  preferSameOutfit:
-                      preferSameOutfit ??
-                      (resolvedType == NaiPreciseRefType.characterAndStyle),
-                  strength: strength ?? 1.0,
-                  fidelity: fidelity ?? 1.0,
-                );
+      final history = [
+        NaiGeneratedImage(
+          id: 'canvas_0',
+          bytes: Uint8List.fromList(kTestPngBytes),
+          params: params,
+          seed: 42,
+          isOpusFree: true,
+          createdAt: DateTime(2026, 11, 25),
+        ),
+      ];
+
+      final tool = ReferenceGuidesTool(
+        getCurrentParams: () => params,
+        addPreciseReference:
+            (
+              bytes, {
+              fileName,
+              type,
+              preferSameOutfit,
+              strength,
+              fidelity,
+              replace = false,
+            }) {
+              final resolvedType = type ?? NaiPreciseRefType.characterAndStyle;
+              final ref = NaiPreciseReference(
+                id: 'pref_${++refSeq}',
+                imageBytes: bytes,
+                fileName: fileName,
+                type: resolvedType,
+                preferSameOutfit:
+                    preferSameOutfit ??
+                    (resolvedType == NaiPreciseRefType.characterAndStyle),
+                strength: strength ?? 1.0,
+                fidelity: fidelity ?? 1.0,
+              );
+              params = params.copyWith(
+                preciseReferences: replace
+                    ? [ref]
+                    : [...params.preciseReferences, ref],
+              );
+            },
+        updatePreciseReference:
+            (id, {type, preferSameOutfit, strength, fidelity, enabled}) {
+              params = params.copyWith(
+                preciseReferences: params.preciseReferences
+                    .map(
+                      (r) => r.id == id
+                          ? r.copyWith(
+                              type: type,
+                              preferSameOutfit: preferSameOutfit,
+                              strength: strength,
+                              fidelity: fidelity,
+                              enabled: enabled,
+                            )
+                          : r,
+                    )
+                    .toList(),
+              );
+            },
+        removePreciseReference: (id) {
+          params = params.copyWith(
+            preciseReferences: params.preciseReferences
+                .where((r) => r.id != id)
+                .toList(),
+          );
+        },
+        clearPreciseReferences: () {
+          params = params.copyWith(preciseReferences: const []);
+        },
+        importVibeFromBytes:
+            ({
+              required fileName,
+              required bytes,
+              strength,
+              informationExtracted,
+              replace = false,
+            }) async {
+              final v = NaiVibeReference(
+                id: 'vibe_${++refSeq}',
+                displayName: fileName,
+                rawImageBytes: bytes,
+                strength: strength ?? 0.6,
+                informationExtracted: informationExtracted ?? 1.0,
+              );
+              params = params.copyWith(
+                vibeReferences: replace ? [v] : [...params.vibeReferences, v],
+              );
+              return 1;
+            },
+        updateVibeReference: (id, {strength, informationExtracted, enabled}) {},
+        removeVibeReference: (id) {
+          params = params.copyWith(
+            vibeReferences: params.vibeReferences
+                .where((v) => v.id != id)
+                .toList(),
+          );
+        },
+        clearVibeReferences: () {
+          params = params.copyWith(vibeReferences: const []);
+        },
+        setNormalizeVibeStrength: (v) {
+          params = params.copyWith(normalizeVibeStrength: v);
+        },
+        getHistory: () => history,
+        loadImageBytes: (img) async => img.bytes,
+        getLibraryEntries: () => entries,
+        applyLibraryReferences:
+            (
+              entry, {
+              bool includePrecise = true,
+              bool includeVibe = true,
+              bool replace = false,
+              Set<String>? preciseRefIds,
+              Set<String>? vibeRefIds,
+            }) async {
+              var count = 0;
+              if (includePrecise) {
+                final added = <NaiPreciseReference>[];
+                for (final r in entry.preciseReferences) {
+                  if (preciseRefIds != null && !preciseRefIds.contains(r.id)) {
+                    continue;
+                  }
+                  added.add(
+                    NaiPreciseReference(
+                      id: 'pref_${++refSeq}',
+                      imageBytes: await File(r.imagePath).readAsBytes(),
+                      fileName: r.fileName,
+                      type: r.type,
+                      preferSameOutfit: r.preferSameOutfit,
+                      strength: r.strength,
+                    ),
+                  );
+                }
                 params = params.copyWith(
                   preciseReferences: replace
-                      ? [ref]
-                      : [...params.preciseReferences, ref],
+                      ? added
+                      : [...params.preciseReferences, ...added],
                 );
-              },
-          updatePreciseReference:
-              (id, {type, preferSameOutfit, strength, fidelity, enabled}) {
-                params = params.copyWith(
-                  preciseReferences: params.preciseReferences
-                      .map(
-                        (r) => r.id == id
-                            ? r.copyWith(
-                                type: type,
-                                preferSameOutfit: preferSameOutfit,
-                                strength: strength,
-                                fidelity: fidelity,
-                                enabled: enabled,
-                              )
-                            : r,
-                      )
-                      .toList(),
-                );
-              },
-          removePreciseReference: (id) {
-            params = params.copyWith(
-              preciseReferences: params.preciseReferences
-                  .where((r) => r.id != id)
-                  .toList(),
-            );
-          },
-          clearPreciseReferences: () {
-            params = params.copyWith(preciseReferences: const []);
-          },
-          importVibeFromBytes:
-              ({
-                required fileName,
-                required bytes,
-                strength,
-                informationExtracted,
-                replace = false,
-              }) async {
-                final v = NaiVibeReference(
-                  id: 'vibe_${++refSeq}',
-                  displayName: fileName,
-                  rawImageBytes: bytes,
-                  strength: strength ?? 0.6,
-                  informationExtracted: informationExtracted ?? 1.0,
-                );
-                params = params.copyWith(
-                  vibeReferences: replace ? [v] : [...params.vibeReferences, v],
-                );
-                return 1;
-              },
-          updateVibeReference:
-              (id, {strength, informationExtracted, enabled}) {},
-          removeVibeReference: (id) {
-            params = params.copyWith(
-              vibeReferences: params.vibeReferences
-                  .where((v) => v.id != id)
-                  .toList(),
-            );
-          },
-          clearVibeReferences: () {
-            params = params.copyWith(vibeReferences: const []);
-          },
-          setNormalizeVibeStrength: (v) {
-            params = params.copyWith(normalizeVibeStrength: v);
-          },
-          getHistory: () => history,
-          loadImageBytes: (img) async => img.bytes,
-          getLibraryEntries: () => entries,
-          applyLibraryReferences:
-              (
-                entry, {
-                bool includePrecise = true,
-                bool includeVibe = true,
-                bool replace = false,
-                Set<String>? preciseRefIds,
-                Set<String>? vibeRefIds,
-              }) async {
-                var count = 0;
-                if (includePrecise) {
-                  final added = <NaiPreciseReference>[];
-                  for (final r in entry.preciseReferences) {
-                    if (preciseRefIds != null &&
-                        !preciseRefIds.contains(r.id)) {
-                      continue;
-                    }
-                    added.add(
-                      NaiPreciseReference(
-                        id: 'pref_${++refSeq}',
-                        imageBytes: await File(r.imagePath).readAsBytes(),
-                        fileName: r.fileName,
-                        type: r.type,
-                        preferSameOutfit: r.preferSameOutfit,
-                        strength: r.strength,
-                      ),
-                    );
-                  }
-                  params = params.copyWith(
-                    preciseReferences: replace
-                        ? added
-                        : [...params.preciseReferences, ...added],
-                  );
-                  count = added.length;
-                }
-                return (appliedPreciseCount: count, appliedVibeCount: 0);
-              },
-        );
+                count = added.length;
+              }
+              return (appliedPreciseCount: count, appliedVibeCount: 0);
+            },
+      );
 
-        // 1. Mount canvas image as Outfit Reference
-        final addRes = await tool.execute('rg1', {
-          'action': 'add_from_canvas',
-          'image_index': 0,
-          'ref_type': 'outfit',
-          'strength': 1.8,
-        });
-        expect(addRes.isError, isFalse);
-        expect(params.preciseReferences.length, 1);
-        expect(params.preciseReferences.first.type, NaiPreciseRefType.outfit);
-        expect(params.preciseReferences.first.strength, 1.8);
+      // 1. Mount canvas image as Outfit Reference
+      final addRes = await tool.execute('rg1', {
+        'action': 'add_from_canvas',
+        'image_index': 0,
+        'ref_type': 'outfit',
+        'strength': 1.8,
+      });
+      expect(addRes.isError, isFalse);
+      expect(params.preciseReferences.length, 1);
+      expect(params.preciseReferences.first.type, NaiPreciseRefType.outfit);
+      expect(params.preciseReferences.first.strength, 1.8);
 
-        // 2. Mount from library entry
-        final libRes = await tool.execute('rg2', {
-          'action': 'add_from_library',
-          'entry_id': 'char_ref_1',
-        });
-        expect(libRes.isError, isFalse);
-        expect(params.preciseReferences.length, 2);
+      // 2. Mount from library entry
+      final libRes = await tool.execute('rg2', {
+        'action': 'add_from_library',
+        'entry_id': 'char_ref_1',
+      });
+      expect(libRes.isError, isFalse);
+      expect(params.preciseReferences.length, 2);
 
-        // 3. Update strength & disable
-        final targetId = params.preciseReferences.last.id;
-        final updRes = await tool.execute('rg3', {
-          'action': 'update',
-          'id': targetId,
-          'prefer_same_outfit': false,
-          'strength': 2.5,
-        });
-        expect(updRes.isError, isFalse);
-        expect(params.preciseReferences.last.preferSameOutfit, isFalse);
-        expect(params.preciseReferences.last.strength, 2.5);
+      // 3. Update strength & disable
+      final targetId = params.preciseReferences.last.id;
+      final updRes = await tool.execute('rg3', {
+        'action': 'update',
+        'id': targetId,
+        'prefer_same_outfit': false,
+        'strength': 2.5,
+      });
+      expect(updRes.isError, isFalse);
+      expect(params.preciseReferences.last.preferSameOutfit, isFalse);
+      expect(params.preciseReferences.last.strength, 2.5);
 
-        // 4. Remove & clear
-        final remRes = await tool.execute('rg4', {
-          'action': 'remove',
-          'id': targetId,
-        });
-        expect(remRes.isError, isFalse);
-        expect(params.preciseReferences.length, 1);
+      // 4. Remove & clear
+      final remRes = await tool.execute('rg4', {
+        'action': 'remove',
+        'id': targetId,
+      });
+      expect(remRes.isError, isFalse);
+      expect(params.preciseReferences.length, 1);
 
-        final clrRes = await tool.execute('rg5', {
-          'action': 'clear',
-          'scope': 'precise',
-        });
-        expect(clrRes.isError, isFalse);
-        expect(params.preciseReferences, isEmpty);
+      final clrRes = await tool.execute('rg5', {
+        'action': 'clear',
+        'scope': 'precise',
+      });
+      expect(clrRes.isError, isFalse);
+      expect(params.preciseReferences, isEmpty);
 
-        // 5. Mention resolution informs Agent of attached visual reference
-        final mentionCtx = resolveLibraryCharactersForMessage(
-          '画一张 @[白丝祈酱] 穿泳装',
-          entries,
-        );
-        expect(mentionCtx, isNotNull);
-        expect(mentionCtx!, contains('已关联参考图'));
-        expect(mentionCtx, contains('reference_guides'));
-        expect(mentionCtx, contains('char_ref_1'));
-      },
-    );
+      // 5. Mention resolution informs Agent of attached visual reference
+      final mentionCtx = resolveLibraryCharactersForMessage(
+        '画一张 @[白丝祈酱] 穿泳装',
+        entries,
+      );
+      expect(mentionCtx, isNotNull);
+      expect(mentionCtx!, contains('已关联参考图'));
+      expect(mentionCtx, contains('reference_guides'));
+      expect(mentionCtx, contains('char_ref_1'));
+    });
 
     test(
       '待整理区工具全链路: list_inbox -> read_inbox(含视觉附件) -> add(复用图) -> delete_inbox',
@@ -1131,129 +1124,126 @@ void main() {
       },
     );
 
-    test(
-      '批量新增支持 linked_entry_titles 关联同批角色与 character_prompts，且支持 generate_library_preview',
-      () async {
-        final tool = PromptLibraryTool(
-          getEntries: () => entries,
-          addEntry: addEntry,
-          updateEntry: updateEntry,
-          deleteEntry: deleteEntry,
-          getHistory: () => const [],
-          loadImageBytes: (_) async => null,
-        );
+    test('批量新增支持 linked_entry_titles 关联同批角色与 character_prompts，且支持 generate_library_preview', () async {
+      final tool = PromptLibraryTool(
+        getEntries: () => entries,
+        addEntry: addEntry,
+        updateEntry: updateEntry,
+        deleteEntry: deleteEntry,
+        getHistory: () => const [],
+        loadImageBytes: (_) async => null,
+      );
 
-        final addRes = await tool.execute('link_1', {
-          'action': 'add',
-          'entries': [
-            {
-              'title': '小祈本体',
-              'category': '角色',
-              'prompt': '1girl, black hair, golden eyes',
+      final addRes = await tool.execute('link_1', {
+        'action': 'add',
+        'entries': [
+          {
+            'title': '小祈本体',
+            'category': '角色',
+            'prompt': '1girl, black hair, golden eyes',
+          },
+          {
+            'title': '小祈白丝针织开衫',
+            'category': '服装',
+            'prompt': 'white knit cardigan, black dress, white thighhighs',
+            'linked_entry_titles': ['小祈本体'],
+          },
+          {
+            'title': '双人咖啡馆构图',
+            'category': '构图',
+            'prompt': '2girls, cafe table, warm sunlight',
+            'character_prompts': [
+              {'name': '小祈', 'prompt': 'black hair, smiling'},
+            ],
+            'linked_entry_titles': ['小祈本体'],
+          },
+        ],
+      });
+      expect(addRes.isError, isFalse);
+
+      final charEntry = entries.firstWhere((e) => e.title == '小祈本体');
+      final outfitEntry = entries.firstWhere((e) => e.title == '小祈白丝针织开衫');
+      final compEntry = entries.firstWhere((e) => e.title == '双人咖啡馆构图');
+      expect(outfitEntry.linkedEntryIds, [charEntry.id]);
+      expect(compEntry.characterPrompts.length, 1);
+      expect(compEntry.characterPrompts.first.name, '小祈');
+
+      // search detail shows one-way link on outfit card without bloating character card
+      final outfitDetailRes = await tool.execute('link_2', {
+        'action': 'search',
+        'id': outfitEntry.id,
+      });
+      expect(outfitDetailRes.isError, isFalse);
+      expect(outfitDetailRes.content, contains('关联条目'));
+      expect(outfitDetailRes.content, contains('小祈本体'));
+
+      final charDetailRes = await tool.execute('link_3', {
+        'action': 'search',
+        'id': charEntry.id,
+      });
+      expect(charDetailRes.isError, isFalse);
+      expect(charDetailRes.content, isNot(contains('小祈白丝针织开衫')));
+
+      // series: update, detail sibling visibility, and search filter by series
+      final setSeriesRes = await tool.execute('series_1', {
+        'action': 'update',
+        'updates': [
+          {'id': charEntry.id, 'series': '小祈形态'},
+          {'id': outfitEntry.id, 'series': '小祈形态'},
+        ],
+      });
+      expect(setSeriesRes.isError, isFalse);
+
+      final searchSeriesRes = await tool.execute('series_2', {
+        'action': 'search',
+        'series': '小祈形态',
+      });
+      expect(searchSeriesRes.isError, isFalse);
+      expect(searchSeriesRes.content, contains('小祈本体'));
+      expect(searchSeriesRes.content, contains('小祈白丝针织开衫'));
+      expect(searchSeriesRes.content, isNot(contains('双人咖啡馆构图')));
+
+      final charInSeriesDetail = await tool.execute('series_3', {
+        'action': 'search',
+        'id': charEntry.id,
+      });
+      expect(charInSeriesDetail.isError, isFalse);
+      expect(charInSeriesDetail.content, contains('[系列: 小祈形态]'));
+      expect(charInSeriesDetail.content, contains('同系列其他条目'));
+      expect(charInSeriesDetail.content, contains('小祈白丝针织开衫'));
+
+      // GenerateLibraryPreviewTool clamps dimensions to <= 1MP and triggers callback
+      int? receivedW;
+      int? receivedH;
+      String? receivedEntryId;
+      final previewGenTool = GenerateLibraryPreviewTool(
+        getEntries: () => entries,
+        generatePreview:
+            ({
+              required entry,
+              required prompt,
+              String negativePrompt = '',
+              List<PromptInboxCharacter> characterPrompts = const [],
+              int width = 832,
+              int height = 1216,
+            }) async {
+              receivedEntryId = entry.id;
+              receivedW = width;
+              receivedH = height;
+              return (ok: true, message: '预览图已重跑');
             },
-            {
-              'title': '小祈白丝针织开衫',
-              'category': '服装',
-              'prompt': 'white knit cardigan, black dress, white thighhighs',
-              'linked_entry_titles': ['小祈本体'],
-            },
-            {
-              'title': '双人咖啡馆构图',
-              'category': '构图',
-              'prompt': '2girls, cafe table, warm sunlight',
-              'character_prompts': [
-                {'name': '小祈', 'prompt': 'black hair, smiling'},
-              ],
-              'linked_entry_titles': ['小祈本体'],
-            },
-          ],
-        });
-        expect(addRes.isError, isFalse);
+      );
 
-        final charEntry = entries.firstWhere((e) => e.title == '小祈本体');
-        final outfitEntry = entries.firstWhere((e) => e.title == '小祈白丝针织开衫');
-        final compEntry = entries.firstWhere((e) => e.title == '双人咖啡馆构图');
-        expect(outfitEntry.linkedEntryIds, [charEntry.id]);
-        expect(compEntry.characterPrompts.length, 1);
-        expect(compEntry.characterPrompts.first.name, '小祈');
-
-        // search detail shows one-way link on outfit card without bloating character card
-        final outfitDetailRes = await tool.execute('link_2', {
-          'action': 'search',
-          'id': outfitEntry.id,
-        });
-        expect(outfitDetailRes.isError, isFalse);
-        expect(outfitDetailRes.content, contains('关联条目'));
-        expect(outfitDetailRes.content, contains('小祈本体'));
-
-        final charDetailRes = await tool.execute('link_3', {
-          'action': 'search',
-          'id': charEntry.id,
-        });
-        expect(charDetailRes.isError, isFalse);
-        expect(charDetailRes.content, isNot(contains('小祈白丝针织开衫')));
-
-        // series: update, detail sibling visibility, and search filter by series
-        final setSeriesRes = await tool.execute('series_1', {
-          'action': 'update',
-          'updates': [
-            {'id': charEntry.id, 'series': '小祈形态'},
-            {'id': outfitEntry.id, 'series': '小祈形态'},
-          ],
-        });
-        expect(setSeriesRes.isError, isFalse);
-
-        final searchSeriesRes = await tool.execute('series_2', {
-          'action': 'search',
-          'series': '小祈形态',
-        });
-        expect(searchSeriesRes.isError, isFalse);
-        expect(searchSeriesRes.content, contains('小祈本体'));
-        expect(searchSeriesRes.content, contains('小祈白丝针织开衫'));
-        expect(searchSeriesRes.content, isNot(contains('双人咖啡馆构图')));
-
-        final charInSeriesDetail = await tool.execute('series_3', {
-          'action': 'search',
-          'id': charEntry.id,
-        });
-        expect(charInSeriesDetail.isError, isFalse);
-        expect(charInSeriesDetail.content, contains('[系列: 小祈形态]'));
-        expect(charInSeriesDetail.content, contains('同系列其他条目'));
-        expect(charInSeriesDetail.content, contains('小祈白丝针织开衫'));
-
-        // GenerateLibraryPreviewTool clamps dimensions to <= 1MP and triggers callback
-        int? receivedW;
-        int? receivedH;
-        String? receivedEntryId;
-        final previewGenTool = GenerateLibraryPreviewTool(
-          getEntries: () => entries,
-          generatePreview:
-              ({
-                required entry,
-                required prompt,
-                String negativePrompt = '',
-                List<PromptInboxCharacter> characterPrompts = const [],
-                int width = 832,
-                int height = 1216,
-              }) async {
-                receivedEntryId = entry.id;
-                receivedW = width;
-                receivedH = height;
-                return (ok: true, message: '预览图已重跑');
-              },
-        );
-
-        final genRes = await previewGenTool.execute('gen_p1', {
-          'entry_id': outfitEntry.id,
-          'prompt': '1girl, white knit cardigan, white thighhighs',
-          'width': 1216,
-          'height': 1216, // > 1MP -> clamped safely back to 832x1216
-        });
-        expect(genRes.isError, isFalse);
-        expect(receivedEntryId, outfitEntry.id);
-        expect(receivedW! * receivedH!, lessThanOrEqualTo(1048576));
-      },
-    );
+      final genRes = await previewGenTool.execute('gen_p1', {
+        'entry_id': outfitEntry.id,
+        'prompt': '1girl, white knit cardigan, white thighhighs',
+        'width': 1216,
+        'height': 1216, // > 1MP -> clamped safely back to 832x1216
+      });
+      expect(genRes.isError, isFalse);
+      expect(receivedEntryId, outfitEntry.id);
+      expect(receivedW! * receivedH!, lessThanOrEqualTo(1048576));
+    });
 
     test('新增工具: excludedCategories 拦截被禁拆分的分类并放行允许分类', () async {
       final tool = PromptLibraryTool(
@@ -1443,98 +1433,91 @@ void main() {
         'action': 'add',
         'title': '白发狐娘（幼年态）',
         'category': '角色',
-        'prompt':
-            '1girl, fox girl, white hair, fox ears, fox tail, golden eyes, loli',
+        'prompt': '1girl, fox girl, white hair, fox ears, fox tail, golden eyes, loli',
         'allow_duplicate': true,
       });
       expect(forced.isError, isFalse);
       expect(entries.any((e) => e.title == '白发狐娘（幼年态）'), isTrue);
     });
 
-    test(
-      'action 容错与 get 动作: get / read 等同 search 且支持单 id、entry_id、批量 ids 与按 title 精确读取',
-      () async {
-        final tool = PromptLibraryTool(
-          getEntries: () => entries,
-          addEntry: addEntry,
-          updateEntry: updateEntry,
-          deleteEntry: deleteEntry,
-          getHistory: () => const [],
-          loadImageBytes: (_) async => null,
-        );
+    test('action 容错与 get 动作: get / read 等同 search 且支持单 id、entry_id、批量 ids 与按 title 精确读取', () async {
+      final tool = PromptLibraryTool(
+        getEntries: () => entries,
+        addEntry: addEntry,
+        updateEntry: updateEntry,
+        deleteEntry: deleteEntry,
+        getHistory: () => const [],
+        loadImageBytes: (_) async => null,
+      );
 
-        // schema enum 显式包含 get，防止严格 schema 校验拦截
-        final props = tool.parameters['properties'] as Map<String, dynamic>;
-        final actionProp = props['action'] as Map<String, dynamic>;
-        expect(actionProp['enum'], containsAll(['search', 'get']));
+      // schema enum 显式包含 get，防止严格 schema 校验拦截
+      final props = tool.parameters['properties'] as Map<String, dynamic>;
+      final actionProp = props['action'] as Map<String, dynamic>;
+      expect(actionProp['enum'], containsAll(['search', 'get']));
 
-        // 1. action: "get" + id
-        final byId = await tool.execute('get_1', {'action': 'get', 'id': 'e2'});
-        expect(byId.isError, isFalse);
-        expect(byId.content, contains('词库条目详情'));
-        expect(byId.content, contains('初音未来'));
+      // 1. action: "get" + id
+      final byId = await tool.execute('get_1', {'action': 'get', 'id': 'e2'});
+      expect(byId.isError, isFalse);
+      expect(byId.content, contains('词库条目详情'));
+      expect(byId.content, contains('初音未来'));
 
-        // 2. action: "get" + entry_id 别名
-        final byEntryId = await tool.execute('get_2', {
-          'action': 'get',
-          'entry_id': 'e1',
-        });
-        expect(byEntryId.isError, isFalse);
-        expect(byEntryId.content, contains('水彩风'));
+      // 2. action: "get" + entry_id 别名
+      final byEntryId = await tool.execute('get_2', {
+        'action': 'get',
+        'entry_id': 'e1',
+      });
+      expect(byEntryId.isError, isFalse);
+      expect(byEntryId.content, contains('水彩风'));
 
-        // 3. action: "get" + ids 批量读取（含不存在 ID 时返回命中项并提示缺失）
-        final byIds = await tool.execute('get_3', {
-          'action': 'get',
-          'ids': ['e1', 'e2', 'missing_id'],
-        });
-        expect(byIds.isError, isFalse);
-        expect(byIds.content, contains('共 2 条'));
-        expect(byIds.content, contains('水彩风'));
-        expect(byIds.content, contains('初音未来'));
-        expect(byIds.content, contains('未找到 ID：missing_id'));
+      // 3. action: "get" + ids 批量读取（含不存在 ID 时返回命中项并提示缺失）
+      final byIds = await tool.execute('get_3', {
+        'action': 'get',
+        'ids': ['e1', 'e2', 'missing_id'],
+      });
+      expect(byIds.isError, isFalse);
+      expect(byIds.content, contains('共 2 条'));
+      expect(byIds.content, contains('水彩风'));
+      expect(byIds.content, contains('初音未来'));
+      expect(byIds.content, contains('未找到 ID：missing_id'));
 
-        // 4. action: "get" + title 精确读取详情
-        final byTitle = await tool.execute('get_4', {
-          'action': 'get',
-          'title': '初音未来',
-        });
-        expect(byTitle.isError, isFalse);
-        expect(byTitle.content, contains('词库条目详情'));
-        expect(byTitle.content, contains('hatsune miku'));
+      // 4. action: "get" + title 精确读取详情
+      final byTitle = await tool.execute('get_4', {
+        'action': 'get',
+        'title': '初音未来',
+      });
+      expect(byTitle.isError, isFalse);
+      expect(byTitle.content, contains('词库条目详情'));
+      expect(byTitle.content, contains('hatsune miku'));
 
-        // 5. action: "get" + query / action: "read" 退化为检索，与 search 一致
-        final byQuery = await tool.execute('get_5', {
-          'action': 'get',
-          'query': '水彩',
-        });
-        expect(byQuery.isError, isFalse);
-        expect(byQuery.content, contains('[e1] 水彩风'));
+      // 5. action: "get" + query / action: "read" 退化为检索，与 search 一致
+      final byQuery = await tool.execute('get_5', {
+        'action': 'get',
+        'query': '水彩',
+      });
+      expect(byQuery.isError, isFalse);
+      expect(byQuery.content, contains('[e1] 水彩风'));
 
-        final byRead = await tool.execute('get_6', {
-          'action': 'read',
-          'id': 'e2',
-        });
-        expect(byRead.isError, isFalse);
-        expect(byRead.content, contains('初音未来'));
-      },
-    );
+      final byRead = await tool.execute('get_6', {
+        'action': 'read',
+        'id': 'e2',
+      });
+      expect(byRead.isError, isFalse);
+      expect(byRead.content, contains('初音未来'));
+    });
   });
 
   group('downscalePreviewBytes header probing & decode-time downsampling', () {
-    test(
-      'returns original bytes unchanged via header probe when already within maxDimension',
-      () async {
-        final small = img.Image(width: 512, height: 768);
-        img.fill(small, color: img.ColorRgb8(100, 150, 200));
-        final smallBytes = Uint8List.fromList(img.encodePng(small));
+    test('returns original bytes unchanged via header probe when already within maxDimension', () async {
+      final small = img.Image(width: 512, height: 768);
+      img.fill(small, color: img.ColorRgb8(100, 150, 200));
+      final smallBytes = Uint8List.fromList(img.encodePng(small));
 
-        final result = await downscalePreviewBytes(
-          smallBytes,
-          maxDimension: 1024,
-        );
-        expect(identical(result, smallBytes), isTrue);
-      },
-    );
+      final result = await downscalePreviewBytes(
+        smallBytes,
+        maxDimension: 1024,
+      );
+      expect(identical(result, smallBytes), isTrue);
+    });
 
     test(
       'downscales oversized 2K PNG to <= maxDimension preserving aspect ratio',

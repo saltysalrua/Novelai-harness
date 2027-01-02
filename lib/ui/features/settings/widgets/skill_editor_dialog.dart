@@ -694,8 +694,7 @@ class _SkillEditorDialogState extends State<SkillEditorDialog>
         fontFamilyFallback: AppTheme.monoFontFamilyFallback,
         height: 1.48,
       ),
-      hintText:
-          '---\nname: my-skill\ndescription: Skill description...\n---\n\nSkill prompt content...',
+      hintText: '---\nname: my-skill\ndescription: Skill description...\n---\n\nSkill prompt content...',
       contentPadding: const EdgeInsets.all(AppSpacing.md),
     );
   }

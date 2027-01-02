@@ -57,8 +57,7 @@ class _AgentProcessTimelineStoryState
     return <AgentProcessStep>[
       const AgentThoughtStep(
         sourceMessageId: 'story_msg_1',
-        text:
-            'Checking Danbooru lighting tags and camera framing before assembling the final prompt.',
+        text: 'Checking Danbooru lighting tags and camera framing before assembling the final prompt.',
       ),
       AgentToolStep(
         sourceMessageId: 'story_msg_1',

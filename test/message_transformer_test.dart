@@ -160,177 +160,174 @@ void main() {
       expect(out[4].id, 'u2');
     });
 
-    test(
-      '!allowImagesInErrorToolResult 仅迁移可发给模型的附件（含主图与外置文件），Anthropic 最终请求不含仅聊天图',
-      () async {
-        final tempDir = await Directory.systemTemp.createTemp(
-          'msg_transformer_err_img_',
-        );
-        addTearDown(() async {
-          if (await tempDir.exists()) {
-            await tempDir.delete(recursive: true);
-          }
-        });
+    test('!allowImagesInErrorToolResult 仅迁移可发给模型的附件（含主图与外置文件），Anthropic 最终请求不含仅聊天图', () async {
+      final tempDir = await Directory.systemTemp.createTemp(
+        'msg_transformer_err_img_',
+      );
+      addTearDown(() async {
+        if (await tempDir.exists()) {
+          await tempDir.delete(recursive: true);
+        }
+      });
 
-        final primaryBlockedFile = File('${tempDir.path}/primary_blocked.png');
-        final extraVisionFile = File('${tempDir.path}/extra_vision.png');
-        final extraChatOnlyFile = File('${tempDir.path}/extra_chat_only.png');
-        final primaryVisionFile = File('${tempDir.path}/primary_vision.png');
+      final primaryBlockedFile = File('${tempDir.path}/primary_blocked.png');
+      final extraVisionFile = File('${tempDir.path}/extra_vision.png');
+      final extraChatOnlyFile = File('${tempDir.path}/extra_chat_only.png');
+      final primaryVisionFile = File('${tempDir.path}/primary_vision.png');
 
-        final primaryBlockedBytes = utf8.encode('PRIMARY_BLOCKED');
-        final extraVisionBytes = utf8.encode('EXTRA_VISION_FILE');
-        final extraChatOnlyBytes = utf8.encode('EXTRA_CHAT_ONLY_FILE');
-        final primaryVisionBytes = utf8.encode('PRIMARY_VISION_FILE');
+      final primaryBlockedBytes = utf8.encode('PRIMARY_BLOCKED');
+      final extraVisionBytes = utf8.encode('EXTRA_VISION_FILE');
+      final extraChatOnlyBytes = utf8.encode('EXTRA_CHAT_ONLY_FILE');
+      final primaryVisionBytes = utf8.encode('PRIMARY_VISION_FILE');
 
-        await primaryBlockedFile.writeAsBytes(primaryBlockedBytes);
-        await extraVisionFile.writeAsBytes(extraVisionBytes);
-        await extraChatOnlyFile.writeAsBytes(extraChatOnlyBytes);
-        await primaryVisionFile.writeAsBytes(primaryVisionBytes);
+      await primaryBlockedFile.writeAsBytes(primaryBlockedBytes);
+      await extraVisionFile.writeAsBytes(extraVisionBytes);
+      await extraChatOnlyFile.writeAsBytes(extraChatOnlyBytes);
+      await primaryVisionFile.writeAsBytes(primaryVisionBytes);
 
-        final inlineVisionB64 = base64Encode(utf8.encode('INLINE_VISION'));
-        final inlineChatOnlyB64 = base64Encode(utf8.encode('INLINE_CHAT_ONLY'));
-        final extraVisionB64 = base64Encode(extraVisionBytes);
-        final primaryVisionB64 = base64Encode(primaryVisionBytes);
+      final inlineVisionB64 = base64Encode(utf8.encode('INLINE_VISION'));
+      final inlineChatOnlyB64 = base64Encode(utf8.encode('INLINE_CHAT_ONLY'));
+      final extraVisionB64 = base64Encode(extraVisionBytes);
+      final primaryVisionB64 = base64Encode(primaryVisionBytes);
 
-        final tMixedPipeline = AgentMessage(
-          id: 't_mixed',
-          role: AgentRole.tool,
-          toolCallId: 'c1',
-          toolName: 'run_pipeline',
-          isError: true,
-          content: 'step3 failed',
-          displayInChat: true,
-          sendImageToLlm: true,
-          images: [
-            AgentMessageImage(
-              base64: inlineVisionB64,
-              mimeType: 'image/png',
-              displayInChat: false,
-              sendImageToLlm: true,
-            ),
-            AgentMessageImage(
-              base64: inlineChatOnlyB64,
-              mimeType: 'image/png',
-              displayInChat: true,
-              sendImageToLlm: false,
-            ),
-          ],
-        );
-
-        final tExternalPrimaryBlocked = AgentMessage(
-          id: 't_ext_blocked_primary',
-          role: AgentRole.tool,
-          toolCallId: 'c2',
-          toolName: 'run_pipeline',
-          isError: true,
-          content: 'failed with external files',
-          imageFilePath: primaryBlockedFile.path,
-          imageMimeType: 'image/png',
-          displayInChat: true,
-          sendImageToLlm: false,
-          images: [
-            AgentMessageImage(
-              base64: '',
-              mimeType: 'image/png',
-              filePath: extraVisionFile.path,
-              displayInChat: false,
-              sendImageToLlm: true,
-            ),
-            AgentMessageImage(
-              base64: '',
-              mimeType: 'image/png',
-              filePath: extraChatOnlyFile.path,
-              displayInChat: true,
-              sendImageToLlm: false,
-            ),
-          ],
-        );
-
-        final tExternalPrimaryAllowed = AgentMessage(
-          id: 't_ext_allowed_primary',
-          role: AgentRole.tool,
-          toolCallId: 'c3',
-          toolName: 'run_pipeline',
-          isError: true,
-          content: 'failed with allowed primary',
-          imageFilePath: primaryVisionFile.path,
-          imageMimeType: 'image/png',
-          displayInChat: false,
-          sendImageToLlm: true,
-          images: [
-            AgentMessageImage(
-              base64: inlineChatOnlyB64,
-              mimeType: 'image/png',
-              displayInChat: true,
-              sendImageToLlm: false,
-            ),
-          ],
-        );
-
-        final msgs = [
-          AgentMessage(id: 'u1', role: AgentRole.user, content: 'run'),
-          AgentMessage(
-            id: 'a1',
-            role: AgentRole.assistant,
-            toolCalls: const [
-              ToolCall(id: 'c1', name: 'run_pipeline', arguments: {}),
-              ToolCall(id: 'c2', name: 'run_pipeline', arguments: {}),
-              ToolCall(id: 'c3', name: 'run_pipeline', arguments: {}),
-            ],
+      final tMixedPipeline = AgentMessage(
+        id: 't_mixed',
+        role: AgentRole.tool,
+        toolCallId: 'c1',
+        toolName: 'run_pipeline',
+        isError: true,
+        content: 'step3 failed',
+        displayInChat: true,
+        sendImageToLlm: true,
+        images: [
+          AgentMessageImage(
+            base64: inlineVisionB64,
+            mimeType: 'image/png',
+            displayInChat: false,
+            sendImageToLlm: true,
           ),
-          tMixedPipeline,
-          tExternalPrimaryBlocked,
-          tExternalPrimaryAllowed,
-        ];
+          AgentMessageImage(
+            base64: inlineChatOnlyB64,
+            mimeType: 'image/png',
+            displayInChat: true,
+            sendImageToLlm: false,
+          ),
+        ],
+      );
 
-        final transformed = transformMessagesForTarget(
-          msgs,
-          targetProvider: 'anthropic',
-          targetModel: 'claude-sonnet-4-5',
-          supportsVision: true,
-          allowImagesInErrorToolResult: false,
-        );
-        final preloaded = await preloadMessageImagesBase64(transformed);
-        final encoded = AnthropicMessages.encodeMessages(
-          transformed,
-          preloadedBase64: preloaded,
-        );
+      final tExternalPrimaryBlocked = AgentMessage(
+        id: 't_ext_blocked_primary',
+        role: AgentRole.tool,
+        toolCallId: 'c2',
+        toolName: 'run_pipeline',
+        isError: true,
+        content: 'failed with external files',
+        imageFilePath: primaryBlockedFile.path,
+        imageMimeType: 'image/png',
+        displayInChat: true,
+        sendImageToLlm: false,
+        images: [
+          AgentMessageImage(
+            base64: '',
+            mimeType: 'image/png',
+            filePath: extraVisionFile.path,
+            displayInChat: false,
+            sendImageToLlm: true,
+          ),
+          AgentMessageImage(
+            base64: '',
+            mimeType: 'image/png',
+            filePath: extraChatOnlyFile.path,
+            displayInChat: true,
+            sendImageToLlm: false,
+          ),
+        ],
+      );
 
-        final encodedImageData = <String>[];
-        void collectImageBlocks(Object? content) {
-          if (content is! List) return;
-          for (final block in content) {
-            if (block is! Map) continue;
-            if (block['type'] == 'image') {
-              final source = block['source'] as Map<Object?, Object?>?;
-              final data = source?['data'];
-              if (data is String) encodedImageData.add(data);
-            } else if (block['type'] == 'tool_result') {
-              collectImageBlocks(block['content']);
-            }
+      final tExternalPrimaryAllowed = AgentMessage(
+        id: 't_ext_allowed_primary',
+        role: AgentRole.tool,
+        toolCallId: 'c3',
+        toolName: 'run_pipeline',
+        isError: true,
+        content: 'failed with allowed primary',
+        imageFilePath: primaryVisionFile.path,
+        imageMimeType: 'image/png',
+        displayInChat: false,
+        sendImageToLlm: true,
+        images: [
+          AgentMessageImage(
+            base64: inlineChatOnlyB64,
+            mimeType: 'image/png',
+            displayInChat: true,
+            sendImageToLlm: false,
+          ),
+        ],
+      );
+
+      final msgs = [
+        AgentMessage(id: 'u1', role: AgentRole.user, content: 'run'),
+        AgentMessage(
+          id: 'a1',
+          role: AgentRole.assistant,
+          toolCalls: const [
+            ToolCall(id: 'c1', name: 'run_pipeline', arguments: {}),
+            ToolCall(id: 'c2', name: 'run_pipeline', arguments: {}),
+            ToolCall(id: 'c3', name: 'run_pipeline', arguments: {}),
+          ],
+        ),
+        tMixedPipeline,
+        tExternalPrimaryBlocked,
+        tExternalPrimaryAllowed,
+      ];
+
+      final transformed = transformMessagesForTarget(
+        msgs,
+        targetProvider: 'anthropic',
+        targetModel: 'claude-sonnet-4-5',
+        supportsVision: true,
+        allowImagesInErrorToolResult: false,
+      );
+      final preloaded = await preloadMessageImagesBase64(transformed);
+      final encoded = AnthropicMessages.encodeMessages(
+        transformed,
+        preloadedBase64: preloaded,
+      );
+
+      final encodedImageData = <String>[];
+      void collectImageBlocks(Object? content) {
+        if (content is! List) return;
+        for (final block in content) {
+          if (block is! Map) continue;
+          if (block['type'] == 'image') {
+            final source = block['source'] as Map<Object?, Object?>?;
+            final data = source?['data'];
+            if (data is String) encodedImageData.add(data);
+          } else if (block['type'] == 'tool_result') {
+            collectImageBlocks(block['content']);
           }
         }
+      }
 
-        for (final msg in encoded.messages) {
-          collectImageBlocks(msg['content']);
-        }
+      for (final msg in encoded.messages) {
+        collectImageBlocks(msg['content']);
+      }
 
-        expect(encodedImageData, [
-          inlineVisionB64,
-          extraVisionB64,
-          primaryVisionB64,
-        ]);
+      expect(encodedImageData, [
+        inlineVisionB64,
+        extraVisionB64,
+        primaryVisionB64,
+      ]);
 
-        // 原始消息的 UI 展示与持久化原图保持不变
-        expect(tMixedPipeline.resolvedToolImages, hasLength(2));
-        expect(tMixedPipeline.chatDisplayImages, hasLength(1));
-        expect(tMixedPipeline.visionToolImages, hasLength(1));
-        expect(tExternalPrimaryBlocked.resolvedToolImages, hasLength(3));
-        expect(tExternalPrimaryBlocked.chatDisplayImages, hasLength(2));
-        expect(tExternalPrimaryAllowed.resolvedToolImages, hasLength(2));
-        expect(tExternalPrimaryAllowed.chatDisplayImages, hasLength(1));
-      },
-    );
+      // 原始消息的 UI 展示与持久化原图保持不变
+      expect(tMixedPipeline.resolvedToolImages, hasLength(2));
+      expect(tMixedPipeline.chatDisplayImages, hasLength(1));
+      expect(tMixedPipeline.visionToolImages, hasLength(1));
+      expect(tExternalPrimaryBlocked.resolvedToolImages, hasLength(3));
+      expect(tExternalPrimaryBlocked.chatDisplayImages, hasLength(2));
+      expect(tExternalPrimaryAllowed.resolvedToolImages, hasLength(2));
+      expect(tExternalPrimaryAllowed.chatDisplayImages, hasLength(1));
+    });
 
     test('Pass 2 修复孤儿 tool_call 并将夹在调用与结果间的 system 消息延后到闭合后', () {
       final msgs = [

@@ -69,9 +69,8 @@ final RegExp _namedArgPattern = RegExp(
 
 /// 扫描 `lib/ui/developer/stories/` 下的 `@DevStory(...)` 注解并生成注册表源码。
 DevStoryCodegenResult generateDevStoryRegistry({String rootDir = '.'}) {
-  final normalizedRoot = normalizeRelPath(
-    rootDir,
-  ).replaceAll(RegExp(r'/+$'), '');
+  final normalizedRoot = normalizeRelPath(rootDir)
+      .replaceAll(RegExp(r'/+$'), '');
   final storiesPath = normalizedRoot == '.'
       ? kDevStoriesDirRelPath
       : '$normalizedRoot/$kDevStoriesDirRelPath';

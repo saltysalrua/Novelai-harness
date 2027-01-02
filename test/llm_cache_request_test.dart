@@ -58,9 +58,9 @@ void main() {
         model: model,
         cacheConfig: config,
         client: MockClient.streaming((req, stream) async {
-          body =
-              jsonDecode(utf8.decode(await stream.toBytes()))
-                  as Map<String, dynamic>;
+          body = jsonDecode(
+            utf8.decode(await stream.toBytes()),
+          ) as Map<String, dynamic>;
           headers = req.headers;
           return _sse([]);
         }),
@@ -71,31 +71,25 @@ void main() {
       return (body, headers);
     }
 
-    test(
-      'direct OpenAI sends session key and usage but no long retention by default',
-      () async {
-        final (body, headers) = await capture();
-        expect(body['prompt_cache_key'], 'session-123');
-        expect(body['stream_options'], {'include_usage': true});
-        expect(body, isNot(contains('prompt_cache_retention')));
-        expect(headers, isNot(contains('session_id')));
-      },
-    );
+    test('direct OpenAI sends session key and usage but no long retention by default', () async {
+      final (body, headers) = await capture();
+      expect(body['prompt_cache_key'], 'session-123');
+      expect(body['stream_options'], {'include_usage': true});
+      expect(body, isNot(contains('prompt_cache_retention')));
+      expect(headers, isNot(contains('session_id')));
+    });
 
-    test(
-      'unknown newapi and Gemini routes do not receive guessed cache parameters',
-      () async {
-        for (final url in [
-          'https://proxy.example/v1',
-          'https://api.openai.com.evil.test/v1',
-          'https://example.test/api.openai.com',
-        ]) {
-          final (body, _) = await capture(url: url, model: 'gemini-test');
-          expect(body, isNot(contains('prompt_cache_key')));
-          expect(body, isNot(contains('prompt_cache_retention')));
-        }
-      },
-    );
+    test('unknown newapi and Gemini routes do not receive guessed cache parameters', () async {
+      for (final url in [
+        'https://proxy.example/v1',
+        'https://api.openai.com.evil.test/v1',
+        'https://example.test/api.openai.com',
+      ]) {
+        final (body, _) = await capture(url: url, model: 'gemini-test');
+        expect(body, isNot(contains('prompt_cache_key')));
+        expect(body, isNot(contains('prompt_cache_retention')));
+      }
+    });
 
     test(
       'explicit compatible proxy supports long retention and affinity',
@@ -207,58 +201,47 @@ void main() {
         },
       ],
     };
-    test(
-      'auto OpenRouter Anthropic marks system, last tool and last conversation text',
-      () {
-        final payload = body();
-        PromptCachePolicy(
-          config: const LlmCacheConfig(),
-          endpoint: Uri.parse('https://openrouter.ai/api/v1/chat/completions'),
-          model: 'anthropic/claude-test',
-        ).apply(payload, 's');
-        final messages = payload['messages'] as List<dynamic>;
-        expect(messages[0]['content'][0]['cache_control'], {
-          'type': 'ephemeral',
-        });
-        expect(messages[1]['content'], 'read file');
-        expect(messages.last['content'][0]['cache_control'], {
-          'type': 'ephemeral',
-        });
-        expect(
-          messages.last['content'][1].containsKey('cache_control'),
-          isFalse,
-        );
-        final tools = payload['tools'] as List<dynamic>;
-        expect(tools[0].containsKey('cache_control'), isFalse);
-        expect(tools[1]['cache_control'], {'type': 'ephemeral'});
-      },
-    );
-    test(
-      'explicit Anthropic proxy long cache uses 1h; off preserves message shapes',
-      () {
-        final payload = body();
-        PromptCachePolicy(
-          config: const LlmCacheConfig(
-            mode: LlmCacheMode.anthropic,
-            retention: LlmCacheRetention.long,
-          ),
-          endpoint: Uri.parse('https://proxy.test/v1'),
-          model: 'claude-test',
-        ).apply(payload, null);
-        expect((payload['tools'] as List).last['cache_control'], {
-          'type': 'ephemeral',
-          'ttl': '1h',
-        });
-        final disabled = body();
-        final original = jsonEncode(disabled);
-        PromptCachePolicy(
-          config: const LlmCacheConfig(mode: LlmCacheMode.off),
-          endpoint: Uri.parse('https://openrouter.ai/api/v1'),
-          model: 'anthropic/claude-test',
-        ).apply(disabled, 's');
-        expect(jsonEncode(disabled), original);
-      },
-    );
+    test('auto OpenRouter Anthropic marks system, last tool and last conversation text', () {
+      final payload = body();
+      PromptCachePolicy(
+        config: const LlmCacheConfig(),
+        endpoint: Uri.parse('https://openrouter.ai/api/v1/chat/completions'),
+        model: 'anthropic/claude-test',
+      ).apply(payload, 's');
+      final messages = payload['messages'] as List<dynamic>;
+      expect(messages[0]['content'][0]['cache_control'], {'type': 'ephemeral'});
+      expect(messages[1]['content'], 'read file');
+      expect(messages.last['content'][0]['cache_control'], {
+        'type': 'ephemeral',
+      });
+      expect(messages.last['content'][1].containsKey('cache_control'), isFalse);
+      final tools = payload['tools'] as List<dynamic>;
+      expect(tools[0].containsKey('cache_control'), isFalse);
+      expect(tools[1]['cache_control'], {'type': 'ephemeral'});
+    });
+    test('explicit Anthropic proxy long cache uses 1h; off preserves message shapes', () {
+      final payload = body();
+      PromptCachePolicy(
+        config: const LlmCacheConfig(
+          mode: LlmCacheMode.anthropic,
+          retention: LlmCacheRetention.long,
+        ),
+        endpoint: Uri.parse('https://proxy.test/v1'),
+        model: 'claude-test',
+      ).apply(payload, null);
+      expect((payload['tools'] as List).last['cache_control'], {
+        'type': 'ephemeral',
+        'ttl': '1h',
+      });
+      final disabled = body();
+      final original = jsonEncode(disabled);
+      PromptCachePolicy(
+        config: const LlmCacheConfig(mode: LlmCacheMode.off),
+        endpoint: Uri.parse('https://openrouter.ai/api/v1'),
+        model: 'anthropic/claude-test',
+      ).apply(disabled, 's');
+      expect(jsonEncode(disabled), original);
+    });
 
     test(
       'native Anthropic /v1/messages marks top-level system and tool_result',
@@ -321,142 +304,134 @@ void main() {
       },
     );
 
-    test(
-      'custom proxy /v1/messages auto-enables Anthropic breakpoints including image blocks and supports 400 tools.cache_control fallback',
-      () async {
-        final payload = <String, dynamic>{
-          'system': 'sys',
-          'messages': [
-            {
-              'role': 'user',
-              'content': [
-                {'type': 'text', 'text': 'look at image'},
-                {
-                  'type': 'image',
-                  'source': {
-                    'type': 'base64',
-                    'media_type': 'image/png',
-                    'data': 'AA==',
-                  },
+    test('custom proxy /v1/messages auto-enables Anthropic breakpoints including image blocks and supports 400 tools.cache_control fallback', () async {
+      final payload = <String, dynamic>{
+        'system': 'sys',
+        'messages': [
+          {
+            'role': 'user',
+            'content': [
+              {'type': 'text', 'text': 'look at image'},
+              {
+                'type': 'image',
+                'source': {
+                  'type': 'base64',
+                  'media_type': 'image/png',
+                  'data': 'AA==',
                 },
-              ],
-            },
-          ],
-          'tools': [
-            {'name': 't1', 'input_schema': const <String, dynamic>{}},
-          ],
-        };
-        final policy = PromptCachePolicy(
-          config: const LlmCacheConfig(),
-          endpoint: Uri.parse('https://relay.example/v1/messages'),
-          model: 'claude-sonnet-4-5',
-        );
-        expect(policy.mode, LlmCacheMode.anthropic);
-        policy.apply(payload, 'sess');
-        expect((payload['tools'] as List).last['cache_control'], {
-          'type': 'ephemeral',
-        });
-        final lastContent =
-            (payload['messages'] as List).last['content'] as List;
-        expect(lastContent.last['type'], 'image');
-        expect(lastContent.last['cache_control'], {'type': 'ephemeral'});
+              },
+            ],
+          },
+        ],
+        'tools': [
+          {'name': 't1', 'input_schema': const <String, dynamic>{}},
+        ],
+      };
+      final policy = PromptCachePolicy(
+        config: const LlmCacheConfig(),
+        endpoint: Uri.parse('https://relay.example/v1/messages'),
+        model: 'claude-sonnet-4-5',
+      );
+      expect(policy.mode, LlmCacheMode.anthropic);
+      policy.apply(payload, 'sess');
+      expect((payload['tools'] as List).last['cache_control'], {
+        'type': 'ephemeral',
+      });
+      final lastContent = (payload['messages'] as List).last['content'] as List;
+      expect(lastContent.last['type'], 'image');
+      expect(lastContent.last['cache_control'], {'type': 'ephemeral'});
 
-        // Verify 400 tools[].cache_control fallback via OpenAiCompatibleProvider
-        final bodies = <Map<String, dynamic>>[];
-        final cache = EndpointCapabilityCache();
-        var calls = 0;
-        final provider = OpenAiCompatibleProvider(
-          baseUrl: 'https://relay.example/v1/messages',
-          apiKey: 'test-key',
-          model: 'claude-sonnet-4-5',
-          capabilityCache: cache,
-          client: MockClient.streaming((req, stream) async {
-            calls++;
-            bodies.add(
-              jsonDecode(utf8.decode(await stream.toBytes()))
-                  as Map<String, dynamic>,
-            );
-            if (calls == 1) {
-              return http.StreamedResponse(
-                Stream.value(
-                  utf8.encode(
-                    jsonEncode({
-                      'error': {
-                        'message':
-                            'tools.0.cache_control: Extra inputs are not permitted',
-                      },
-                    }),
-                  ),
-                ),
-                400,
-              );
-            }
+      // Verify 400 tools[].cache_control fallback via OpenAiCompatibleProvider
+      final bodies = <Map<String, dynamic>>[];
+      final cache = EndpointCapabilityCache();
+      var calls = 0;
+      final provider = OpenAiCompatibleProvider(
+        baseUrl: 'https://relay.example/v1/messages',
+        apiKey: 'test-key',
+        model: 'claude-sonnet-4-5',
+        capabilityCache: cache,
+        client: MockClient.streaming((req, stream) async {
+          calls++;
+          bodies.add(
+            jsonDecode(utf8.decode(await stream.toBytes()))
+                as Map<String, dynamic>,
+          );
+          if (calls == 1) {
             return http.StreamedResponse(
               Stream.value(
                 utf8.encode(
-                  'event: message_stop\ndata: {"type":"message_stop"}\n\n',
+                  jsonEncode({
+                    'error': {
+                      'message': 'tools.0.cache_control: Extra inputs are not permitted',
+                    },
+                  }),
                 ),
               ),
-              200,
+              400,
             );
-          }),
-        );
-        final events = await provider
-            .streamChat(
-              messages: [
-                AgentMessage(id: 'u', role: AgentRole.user, content: 'hi'),
-              ],
-              tools: [const _DummyPingTool()],
-              promptCacheKey: 'sess',
-            )
-            .toList();
-        expect(events.whereType<ErrorEvent>(), isEmpty);
-        expect(bodies, hasLength(2));
-        expect((bodies[0]['tools'] as List).last['cache_control'], isNotNull);
-        expect(
-          (bodies[1]['tools'] as List).last.containsKey('cache_control'),
-          isFalse,
-        );
-        expect(
-          (bodies[1]['messages'] as List).last['content'][0]['cache_control'],
-          {'type': 'ephemeral'},
-        );
-        expect(
-          cache.isCacheFieldUnsupported(
-            'https://relay.example/v1/messages',
-            'claude-sonnet-4-5',
-            'tools.cache_control',
-          ),
-          isTrue,
-        );
-      },
-    );
+          }
+          return http.StreamedResponse(
+            Stream.value(
+              utf8.encode(
+                'event: message_stop\ndata: {"type":"message_stop"}\n\n',
+              ),
+            ),
+            200,
+          );
+        }),
+      );
+      final events = await provider
+          .streamChat(
+            messages: [
+              AgentMessage(id: 'u', role: AgentRole.user, content: 'hi'),
+            ],
+            tools: [const _DummyPingTool()],
+            promptCacheKey: 'sess',
+          )
+          .toList();
+      expect(events.whereType<ErrorEvent>(), isEmpty);
+      expect(bodies, hasLength(2));
+      expect((bodies[0]['tools'] as List).last['cache_control'], isNotNull);
+      expect(
+        (bodies[1]['tools'] as List).last.containsKey('cache_control'),
+        isFalse,
+      );
+      expect(
+        (bodies[1]['messages'] as List).last['content'][0]['cache_control'],
+        {'type': 'ephemeral'},
+      );
+      expect(
+        cache.isCacheFieldUnsupported(
+          'https://relay.example/v1/messages',
+          'claude-sonnet-4-5',
+          'tools.cache_control',
+        ),
+        isTrue,
+      );
+    });
 
-    test(
-      'OpenRouter sends x-session-id automatically when affinity is off, and disabled suppresses all affinity headers',
-      () {
-        final openRouterAuto = PromptCachePolicy(
-          config: const LlmCacheConfig(),
-          endpoint: Uri.parse('https://openrouter.ai/api/v1/chat/completions'),
-          model: 'openai/gpt-5',
-        );
-        expect(openRouterAuto.headers('sess-1'), {'x-session-id': 'sess-1'});
+    test('OpenRouter sends x-session-id automatically when affinity is off, and disabled suppresses all affinity headers', () {
+      final openRouterAuto = PromptCachePolicy(
+        config: const LlmCacheConfig(),
+        endpoint: Uri.parse('https://openrouter.ai/api/v1/chat/completions'),
+        model: 'openai/gpt-5',
+      );
+      expect(openRouterAuto.headers('sess-1'), {'x-session-id': 'sess-1'});
 
-        final openRouterDisabled = PromptCachePolicy(
-          config: const LlmCacheConfig(affinity: LlmCacheAffinity.disabled),
-          endpoint: Uri.parse('https://openrouter.ai/api/v1/chat/completions'),
-          model: 'openai/gpt-5',
-        );
-        expect(openRouterDisabled.headers('sess-1'), isEmpty);
+      final openRouterDisabled = PromptCachePolicy(
+        config: const LlmCacheConfig(affinity: LlmCacheAffinity.disabled),
+        endpoint: Uri.parse('https://openrouter.ai/api/v1/chat/completions'),
+        model: 'openai/gpt-5',
+      );
+      expect(openRouterDisabled.headers('sess-1'), isEmpty);
 
-        final responsesDisabled = PromptCachePolicy(
-          config: const LlmCacheConfig(affinity: LlmCacheAffinity.disabled),
-          endpoint: Uri.parse('https://proxy.example/v1/responses'),
-          model: 'gpt-5',
-        );
-        expect(responsesDisabled.headers('sess-1'), isEmpty);
-      },
-    );
+      final responsesDisabled = PromptCachePolicy(
+        config: const LlmCacheConfig(affinity: LlmCacheAffinity.disabled),
+        endpoint: Uri.parse('https://proxy.example/v1/responses'),
+        model: 'gpt-5',
+      );
+      expect(responsesDisabled.headers('sess-1'), isEmpty);
+    });
   });
 
   group('usage streaming and safe fallback', () {
@@ -591,9 +566,8 @@ void main() {
         affinity: LlmCacheAffinity.openrouter,
       ),
     );
-    final restored = LlmModelConfig.fromJson(
-      m.toJson(),
-    ).copyWith(name: 'edited');
+    final restored = LlmModelConfig.fromJson(m.toJson())
+        .copyWith(name: 'edited');
     expect(restored.cacheConfig.toJson(), m.cacheConfig.toJson());
     expect(
       LlmModelConfig.fromJson({'id': 'old'}).cacheConfig.toJson(),
@@ -620,10 +594,9 @@ void main() {
       final restored = LlmProviderConfig.fromJson(provider.toJson());
       expect(restored.defaultCacheConfig.toJson(), providerCache.toJson());
       expect(
-        LlmProviderConfig.fromJson({
-          'id': 'legacy',
-          'name': 'Legacy',
-        }).defaultCacheConfig.toJson(),
+        LlmProviderConfig.fromJson({'id': 'legacy', 'name': 'Legacy'})
+            .defaultCacheConfig
+            .toJson(),
         const LlmCacheConfig().toJson(),
       );
 
@@ -664,57 +637,54 @@ void main() {
     },
   );
 
-  test(
-    'ModelsSettingsDraft.updateDefaultCacheConfig auto-syncs default-following models and flags overrides',
-    () {
-      const baseCache = LlmCacheConfig(
-        mode: LlmCacheMode.auto,
-        retention: LlmCacheRetention.short,
-        affinity: LlmCacheAffinity.off,
-      );
-      const customCache = LlmCacheConfig(
-        mode: LlmCacheMode.anthropic,
-        retention: LlmCacheRetention.long,
-        affinity: LlmCacheAffinity.openrouter,
-      );
-      const nextCache = LlmCacheConfig(
-        mode: LlmCacheMode.openai,
-        retention: LlmCacheRetention.short,
-        affinity: LlmCacheAffinity.openai,
-      );
-      final draft = ModelsSettingsDraft(
-        const AppConfig(
-          activeLlmProviderId: 'p1',
-          llmProviders: [
-            LlmProviderConfig(
-              id: 'p1',
-              name: 'Proxy',
-              activeModelId: 'm1',
-              defaultCacheConfig: baseCache,
-              models: [
-                LlmModelConfig(id: 'm1', name: 'M1', cacheConfig: baseCache),
-                LlmModelConfig(id: 'm2', name: 'M2', cacheConfig: customCache),
-              ],
-            ),
-          ],
-        ),
-      );
-      addTearDown(draft.dispose);
+  test('ModelsSettingsDraft.updateDefaultCacheConfig auto-syncs default-following models and flags overrides', () {
+    const baseCache = LlmCacheConfig(
+      mode: LlmCacheMode.auto,
+      retention: LlmCacheRetention.short,
+      affinity: LlmCacheAffinity.off,
+    );
+    const customCache = LlmCacheConfig(
+      mode: LlmCacheMode.anthropic,
+      retention: LlmCacheRetention.long,
+      affinity: LlmCacheAffinity.openrouter,
+    );
+    const nextCache = LlmCacheConfig(
+      mode: LlmCacheMode.openai,
+      retention: LlmCacheRetention.short,
+      affinity: LlmCacheAffinity.openai,
+    );
+    final draft = ModelsSettingsDraft(
+      const AppConfig(
+        activeLlmProviderId: 'p1',
+        llmProviders: [
+          LlmProviderConfig(
+            id: 'p1',
+            name: 'Proxy',
+            activeModelId: 'm1',
+            defaultCacheConfig: baseCache,
+            models: [
+              LlmModelConfig(id: 'm1', name: 'M1', cacheConfig: baseCache),
+              LlmModelConfig(id: 'm2', name: 'M2', cacheConfig: customCache),
+            ],
+          ),
+        ],
+      ),
+    );
+    addTearDown(draft.dispose);
 
-      expect(draft.divergentCacheModelCount, 1);
+    expect(draft.divergentCacheModelCount, 1);
 
-      final summary = draft.updateDefaultCacheConfig(nextCache);
-      expect(summary.updatedCount, 1);
-      expect(summary.totalCount, 2);
-      expect(summary.divergentCount, 1);
-      expect(draft.currentProvider.models[0].cacheConfig, nextCache);
-      expect(draft.currentProvider.models[1].cacheConfig, customCache);
-      expect(draft.divergentCacheModelCount, 1);
+    final summary = draft.updateDefaultCacheConfig(nextCache);
+    expect(summary.updatedCount, 1);
+    expect(summary.totalCount, 2);
+    expect(summary.divergentCount, 1);
+    expect(draft.currentProvider.models[0].cacheConfig, nextCache);
+    expect(draft.currentProvider.models[1].cacheConfig, customCache);
+    expect(draft.divergentCacheModelCount, 1);
 
-      final synced = draft.applyDefaultCacheToAllModels();
-      expect(synced, 2);
-      expect(draft.divergentCacheModelCount, 0);
-      expect(draft.currentProvider.models[1].cacheConfig, nextCache);
-    },
-  );
+    final synced = draft.applyDefaultCacheToAllModels();
+    expect(synced, 2);
+    expect(draft.divergentCacheModelCount, 0);
+    expect(draft.currentProvider.models[1].cacheConfig, nextCache);
+  });
 }

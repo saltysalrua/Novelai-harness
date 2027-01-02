@@ -29,8 +29,10 @@ class DevStoryContext {
   const DevStoryContext({required this.triggerAllEpoch});
 }
 
-typedef DevStoryBuilder =
-    Widget Function(BuildContext context, DevStoryContext storyContext);
+typedef DevStoryBuilder = Widget Function(
+  BuildContext context,
+  DevStoryContext storyContext,
+);
 
 /// 开发者画板故事声明注解。
 ///

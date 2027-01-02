@@ -72,20 +72,17 @@ void main() {
       expect(u.cacheHitRate, 1);
     });
 
-    test(
-      'completion tokens already include reasoning; reported totals are not a cache hint',
-      () {
-        final u = TokenUsage.fromOpenAiJson({
-          'prompt_tokens': 4017,
-          'completion_tokens': 1,
-          'total_tokens': 4031,
-          'completion_tokens_details': {'reasoning_tokens': 13},
-        });
-        expect(u.output, 1);
-        expect(u.total, 4018);
-        expect(u.cacheReadReported, isFalse);
-      },
-    );
+    test('completion tokens already include reasoning; reported totals are not a cache hint', () {
+      final u = TokenUsage.fromOpenAiJson({
+        'prompt_tokens': 4017,
+        'completion_tokens': 1,
+        'total_tokens': 4031,
+        'completion_tokens_details': {'reasoning_tokens': 13},
+      });
+      expect(u.output, 1);
+      expect(u.total, 4018);
+      expect(u.cacheReadReported, isFalse);
+    });
 
     test('Pi normalized JSON is not summed with API aliases', () {
       final u = TokenUsage.fromJson({

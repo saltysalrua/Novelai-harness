@@ -602,9 +602,9 @@ class _CloudSyncDiffDialogState extends State<CloudSyncDiffDialog> {
           variant: AppActionButtonVariant.primary,
           onPressed: activeCount == 0
               ? null
-              : () => Navigator.of(
-                  context,
-                ).pop(Map<String, CloudSyncResolution>.of(_resolutions)),
+              : () =>
+                    Navigator.of(context)
+                        .pop(Map<String, CloudSyncResolution>.of(_resolutions)),
         ),
       ],
     );

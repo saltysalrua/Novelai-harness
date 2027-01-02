@@ -67,8 +67,7 @@ void main() {
           return _sse(
             prompt
                 ? {
-                    'content':
-                        '<tool_call>{"name":"image_test","arguments":{}}</tool_call>\n<tool_call>{"name":"image_test","arguments":{}}</tool_call>',
+                    'content': '<tool_call>{"name":"image_test","arguments":{}}</tool_call>\n<tool_call>{"name":"image_test","arguments":{}}</tool_call>',
                   }
                 : {
                     'tool_calls': [

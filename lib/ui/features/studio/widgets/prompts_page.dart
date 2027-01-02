@@ -253,9 +253,8 @@ class _PromptsPageState extends State<PromptsPage> {
         }
 
         return ListView(
-          padding: const EdgeInsets.all(
-            AppSpacing.lg,
-          ).copyWith(top: AppSpacing.lg + widget.topContentInset),
+          padding: const EdgeInsets.all(AppSpacing.lg)
+              .copyWith(top: AppSpacing.lg + widget.topContentInset),
           children: [
             PageHeader(title: l10n.promptsPageTitle),
             const SizedBox(height: AppSpacing.lg),

@@ -83,7 +83,7 @@ class PresetTransferService {
     return result;
   }
 
-  static String encode(AgentPreset preset) => const JsonEncoder.withIndent(
-    '  ',
-  ).convert(preset.copyWith(isBuiltin: false).toJson());
+  static String encode(AgentPreset preset) =>
+      const JsonEncoder.withIndent('  ')
+          .convert(preset.copyWith(isBuiltin: false).toJson());
 }

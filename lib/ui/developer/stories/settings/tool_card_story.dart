@@ -24,8 +24,7 @@ class _DemoBuiltinTool extends AgentTool {
     : super(
         name: 'generate_image',
         label: 'Generate Image',
-        description:
-            'Generates a NovelAI or ComfyUI image using the active canvas parameters.',
+        description: 'Generates a NovelAI or ComfyUI image using the active canvas parameters.',
         parameters: const <String, dynamic>{
           'type': 'object',
           'properties': <String, dynamic>{},

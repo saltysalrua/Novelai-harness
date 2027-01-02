@@ -32,8 +32,7 @@ class _SkillCardStoryState extends State<_SkillCardStory> {
   static const Skill _builtinSkill = Skill(
     id: 'lighting_director',
     name: 'Lighting Director',
-    description:
-        'Guides atmospheric lighting, rim highlights, and cinematic contrast tags.',
+    description: 'Guides atmospheric lighting, rim highlights, and cinematic contrast tags.',
     category: 'Visual',
     systemPrompt: 'Focus on natural lighting balance and volumetric depth.',
     isBuiltin: true,

@@ -178,9 +178,9 @@ class _AppNumberSliderState extends State<AppNumberSlider> {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    final sliderValue = _snapToStep(
-      _dragValue ?? widget.value,
-    ).clamp(widget.min, widget.max).toDouble();
+    final sliderValue = _snapToStep(_dragValue ?? widget.value)
+        .clamp(widget.min, widget.max)
+        .toDouble();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,

@@ -7,36 +7,46 @@ import 'package:novelai_harness/core/network/http_proxy_resolver.dart';
 typedef _GetProcessHeapNative = IntPtr Function();
 typedef _GetProcessHeapDart = int Function();
 
-typedef _HeapAllocNative =
-    Pointer<Void> Function(IntPtr hHeap, Uint32 dwFlags, IntPtr dwBytes);
-typedef _HeapAllocDart =
-    Pointer<Void> Function(int hHeap, int dwFlags, int dwBytes);
+typedef _HeapAllocNative = Pointer<Void> Function(
+  IntPtr hHeap,
+  Uint32 dwFlags,
+  IntPtr dwBytes,
+);
+typedef _HeapAllocDart = Pointer<Void> Function(
+  int hHeap,
+  int dwFlags,
+  int dwBytes,
+);
 
-typedef _HeapFreeNative =
-    Int32 Function(IntPtr hHeap, Uint32 dwFlags, Pointer<Void> lpMem);
-typedef _HeapFreeDart =
-    int Function(int hHeap, int dwFlags, Pointer<Void> lpMem);
+typedef _HeapFreeNative = Int32 Function(
+  IntPtr hHeap,
+  Uint32 dwFlags,
+  Pointer<Void> lpMem,
+);
+typedef _HeapFreeDart = int Function(
+  int hHeap,
+  int dwFlags,
+  Pointer<Void> lpMem,
+);
 
-typedef _RegGetValueWNative =
-    Int32 Function(
-      IntPtr hkey,
-      Pointer<Uint16> lpSubKey,
-      Pointer<Uint16> lpValue,
-      Uint32 dwFlags,
-      Pointer<Uint32> pdwType,
-      Pointer<Void> pvData,
-      Pointer<Uint32> pcbData,
-    );
-typedef _RegGetValueWDart =
-    int Function(
-      int hkey,
-      Pointer<Uint16> lpSubKey,
-      Pointer<Uint16> lpValue,
-      int dwFlags,
-      Pointer<Uint32> pdwType,
-      Pointer<Void> pvData,
-      Pointer<Uint32> pcbData,
-    );
+typedef _RegGetValueWNative = Int32 Function(
+  IntPtr hkey,
+  Pointer<Uint16> lpSubKey,
+  Pointer<Uint16> lpValue,
+  Uint32 dwFlags,
+  Pointer<Uint32> pdwType,
+  Pointer<Void> pvData,
+  Pointer<Uint32> pcbData,
+);
+typedef _RegGetValueWDart = int Function(
+  int hkey,
+  Pointer<Uint16> lpSubKey,
+  Pointer<Uint16> lpValue,
+  int dwFlags,
+  Pointer<Uint32> pdwType,
+  Pointer<Void> pvData,
+  Pointer<Uint32> pcbData,
+);
 
 /// Win32 注册表同步读取器：零第三方依赖直接查询当前用户的 Windows Internet Settings。
 ///

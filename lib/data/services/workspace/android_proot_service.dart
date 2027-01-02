@@ -68,12 +68,14 @@ class AndroidProotService {
       throw StateError('微型 Linux 环境 (${distro.id}) 正在初始化或重置中，请稍候。');
     }
     try {
-      final raw = await _channel
-          .invokeMethod<Map<Object?, Object?>>('setupRootfs', {
-            'distro': distro.id,
-            if (trimmedUrl.isNotEmpty) 'customUrl': trimmedUrl,
-            if (trimmedSha256.isNotEmpty) 'expectedSha256': trimmedSha256,
-          });
+      final raw = await _channel.invokeMethod<Map<Object?, Object?>>(
+        'setupRootfs',
+        {
+          'distro': distro.id,
+          if (trimmedUrl.isNotEmpty) 'customUrl': trimmedUrl,
+          if (trimmedSha256.isNotEmpty) 'expectedSha256': trimmedSha256,
+        },
+      );
       if (raw == null) {
         throw StateError('初始化微型 Linux 环境未返回状态。');
       }

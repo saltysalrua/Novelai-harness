@@ -247,9 +247,8 @@ bool runAppRadiusTokenGate(
 }) {
   final reporter = GateReporter(title, scriptStart, emitOutput: emitOutput);
 
-  final normalizedRoot = normalizeRelPath(
-    rootDir,
-  ).replaceAll(RegExp(r'/+$'), '');
+  final normalizedRoot = normalizeRelPath(rootDir)
+      .replaceAll(RegExp(r'/+$'), '');
   final uiPath = normalizedRoot == '.' ? 'lib/ui' : '$normalizedRoot/lib/ui';
   final rootPrefix = normalizedRoot == '.' ? null : '$normalizedRoot/';
   final uiDir = Directory(uiPath);
@@ -314,9 +313,8 @@ bool runMonospaceTokenGate(
 }) {
   final reporter = GateReporter(title, scriptStart, emitOutput: emitOutput);
 
-  final normalizedRoot = normalizeRelPath(
-    rootDir,
-  ).replaceAll(RegExp(r'/+$'), '');
+  final normalizedRoot = normalizeRelPath(rootDir)
+      .replaceAll(RegExp(r'/+$'), '');
   final uiPath = normalizedRoot == '.' ? 'lib/ui' : '$normalizedRoot/lib/ui';
   final rootPrefix = normalizedRoot == '.' ? null : '$normalizedRoot/';
   final uiDir = Directory(uiPath);
@@ -399,9 +397,8 @@ bool runL10nHygieneGate(
 }) {
   final reporter = GateReporter(title, scriptStart, emitOutput: emitOutput);
 
-  final normalizedRoot = normalizeRelPath(
-    rootDir,
-  ).replaceAll(RegExp(r'/+$'), '');
+  final normalizedRoot = normalizeRelPath(rootDir)
+      .replaceAll(RegExp(r'/+$'), '');
   String resolvePath(String rel) =>
       normalizedRoot == '.' ? rel : '$normalizedRoot/$rel';
 
@@ -672,9 +669,8 @@ bool runLayerBoundaryGate(
 }) {
   final reporter = GateReporter(title, scriptStart, emitOutput: emitOutput);
 
-  final normalizedRoot = normalizeRelPath(
-    rootDir,
-  ).replaceAll(RegExp(r'/+$'), '');
+  final normalizedRoot = normalizeRelPath(rootDir)
+      .replaceAll(RegExp(r'/+$'), '');
   final libPath = normalizedRoot == '.' ? 'lib' : '$normalizedRoot/lib';
   final rootPrefix = normalizedRoot == '.' ? null : '$normalizedRoot/';
   final libDir = Directory(libPath);
@@ -925,9 +921,8 @@ bool runEmptyCatchGate(
 }) {
   final reporter = GateReporter(title, scriptStart, emitOutput: emitOutput);
 
-  final normalizedRoot = normalizeRelPath(
-    rootDir,
-  ).replaceAll(RegExp(r'/+$'), '');
+  final normalizedRoot = normalizeRelPath(rootDir)
+      .replaceAll(RegExp(r'/+$'), '');
   final libPath = normalizedRoot == '.' ? 'lib' : '$normalizedRoot/lib';
   final rootPrefix = normalizedRoot == '.' ? null : '$normalizedRoot/';
   final libDir = Directory(libPath);
@@ -1134,9 +1129,8 @@ bool runDebugPrintGate(
 }) {
   final reporter = GateReporter(title, scriptStart, emitOutput: emitOutput);
 
-  final normalizedRoot = normalizeRelPath(
-    rootDir,
-  ).replaceAll(RegExp(r'/+$'), '');
+  final normalizedRoot = normalizeRelPath(rootDir)
+      .replaceAll(RegExp(r'/+$'), '');
   final libPath = normalizedRoot == '.' ? 'lib' : '$normalizedRoot/lib';
   final rootPrefix = normalizedRoot == '.' ? null : '$normalizedRoot/';
   final libDir = Directory(libPath);
@@ -1216,9 +1210,8 @@ bool runRawColorLiteralGate(
 }) {
   final reporter = GateReporter(title, scriptStart, emitOutput: emitOutput);
 
-  final normalizedRoot = normalizeRelPath(
-    rootDir,
-  ).replaceAll(RegExp(r'/+$'), '');
+  final normalizedRoot = normalizeRelPath(rootDir)
+      .replaceAll(RegExp(r'/+$'), '');
   final libPath = normalizedRoot == '.' ? 'lib' : '$normalizedRoot/lib';
   final rootPrefix = normalizedRoot == '.' ? null : '$normalizedRoot/';
   final libDir = Directory(libPath);
@@ -1294,9 +1287,8 @@ bool runUiHapticsAndTooltipTokenGate(
 }) {
   final reporter = GateReporter(title, scriptStart, emitOutput: emitOutput);
 
-  final normalizedRoot = normalizeRelPath(
-    rootDir,
-  ).replaceAll(RegExp(r'/+$'), '');
+  final normalizedRoot = normalizeRelPath(rootDir)
+      .replaceAll(RegExp(r'/+$'), '');
   final uiPath = normalizedRoot == '.' ? 'lib/ui' : '$normalizedRoot/lib/ui';
   final rootPrefix = normalizedRoot == '.' ? null : '$normalizedRoot/';
   final uiDir = Directory(uiPath);
@@ -1385,9 +1377,8 @@ bool runRawCollectionCastGate(
 }) {
   final reporter = GateReporter(title, scriptStart, emitOutput: emitOutput);
 
-  final normalizedRoot = normalizeRelPath(
-    rootDir,
-  ).replaceAll(RegExp(r'/+$'), '');
+  final normalizedRoot = normalizeRelPath(rootDir)
+      .replaceAll(RegExp(r'/+$'), '');
   final libPath = normalizedRoot == '.' ? 'lib' : '$normalizedRoot/lib';
   final rootPrefix = normalizedRoot == '.' ? null : '$normalizedRoot/';
   final libDir = Directory(libPath);
@@ -1455,9 +1446,8 @@ bool runDataNumericCastGate(
 }) {
   final reporter = GateReporter(title, scriptStart, emitOutput: emitOutput);
 
-  final normalizedRoot = normalizeRelPath(
-    rootDir,
-  ).replaceAll(RegExp(r'/+$'), '');
+  final normalizedRoot = normalizeRelPath(rootDir)
+      .replaceAll(RegExp(r'/+$'), '');
   final dataPath = normalizedRoot == '.'
       ? 'lib/data'
       : '$normalizedRoot/lib/data';
@@ -1521,9 +1511,8 @@ bool runUiChromeTokenGate(
 }) {
   final reporter = GateReporter(title, scriptStart, emitOutput: emitOutput);
 
-  final normalizedRoot = normalizeRelPath(
-    rootDir,
-  ).replaceAll(RegExp(r'/+$'), '');
+  final normalizedRoot = normalizeRelPath(rootDir)
+      .replaceAll(RegExp(r'/+$'), '');
   final uiPath = normalizedRoot == '.' ? 'lib/ui' : '$normalizedRoot/lib/ui';
   final rootPrefix = normalizedRoot == '.' ? null : '$normalizedRoot/';
   final uiDir = Directory(uiPath);
@@ -1635,9 +1624,8 @@ bool runAppSpacingTokenGate(
 }) {
   final reporter = GateReporter(title, scriptStart, emitOutput: emitOutput);
 
-  final normalizedRoot = normalizeRelPath(
-    rootDir,
-  ).replaceAll(RegExp(r'/+$'), '');
+  final normalizedRoot = normalizeRelPath(rootDir)
+      .replaceAll(RegExp(r'/+$'), '');
   final uiPath = normalizedRoot == '.' ? 'lib/ui' : '$normalizedRoot/lib/ui';
   final rootPrefix = normalizedRoot == '.' ? null : '$normalizedRoot/';
   final uiDir = Directory(uiPath);
@@ -1835,9 +1823,8 @@ bool runAppOpacityTokenGate(
 }) {
   final reporter = GateReporter(title, scriptStart, emitOutput: emitOutput);
 
-  final normalizedRoot = normalizeRelPath(
-    rootDir,
-  ).replaceAll(RegExp(r'/+$'), '');
+  final normalizedRoot = normalizeRelPath(rootDir)
+      .replaceAll(RegExp(r'/+$'), '');
   final uiPath = normalizedRoot == '.' ? 'lib/ui' : '$normalizedRoot/lib/ui';
   final rootPrefix = normalizedRoot == '.' ? null : '$normalizedRoot/';
   final uiDir = Directory(uiPath);
@@ -1962,9 +1949,8 @@ bool runAboutVersionSyncGate(
 }) {
   final reporter = GateReporter(title, scriptStart, emitOutput: emitOutput);
 
-  final normalizedRoot = normalizeRelPath(
-    rootDir,
-  ).replaceAll(RegExp(r'/+$'), '');
+  final normalizedRoot = normalizeRelPath(rootDir)
+      .replaceAll(RegExp(r'/+$'), '');
   final pubspecPath = normalizedRoot == '.'
       ? 'pubspec.yaml'
       : '$normalizedRoot/pubspec.yaml';
@@ -2067,9 +2053,8 @@ bool runCloudflareWorkerSyncGate(
 }) {
   final reporter = GateReporter(title, scriptStart, emitOutput: emitOutput);
 
-  final normalizedRoot = normalizeRelPath(
-    rootDir,
-  ).replaceAll(RegExp(r'/+$'), '');
+  final normalizedRoot = normalizeRelPath(rootDir)
+      .replaceAll(RegExp(r'/+$'), '');
   String joinRoot(String rel) =>
       normalizedRoot == '.' ? rel : '$normalizedRoot/$rel';
 
@@ -2128,9 +2113,8 @@ bool runCloudflareWorkerSyncGate(
   }
 
   final constantsSource = srcFiles['constants.js'] ?? '';
-  final protoMatch = RegExp(
-    r'export const PROTOCOL_VERSION = (\d+);',
-  ).firstMatch(constantsSource);
+  final protoMatch = RegExp(r'export const PROTOCOL_VERSION = (\d+);')
+      .firstMatch(constantsSource);
   final versionMatch = RegExp(
     r'''export const WORKER_VERSION = ['"]([^'"]+)['"];''',
   ).firstMatch(constantsSource);
@@ -2170,9 +2154,9 @@ bool runCloudflareWorkerSyncGate(
     }
 
     final bundleSource = bundleFile.readAsStringSync();
-    final dartProto = RegExp(
-      r'static const int protocolVersion = (\d+);',
-    ).firstMatch(bundleSource)?.group(1);
+    final dartProto = RegExp(r'static const int protocolVersion = (\d+);')
+        .firstMatch(bundleSource)
+        ?.group(1);
     final dartVersion = RegExp(
       r'''static const String workerVersion = ['"]([^'"]+)['"];''',
     ).firstMatch(bundleSource)?.group(1);
@@ -2255,9 +2239,8 @@ bool runDevStoryRegistrySyncGate(
   bool emitOutput = true,
 }) {
   final reporter = GateReporter(title, scriptStart, emitOutput: emitOutput);
-  final normalizedRoot = normalizeRelPath(
-    rootDir,
-  ).replaceAll(RegExp(r'/+$'), '');
+  final normalizedRoot = normalizeRelPath(rootDir)
+      .replaceAll(RegExp(r'/+$'), '');
   final registryPath = normalizedRoot == '.'
       ? kDevStoryRegistryRelPath
       : '$normalizedRoot/$kDevStoryRegistryRelPath';

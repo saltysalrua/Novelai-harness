@@ -119,60 +119,54 @@ void main() {
       );
     });
 
-    test(
-      'applyMetadataToWorkbench updates all parameters and resolves model/sampler/resolution',
-      () {
-        const fullMeta = ImageMetadataResult(
-          prompt: 'scenery, starry sky, lake',
-          negativePrompt: 'blurry, worst quality',
-          steps: 32,
-          scale: 7.5,
-          cfgRescale: 0.2,
-          seed: 12345678,
-          sampler: 'k_euler_ancestral',
-          noiseSchedule: 'karras',
-          width: 1216,
-          height: 832,
-          model: 'nai-diffusion-4.5-full',
-          qualityToggle: true,
-          qualityPreset: '高质量预设',
-          ucPreset: '通用负向词',
-          transparentBackground: true,
-          characterPrompts: ['girl holding umbrella', 'boy with cat'],
-          characterNegativePrompts: ['bad hands', 'extra limbs'],
-        );
+    test('applyMetadataToWorkbench updates all parameters and resolves model/sampler/resolution', () {
+      const fullMeta = ImageMetadataResult(
+        prompt: 'scenery, starry sky, lake',
+        negativePrompt: 'blurry, worst quality',
+        steps: 32,
+        scale: 7.5,
+        cfgRescale: 0.2,
+        seed: 12345678,
+        sampler: 'k_euler_ancestral',
+        noiseSchedule: 'karras',
+        width: 1216,
+        height: 832,
+        model: 'nai-diffusion-4.5-full',
+        qualityToggle: true,
+        qualityPreset: '高质量预设',
+        ucPreset: '通用负向词',
+        transparentBackground: true,
+        characterPrompts: ['girl holding umbrella', 'boy with cat'],
+        characterNegativePrompts: ['bad hands', 'extra limbs'],
+      );
 
-        viewModel.applyMetadataToWorkbench(fullMeta);
+      viewModel.applyMetadataToWorkbench(fullMeta);
 
-        expect(viewModel.params.prompt, equals('scenery, starry sky, lake'));
-        expect(
-          viewModel.params.negativePrompt,
-          equals('blurry, worst quality'),
-        );
-        expect(viewModel.params.steps, equals(32));
-        expect(viewModel.params.scale, equals(7.5));
-        expect(viewModel.params.cfgRescale, equals(0.2));
-        expect(viewModel.params.seed, equals(12345678));
-        expect(viewModel.params.model, equals(NaiModel.v45Full));
-        expect(viewModel.params.sampler, equals(NaiSampler.kEulerAncestral));
-        expect(viewModel.params.noiseSchedule, equals(NoiseSchedule.karras));
-        expect(viewModel.params.width, equals(1216));
-        expect(viewModel.params.height, equals(832));
-        expect(viewModel.params.qualityToggle, isTrue);
-        expect(viewModel.params.qualityPreset, equals('高质量预设'));
-        expect(viewModel.params.ucPresetKey, equals('通用负向词'));
-        expect(viewModel.params.transparentBg, isTrue);
-        expect(viewModel.params.characterPrompts.length, equals(2));
-        expect(
-          viewModel.params.characterPrompts[0].prompt,
-          equals('girl holding umbrella'),
-        );
-        expect(
-          viewModel.params.characterPrompts[1].prompt,
-          equals('boy with cat'),
-        );
-      },
-    );
+      expect(viewModel.params.prompt, equals('scenery, starry sky, lake'));
+      expect(viewModel.params.negativePrompt, equals('blurry, worst quality'));
+      expect(viewModel.params.steps, equals(32));
+      expect(viewModel.params.scale, equals(7.5));
+      expect(viewModel.params.cfgRescale, equals(0.2));
+      expect(viewModel.params.seed, equals(12345678));
+      expect(viewModel.params.model, equals(NaiModel.v45Full));
+      expect(viewModel.params.sampler, equals(NaiSampler.kEulerAncestral));
+      expect(viewModel.params.noiseSchedule, equals(NoiseSchedule.karras));
+      expect(viewModel.params.width, equals(1216));
+      expect(viewModel.params.height, equals(832));
+      expect(viewModel.params.qualityToggle, isTrue);
+      expect(viewModel.params.qualityPreset, equals('高质量预设'));
+      expect(viewModel.params.ucPresetKey, equals('通用负向词'));
+      expect(viewModel.params.transparentBg, isTrue);
+      expect(viewModel.params.characterPrompts.length, equals(2));
+      expect(
+        viewModel.params.characterPrompts[0].prompt,
+        equals('girl holding umbrella'),
+      );
+      expect(
+        viewModel.params.characterPrompts[1].prompt,
+        equals('boy with cat'),
+      );
+    });
 
     test('selective import preserves every unselected parameter', () {
       addTearDown(viewModel.dispose);

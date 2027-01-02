@@ -65,14 +65,10 @@ class PromptLibraryTool extends AgentTool {
           'prefix_prompt': '前置词，仅风格分类 (add/update)',
           'suffix_prompt': '后置词，仅风格分类 (add/update)',
           'negative_prompt': '负向词 (add/update)',
-          'style_params':
-              '画风模型参数与官方预设对象，仅风格分类 (add/update；含 uc_preset / quality_preset / model / effort / sampler / noise_schedule / steps / scale / cfg_rescale)',
-          'character_prompts':
-              '多角色提示词数组 [{name, prompt, negative_prompt}]，用于同时含主提示词和角色提示词的条目 (add / update)',
-          'linked_entry_ids':
-              '关联的其他词库条目 ID 列表（默认留空；仅在存在专属强绑定时单向关联，如角色专属服装指向角色，通用服装/环境/构图勿乱关联）(add / update)',
-          'linked_entry_titles':
-              '按标题单向关联词库条目（默认留空；仅限专属强绑定，支持引用同一批 entries 中先创建的角色标题）(add / update)',
+          'style_params': '画风模型参数与官方预设对象，仅风格分类 (add/update；含 uc_preset / quality_preset / model / effort / sampler / noise_schedule / steps / scale / cfg_rescale)',
+          'character_prompts': '多角色提示词数组 [{name, prompt, negative_prompt}]，用于同时含主提示词和角色提示词的条目 (add / update)',
+          'linked_entry_ids': '关联的其他词库条目 ID 列表（默认留空；仅在存在专属强绑定时单向关联，如角色专属服装指向角色，通用服装/环境/构图勿乱关联）(add / update)',
+          'linked_entry_titles': '按标题单向关联词库条目（默认留空；仅限专属强绑定，支持引用同一批 entries 中先创建的角色标题）(add / update)',
           'tags': '标签数组或逗号分隔字符串 (add / update)',
           'favorite': '是否收藏 (add / update)',
         },
@@ -271,8 +267,7 @@ class PromptLibraryTool extends AgentTool {
       'delete_inbox' || 'remove_inbox' => _executeDeleteInbox(toolCallId, args),
       _ => ToolResult.error(
         toolCallId: toolCallId,
-        content:
-            '错误：prompt_library 的 action 必须是 search / get / add / update / delete / set_preview / apply / list_inbox / read_inbox / delete_inbox。',
+        content: '错误：prompt_library 的 action 必须是 search / get / add / update / delete / set_preview / apply / list_inbox / read_inbox / delete_inbox。',
       ),
     };
   }

@@ -37,8 +37,7 @@ class _PromptInboxCardStoryState extends State<_PromptInboxCardStory> {
 
   static final PromptInboxItem _sampleItem = PromptInboxItem(
     id: 'story_inbox_1',
-    prompt:
-        '1girl, silver hair, rooftop garden, golden hour lighting, windblown scarf, painterly anime style',
+    prompt: '1girl, silver hair, rooftop garden, golden hour lighting, windblown scarf, painterly anime style',
     negativePrompt: 'lowres, bad anatomy, watermark, blurry background',
     characterPrompts: const <PromptInboxCharacter>[
       PromptInboxCharacter(

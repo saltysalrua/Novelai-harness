@@ -104,90 +104,82 @@ class _StubChatHost implements ChatSessionHost {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  test(
-    'English Studio localizes missing-provider error without an account',
-    () async {
-      SharedPreferences.setMockInitialValues({
-        'novelai_locale_preference': 'en',
-        'novelai_enable_tag_dictionary_auto_update': false,
-        'novelai_enable_image_persistence': false,
-        'llm_api_key': '',
-      });
-      final sessionDirectory = Directory.systemTemp.createTempSync(
-        'agent_error_l10n_',
-      );
-      final viewModel = StudioViewModel(
-        sessionLogBaseDir: sessionDirectory.path,
-      );
-      addTearDown(() async {
-        await viewModel.flushPendingSaves();
-        viewModel.dispose();
-        if (sessionDirectory.existsSync()) {
-          sessionDirectory.deleteSync(recursive: true);
-        }
-      });
-      await viewModel.init();
+  test('English Studio localizes missing-provider error without an account', () async {
+    SharedPreferences.setMockInitialValues({
+      'novelai_locale_preference': 'en',
+      'novelai_enable_tag_dictionary_auto_update': false,
+      'novelai_enable_image_persistence': false,
+      'llm_api_key': '',
+    });
+    final sessionDirectory = Directory.systemTemp.createTempSync(
+      'agent_error_l10n_',
+    );
+    final viewModel = StudioViewModel(sessionLogBaseDir: sessionDirectory.path);
+    addTearDown(() async {
+      await viewModel.flushPendingSaves();
+      viewModel.dispose();
+      if (sessionDirectory.existsSync()) {
+        sessionDirectory.deleteSync(recursive: true);
+      }
+    });
+    await viewModel.init();
 
-      await viewModel.chat.sendChatMessage('Hello');
+    await viewModel.chat.sendChatMessage('Hello');
 
-      expect(
-        viewModel.errorMessage,
-        'No LLM provider is configured. Add a provider and API key in Settings.',
-      );
-      expect(
-        viewModel.chat.lastModelError?.message,
-        'No LLM provider is configured. Add a provider and API key in Settings.',
-      );
-      viewModel.chat.dismissModelError();
-      expect(viewModel.chat.lastModelError, isNull);
-    },
-  );
+    expect(
+      viewModel.errorMessage,
+      'No LLM provider is configured. Add a provider and API key in Settings.',
+    );
+    expect(
+      viewModel.chat.lastModelError?.message,
+      'No LLM provider is configured. Add a provider and API key in Settings.',
+    );
+    viewModel.chat.dismissModelError();
+    expect(viewModel.chat.lastModelError, isNull);
+  });
 
-  test(
-    'ChatSessionController records final model error with retry history and clears on next successful turn',
-    () async {
-      SharedPreferences.setMockInitialValues({});
-      final provider = _ScriptedErrorProvider([
-        const [ErrorEvent('HTTP 429 rate limited', transient: true)],
-        const [ErrorEvent('HTTP 502 bad gateway', transient: true)],
-        const [ErrorEvent('HTTP 503 service unavailable', transient: true)],
-        [ContentDeltaEvent('恢复正常')],
-      ]);
-      final harness = AgentHarness(
-        tools: ToolRegistry(),
-        provider: provider,
-        providerLabel: 'MockProvider',
-        maxRetryAttempts: 3,
-        retryBaseDelay: Duration.zero,
-      );
-      final host = _StubChatHost(lookupAppLocalizations(const Locale('zh')));
-      final controller = ChatSessionController(
-        host: host,
-        harness: harness,
-        sessionLog: SessionLogService(),
-        usageLedger: UsageLedgerService(),
-        configService: ConfigService.forTesting(),
-      );
-      addTearDown(() {
-        controller.dispose();
-        harness.dispose();
-      });
+  test('ChatSessionController records final model error with retry history and clears on next successful turn', () async {
+    SharedPreferences.setMockInitialValues({});
+    final provider = _ScriptedErrorProvider([
+      const [ErrorEvent('HTTP 429 rate limited', transient: true)],
+      const [ErrorEvent('HTTP 502 bad gateway', transient: true)],
+      const [ErrorEvent('HTTP 503 service unavailable', transient: true)],
+      [ContentDeltaEvent('恢复正常')],
+    ]);
+    final harness = AgentHarness(
+      tools: ToolRegistry(),
+      provider: provider,
+      providerLabel: 'MockProvider',
+      maxRetryAttempts: 3,
+      retryBaseDelay: Duration.zero,
+    );
+    final host = _StubChatHost(lookupAppLocalizations(const Locale('zh')));
+    final controller = ChatSessionController(
+      host: host,
+      harness: harness,
+      sessionLog: SessionLogService(),
+      usageLedger: UsageLedgerService(),
+      configService: ConfigService.forTesting(),
+    );
+    addTearDown(() {
+      controller.dispose();
+      harness.dispose();
+    });
 
-      await controller.sendChatMessage('测试失败');
+    await controller.sendChatMessage('测试失败');
 
-      final err = controller.lastModelError;
-      expect(err, isNotNull);
-      expect(err!.modelLabel, 'MockProvider/mock-model');
-      expect(err.message, contains('HTTP 503 service unavailable'));
-      expect(err.attemptReasons, [
-        '#1: HTTP 429 rate limited',
-        '#2: HTTP 502 bad gateway',
-      ]);
+    final err = controller.lastModelError;
+    expect(err, isNotNull);
+    expect(err!.modelLabel, 'MockProvider/mock-model');
+    expect(err.message, contains('HTTP 503 service unavailable'));
+    expect(err.attemptReasons, [
+      '#1: HTTP 429 rate limited',
+      '#2: HTTP 502 bad gateway',
+    ]);
 
-      await controller.sendChatMessage('再次发送');
-      expect(controller.lastModelError, isNull);
-    },
-  );
+    await controller.sendChatMessage('再次发送');
+    expect(controller.lastModelError, isNull);
+  });
 
   test(
     'typed app errors localize while external provider details stay verbatim',
@@ -221,142 +213,133 @@ void main() {
     },
   );
 
-  test(
-    'ChatSessionController surfaces errors on queued follow-up turn after initial turn succeeds',
-    () async {
-      SharedPreferences.setMockInitialValues({});
-      late AgentHarness harness;
-      var turnIndex = 0;
-      final provider = _CallbackStreamProvider((messages) async* {
-        final idx = turnIndex++;
-        if (idx == 0) {
-          harness.enqueueFollowUp('queued follow-up');
-          yield ContentDeltaEvent('第一轮成功');
-        } else if (idx == 1) {
-          yield const ErrorEvent('HTTP 429 rate limited', transient: true);
-        } else {
-          yield const ErrorEvent('HTTP 500 upstream failure', transient: false);
-        }
-      });
-      harness = AgentHarness(
-        tools: ToolRegistry(),
-        provider: provider,
-        providerLabel: 'MockProvider',
-        maxRetryAttempts: 3,
-        retryBaseDelay: Duration.zero,
-      );
-      final host = _StubChatHost(lookupAppLocalizations(const Locale('zh')));
-      final controller = ChatSessionController(
-        host: host,
-        harness: harness,
-        sessionLog: SessionLogService(),
-        usageLedger: UsageLedgerService(),
-        configService: ConfigService.forTesting(),
-      );
-      addTearDown(() {
-        controller.dispose();
-        harness.dispose();
-      });
+  test('ChatSessionController surfaces errors on queued follow-up turn after initial turn succeeds', () async {
+    SharedPreferences.setMockInitialValues({});
+    late AgentHarness harness;
+    var turnIndex = 0;
+    final provider = _CallbackStreamProvider((messages) async* {
+      final idx = turnIndex++;
+      if (idx == 0) {
+        harness.enqueueFollowUp('queued follow-up');
+        yield ContentDeltaEvent('第一轮成功');
+      } else if (idx == 1) {
+        yield const ErrorEvent('HTTP 429 rate limited', transient: true);
+      } else {
+        yield const ErrorEvent('HTTP 500 upstream failure', transient: false);
+      }
+    });
+    harness = AgentHarness(
+      tools: ToolRegistry(),
+      provider: provider,
+      providerLabel: 'MockProvider',
+      maxRetryAttempts: 3,
+      retryBaseDelay: Duration.zero,
+    );
+    final host = _StubChatHost(lookupAppLocalizations(const Locale('zh')));
+    final controller = ChatSessionController(
+      host: host,
+      harness: harness,
+      sessionLog: SessionLogService(),
+      usageLedger: UsageLedgerService(),
+      configService: ConfigService.forTesting(),
+    );
+    addTearDown(() {
+      controller.dispose();
+      harness.dispose();
+    });
 
-      await controller.sendChatMessage('首轮消息');
+    await controller.sendChatMessage('首轮消息');
 
-      final err = controller.lastModelError;
-      expect(err, isNotNull);
-      expect(err!.message, contains('HTTP 500 upstream failure'));
-      expect(err.attemptReasons, ['#1: HTTP 429 rate limited']);
-      expect(host.reportedErrors, isNotEmpty);
-      expect(host.reportedErrors.last, contains('HTTP 500 upstream failure'));
-    },
-  );
+    final err = controller.lastModelError;
+    expect(err, isNotNull);
+    expect(err!.message, contains('HTTP 500 upstream failure'));
+    expect(err.attemptReasons, ['#1: HTTP 429 rate limited']);
+    expect(host.reportedErrors, isNotEmpty);
+    expect(host.reportedErrors.last, contains('HTTP 500 upstream failure'));
+  });
 
-  test(
-    'ChatSessionController surfaces errors on queued steering turn and preserves its retry reasons',
-    () async {
-      SharedPreferences.setMockInitialValues({});
-      late AgentHarness harness;
-      var turnIndex = 0;
-      final provider = _CallbackStreamProvider((messages) async* {
-        final idx = turnIndex++;
-        if (idx == 0) {
-          harness.enqueueSteering('请改一下方向');
-          yield ContentDeltaEvent('首轮回答');
-        } else if (idx == 1) {
-          yield const ErrorEvent('HTTP 502 bad gateway', transient: true);
-        } else {
-          yield const ErrorEvent('HTTP 400 bad request', transient: false);
-        }
-      });
-      harness = AgentHarness(
-        tools: ToolRegistry(),
-        provider: provider,
-        providerLabel: 'MockProvider',
-        maxRetryAttempts: 3,
-        retryBaseDelay: Duration.zero,
-      );
-      final host = _StubChatHost(lookupAppLocalizations(const Locale('zh')));
-      final controller = ChatSessionController(
-        host: host,
-        harness: harness,
-        sessionLog: SessionLogService(),
-        usageLedger: UsageLedgerService(),
-        configService: ConfigService.forTesting(),
-      );
-      addTearDown(() {
-        controller.dispose();
-        harness.dispose();
-      });
+  test('ChatSessionController surfaces errors on queued steering turn and preserves its retry reasons', () async {
+    SharedPreferences.setMockInitialValues({});
+    late AgentHarness harness;
+    var turnIndex = 0;
+    final provider = _CallbackStreamProvider((messages) async* {
+      final idx = turnIndex++;
+      if (idx == 0) {
+        harness.enqueueSteering('请改一下方向');
+        yield ContentDeltaEvent('首轮回答');
+      } else if (idx == 1) {
+        yield const ErrorEvent('HTTP 502 bad gateway', transient: true);
+      } else {
+        yield const ErrorEvent('HTTP 400 bad request', transient: false);
+      }
+    });
+    harness = AgentHarness(
+      tools: ToolRegistry(),
+      provider: provider,
+      providerLabel: 'MockProvider',
+      maxRetryAttempts: 3,
+      retryBaseDelay: Duration.zero,
+    );
+    final host = _StubChatHost(lookupAppLocalizations(const Locale('zh')));
+    final controller = ChatSessionController(
+      host: host,
+      harness: harness,
+      sessionLog: SessionLogService(),
+      usageLedger: UsageLedgerService(),
+      configService: ConfigService.forTesting(),
+    );
+    addTearDown(() {
+      controller.dispose();
+      harness.dispose();
+    });
 
-      await controller.sendChatMessage('初始请求');
+    await controller.sendChatMessage('初始请求');
 
-      final err = controller.lastModelError;
-      expect(err, isNotNull);
-      expect(err!.message, contains('HTTP 400 bad request'));
-      expect(err.attemptReasons, ['#1: HTTP 502 bad gateway']);
-      expect(host.reportedErrors, isNotEmpty);
-    },
-  );
+    final err = controller.lastModelError;
+    expect(err, isNotNull);
+    expect(err!.message, contains('HTTP 400 bad request'));
+    expect(err.attemptReasons, ['#1: HTTP 502 bad gateway']);
+    expect(host.reportedErrors, isNotEmpty);
+  });
 
-  test(
-    'ChatSessionController surfaces pre-turn ErrorEvent even after an earlier TurnEndEvent',
-    () async {
-      SharedPreferences.setMockInitialValues({});
-      final provider = _ScriptedErrorProvider([
-        [
-          ContentDeltaEvent('第一轮成功'),
-          TurnEndEvent(
-            AgentMessage(id: 'm1', role: AgentRole.assistant, content: '第一轮成功'),
-          ),
-          const ErrorEvent('pre-turn compaction failed', transient: false),
-        ],
-      ]);
-      final harness = AgentHarness(
-        tools: ToolRegistry(),
-        provider: provider,
-        providerLabel: 'MockProvider',
-      );
-      final host = _StubChatHost(lookupAppLocalizations(const Locale('zh')));
-      final controller = ChatSessionController(
-        host: host,
-        harness: harness,
-        sessionLog: SessionLogService(),
-        usageLedger: UsageLedgerService(),
-        configService: ConfigService.forTesting(),
-      );
-      addTearDown(() {
-        controller.dispose();
-        harness.dispose();
-      });
+  test('ChatSessionController surfaces pre-turn ErrorEvent even after an earlier TurnEndEvent', () async {
+    SharedPreferences.setMockInitialValues({});
+    final provider = _ScriptedErrorProvider([
+      [
+        ContentDeltaEvent('第一轮成功'),
+        TurnEndEvent(
+          AgentMessage(id: 'm1', role: AgentRole.assistant, content: '第一轮成功'),
+        ),
+        const ErrorEvent('pre-turn compaction failed', transient: false),
+      ],
+    ]);
+    final harness = AgentHarness(
+      tools: ToolRegistry(),
+      provider: provider,
+      providerLabel: 'MockProvider',
+    );
+    final host = _StubChatHost(lookupAppLocalizations(const Locale('zh')));
+    final controller = ChatSessionController(
+      host: host,
+      harness: harness,
+      sessionLog: SessionLogService(),
+      usageLedger: UsageLedgerService(),
+      configService: ConfigService.forTesting(),
+    );
+    addTearDown(() {
+      controller.dispose();
+      harness.dispose();
+    });
 
-      await controller.sendChatMessage('测试前序错误');
+    await controller.sendChatMessage('测试前序错误');
 
-      expect(controller.lastModelError, isNotNull);
-      expect(
-        controller.lastModelError!.message,
-        contains('pre-turn compaction failed'),
-      );
-      expect(host.reportedErrors, isNotEmpty);
-    },
-  );
+    expect(controller.lastModelError, isNotNull);
+    expect(
+      controller.lastModelError!.message,
+      contains('pre-turn compaction failed'),
+    );
+    expect(host.reportedErrors, isNotEmpty);
+  });
 }
 
 class _CallbackStreamProvider extends LlmProvider {

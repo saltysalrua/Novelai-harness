@@ -125,8 +125,7 @@ class AskUserTool extends AgentTool {
       return ToolResult.error(
         toolCallId: toolCallId,
         toolName: name,
-        content:
-            '参数不合法: questions 必须是 1-4 个问题，每个问题包含 question 字段和 2-4 个带 label 的选项。',
+        content: '参数不合法: questions 必须是 1-4 个问题，每个问题包含 question 字段和 2-4 个带 label 的选项。',
       );
     }
 
