@@ -15,6 +15,7 @@ class SettingsDialogMorphBody extends StatefulWidget {
   final bool showCustomTitleBar;
   final double desktopSidebarWidth;
   final double startLeftInset;
+  final Widget? titleBar;
   final Widget? narrowBody;
   final Widget? wideSidebar;
   final Widget? wideCardContent;
@@ -28,6 +29,7 @@ class SettingsDialogMorphBody extends StatefulWidget {
     required this.showCustomTitleBar,
     required this.desktopSidebarWidth,
     required this.startLeftInset,
+    this.titleBar,
     required this.narrowBody,
     required this.wideSidebar,
     required this.wideCardContent,
@@ -173,6 +175,8 @@ class _SettingsDialogMorphBodyState extends State<SettingsDialogMorphBody> {
         return Stack(
           fit: StackFit.expand,
           children: [
+            // 整页连续底幕覆盖至标题栏背后，避免非整数 DPR / UI 缩放下
+            // CustomTitleBar 与下方内容区在透明 Scaffold 处出现 1px 亚像素透底缝隙。
             Positioned.fill(
               child: ColoredBox(
                 color: colors.canvasBackground.withValues(
@@ -180,39 +184,47 @@ class _SettingsDialogMorphBodyState extends State<SettingsDialogMorphBody> {
                 ),
               ),
             ),
-            SafeArea(
-              top: !widget.showCustomTitleBar,
-              bottom: widget.isNarrow,
-              child: widget.isNarrow
-                  ? FadeTransition(
-                      opacity: _narrowOpacityAnimation,
-                      child: Transform.translate(
-                        offset: Offset(
-                          AppMotionDistances.narrowSlide * (1.0 - t),
-                          0,
-                        ),
-                        child: widget.narrowBody!,
-                      ),
-                    )
-                  : LayoutBuilder(
-                      builder: (context, constraints) {
-                        final finalCardInnerWidth = math.max(
-                          0.0,
-                          constraints.maxWidth -
-                              widget.desktopSidebarWidth -
-                              8.0 -
-                              2.0,
-                        );
-                        return _buildWideMorph(
-                          context,
-                          t: t,
-                          isClosing: isClosing,
-                          finalCardInnerWidth: finalCardInnerWidth,
-                          wideSidebarChild: wideSidebarChild!,
-                          wideCardContentChild: wideCardContentChild!,
-                        );
-                      },
-                    ),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (widget.titleBar != null) widget.titleBar!,
+                Expanded(
+                  child: SafeArea(
+                    top: !widget.showCustomTitleBar,
+                    bottom: widget.isNarrow,
+                    child: widget.isNarrow
+                        ? FadeTransition(
+                            opacity: _narrowOpacityAnimation,
+                            child: Transform.translate(
+                              offset: Offset(
+                                AppMotionDistances.narrowSlide * (1.0 - t),
+                                0,
+                              ),
+                              child: widget.narrowBody!,
+                            ),
+                          )
+                        : LayoutBuilder(
+                            builder: (context, constraints) {
+                              final finalCardInnerWidth = math.max(
+                                0.0,
+                                constraints.maxWidth -
+                                    widget.desktopSidebarWidth -
+                                    8.0 -
+                                    2.0,
+                              );
+                              return _buildWideMorph(
+                                context,
+                                t: t,
+                                isClosing: isClosing,
+                                finalCardInnerWidth: finalCardInnerWidth,
+                                wideSidebarChild: wideSidebarChild!,
+                                wideCardContentChild: wideCardContentChild!,
+                              );
+                            },
+                          ),
+                  ),
+                ),
+              ],
             ),
           ],
         );

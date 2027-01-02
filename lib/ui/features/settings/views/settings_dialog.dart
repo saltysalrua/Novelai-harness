@@ -963,26 +963,20 @@ class _SettingsDialogState extends State<SettingsDialog> {
 
     final scaffold = Scaffold(
       backgroundColor: Colors.transparent,
-      body: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (showCustomTitleBar)
-            CustomTitleBar(onCloseWindow: widget.viewModel.closeWindow),
-          Expanded(
-            child: SettingsDialogMorphBody(
-              routeAnimation: routeAnimation,
-              transitionAnimation: widget.transitionAnimation,
-              reduceMotion: reduceMotion,
-              isNarrow: isNarrow,
-              showCustomTitleBar: showCustomTitleBar,
-              desktopSidebarWidth: _desktopSidebarWidth,
-              startLeftInset: widget.startLeftInset,
-              narrowBody: narrowBody,
-              wideSidebar: wideSidebar,
-              wideCardContent: wideCardContent,
-            ),
-          ),
-        ],
+      body: SettingsDialogMorphBody(
+        routeAnimation: routeAnimation,
+        transitionAnimation: widget.transitionAnimation,
+        reduceMotion: reduceMotion,
+        isNarrow: isNarrow,
+        showCustomTitleBar: showCustomTitleBar,
+        desktopSidebarWidth: _desktopSidebarWidth,
+        startLeftInset: widget.startLeftInset,
+        titleBar: showCustomTitleBar
+            ? CustomTitleBar(onCloseWindow: widget.viewModel.closeWindow)
+            : null,
+        narrowBody: narrowBody,
+        wideSidebar: wideSidebar,
+        wideCardContent: wideCardContent,
       ),
     );
 
