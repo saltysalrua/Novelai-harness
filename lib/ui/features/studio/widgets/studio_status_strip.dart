@@ -509,9 +509,11 @@ class _TitleBarAccountChip extends StatelessWidget {
                   child: Padding(
                     padding: const EdgeInsets.only(right: 7),
                     child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: AppSpacing.xsSm,
+                      padding: AppPillMetrics.paddingForContent(
+                        fontSize: 10.5,
+                        lineHeight: 1.0,
                         vertical: 2.5,
+                        normalHorizontal: AppSpacing.xs,
                       ),
                       decoration: BoxDecoration(
                         color: colors.primary.withValues(

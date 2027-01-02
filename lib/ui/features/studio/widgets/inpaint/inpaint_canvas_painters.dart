@@ -573,7 +573,11 @@ class _CompareSplitOverlay extends StatelessWidget {
             final labelTop = visibleTop + 8.0;
 
             Widget cornerBadge(String text) => Container(
-              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+              padding: AppPillMetrics.paddingForContent(
+                fontSize: 10.5,
+                vertical: 3.0,
+                normalHorizontal: AppSpacing.xsSm,
+              ),
               decoration: BoxDecoration(
                 color: AppChromeColors.black.withValues(alpha: 0.56),
                 borderRadius: BorderRadius.circular(AppRadius.pill),

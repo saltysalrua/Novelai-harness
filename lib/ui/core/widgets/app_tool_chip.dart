@@ -49,8 +49,8 @@ class AppToolChip extends StatefulWidget {
   /// 文字字号，默认 12.0
   final double fontSize;
 
-  /// 内部内边距，默认 [horizontal: 8, vertical: 6]
-  final EdgeInsetsGeometry padding;
+  /// 内部内边距；未指定时圆角形态使用 [horizontal: 8, vertical: 6]，药丸圆角自动按同心圆光学公式推导
+  final EdgeInsetsGeometry? padding;
 
   /// 圆角大小，默认 [AppRadius.md] (8.0)，与 [AppActionButton] / [AppIconButton] 保持同一标尺
   final double radius;
@@ -86,10 +86,7 @@ class AppToolChip extends StatefulWidget {
     this.variant = AppToolChipVariant.filled,
     this.iconSize = 14.0,
     this.fontSize = 12.0,
-    this.padding = const EdgeInsets.symmetric(
-      horizontal: AppSpacing.sm,
-      vertical: AppSpacing.xsSm,
-    ),
+    this.padding,
     this.radius = AppRadius.md,
     this.height,
     this.unselectedBackgroundColor,
@@ -261,11 +258,27 @@ class _AppToolChipState extends State<AppToolChip> {
                 )
               : null);
 
+    final effectivePadding =
+        widget.padding ??
+        (AppPillMetrics.isPillRadius(widget.radius)
+            ? AppPillMetrics.paddingForContent(
+                fontSize: widget.fontSize,
+                lineHeight: 1.2,
+                vertical: widget.height != null ? 0.0 : AppSpacing.xsSm,
+                minHeight: widget.height ?? 0.0,
+                normalHorizontal: AppSpacing.sm,
+                leadingIconSize: widget.icon != null ? widget.iconSize : null,
+              )
+            : const EdgeInsets.symmetric(
+                horizontal: AppSpacing.sm,
+                vertical: AppSpacing.xsSm,
+              ));
+
     Widget content = AnimatedContainer(
       duration: animDuration,
       curve: AppMotionCurves.smoothOut,
       height: widget.height,
-      padding: widget.padding,
+      padding: effectivePadding,
       decoration: BoxDecoration(
         color: resolvedBg.a == 0 ? null : resolvedBg,
         borderRadius: borderRadius,

@@ -335,9 +335,11 @@ class InpaintCompactZoomResetPill extends StatelessWidget {
                   child: AppFloatingDock(
                     surface: AppFloatingDockSurface.glassPill,
                     radius: AppRadius.pill,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.smMd,
-                      vertical: 5,
+                    padding: AppPillMetrics.paddingForContent(
+                      fontSize: 11.0,
+                      vertical: 5.0,
+                      normalHorizontal: AppSpacing.sm,
+                      leadingIconSize: 13.5,
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,

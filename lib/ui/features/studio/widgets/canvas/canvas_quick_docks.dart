@@ -156,9 +156,19 @@ class _CanvasQuickGenerateButtonState extends State<CanvasQuickGenerateButton> {
                 height: height,
                 padding: iconOnly
                     ? EdgeInsets.zero
-                    : EdgeInsets.symmetric(
-                        horizontal: pillEmbedded ? 14 : (compact ? 13 : 15),
-                      ),
+                    : (AppPillMetrics.isPillRadius(radius)
+                          ? AppPillMetrics.padding(
+                              height: height,
+                              normalHorizontal: pillEmbedded
+                                  ? AppSpacing.smMd
+                                  : (compact ? AppSpacing.sm : AppSpacing.smMd),
+                              leadingIconSize: 15.5,
+                            )
+                          : EdgeInsets.symmetric(
+                              horizontal: pillEmbedded
+                                  ? 14
+                                  : (compact ? 13 : 15),
+                            )),
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
                   color: bgColor,

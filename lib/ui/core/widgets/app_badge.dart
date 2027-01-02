@@ -223,7 +223,16 @@ class _AppBadgeState extends State<AppBadge>
     final effectivePadding =
         widget.padding ??
         (widget.shape == AppBadgeShape.pill
-            ? const EdgeInsets.symmetric(horizontal: 7.5, vertical: 2.5)
+            ? AppPillMetrics.paddingForContent(
+                fontSize: widget.fontSize,
+                lineHeight: 1.15,
+                vertical: 2.5,
+                normalHorizontal: AppSpacing.xsSm,
+                leadingIconSize: widget.icon != null ? widget.iconSize : null,
+                trailingIconSize: widget.trailing != null
+                    ? widget.iconSize
+                    : null,
+              )
             : const EdgeInsets.symmetric(
                 horizontal: 5.5,
                 vertical: AppSpacing.xxs,

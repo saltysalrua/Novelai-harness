@@ -129,7 +129,10 @@ class InpaintResultReviewPill extends StatelessWidget {
           duration: AppMotion.resolveDuration(context, AppMotionDurations.fast),
           curve: AppMotionCurves.smoothOut,
           height: 28,
-          padding: const EdgeInsets.symmetric(horizontal: 9),
+          padding: AppPillMetrics.padding(
+            height: 28.0,
+            normalHorizontal: AppSpacing.xsSm,
+          ),
           alignment: Alignment.center,
           decoration: BoxDecoration(
             // 保持同色相零透明起点，避免与 Colors.transparent (透明黑) 插值产生发灰闪烁

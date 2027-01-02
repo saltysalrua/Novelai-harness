@@ -130,9 +130,11 @@ extension _ResolutionPadRatioSectionExt on _ResolutionPadPickerState {
                     onTap: () => _toggleOpusFreeLock(!_lockOpusFree),
                     borderRadius: BorderRadius.circular(AppRadius.pill),
                     focusBorderRadius: BorderRadius.circular(AppRadius.pill),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.sm,
-                      vertical: 3,
+                    padding: AppPillMetrics.paddingForContent(
+                      fontSize: 11.0,
+                      vertical: 3.0,
+                      normalHorizontal: AppSpacing.xsSm,
+                      leadingIconSize: 11.5,
                     ),
                     backgroundColor: _lockOpusFree
                         ? colors.success.withValues(

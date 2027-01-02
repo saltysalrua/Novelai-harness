@@ -490,9 +490,11 @@ class _WatermarkPositionPill extends StatelessWidget {
       child: AppTactileSurface(
         tier: AppTactileTier.button,
         onTap: onTap,
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.sm,
-          vertical: 3,
+        padding: AppPillMetrics.paddingForContent(
+          fontSize: 11.0,
+          vertical: 3.0,
+          normalHorizontal: AppSpacing.xsSm,
+          leadingIconSize: 12.0,
         ),
         backgroundColor: isSelected ? colors.primary : colors.cardBackground,
         hoverColor: isSelected

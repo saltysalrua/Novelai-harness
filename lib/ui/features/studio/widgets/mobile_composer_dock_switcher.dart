@@ -553,7 +553,13 @@ class _MobileComposerDockSwitcherState extends State<MobileComposerDockSwitcher>
         semanticButton: true,
         semanticSelected: isSelected,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6.5),
+          padding: AppPillMetrics.paddingForContent(
+            fontSize: 12.5,
+            lineHeight: 1.2,
+            vertical: 6.5,
+            normalHorizontal: AppSpacing.sm,
+            leadingIconSize: 16.0,
+          ),
           child: TweenAnimationBuilder<double>(
             tween: Tween<double>(end: isSelected ? 1.0 : 0.0),
             duration: colorDuration,

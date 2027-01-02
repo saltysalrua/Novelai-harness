@@ -190,9 +190,10 @@ class _ModelPickerModelList extends StatelessWidget {
                   hoverColor: colors.primary.withValues(
                     alpha: AppOpacity.selectedHoverTint,
                   ),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.md,
+                  padding: AppPillMetrics.paddingForContent(
+                    fontSize: 12.0,
                     vertical: AppSpacing.xsSm,
+                    normalHorizontal: AppSpacing.smMd,
                   ),
                   semanticButton: true,
                   child: Text(

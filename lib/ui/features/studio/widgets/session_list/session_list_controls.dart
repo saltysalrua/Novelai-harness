@@ -78,9 +78,13 @@ class SessionFilterButton extends StatelessWidget {
           enabled: !disabled,
           onTap: disabled ? null : () => unawaited(_openMenu(btnContext)),
           height: height,
-          padding: EdgeInsets.symmetric(
-            horizontal: isFiltered ? AppSpacing.sm : 0,
-          ),
+          padding: isFiltered
+              ? AppPillMetrics.padding(
+                  height: height,
+                  normalHorizontal: AppSpacing.sm,
+                  leadingIconSize: 15.0,
+                )
+              : EdgeInsets.zero,
           borderRadius: radius,
           focusBorderRadius: radius,
           backgroundColor: isFiltered
@@ -321,9 +325,10 @@ class SessionBatchControlsRow extends StatelessWidget {
               onTap: busy ? null : onInvertSelection,
               borderRadius: BorderRadius.circular(AppRadius.pill),
               focusBorderRadius: BorderRadius.circular(AppRadius.pill),
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.sm,
+              padding: AppPillMetrics.paddingForContent(
+                fontSize: 11.5,
                 vertical: AppSpacing.xs,
+                normalHorizontal: AppSpacing.xsSm,
               ),
               semanticButton: true,
               child: Text(

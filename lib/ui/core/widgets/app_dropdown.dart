@@ -331,12 +331,7 @@ class _AppDropdownState<T> extends State<AppDropdown<T>> {
         13.0,
         const EdgeInsets.symmetric(horizontal: AppSpacing.smMd),
       ),
-      AppDropdownVariant.pill => (
-        28.0,
-        AppRadius.pill,
-        12.0,
-        const EdgeInsets.symmetric(horizontal: 9),
-      ),
+      AppDropdownVariant.pill => (28.0, AppRadius.pill, 12.0, EdgeInsets.zero),
       AppDropdownVariant.chip => (
         28.0,
         AppRadius.smMd,
@@ -364,6 +359,17 @@ class _AppDropdownState<T> extends State<AppDropdown<T>> {
     };
 
     final effectiveHeight = widget.height ?? height;
+    final resolvedMinHeight = widget.minHeight > effectiveHeight
+        ? widget.minHeight
+        : effectiveHeight;
+    final effectivePadding = widget.variant == AppDropdownVariant.pill
+        ? AppPillMetrics.padding(
+            height: resolvedMinHeight,
+            normalHorizontal: AppSpacing.sm,
+            leadingIconSize: currentItem.icon != null ? 14.0 : null,
+            trailingIconSize: widget.showChevron ? 16.0 : null,
+          )
+        : padding;
 
     final labelWidget = Text(
       currentItem.label,
@@ -454,12 +460,8 @@ class _AppDropdownState<T> extends State<AppDropdown<T>> {
             ),
             curve: AppMotionCurves.smoothOut,
             height: widget.minHeight == 0 ? effectiveHeight : null,
-            constraints: BoxConstraints(
-              minHeight: widget.minHeight > effectiveHeight
-                  ? widget.minHeight
-                  : effectiveHeight,
-            ),
-            padding: padding,
+            constraints: BoxConstraints(minHeight: resolvedMinHeight),
+            padding: effectivePadding,
             alignment: widget.isExpanded ? Alignment.centerLeft : null,
             decoration: BoxDecoration(
               color: triggerFillColor,

@@ -73,6 +73,94 @@ abstract final class AppRadius {
   static const double pill = 9999.0;
 }
 
+/// 同心圆胶囊内边距度量工具 (Apple Dynamic Island Concentric Pill Metrics)
+///
+/// 几何公式：
+/// - 胶囊两端半圆半径 `radius = height / 2`；
+/// - 图标端：`padding = (height - iconSize) / 2`，使图标中心与半圆圆心同心重合；
+/// - 文字端：`padding = normalHorizontal + 0.21 * radius`，抵消大圆角对矩形字形的视觉压迫。
+///
+/// 全部尺寸均由变量实时推导，任意调整胶囊高度、字号或图标尺寸时自动重新居中。
+abstract final class AppPillMetrics {
+  /// 文字端相对胶囊半圆半径的光学补偿系数 (`+ 0.21 * radius`)
+  static const double textOpticalFactor = 0.21;
+
+  /// 判断圆角值是否为全圆角胶囊形态 ([AppRadius.pill])
+  static bool isPillRadius(double radius) => radius >= AppRadius.pill;
+
+  /// 根据已知胶囊高度与两端内容形态计算同心圆内边距。
+  ///
+  /// - 传入 [leadingIconSize] 时，左侧先按 `(height - leadingIconSize) / 2` 计算同心距；
+  ///   当 [clampIconToNormal] 为 true（默认，适用于常规方形/轮廓图标）时，会以
+  ///   [normalHorizontal] 为安全下限，避免矮胶囊中图标紧贴半圆弧导致左偏拥挤；
+  ///   若图标本身是圆形容器（如圆形徽章/头像），可传 `clampIconToNormal: false` 严格同心。
+  /// - 未传入图标的一侧视为文字端，采用 `normalHorizontal + 0.21 * (height / 2)`。
+  static EdgeInsets padding({
+    required double height,
+    required double normalHorizontal,
+    double vertical = 0.0,
+    double? leadingIconSize,
+    double? trailingIconSize,
+    bool clampIconToNormal = true,
+  }) {
+    final radius = height / 2.0;
+    final textEnd = normalHorizontal + textOpticalFactor * radius;
+    double resolveIconEnd(double iconSize) {
+      final concentric = ((height - iconSize) / 2.0).clamp(
+        0.0,
+        double.infinity,
+      );
+      if (clampIconToNormal && concentric < normalHorizontal) {
+        return normalHorizontal;
+      }
+      return concentric;
+    }
+
+    final left = leadingIconSize != null
+        ? resolveIconEnd(leadingIconSize)
+        : textEnd;
+    final right = trailingIconSize != null
+        ? resolveIconEnd(trailingIconSize)
+        : textEnd;
+    return EdgeInsets.fromLTRB(left, vertical, right, vertical);
+  }
+
+  /// 适用于未显式锁定高度、由字体行高与垂直内边距自然撑起的胶囊。
+  ///
+  /// 自动以 `max(leadingIconSize, trailingIconSize, fontSize * lineHeight) + vertical * 2`
+  /// （且不低于 [minHeight]）推导出有效胶囊高度，再套用同心圆公式。
+  static EdgeInsets paddingForContent({
+    required double fontSize,
+    required double normalHorizontal,
+    double lineHeight = 1.2,
+    double vertical = 0.0,
+    double minHeight = 0.0,
+    double? leadingIconSize,
+    double? trailingIconSize,
+    bool clampIconToNormal = true,
+  }) {
+    var contentHeight = fontSize * lineHeight;
+    if (leadingIconSize != null && leadingIconSize > contentHeight) {
+      contentHeight = leadingIconSize;
+    }
+    if (trailingIconSize != null && trailingIconSize > contentHeight) {
+      contentHeight = trailingIconSize;
+    }
+    final naturalHeight = contentHeight + vertical * 2.0;
+    final effectiveHeight = naturalHeight > minHeight
+        ? naturalHeight
+        : minHeight;
+    return padding(
+      height: effectiveHeight,
+      normalHorizontal: normalHorizontal,
+      vertical: vertical,
+      leadingIconSize: leadingIconSize,
+      trailingIconSize: trailingIconSize,
+      clampIconToNormal: clampIconToNormal,
+    );
+  }
+}
+
 /// 统一透明度语义令牌
 ///
 /// 收口核心控件与状态反馈中高频复用的悬停、禁用、描边与语义淡彩不透明度，

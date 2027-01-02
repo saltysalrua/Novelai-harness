@@ -94,8 +94,8 @@ class AppSegmentedPillBar<T> extends StatefulWidget {
   /// 选项之间的水平间距，默认 6.0
   final double spacing;
 
-  /// 单个胶囊的内边距，默认水平 12，垂直 5
-  final EdgeInsetsGeometry itemPadding;
+  /// 单个胶囊的内边距；未指定时在药丸圆角下自动按同心圆光学公式推导
+  final EdgeInsetsGeometry? itemPadding;
 
   /// 是否均分满宽排布 (每项等宽拉伸，适合两栏对半等对称场景)，默认 false
   final bool expand;
@@ -120,10 +120,7 @@ class AppSegmentedPillBar<T> extends StatefulWidget {
     this.variant = AppPillVariant.solid,
     this.scrollable = false,
     this.spacing = 6.0,
-    this.itemPadding = const EdgeInsets.symmetric(
-      horizontal: AppSpacing.md,
-      vertical: 5,
-    ),
+    this.itemPadding,
     this.expand = false,
     this.radius = AppRadius.pill,
     this.minHeight = 0,
@@ -552,6 +549,31 @@ class _AppSegmentedPillBarState<T> extends State<AppSegmentedPillBar<T>>
         ? widget.minHeight
         : (widget.variant == AppPillVariant.underline ? 0.0 : 30.0);
     final pillRadius = BorderRadius.circular(widget.radius);
+    final EdgeInsetsGeometry effectiveItemPadding;
+    if (widget.itemPadding != null) {
+      effectiveItemPadding = widget.itemPadding!;
+    } else if (widget.variant != AppPillVariant.underline &&
+        AppPillMetrics.isPillRadius(widget.radius)) {
+      final hasText = item.label.isNotEmpty;
+      final double? leadingIcon = item.icon != null ? 13.0 : null;
+      final double? trailingIcon = !hasText
+          ? leadingIcon
+          : (item.badgeLabel != null ? 13.5 : (item.badge ? 5.0 : null));
+      effectiveItemPadding = AppPillMetrics.paddingForContent(
+        fontSize: 12.0,
+        lineHeight: 1.2,
+        vertical: 5.0,
+        minHeight: effectiveMinHeight,
+        normalHorizontal: AppSpacing.smMd,
+        leadingIconSize: leadingIcon,
+        trailingIconSize: trailingIcon,
+      );
+    } else {
+      effectiveItemPadding = const EdgeInsets.symmetric(
+        horizontal: AppSpacing.md,
+        vertical: 5,
+      );
+    }
 
     Widget pill = AppTactilePressable(
       key: Key('segmented_pill_${item.value}'),
@@ -565,7 +587,7 @@ class _AppSegmentedPillBarState<T> extends State<AppSegmentedPillBar<T>>
       child: Container(
         key: itemKey,
         constraints: BoxConstraints(minHeight: effectiveMinHeight),
-        padding: widget.itemPadding,
+        padding: effectiveItemPadding,
         // 测量前后始终保留底部 2px 占位 (underline 模式)，避免首帧测得高度含底线、
         // 次帧撤掉 decoration 后 Row 缩窄 2px。
         decoration: hasMeasured
@@ -670,9 +692,11 @@ class _AppSegmentedPillBarState<T> extends State<AppSegmentedPillBar<T>>
                     label: item.badgeLabel!,
                     shape: AppBadgeShape.pill,
                     fontSize: 10,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 5,
-                      vertical: 1,
+                    padding: AppPillMetrics.paddingForContent(
+                      fontSize: 10.0,
+                      lineHeight: 1.15,
+                      vertical: 1.0,
+                      normalHorizontal: AppSpacing.xs,
                     ),
                     customBackgroundColor: currentFg.withValues(
                       alpha: AppOpacity.tintMedium,

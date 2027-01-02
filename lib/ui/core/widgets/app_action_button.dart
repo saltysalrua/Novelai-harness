@@ -332,12 +332,19 @@ class _AppActionButtonState extends State<AppActionButton> {
 
     final effectivePadding =
         widget.padding ??
-        (widget.height != null
-            ? const EdgeInsets.symmetric(horizontal: AppSpacing.md)
-            : const EdgeInsets.symmetric(
-                horizontal: AppSpacing.md,
-                vertical: AppSpacing.sm,
-              ));
+        (AppPillMetrics.isPillRadius(widget.radius)
+            ? AppPillMetrics.padding(
+                height: widget.height ?? 32.0,
+                normalHorizontal: AppSpacing.smMd,
+                vertical: widget.height != null ? 0.0 : AppSpacing.sm,
+                leadingIconSize: leading != null ? widget.iconSize : null,
+              )
+            : (widget.height != null
+                  ? const EdgeInsets.symmetric(horizontal: AppSpacing.md)
+                  : const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.md,
+                      vertical: AppSpacing.sm,
+                    )));
 
     final Widget textSlot = lockedLabelWidth != null && lockedLabelWidth > 0
         ? ConstrainedBox(

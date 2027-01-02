@@ -506,9 +506,11 @@ class _PositionPill extends StatelessWidget {
             AppMotionDurations.quick,
           ),
           curve: AppMotionCurves.smoothOut,
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.sm,
+          padding: AppPillMetrics.paddingForContent(
+            fontSize: 11.0,
             vertical: 3.5,
+            normalHorizontal: AppSpacing.xsSm,
+            leadingIconSize: 12.0,
           ),
           decoration: BoxDecoration(
             color: isSelected ? colors.primary : colors.cardBackground,

@@ -83,9 +83,11 @@ class CanvasParamBadges extends StatelessWidget {
                     hoverColor: colors.mutedBackground.withValues(
                       alpha: AppOpacity.mutedHover,
                     ),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.smMd,
+                    padding: AppPillMetrics.paddingForContent(
+                      fontSize: 12.0,
                       vertical: AppSpacing.xsSm,
+                      normalHorizontal: AppSpacing.sm,
+                      leadingIconSize: 16.0,
                     ),
                     semanticButton: true,
                     onTap: () => viewModel!.board.setAnnotatingImage(
@@ -163,9 +165,11 @@ class _SeedCopySegmentState extends State<_SeedCopySegment>
         hoverColor: colors.mutedBackground.withValues(
           alpha: AppOpacity.mutedHover,
         ),
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.smMd,
+        padding: AppPillMetrics.paddingForContent(
+          fontSize: 12.0,
           vertical: AppSpacing.xsSm,
+          normalHorizontal: AppSpacing.sm,
+          leadingIconSize: iconSize,
         ),
         semanticButton: true,
         onTap: _handleCopy,
@@ -237,8 +241,10 @@ class CanvasSaveButton extends StatelessWidget {
               padding: EdgeInsets.zero,
               child: Container(
                 height: 36,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.mdLg,
+                padding: AppPillMetrics.padding(
+                  height: 36.0,
+                  normalHorizontal: AppSpacing.smMd,
+                  leadingIconSize: 16.5,
                 ),
                 child: AppIconLabel(
                   leading: AppIconSwap(
@@ -309,9 +315,13 @@ class UnseenLatestBanner extends StatelessWidget {
       builder: (context, isHovered) => AnimatedContainer(
         duration: AppMotion.resolveDuration(context, AppMotionDurations.quick),
         curve: AppMotionCurves.smoothOut,
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.mdLg,
-          vertical: 7,
+        padding: AppPillMetrics.paddingForContent(
+          fontSize: 12.0,
+          vertical: 7.0,
+          normalHorizontal: AppSpacing.smMd,
+          leadingIconSize: 20.0,
+          trailingIconSize: 24.0,
+          clampIconToNormal: false,
         ),
         decoration: BoxDecoration(
           color: isHovered

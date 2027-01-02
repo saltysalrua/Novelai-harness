@@ -280,9 +280,13 @@ class _FloatingCharacterChip extends StatelessWidget {
       hoverColor: isSelected
           ? colors.primary
           : colors.mutedBackground.withValues(alpha: 0.8),
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.sm,
+      padding: AppPillMetrics.paddingForContent(
+        fontSize: 12.0,
         vertical: AppSpacing.xs,
+        normalHorizontal: AppSpacing.xsSm,
+        trailingIconSize: display.label.isEmpty && display.genderIcon != null
+            ? 13.0
+            : null,
       ),
       semanticLabel: display.label.isNotEmpty
           ? '${index + 1} ${display.label}'

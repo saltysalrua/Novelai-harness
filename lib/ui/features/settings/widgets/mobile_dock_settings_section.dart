@@ -358,7 +358,11 @@ class _DockLivePreview extends StatelessWidget {
                     // 右侧常驻主生成胶囊占位
                     Container(
                       height: 36,
-                      padding: const EdgeInsets.symmetric(horizontal: 13),
+                      padding: AppPillMetrics.padding(
+                        height: 36.0,
+                        normalHorizontal: AppSpacing.smMd,
+                        leadingIconSize: 15.0,
+                      ),
                       decoration: BoxDecoration(
                         color: colors.primary,
                         borderRadius: BorderRadius.circular(AppRadius.pill),
@@ -581,9 +585,12 @@ class _HiddenDockItemChip extends StatelessWidget {
       backgroundColor: colors.cardBackground,
       borderColor: context.surfaceBorderColor,
       boxShadow: context.shadowControl,
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.md,
+      padding: AppPillMetrics.paddingForContent(
+        fontSize: 12.0,
         vertical: AppSpacing.xsSm,
+        minHeight: 34.0,
+        normalHorizontal: AppSpacing.smMd,
+        leadingIconSize: 14.0,
       ),
       semanticButton: true,
       child: AppIconLabel(
