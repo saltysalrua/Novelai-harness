@@ -451,8 +451,15 @@ class AppCardResize extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final resolvedDuration = AppMotion.resolveDuration(context, duration);
+    // Flutter 的 RenderAnimatedSize 在 duration == Duration.zero 时会在
+    // performLayout 期间同步触发 AnimationController 监听并调用 markNeedsLayout()，
+    // 导致 Debug 断言崩溃；零时长（如开启减少动画）下直接返回静态子树等价且零开销。
+    if (resolvedDuration <= Duration.zero) {
+      return child;
+    }
     return AnimatedSize(
-      duration: AppMotion.resolveDuration(context, duration),
+      duration: resolvedDuration,
       curve: curve,
       alignment: alignment,
       clipBehavior: clipBehavior,

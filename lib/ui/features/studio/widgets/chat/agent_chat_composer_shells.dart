@@ -9,6 +9,7 @@ import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_surface_tone_scope.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
+import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 import 'package:novelai_harness/ui/core/widgets/overlay_anchor.dart';
 import 'package:novelai_harness/ui/core/widgets/stable_edge_selection.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/tour/studio_tour_anchor.dart';
@@ -221,11 +222,8 @@ class AgentChatCompactFloatingComposer extends StatelessWidget {
           children: [
             implicitAutoLinksPreview,
             attachmentPreview,
-            AnimatedSize(
-              duration: AppMotion.resolveDuration(
-                context,
-                AppMotionDurations.fast,
-              ),
+            AppCardResize(
+              duration: AppMotionDurations.fast,
               curve: AppMotionCurves.smoothOut,
               alignment: Alignment.bottomCenter,
               child: isExpanded

@@ -230,11 +230,8 @@ class _CloudSyncPopoverState extends State<CloudSyncPopover> {
               final maxPopoverHeight = constraints.hasBoundedHeight
                   ? math.min(420.0, constraints.maxHeight)
                   : 420.0;
-              return AnimatedSize(
-                duration: AppMotion.resolveDuration(
-                  context,
-                  AppMotionDurations.fast,
-                ),
+              return AppCardResize(
+                duration: AppMotionDurations.fast,
                 curve: AppMotionCurves.smoothOut,
                 alignment: widget.preferAbove
                     ? Alignment.bottomCenter

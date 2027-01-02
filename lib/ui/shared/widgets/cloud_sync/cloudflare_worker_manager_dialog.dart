@@ -1172,12 +1172,9 @@ class _CloudflareWorkerManagerDialogState
             const SizedBox(height: AppSpacing.md),
             _buildCredentialsSection(context),
             const SizedBox(height: AppSpacing.md),
-            AnimatedSize(
-              duration: AppMotion.resolveDuration(
-                context,
-                AppMotionDurations.quick,
-              ),
-              curve: AppMotion.resolveCurve(context, AppMotionCurves.smoothOut),
+            AppCardResize(
+              duration: AppMotionDurations.quick,
+              curve: AppMotionCurves.smoothOut,
               alignment: Alignment.topCenter,
               child: _mode == CloudflareWorkerManagerMode.upgrade
                   ? _buildUpgradeBody(context)

@@ -798,11 +798,8 @@ class _TimelineThoughtNodeState extends State<_TimelineThoughtNode> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          AnimatedSize(
-            duration: AppMotion.resolveDuration(
-              context,
-              AppMotionDurations.fast,
-            ),
+          AppCardResize(
+            duration: AppMotionDurations.fast,
             curve: AppMotionCurves.smoothOut,
             alignment: Alignment.topLeft,
             child: SelectableText(

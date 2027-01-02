@@ -431,11 +431,8 @@ class _KeySwitcherOptionRow extends StatelessWidget {
                     color: isSelected ? colors.primary : colors.textPrimary,
                   ),
                 ),
-                AnimatedSize(
-                  duration: AppMotion.resolveDuration(
-                    context,
-                    AppMotionDurations.quick,
-                  ),
+                AppCardResize(
+                  duration: AppMotionDurations.quick,
                   curve: AppMotionCurves.smoothOut,
                   alignment: Alignment.topLeft,
                   child: secondaryInfo,
