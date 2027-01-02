@@ -23,6 +23,7 @@ class AiEditImageTool extends AgentTool {
   final OnImageGeneratedCallback? _onGenerated;
   final OnBeforeGenerateCallback? _onBeforeGenerate;
   final OnConfirmPaidAiEditCallback? _onConfirmPaidEdit;
+  final StudioToolExecutionGate? _executionGate;
 
   AiEditImageTool({
     required this._repository,
@@ -30,6 +31,7 @@ class AiEditImageTool extends AgentTool {
     this._onGenerated,
     this._onBeforeGenerate,
     this._onConfirmPaidEdit,
+    this._executionGate,
   }) : super(
          name: 'ai_edit_image',
          label: 'AI 整图编辑',
@@ -78,7 +80,15 @@ class AiEditImageTool extends AgentTool {
        );
 
   @override
-  Future<ToolResult> execute(
+  Future<ToolResult> execute(String toolCallId, Map<String, dynamic> args) {
+    final gate = _executionGate;
+    if (gate != null) {
+      return gate(() => _executeInternal(toolCallId, args));
+    }
+    return _executeInternal(toolCallId, args);
+  }
+
+  Future<ToolResult> _executeInternal(
     String toolCallId,
     Map<String, dynamic> args,
   ) async {

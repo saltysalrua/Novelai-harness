@@ -33,6 +33,11 @@ typedef OnConfirmPaidUpscaleCallback = Future<bool> Function({
   required int inputHeight,
 });
 
+/// 工具独占执行闸门：用于在保持具体工具运行时类型不变的前提下，将整次工具执行包入工作台互斥锁与运行态 Zone。
+typedef StudioToolExecutionGate = Future<ToolResult> Function(
+  Future<ToolResult> Function() action,
+);
+
 /// 构建付费生图的原因说明 (供确认弹问与取消提示共用)
 ///
 /// 参数超出 Opus 免费区间时列出具体原因；参数在免费区间内但仍需扣费时
@@ -97,6 +102,7 @@ class NovelAiGenerateTool extends AgentTool {
   final CurrentAccountInfoGetter? getAccountInfo;
   final OnBeforeGenerateCallback? onBeforeGenerate;
   final Future<bool> Function()? ensureVibesEncoded;
+  final StudioToolExecutionGate? executionGate;
 
   NovelAiGenerateTool({
     required this.repository,
@@ -108,6 +114,7 @@ class NovelAiGenerateTool extends AgentTool {
     this.getAccountInfo,
     this.onBeforeGenerate,
     this.ensureVibesEncoded,
+    this.executionGate,
   }) : super(
          name: 'novelai_generate',
          label: '图像生成',
@@ -120,7 +127,15 @@ class NovelAiGenerateTool extends AgentTool {
        );
 
   @override
-  Future<ToolResult> execute(
+  Future<ToolResult> execute(String toolCallId, Map<String, dynamic> args) {
+    final gate = executionGate;
+    if (gate != null) {
+      return gate(() => _executeInternal(toolCallId, args));
+    }
+    return _executeInternal(toolCallId, args);
+  }
+
+  Future<ToolResult> _executeInternal(
     String toolCallId,
     Map<String, dynamic> args,
   ) async {
@@ -308,6 +323,7 @@ class NovelAiUpscaleTool extends AgentTool {
   final OnImageGeneratedCallback? _onUpscaled;
   final CurrentAccountInfoGetter? getAccountInfo;
   final OnConfirmPaidUpscaleCallback? onConfirmPaidUpscale;
+  final StudioToolExecutionGate? executionGate;
 
   NovelAiUpscaleTool({
     required this._repository,
@@ -315,6 +331,7 @@ class NovelAiUpscaleTool extends AgentTool {
     this._onUpscaled,
     this.getAccountInfo,
     this.onConfirmPaidUpscale,
+    this.executionGate,
   }) : super(
          name: 'novelai_upscale',
          label: 'NovelAI 图像超分放大',
@@ -332,7 +349,15 @@ class NovelAiUpscaleTool extends AgentTool {
        );
 
   @override
-  Future<ToolResult> execute(
+  Future<ToolResult> execute(String toolCallId, Map<String, dynamic> args) {
+    final gate = executionGate;
+    if (gate != null) {
+      return gate(() => _executeInternal(toolCallId, args));
+    }
+    return _executeInternal(toolCallId, args);
+  }
+
+  Future<ToolResult> _executeInternal(
     String toolCallId,
     Map<String, dynamic> args,
   ) async {

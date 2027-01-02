@@ -196,38 +196,12 @@ class _PinnedWorkspaceRootState {
 }
 
 class _StudioGenerationRunState {
+  static final Object zoneKey = Object();
+
+  static _StudioGenerationRunState? get current =>
+      Zone.current[zoneKey] as _StudioGenerationRunState?;
+
   bool wasViewingLatest = false;
-}
-
-class _ExclusiveStudioTool extends AgentTool {
-  static final Object _runStateZoneKey = Object();
-
-  static _StudioGenerationRunState? get currentRunState =>
-      Zone.current[_runStateZoneKey] as _StudioGenerationRunState?;
-
-  final AgentTool _inner;
-  final Future<T> Function<T>(Future<T> Function() action) _runExclusive;
-
-  _ExclusiveStudioTool(this._inner, this._runExclusive)
-    : super(
-        name: _inner.name,
-        label: _inner.label,
-        description: _inner.description,
-        parameters: _inner.parameters,
-        executionMode: _inner.executionMode,
-      );
-
-  @override
-  Future<ToolResult> execute(String toolCallId, Map<String, dynamic> args) {
-    return _runExclusive(
-      () => runZoned(
-        () => _inner.execute(toolCallId, args),
-        zoneValues: <Object?, Object?>{
-          _runStateZoneKey: _StudioGenerationRunState(),
-        },
-      ),
-    );
-  }
 }
 
 /// 纯装配器：负责同步技能注册表、构建并注册全部内置/自定义/MCP 工具、
@@ -261,15 +235,26 @@ class StudioToolAssembler {
     OnConfirmPaidAiEditCallback? confirmPaidAiEdit,
   }) {
     // Agent / MCP 生图、修复与编辑共用的进度与落图回调（运行态绑定到每次独占调用的 Zone）
+    Future<ToolResult> runExclusiveTool(Future<ToolResult> Function() action) {
+      return host.runExclusiveStudioAction(
+        () => runZoned(
+          action,
+          zoneValues: <Object?, Object?>{
+            _StudioGenerationRunState.zoneKey: _StudioGenerationRunState(),
+          },
+        ),
+      );
+    }
+
     void captureViewingLatest() {
-      final runState = _ExclusiveStudioTool.currentRunState;
+      final runState = _StudioGenerationRunState.current;
       if (runState != null) {
         runState.wasViewingLatest = host.isViewingLatest;
       }
     }
 
     bool currentWasViewingLatest() =>
-        _ExclusiveStudioTool.currentRunState?.wasViewingLatest ??
+        _StudioGenerationRunState.current?.wasViewingLatest ??
         host.isViewingLatest;
 
     void handleProgress(NaiStreamProgress progress) {
@@ -310,66 +295,55 @@ class StudioToolAssembler {
     }
 
     final tools = <AgentTool>[
-      _ExclusiveStudioTool(
-        NovelAiGenerateTool(
-          repository: host.repository,
-          configService: host.configService,
-          getCurrentParams: () => host.params,
-          onBeforeGenerate: () {
-            captureViewingLatest();
-            if (host.params.seedTiming == NaiSeedTiming.before) {
-              host.applySeedMutationBefore();
-              host.requestGlobalNotify();
-            }
-          },
-          onProgress: handleProgress,
-          onGenerated: (image) => handleGenerated(
-            image,
-            applySeedAfter: true,
-            refreshAccount: true,
-          ),
-          onConfirmPaidGeneration: confirmPaidGeneration,
-          getAccountInfo: () => host.accountInfo,
-          ensureVibesEncoded: host.ensurePendingVibesEncoded,
-        ),
-        host.runExclusiveStudioAction,
-      ),
-      _ExclusiveStudioTool(
-        NovelAiUpscaleTool(
-          repository: host.repository,
-          configService: host.configService,
-          onUpscaled: (image) {
-            host.recordImageGeneration(image, source: ImageGenSource.upscale);
-            host.setSelectedImage(image);
+      NovelAiGenerateTool(
+        repository: host.repository,
+        configService: host.configService,
+        getCurrentParams: () => host.params,
+        onBeforeGenerate: () {
+          captureViewingLatest();
+          if (host.params.seedTiming == NaiSeedTiming.before) {
+            host.applySeedMutationBefore();
             host.requestGlobalNotify();
-          },
-          getAccountInfo: () => host.accountInfo,
-          onConfirmPaidUpscale: confirmPaidUpscale,
-        ),
-        host.runExclusiveStudioAction,
+          }
+        },
+        onProgress: handleProgress,
+        onGenerated: (image) =>
+            handleGenerated(image, applySeedAfter: true, refreshAccount: true),
+        onConfirmPaidGeneration: confirmPaidGeneration,
+        getAccountInfo: () => host.accountInfo,
+        ensureVibesEncoded: host.ensurePendingVibesEncoded,
+        executionGate: runExclusiveTool,
       ),
-      _ExclusiveStudioTool(
-        NovelAiInpaintTool(
-          repository: host.repository,
-          configService: host.configService,
-          getCurrentParams: () => host.params,
-          onBeforeGenerate: captureViewingLatest,
-          onProgress: handleProgress,
-          onGenerated: (image) => handleGenerated(image, refreshAccount: true),
-          onConfirmPaidGeneration: confirmPaidGeneration,
-          getAccountInfo: () => host.accountInfo,
-        ),
-        host.runExclusiveStudioAction,
+      NovelAiUpscaleTool(
+        repository: host.repository,
+        configService: host.configService,
+        onUpscaled: (image) {
+          host.recordImageGeneration(image, source: ImageGenSource.upscale);
+          host.setSelectedImage(image);
+          host.requestGlobalNotify();
+        },
+        getAccountInfo: () => host.accountInfo,
+        onConfirmPaidUpscale: confirmPaidUpscale,
+        executionGate: runExclusiveTool,
       ),
-      _ExclusiveStudioTool(
-        AiEditImageTool(
-          repository: host.repository,
-          configService: host.configService,
-          onBeforeGenerate: captureViewingLatest,
-          onGenerated: handleGenerated,
-          onConfirmPaidEdit: confirmPaidAiEdit,
-        ),
-        host.runExclusiveStudioAction,
+      NovelAiInpaintTool(
+        repository: host.repository,
+        configService: host.configService,
+        getCurrentParams: () => host.params,
+        onBeforeGenerate: captureViewingLatest,
+        onProgress: handleProgress,
+        onGenerated: (image) => handleGenerated(image, refreshAccount: true),
+        onConfirmPaidGeneration: confirmPaidGeneration,
+        getAccountInfo: () => host.accountInfo,
+        executionGate: runExclusiveTool,
+      ),
+      AiEditImageTool(
+        repository: host.repository,
+        configService: host.configService,
+        onBeforeGenerate: captureViewingLatest,
+        onGenerated: handleGenerated,
+        onConfirmPaidEdit: confirmPaidAiEdit,
+        executionGate: runExclusiveTool,
       ),
       DanbooruTagsTool(
         suggestTool: NovelAiSuggestTagsTool(

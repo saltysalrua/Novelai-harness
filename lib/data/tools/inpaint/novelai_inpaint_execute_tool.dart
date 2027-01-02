@@ -10,6 +10,7 @@ class NovelAiInpaintTool extends AgentTool {
   final OnConfirmPaidGenerationCallback? _onConfirmPaidGeneration;
   final CurrentAccountInfoGetter? _getAccountInfo;
   final OnBeforeGenerateCallback? _onBeforeGenerate;
+  final StudioToolExecutionGate? _executionGate;
 
   NovelAiInpaintTool({
     required this._repository,
@@ -20,6 +21,7 @@ class NovelAiInpaintTool extends AgentTool {
     this._onConfirmPaidGeneration,
     this._getAccountInfo,
     this._onBeforeGenerate,
+    this._executionGate,
   }) : super(
          name: 'novelai_inpaint',
          label: '局部修复 / 焦点特写重绘',
@@ -60,7 +62,15 @@ class NovelAiInpaintTool extends AgentTool {
        );
 
   @override
-  Future<ToolResult> execute(
+  Future<ToolResult> execute(String toolCallId, Map<String, dynamic> args) {
+    final gate = _executionGate;
+    if (gate != null) {
+      return gate(() => _executeInternal(toolCallId, args));
+    }
+    return _executeInternal(toolCallId, args);
+  }
+
+  Future<ToolResult> _executeInternal(
     String toolCallId,
     Map<String, dynamic> args,
   ) async {
