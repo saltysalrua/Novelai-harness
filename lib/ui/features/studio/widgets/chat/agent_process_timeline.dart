@@ -265,18 +265,28 @@ class _AgentProcessTimelineState extends State<AgentProcessTimeline> {
         liveThoughts.startsWith(_cachedLiveFirstLineSourcePrefix)) {
       return _cachedLiveFirstLine;
     }
-    final line = firstCleanProcessLine(liveThoughts);
-    if (line.isNotEmpty) {
-      final nl = liveThoughts.indexOf('\n');
-      if (nl >= 0) {
-        _cachedLiveFirstLineSourcePrefix = liveThoughts.substring(0, nl + 1);
-        _cachedLiveFirstLine = line;
+    var start = 0;
+    final len = liveThoughts.length;
+    while (start < len) {
+      final nl = liveThoughts.indexOf('\n', start);
+      final rawLine = liveThoughts.substring(start, nl < 0 ? len : nl);
+      final line = sanitizeProcessLine(rawLine, alreadyStripped: true);
+      if (line.isNotEmpty) {
+        if (nl >= 0) {
+          _cachedLiveFirstLineSourcePrefix = liveThoughts.substring(0, nl + 1);
+          _cachedLiveFirstLine = line;
+        } else {
+          _cachedLiveFirstLineSourcePrefix = '';
+          _cachedLiveFirstLine = '';
+        }
+        return line;
       }
-    } else {
-      _cachedLiveFirstLineSourcePrefix = '';
-      _cachedLiveFirstLine = '';
+      if (nl < 0) break;
+      start = nl + 1;
     }
-    return line;
+    _cachedLiveFirstLineSourcePrefix = '';
+    _cachedLiveFirstLine = '';
+    return '';
   }
 
   Widget _buildLiveTail(
@@ -592,10 +602,15 @@ class _TimelineThoughtNodeState extends State<_TimelineThoughtNode> {
       if (_sanitizer.advance(_resolvedStreamText)) {
         _cachedStreamBlocks.clear();
         _collapsedStreamPreview = '';
+        _streamExceedsCollapse = false;
       }
       _updateCollapsedStreamPreview();
       return;
     }
+    _sanitizer.reset();
+    _cachedStreamBlocks.clear();
+    _collapsedStreamPreview = '';
+    _streamExceedsCollapse = false;
     _staticCleanedText = sanitizeThoughtParagraphs(
       widget.text,
       alreadyStripped: widget.alreadyStripped,
@@ -616,8 +631,9 @@ class _TimelineThoughtNodeState extends State<_TimelineThoughtNode> {
     for (var i = 0; i < committed.length; i++) {
       final block = committed[i];
       if (buffer.isNotEmpty) {
-        buffer.write(committed[i - 1].hasBlankGapAfter ? '\n\n' : '\n');
-        lineCount += committed[i - 1].hasBlankGapAfter ? 2 : 1;
+        final hasBlankGap = committed[i - 1].hasBlankGapAfter;
+        buffer.write(hasBlankGap ? '\n\n' : '\n');
+        if (hasBlankGap) lineCount += 1;
       }
       buffer.write(block.text);
       lineCount += '\n'.allMatches(block.text).length + 1;
@@ -631,8 +647,9 @@ class _TimelineThoughtNodeState extends State<_TimelineThoughtNode> {
     final tail = _sanitizer.tailText(_resolvedStreamText);
     if (tail.isNotEmpty) {
       if (buffer.isNotEmpty) {
-        buffer.write(committed.last.hasBlankGapAfter ? '\n\n' : '\n');
-        lineCount += committed.last.hasBlankGapAfter ? 2 : 1;
+        final hasBlankGap = committed.last.hasBlankGapAfter;
+        buffer.write(hasBlankGap ? '\n\n' : '\n');
+        if (hasBlankGap) lineCount += 1;
       }
       buffer.write(tail);
       lineCount += '\n'.allMatches(tail).length + 1;

@@ -161,6 +161,27 @@ void main() {
 
       controller.dispose();
     });
+
+    test('帧背压回调丢失时经兜底超时自动解除等待，避免离屏或无帧场景永久锁死', () async {
+      final controller = StreamingTextController(
+        framePacerTimeout: const Duration(milliseconds: 80),
+      );
+      var notifyCount = 0;
+      controller.addListener(() => notifyCount++);
+      // 模拟永远不回调的 pacer（例如保活离屏或无新帧调度）
+      controller.attachFramePacer((_) {});
+
+      controller.appendContent('first');
+      await Future<void>.delayed(const Duration(milliseconds: 70));
+      expect(notifyCount, 1);
+
+      controller.appendContent(' second');
+      await Future<void>.delayed(const Duration(milliseconds: 180));
+      expect(notifyCount, 2);
+      expect(controller.content, 'first second');
+
+      controller.dispose();
+    });
   });
 
   group('LiveProgressController', () {
@@ -410,6 +431,19 @@ void main() {
       // 每行最多被扫描一次，累计扫描字符数 <= 全文长度
       expect(scanner.totalScannedChars, lessThanOrEqualTo(fullText.length));
       expect(sw.elapsedMilliseconds, lessThan(200));
+    });
+
+    test('相邻无空行闭合代码块后紧跟未闭合围栏时，splitOpenFenceTail 仅拆分最后一个未闭合围栏', () {
+      final scanner = StreamingMarkdownBlockScanner();
+      const text =
+          '```dart\nfinal first = 1;\n```\n```python\ndef second():\n    return 2';
+      scanner.advance(text);
+
+      expect(scanner.hasOpenFence, isTrue);
+      final split = scanner.splitOpenFenceTail(scanner.tailOf(text));
+      expect(split, isNotNull);
+      expect(split!.prefixMarkdown, '```dart\nfinal first = 1;\n```');
+      expect(split.codeBody, 'def second():\n    return 2');
     });
   });
 

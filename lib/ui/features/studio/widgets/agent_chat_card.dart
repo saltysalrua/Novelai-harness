@@ -186,6 +186,14 @@ class AgentChatCardState extends State<AgentChatCard> {
   late Listenable _chatListenable;
 
   void _scheduleStreamingPostFrame(VoidCallback onFrameCommitted) {
+    // 若本轮 notifyListeners 未触发任何重建/重绘（如窄屏保活离屏、浮层遮挡或折叠静默态），
+    // addPostFrameCallback 不会主动调度新帧；直接经 microtask 放行避免背压锁死。
+    if (!SchedulerBinding.instance.hasScheduledFrame) {
+      scheduleMicrotask(() {
+        if (mounted) onFrameCommitted();
+      });
+      return;
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) onFrameCommitted();
     });

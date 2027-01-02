@@ -61,6 +61,7 @@ class _ChatContextExportDialogState extends State<ChatContextExportDialog> {
   late final List<NaiGeneratedImage> _canvasImages;
   late final Set<int> _selectedTurns;
   late final Set<String> _selectedCanvasIds;
+  final Set<String> _requestedThumbnailIds = <String>{};
 
   final TextEditingController _contextPathController = TextEditingController();
   final TextEditingController _bundlePathController = TextEditingController();
@@ -71,6 +72,8 @@ class _ChatContextExportDialogState extends State<ChatContextExportDialog> {
   final SmoothWheelScrollController _contextTurnListController =
       SmoothWheelScrollController();
   final SmoothWheelScrollController _bundleTurnListController =
+      SmoothWheelScrollController();
+  final SmoothWheelScrollController _canvasGridController =
       SmoothWheelScrollController();
 
   _ExportDialogTab _activeTab = _ExportDialogTab.context;
@@ -101,10 +104,18 @@ class _ChatContextExportDialogState extends State<ChatContextExportDialog> {
       _canvasMode = _CanvasBundleMode.none;
     }
     for (final img in _canvasImages.take(24)) {
-      if (widget.viewModel.canvas.getThumbnailBytes(img) == null &&
-          img.displayFilePath == null) {
-        unawaited(widget.viewModel.canvas.ensureThumbnailLoaded(img));
-      }
+      _ensureThumbnailRequested(img);
+    }
+  }
+
+  void _ensureThumbnailRequested(NaiGeneratedImage img) {
+    if (widget.viewModel.canvas.getThumbnailBytes(img) != null ||
+        img.bytes.isNotEmpty ||
+        img.displayFilePath != null) {
+      return;
+    }
+    if (_requestedThumbnailIds.add(img.id)) {
+      unawaited(widget.viewModel.canvas.ensureThumbnailLoaded(img));
     }
   }
 
@@ -116,11 +127,19 @@ class _ChatContextExportDialogState extends State<ChatContextExportDialog> {
     _bundleScrollController.dispose();
     _contextTurnListController.dispose();
     _bundleTurnListController.dispose();
+    _canvasGridController.dispose();
     super.dispose();
   }
 
-  int get _selectedChatImageCount =>
-      widget.viewModel.countExportableChatImages(turnIndices: _selectedTurns);
+  int get _selectedChatImageCount {
+    var count = 0;
+    for (final turn in _turns) {
+      if (_selectedTurns.contains(turn.turnIndex)) {
+        count += turn.chatImageCount;
+      }
+    }
+    return count;
+  }
 
   Set<String> get _resolvedCanvasIds => switch (_canvasMode) {
     _CanvasBundleMode.none => const <String>{},
@@ -819,12 +838,16 @@ class _ChatContextExportDialogState extends State<ChatContextExportDialog> {
 
   Widget _buildCanvasPickerGrid(BuildContext context) {
     final colors = context.colors;
+    final useViewportScrolling = _canvasImages.length > 18;
     return ValueListenableBuilder<Map<String, Uint8List>>(
       valueListenable: widget.viewModel.canvas.thumbnailBytesNotifier,
       builder: (context, _, _) {
-        return GridView.builder(
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
+        final grid = GridView.builder(
+          controller: useViewportScrolling ? _canvasGridController : null,
+          shrinkWrap: !useViewportScrolling,
+          physics: useViewportScrolling
+              ? const ClampingScrollPhysics()
+              : const NeverScrollableScrollPhysics(),
           gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
             maxCrossAxisExtent: 84,
             crossAxisSpacing: AppSpacing.sm,
@@ -834,6 +857,9 @@ class _ChatContextExportDialogState extends State<ChatContextExportDialog> {
           itemCount: _canvasImages.length,
           itemBuilder: (context, index) {
             final img = _canvasImages[index];
+            if (_canvasMode == _CanvasBundleMode.custom) {
+              _ensureThumbnailRequested(img);
+            }
             final selected = _selectedCanvasIds.contains(img.id);
             final thumb =
                 widget.viewModel.canvas.getThumbnailBytes(img) ??
@@ -915,6 +941,8 @@ class _ChatContextExportDialogState extends State<ChatContextExportDialog> {
             );
           },
         );
+        if (!useViewportScrolling) return grid;
+        return SizedBox(height: 260, child: grid);
       },
     );
   }

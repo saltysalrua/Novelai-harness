@@ -1150,16 +1150,26 @@ void main() {
         includeThoughts: true,
         includeToolCalls: true,
         messageImagePaths: {
-          'u1': ['images/chat_01_ref.png'],
-          't1': ['images/chat_02_chat.png'],
+          'u1': {0: 'images/chat_01_ref.png'},
+          't1': {0: 'images/chat_02_chat.png'},
         },
         title: '测试上下文',
       );
       expect(md, contains('# 测试上下文'));
+      expect(md, contains('- Messages: `4`'));
       expect(md, contains('内部思考1'));
       expect(md, contains('![ref.png](images/chat_01_ref.png)'));
       expect(md, contains('![chat_image_1](images/chat_02_chat.png)'));
       expect(md, isNot(contains('[回复 #1]')));
+
+      // includeToolCalls=false 时 Markdown 头部计数与 JSON messageCount 严格一致，且不泄露工具正文
+      final mdNoTools = ContextExportFormatter.formatMarkdown(
+        byReply,
+        includeThoughts: false,
+        includeToolCalls: false,
+      );
+      expect(mdNoTools, contains('- Messages: `3`'));
+      expect(mdNoTools, isNot(contains('已发送预览图')));
 
       final jsonDoc =
           jsonDecode(
@@ -1171,6 +1181,7 @@ void main() {
               )
               as Map<String, dynamic>;
       expect(jsonDoc['version'], 1);
+      expect(jsonDoc['messageCount'], 3);
       final serialized = jsonDoc['messages'] as List<dynamic>;
       // t1 有 chatDisplayImages 即使 includeToolCalls=false 仍保留，t1_hidden 过滤掉
       expect(serialized.map((e) => (e as Map<String, dynamic>)['id']), [
@@ -1178,6 +1189,20 @@ void main() {
         'a1',
         't1',
       ]);
+      final t1Json = serialized[2] as Map<String, dynamic>;
+      expect(t1Json['content'], isEmpty);
+      expect(t1Json.containsKey('toolName'), isFalse);
+
+      // 工具输出含三反引号时应动态升级围栏长度，避免击穿 Markdown 代码块
+      final mdWithFence = ContextExportFormatter.formatMarkdown([
+        AgentMessage(
+          id: 't_fence',
+          role: AgentRole.tool,
+          toolName: 'workspace_files',
+          content: '```dart\nprint(1);\n```',
+        ),
+      ]);
+      expect(mdWithFence, contains('````text\n```dart\nprint(1);\n```\n````'));
     });
 
     test('ContextMemoryTool export_file 与 pack_assets 参数校验与回调分发', () async {
@@ -1264,17 +1289,20 @@ void main() {
         }
       });
 
-      // 越界路径必须被 WorkspacePathGuard 拒绝
-      await expectLater(
-        () => SessionExportService.saveContextToWorkspace(
-          workspaceRoot: tempDir.path,
-          request: ContextExportRequest(
-            messages: messages,
-            relativePath: '../escape.md',
+      // 越界路径、裸 `..` 与目录尾斜杠必须全部被拒绝
+      for (final badPath in const ['../escape.md', '..', 'exports/sub/']) {
+        await expectLater(
+          () => SessionExportService.saveContextToWorkspace(
+            workspaceRoot: tempDir.path,
+            request: ContextExportRequest(
+              messages: messages,
+              relativePath: badPath,
+            ),
           ),
-        ),
-        throwsFormatException,
-      );
+          throwsFormatException,
+          reason: 'badPath=$badPath',
+        );
+      }
 
       final mdResult = await SessionExportService.saveContextToWorkspace(
         workspaceRoot: tempDir.path,
@@ -1288,6 +1316,69 @@ void main() {
       final savedMdFile = File('${tempDir.path}/saved/demo.md');
       expect(await savedMdFile.exists(), isTrue);
       expect(await savedMdFile.readAsString(), contains('第一轮回答'));
+
+      // 同名二次写入不得静默覆盖，自动递增序号
+      final mdResult2 = await SessionExportService.saveContextToWorkspace(
+        workspaceRoot: tempDir.path,
+        request: ContextExportRequest(
+          messages: messages,
+          format: ContextExportFormat.markdown,
+          relativePath: 'saved/demo',
+        ),
+      );
+      expect(mdResult2.relativePath, 'saved/demo_2.md');
+      expect(await File('${tempDir.path}/saved/demo_2.md').exists(), isTrue);
+
+      // 空内容打包必须拒绝，不得写出只含空 manifest 的空 ZIP
+      await expectLater(
+        () => SessionExportService.buildAssetBundleZip(
+          messages: const [],
+          includeContext: false,
+          includeChatImages: false,
+          canvasImages: const [],
+          config: const AppConfig(),
+          loadCanvasBytes: (_) async => null,
+        ),
+        throwsStateError,
+      );
+
+      // 同条消息第 0 张图读取失败时，第 1 张图的 ZIP 路径必须仍精准绑定到第 1 张图
+      final partialImagesMsg = AgentMessage(
+        id: 'u_partial',
+        role: AgentRole.user,
+        content: '包含损坏图与正常图',
+        images: [
+          const AgentMessageImage(
+            base64: '',
+            filePath: '/nonexistent/missing_0.png',
+            mimeType: 'image/png',
+            fileName: 'missing_first.png',
+          ),
+          AgentMessageImage(
+            base64: base64Encode(png),
+            mimeType: 'image/png',
+            fileName: 'valid_second.png',
+          ),
+        ],
+      );
+      final partialZip = await SessionExportService.buildAssetBundleZip(
+        messages: [partialImagesMsg],
+        includeContext: true,
+        includeChatImages: true,
+        canvasImages: const [],
+        config: const AppConfig(),
+        loadCanvasBytes: (_) async => null,
+      );
+      final partialArchive = ZipDecoder().decodeBytes(partialZip.zipBytes);
+      final partialMd = utf8.decode(
+        partialArchive.findFile('conversation.md')!.content as List<int>,
+      );
+      expect(partialMd, contains('- [Image] missing_first.png (`image/png`)'));
+      expect(
+        partialMd,
+        contains('![valid_second.png](images/chat_01_valid_second.png)'),
+      );
+      expect(partialMd, isNot(contains('![missing_first.png]')));
 
       final canvasImg = NaiGeneratedImage(
         id: 'canvas-img-001',

@@ -706,6 +706,10 @@ mixin _StudioHarnessMixin on _StudioCore {
         byteLength: 0,
       );
     }
+    final exportableCount = ContextExportFormatter.filterExportableMessages(
+      messages,
+      includeToolCalls: includeToolCalls,
+    ).length;
     final coreFormat = _toCoreExportFormat(format);
     final bytes = SessionExportService.buildContextBytes(
       messages: messages,
@@ -727,7 +731,7 @@ mixin _StudioHarnessMixin on _StudioCore {
     );
     return ChatContextExportOutcome(
       savedPath: savedPath,
-      messageCount: messages.length,
+      messageCount: exportableCount,
       byteLength: bytes.length,
     );
   }

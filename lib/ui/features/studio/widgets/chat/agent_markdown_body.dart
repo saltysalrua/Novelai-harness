@@ -222,6 +222,7 @@ class StreamingMarkdownBlockScanner {
   int _scanOffset = 0;
   int _currentBlockStart = 0;
   String? _openFenceMarker;
+  int? _openFenceStartOffset;
   String _lastScannedSource = '';
   int _tailBlockIndex = 0;
   int _totalScannedChars = 0;
@@ -230,6 +231,14 @@ class StreamingMarkdownBlockScanner {
   String get committedPrefix => _committedPrefix;
   int get tailBlockIndex => _tailBlockIndex;
   bool get hasOpenFence => _openFenceMarker != null;
+
+  /// 当前未闭合围栏起始行相对于 `tailOf(data)` 的字符偏移；无未闭合围栏时为 null。
+  int? get openFenceTailOffset {
+    final start = _openFenceStartOffset;
+    if (_openFenceMarker == null || start == null) return null;
+    final relative = start - _currentBlockStart;
+    return relative >= 0 ? relative : null;
+  }
 
   /// 累计扫描字符数（供单测验证增量扫描严格线性 O(N)）
   @visibleForTesting
@@ -241,6 +250,7 @@ class StreamingMarkdownBlockScanner {
     _scanOffset = 0;
     _currentBlockStart = 0;
     _openFenceMarker = null;
+    _openFenceStartOffset = null;
     _lastScannedSource = '';
     _tailBlockIndex = 0;
   }
@@ -276,6 +286,7 @@ class StreamingMarkdownBlockScanner {
       _scanOffset = _committedPrefix.length;
       _currentBlockStart = _committedPrefix.length;
       _openFenceMarker = null;
+      _openFenceStartOffset = null;
     }
 
     final len = data.length;
@@ -292,8 +303,10 @@ class StreamingMarkdownBlockScanner {
       if (_openFenceMarker == null) {
         if (_startsWithAt(data, trimmedStart, nl, '```')) {
           _openFenceMarker = '```';
+          _openFenceStartOffset = lineStart;
         } else if (_startsWithAt(data, trimmedStart, nl, '~~~')) {
           _openFenceMarker = '~~~';
+          _openFenceStartOffset = lineStart;
         } else if (trimmedStart >= nl) {
           if (lineStart > _currentBlockStart && nextLineStart < len) {
             final blockText = data.substring(_currentBlockStart, lineStart);
@@ -313,6 +326,7 @@ class StreamingMarkdownBlockScanner {
         }
       } else if (_startsWithAt(data, trimmedStart, nl, _openFenceMarker!)) {
         _openFenceMarker = null;
+        _openFenceStartOffset = null;
       }
 
       _totalScannedChars += nextLineStart - lineStart;
@@ -326,6 +340,18 @@ class StreamingMarkdownBlockScanner {
   String tailOf(String data) => _currentBlockStart <= data.length
       ? data.substring(_currentBlockStart)
       : '';
+
+  /// 按当前扫描器记录的未闭合围栏起点，精准拆分围栏前 Markdown 与正在流式增长的代码主体。
+  /// 即使尾段内包含相邻无空行的已闭合代码块，也只定位到最后一个未闭合围栏。
+  ({String prefixMarkdown, String codeBody})? splitOpenFenceTail(String tail) {
+    final fenceOffset = openFenceTailOffset;
+    if (fenceOffset == null || fenceOffset >= tail.length) return null;
+    final nl = tail.indexOf('\n', fenceOffset);
+    if (nl < 0) return null;
+    final prefix = tail.substring(0, fenceOffset).trimRight();
+    final body = tail.substring(nl + 1);
+    return (prefixMarkdown: prefix, codeBody: body);
+  }
 
   /// 流式结束时是否可安全复用已缓存的提交块
   bool canReuseOnFinish(String data) {
@@ -486,50 +512,14 @@ class _AgentMarkdownBodyState extends State<AgentMarkdownBody> {
     );
   }
 
-  /// 检测流式尾段是否由一个正在增长的未闭合围栏代码块组成；若是则拆出围栏前的普通文本与代码主体，
-  /// 交由 [_StreamingOpenFenceCodeBlock] 按固定行块增量缓存，避免 100+ 行代码流式输出时每帧全量 AST 解析与整块重排。
-  static ({String prefixMarkdown, String codeBody})? _splitOpenFenceTail(
-    String tail,
-  ) {
-    final len = tail.length;
-    var offset = 0;
-    while (offset < len) {
-      final nl = tail.indexOf('\n', offset);
-      final lineEnd = nl < 0 ? len : nl;
-      final trimmed = StreamingMarkdownBlockScanner._trimLeftRange(
-        tail,
-        offset,
-        lineEnd,
-      );
-      if (StreamingMarkdownBlockScanner._startsWithAt(
-            tail,
-            trimmed,
-            lineEnd,
-            '```',
-          ) ||
-          StreamingMarkdownBlockScanner._startsWithAt(
-            tail,
-            trimmed,
-            lineEnd,
-            '~~~',
-          )) {
-        if (nl < 0) return null;
-        final prefix = tail.substring(0, offset).trimRight();
-        final body = tail.substring(nl + 1);
-        return (prefixMarkdown: prefix, codeBody: body);
-      }
-      if (nl < 0) break;
-      offset = nl + 1;
-    }
-    return null;
-  }
-
   Widget _buildStreamingTailWidget(BuildContext context, String tail) {
     final styleSheet = _cachedStyleSheet ??= buildAgentMarkdownStyleSheet(
       context,
     );
     Widget inner;
-    final openFence = _scanner.hasOpenFence ? _splitOpenFenceTail(tail) : null;
+    final openFence = _scanner.hasOpenFence
+        ? _scanner.splitOpenFenceTail(tail)
+        : null;
     if (openFence != null) {
       final codeStyle =
           (styleSheet.code ??
@@ -543,7 +533,9 @@ class _AgentMarkdownBodyState extends State<AgentMarkdownBody> {
                 fontFamilyFallback: AppTheme.monoFontFamilyFallback,
               );
       final codeWidget = _StreamingOpenFenceCodeBlock(
-        key: ValueKey('open_fence_${_scanner.tailBlockIndex}'),
+        key: ValueKey(
+          'open_fence_${_scanner.tailBlockIndex}_${_scanner.openFenceTailOffset}',
+        ),
         code: openFence.codeBody,
         style: codeStyle,
         decoration: styleSheet.codeblockDecoration,
@@ -654,6 +646,7 @@ class _StreamingOpenFenceCodeBlockState
   final List<String> _committedChunks = <String>[];
   final List<Widget> _committedWidgets = <Widget>[];
   String _committedPrefix = '';
+  String _lastScannedSource = '';
   int _scanOffset = 0;
   int _currentChunkStart = 0;
   int _linesInCurrentChunk = 0;
@@ -681,6 +674,7 @@ class _StreamingOpenFenceCodeBlockState
     _committedChunks.clear();
     _committedWidgets.clear();
     _committedPrefix = '';
+    _lastScannedSource = '';
     _scanOffset = 0;
     _currentChunkStart = 0;
     _linesInCurrentChunk = 0;
@@ -689,6 +683,12 @@ class _StreamingOpenFenceCodeBlockState
   void _advance(String source) {
     if (_committedPrefix.isNotEmpty && !source.startsWith(_committedPrefix)) {
       _reset();
+    } else if (_lastScannedSource.isNotEmpty &&
+        !source.startsWith(_lastScannedSource)) {
+      // 未提交的当前块发生非追加改写（含不足 16 行的场景）：回退到已提交块末尾重扫
+      _scanOffset = _committedPrefix.length;
+      _currentChunkStart = _committedPrefix.length;
+      _linesInCurrentChunk = 0;
     }
     final len = source.length;
     while (_scanOffset < len) {
@@ -703,6 +703,7 @@ class _StreamingOpenFenceCodeBlockState
         _linesInCurrentChunk = 0;
       }
     }
+    _lastScannedSource = source;
   }
 
   @override

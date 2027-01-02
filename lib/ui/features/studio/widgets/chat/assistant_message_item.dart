@@ -325,13 +325,15 @@ class AssistantMessageItem extends StatelessWidget {
                 selector: () {
                   final snap = readSnapshot();
                   final streamingBody = persistedContent.isEmpty
-                      ? snap.content.trim()
+                      ? (_hasNonWhitespace(snap.content)
+                            ? snap.content.trim()
+                            : '')
                       : '';
                   final content = persistedContent.isNotEmpty
                       ? persistedContent
                       : streamingBody;
                   final hasProcess =
-                      steps.isNotEmpty || snap.thoughts.trim().isNotEmpty;
+                      steps.isNotEmpty || _hasNonWhitespace(snap.thoughts);
                   return (content: content, hasProcess: hasProcess);
                 },
                 builder: (context, slice) {
@@ -358,11 +360,11 @@ class AssistantMessageItem extends StatelessWidget {
                   final snap = readSnapshot();
                   final hasStreamingBody =
                       persistedContent.isEmpty &&
-                      snap.content.trim().isNotEmpty;
+                      _hasNonWhitespace(snap.content);
                   final hasBody =
                       persistedContent.isNotEmpty || hasStreamingBody;
                   final hasProcess =
-                      steps.isNotEmpty || snap.thoughts.trim().isNotEmpty;
+                      steps.isNotEmpty || _hasNonWhitespace(snap.thoughts);
                   final isProcessOnly = !hasBody && !hasChatMedia && hasProcess;
                   final showActions =
                       !isProcessOnly &&
@@ -503,6 +505,15 @@ class AssistantMessageItem extends StatelessWidget {
       ),
     );
   }
+}
+
+/// 无分配检测字符串是否包含非空白字符，避免高频流式切片选择器重复 `trim()` 拷贝长文本。
+bool _hasNonWhitespace(String text) {
+  for (var i = 0; i < text.length; i++) {
+    final cu = text.codeUnitAt(i);
+    if (cu > 0x20 && cu != 0x00A0 && cu != 0x3000) return true;
+  }
+  return false;
 }
 
 /// 流式状态切片监听器：仅当 [selector] 选出的局部值发生变化时才触发重建，

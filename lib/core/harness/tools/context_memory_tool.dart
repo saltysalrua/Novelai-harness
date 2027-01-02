@@ -506,6 +506,11 @@ class ContextMemoryTool extends AgentTool {
         title: titleRes.value,
       ),
     );
+    if (result.messageCount == 0 &&
+        result.chatImageCount == 0 &&
+        result.canvasImageCount == 0) {
+      return _error(toolCallId, '没有可打包的上下文或图片内容');
+    }
 
     return ToolResult(
       toolCallId: toolCallId,

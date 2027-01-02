@@ -6,6 +6,7 @@ import 'package:archive/archive.dart';
 import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
 import 'package:novelai_harness/core/harness/context_export_formatter.dart';
 import 'package:novelai_harness/core/harness/types.dart';
+import 'package:novelai_harness/core/utils/isolated_compute.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/data/services/config_service.dart';
 import 'package:novelai_harness/data/services/image_metadata_service.dart';
@@ -78,7 +79,7 @@ abstract final class SessionExportService {
   static String defaultBundleFileName({DateTime? now}) =>
       'session_bundle_${_formatTimestamp(now ?? DateTime.now())}.zip';
 
-  /// 将选定上下文安全写入工作区文件。
+  /// 将选定上下文安全写入工作区文件（无覆盖独占占位，避免静默覆盖已有文件）。
   static Future<ContextExportResult> saveContextToWorkspace({
     required String workspaceRoot,
     required ContextExportRequest request,
@@ -92,10 +93,10 @@ abstract final class SessionExportService {
       requiredExtension: request.format.extension,
       enforceExtension: false,
     );
-    final absPath = WorkspacePathGuard.resolveContainedPath(
-      workspaceRoot: workspaceRoot,
-      relativePath: relPath,
-    );
+    final exportableCount = ContextExportFormatter.filterExportableMessages(
+      request.messages,
+      includeToolCalls: request.includeToolCalls,
+    ).length;
     final bytes = buildContextBytes(
       messages: request.messages,
       format: request.format,
@@ -105,18 +106,20 @@ abstract final class SessionExportService {
       exportedAt: ts,
     );
 
-    final outFile = File(absPath);
-    await outFile.parent.create(recursive: true);
-    await outFile.writeAsBytes(bytes, flush: true);
+    final actualRelPath = await _writeWorkspaceBytesExclusive(
+      workspaceRoot: workspaceRoot,
+      relativePath: relPath,
+      bytes: bytes,
+    );
 
     return ContextExportResult(
-      relativePath: relPath,
-      messageCount: request.messages.length,
+      relativePath: actualRelPath,
+      messageCount: exportableCount,
       byteLength: bytes.length,
     );
   }
 
-  /// 构建包含 `conversation.md`、`images/` 与 `manifest.json` 的 ZIP 归档字节。
+  /// 构建包含 `conversation.md`、`images/` 与 `manifest.json` 的 ZIP 归档字节（后台 Isolate 编码）。
   static Future<SessionAssetZipPayload> buildAssetBundleZip({
     required List<AgentMessage> messages,
     required bool includeContext,
@@ -131,10 +134,10 @@ abstract final class SessionExportService {
     DateTime? exportedAt,
   }) async {
     final ts = exportedAt ?? DateTime.now();
-    final archive = Archive();
+    final zipEntries = <_ZipEntryPayload>[];
     final entryPaths = <String>[];
     final usedNames = <String>{};
-    final messageImagePaths = <String, List<String>>{};
+    final messageImagePaths = <String, Map<int, String>>{};
     final chatManifestEntries = <Map<String, dynamic>>[];
     final canvasManifestEntries = <Map<String, dynamic>>[];
 
@@ -162,13 +165,18 @@ abstract final class SessionExportService {
           'images/chat_${seq}_$stem.$ext',
         );
 
-        final file = ArchiveFile(zipPath, bytes.length, bytes)
-          ..compress = false;
-        archive.addFile(file);
+        zipEntries.add(
+          _ZipEntryPayload(
+            path: zipPath,
+            bytes: IsolateBytes(bytes),
+            compress: false,
+          ),
+        );
         entryPaths.add(zipPath);
-        messageImagePaths
-            .putIfAbsent(entry.message.id, () => <String>[])
-            .add(zipPath);
+        messageImagePaths.putIfAbsent(
+          entry.message.id,
+          () => <int, String>{},
+        )[entry.imageIndex] = zipPath;
 
         chatManifestEntries.add({
           'path': zipPath,
@@ -210,9 +218,13 @@ abstract final class SessionExportService {
         'images/canvas_${seq}_$seedPart$shortId.png',
       );
 
-      final file = ArchiveFile(zipPath, exportedBytes.length, exportedBytes)
-        ..compress = false;
-      archive.addFile(file);
+      zipEntries.add(
+        _ZipEntryPayload(
+          path: zipPath,
+          bytes: IsolateBytes(exportedBytes),
+          compress: false,
+        ),
+      );
       entryPaths.add(zipPath);
 
       canvasManifestEntries.add({
@@ -232,12 +244,23 @@ abstract final class SessionExportService {
       });
     }
 
-    final exportedMessageCount = (includeContext && messages.isNotEmpty)
-        ? messages.length
-        : 0;
-    if (includeContext && messages.isNotEmpty) {
+    final exportableMessages = (includeContext && messages.isNotEmpty)
+        ? ContextExportFormatter.filterExportableMessages(
+            messages,
+            includeToolCalls: includeToolCalls,
+          )
+        : const <AgentMessage>[];
+    final exportedMessageCount = exportableMessages.length;
+
+    if (exportedMessageCount == 0 &&
+        chatImageCount == 0 &&
+        canvasImageCount == 0) {
+      throw StateError('没有可打包的上下文或图片内容');
+    }
+
+    if (exportedMessageCount > 0) {
       final markdown = ContextExportFormatter.formatMarkdown(
-        messages,
+        exportableMessages,
         includeThoughts: includeThoughts,
         includeToolCalls: includeToolCalls,
         messageImagePaths: messageImagePaths,
@@ -246,7 +269,14 @@ abstract final class SessionExportService {
       );
       final mdBytes = Uint8List.fromList(utf8.encode(markdown));
       const mdPath = 'conversation.md';
-      archive.addFile(ArchiveFile(mdPath, mdBytes.length, mdBytes));
+      zipEntries.insert(
+        0,
+        _ZipEntryPayload(
+          path: mdPath,
+          bytes: IsolateBytes(mdBytes),
+          compress: true,
+        ),
+      );
       entryPaths.insert(0, mdPath);
     }
 
@@ -269,18 +299,19 @@ abstract final class SessionExportService {
     final manifestBytes = Uint8List.fromList(
       utf8.encode('${_prettyJson.convert(manifest)}\n'),
     );
-    archive.addFile(
-      ArchiveFile(manifestPath, manifestBytes.length, manifestBytes),
+    zipEntries.add(
+      _ZipEntryPayload(
+        path: manifestPath,
+        bytes: IsolateBytes(manifestBytes),
+        compress: true,
+      ),
     );
     entryPaths.add(manifestPath);
 
-    final encoded = ZipEncoder().encode(archive);
-    if (encoded == null) {
-      throw StateError('ZIP 归档编码失败');
-    }
+    final zipBytes = await runIsolated(_encodeZipArchiveWorker, zipEntries);
 
     return SessionAssetZipPayload(
-      zipBytes: Uint8List.fromList(encoded),
+      zipBytes: zipBytes,
       messageCount: exportedMessageCount,
       chatImageCount: chatImageCount,
       canvasImageCount: canvasImageCount,
@@ -288,7 +319,7 @@ abstract final class SessionExportService {
     );
   }
 
-  /// 将图文资产打包为 ZIP 并安全写入工作区。
+  /// 将图文资产打包为 ZIP 并安全写入工作区（无覆盖独占占位）。
   static Future<AssetBundleResult> saveAssetBundleToWorkspace({
     required String workspaceRoot,
     required AssetBundleRequest request,
@@ -305,7 +336,8 @@ abstract final class SessionExportService {
       requiredExtension: 'zip',
       enforceExtension: true,
     );
-    final absPath = WorkspacePathGuard.resolveContainedPath(
+    // 提前校验工作区路径安全性，越界路径无需先做耗时的图片与 ZIP 打包。
+    WorkspacePathGuard.resolveContainedPath(
       workspaceRoot: workspaceRoot,
       relativePath: relPath,
     );
@@ -323,12 +355,14 @@ abstract final class SessionExportService {
       exportedAt: ts,
     );
 
-    final outFile = File(absPath);
-    await outFile.parent.create(recursive: true);
-    await outFile.writeAsBytes(payload.zipBytes, flush: true);
+    final actualRelPath = await _writeWorkspaceBytesExclusive(
+      workspaceRoot: workspaceRoot,
+      relativePath: relPath,
+      bytes: payload.zipBytes,
+    );
 
     return AssetBundleResult(
-      relativePath: relPath,
+      relativePath: actualRelPath,
       messageCount: payload.messageCount,
       chatImageCount: payload.chatImageCount,
       canvasImageCount: payload.canvasImageCount,
@@ -400,21 +434,92 @@ abstract final class SessionExportService {
     required String requiredExtension,
     required bool enforceExtension,
   }) {
-    final trimmed = rawPath?.trim().replaceAll('\\', '/');
-    if (trimmed == null || trimmed.isEmpty) {
+    if (rawPath == null) return defaultRelativePath;
+    final trimmed = rawPath.trim().replaceAll('\\', '/');
+    if (trimmed.isEmpty) {
       return defaultRelativePath;
     }
+    if (p.windows.isAbsolute(rawPath) ||
+        p.posix.isAbsolute(trimmed) ||
+        trimmed.startsWith('/')) {
+      throw FormatException('禁止访问工作区外绝对路径: $rawPath');
+    }
+    if (trimmed.endsWith('/')) {
+      throw FormatException('导出路径不能以斜杠结尾，请指定文件名: $rawPath');
+    }
+    final segments = trimmed.split('/');
+    if (segments.any((s) => s.isEmpty || s == '.' || s == '..')) {
+      throw FormatException('路径包含非法目录引用 (. 或 ..): $rawPath');
+    }
+    final normalized = segments.join('/');
     if (enforceExtension) {
       final suffix = '.$requiredExtension';
-      return trimmed.toLowerCase().endsWith(suffix)
-          ? trimmed
-          : '$trimmed$suffix';
+      return normalized.toLowerCase().endsWith(suffix)
+          ? normalized
+          : '$normalized$suffix';
     }
-    final ext = p.posix.extension(trimmed);
+    final ext = p.posix.extension(normalized);
     if (ext.isEmpty) {
-      return '$trimmed.$requiredExtension';
+      return '$normalized.$requiredExtension';
     }
-    return trimmed;
+    return normalized;
+  }
+
+  /// 在工作区内执行无覆盖独占落盘：目标文件已存在时自动追加 `_2` / `_3` 序号，
+  /// 防止模型或用户误覆盖工作区中已有文件。
+  static Future<String> _writeWorkspaceBytesExclusive({
+    required String workspaceRoot,
+    required String relativePath,
+    required Uint8List bytes,
+  }) async {
+    final dir = p.posix.dirname(relativePath);
+    final stem = p.posix.basenameWithoutExtension(relativePath);
+    final ext = p.posix.extension(relativePath);
+
+    File? reservedFile;
+    String? reservedRelPath;
+    for (var index = 1; index <= 10000; index++) {
+      final candidateName = index == 1 ? '$stem$ext' : '${stem}_$index$ext';
+      final candidateRel = dir == '.' ? candidateName : '$dir/$candidateName';
+      final absPath = WorkspacePathGuard.resolveContainedPath(
+        workspaceRoot: workspaceRoot,
+        relativePath: candidateRel,
+      );
+      final target = File(absPath);
+      await target.parent.create(recursive: true);
+      try {
+        target.createSync(exclusive: true);
+        reservedFile = target;
+        reservedRelPath = candidateRel;
+        break;
+      } on FileSystemException {
+        if (FileSystemEntity.typeSync(absPath, followLinks: false) ==
+            FileSystemEntityType.notFound) {
+          rethrow;
+        }
+      }
+    }
+
+    if (reservedFile == null || reservedRelPath == null) {
+      throw FileSystemException('无法为导出文件分配唯一文件名', relativePath);
+    }
+
+    try {
+      await reservedFile.writeAsBytes(bytes, flush: true);
+      return reservedRelPath;
+    } catch (_) {
+      try {
+        await reservedFile.delete();
+      } on FileSystemException catch (cleanupError, cleanupStack) {
+        DiagnosticLogger.logError(
+          scope: 'SessionExportService',
+          operation: 'cleanupFailedExportFile',
+          error: cleanupError,
+          stackTrace: cleanupStack,
+        );
+      }
+      rethrow;
+    }
   }
 
   static String _uniqueArchivePath(Set<String> used, String candidate) {
@@ -479,4 +584,31 @@ abstract final class SessionExportService {
     final s = dt.second.toString().padLeft(2, '0');
     return '$y$mo${d}_$h$mi$s';
   }
+}
+
+class _ZipEntryPayload {
+  final String path;
+  final IsolateBytes bytes;
+  final bool compress;
+
+  const _ZipEntryPayload({
+    required this.path,
+    required this.bytes,
+    required this.compress,
+  });
+}
+
+Uint8List _encodeZipArchiveWorker(List<_ZipEntryPayload> entries) {
+  final archive = Archive();
+  for (final entry in entries) {
+    final raw = entry.bytes.materialize();
+    final file = ArchiveFile(entry.path, raw.length, raw)
+      ..compress = entry.compress;
+    archive.addFile(file);
+  }
+  final encoded = ZipEncoder().encode(archive);
+  if (encoded == null) {
+    throw StateError('ZIP 归档编码失败');
+  }
+  return encoded is Uint8List ? encoded : Uint8List.fromList(encoded);
 }

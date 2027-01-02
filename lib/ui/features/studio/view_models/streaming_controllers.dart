@@ -116,6 +116,12 @@ class StreamingTextController extends ChangeNotifier
           defaultTargetPlatform == TargetPlatform.iOS);
 
   static Duration get _baseFlushDelay => const Duration(milliseconds: 40);
+  static const Duration _defaultFramePacerTimeout = Duration(milliseconds: 350);
+
+  StreamingTextController({Duration? framePacerTimeout})
+    : _framePacerTimeout = framePacerTimeout ?? _defaultFramePacerTimeout;
+
+  final Duration _framePacerTimeout;
 
   /// 增量批量刷新计时器 (按平台与瞬时吞吐自适应合并连续 token 增量)
   late final DebouncedAction _flushDebounce = DebouncedAction(
@@ -129,10 +135,7 @@ class StreamingTextController extends ChangeNotifier
   StreamingFramePacer? _framePacer;
   bool _awaitingFrame = false;
   int _pacerEpoch = 0;
-
-  int _thoughtsRevision = 0;
-  int _contentRevision = 0;
-  int _noticeRevision = 0;
+  Timer? _framePacerFallbackTimer;
 
   /// 当前思考链累积文本
   String get thoughts => _thoughts.raw;
@@ -152,11 +155,6 @@ class StreamingTextController extends ChangeNotifier
   /// 是否存在待展示的重试提示
   bool get hasNotice => _notice != null && _notice!.isNotEmpty;
 
-  /// 分通道版本号：供视图叶子节点跳过无关通道重建（如思考阶段不重建正文/底栏）
-  int get thoughtsRevision => _thoughtsRevision;
-  int get contentRevision => _contentRevision;
-  int get noticeRevision => _noticeRevision;
-
   /// 当前生效的批量刷新窗口时长（供单测核对自适应节拍）
   @visibleForTesting
   Duration get currentFlushDelay => _flushDebounce.delay;
@@ -171,6 +169,7 @@ class StreamingTextController extends ChangeNotifier
     if (!identical(_framePacer, pacer)) return;
     _framePacer = null;
     if (_awaitingFrame) {
+      _cancelFramePacerFallback();
       _awaitingFrame = false;
       _pacerEpoch++;
       if (_dirty && isAlive) {
@@ -183,7 +182,6 @@ class StreamingTextController extends ChangeNotifier
   void appendThoughts(String delta) {
     if (delta.isEmpty) return;
     _thoughts.append(delta);
-    _thoughtsRevision++;
     _pendingCharsInWindow += delta.length;
     _dirty = true;
     _scheduleFlush();
@@ -193,7 +191,6 @@ class StreamingTextController extends ChangeNotifier
   void appendContent(String delta) {
     if (delta.isEmpty) return;
     _content.append(delta);
-    _contentRevision++;
     _pendingCharsInWindow += delta.length;
     _dirty = true;
     _scheduleFlush();
@@ -202,10 +199,7 @@ class StreamingTextController extends ChangeNotifier
   /// 设置/清除重试提示 (低频但需即时可见，立即刷新局部监听者)
   void setNotice(String? notice) {
     _cancelNoticeCountdown();
-    if (_notice != notice) {
-      _notice = notice;
-      _noticeRevision++;
-    }
+    _notice = notice;
     _notifyNow();
   }
 
@@ -219,7 +213,6 @@ class StreamingTextController extends ChangeNotifier
     final totalMs = delay.inMilliseconds;
     if (totalMs <= 0) {
       _notice = buildNotice(0);
-      _noticeRevision++;
       _notifyNow();
       return;
     }
@@ -239,7 +232,6 @@ class StreamingTextController extends ChangeNotifier
             final doneText = buildNotice(0);
             if (_notice != doneText) {
               _notice = doneText;
-              _noticeRevision++;
               _notifyNow();
             }
             return;
@@ -248,7 +240,6 @@ class StreamingTextController extends ChangeNotifier
           final nextText = buildNotice(nextSeconds);
           if (_notice != nextText) {
             _notice = nextText;
-            _noticeRevision++;
             _notifyNow();
           }
           scheduleNext(leftMs);
@@ -258,7 +249,6 @@ class StreamingTextController extends ChangeNotifier
 
     final initialSeconds = (totalMs + 999) ~/ 1000;
     _notice = buildNotice(initialSeconds);
-    _noticeRevision++;
     _notifyNow();
     scheduleNext(totalMs);
   }
@@ -268,15 +258,17 @@ class StreamingTextController extends ChangeNotifier
     _noticeCountdownTimer = null;
   }
 
+  void _cancelFramePacerFallback() {
+    _framePacerFallbackTimer?.cancel();
+    _framePacerFallbackTimer = null;
+  }
+
   /// 清空全部流式文本并立即刷新 (新一轮开始 / 流结束 / 强制中止)
   void reset() {
     _cancelNoticeCountdown();
     _thoughts.clear();
     _content.clear();
     _notice = null;
-    _thoughtsRevision++;
-    _contentRevision++;
-    _noticeRevision++;
     _pendingCharsInWindow = 0;
     _lastFlushedChars = 0;
     _flushDebounce.delay = _baseFlushDelay;
@@ -315,19 +307,25 @@ class StreamingTextController extends ChangeNotifier
     if (pacer != null && isAlive) {
       _awaitingFrame = true;
       final epoch = ++_pacerEpoch;
-      pacer(() {
+      void completeFrameWait() {
         if (!isAlive || epoch != _pacerEpoch) return;
+        _cancelFramePacerFallback();
         _awaitingFrame = false;
         if (_dirty) {
           _scheduleFlush();
         }
-      });
+      }
+
+      _cancelFramePacerFallback();
+      _framePacerFallbackTimer = Timer(_framePacerTimeout, completeFrameWait);
+      pacer(completeFrameWait);
     }
   }
 
   /// 取消挂起的批量刷新，立即通知局部监听者
   void _notifyNow() {
     _flushDebounce.cancel();
+    _cancelFramePacerFallback();
     _dirty = false;
     _awaitingFrame = false;
     _pacerEpoch++;
@@ -338,6 +336,7 @@ class StreamingTextController extends ChangeNotifier
   void dispose() {
     markDisposed();
     _framePacer = null;
+    _cancelFramePacerFallback();
     _awaitingFrame = false;
     _pacerEpoch++;
     _cancelNoticeCountdown();

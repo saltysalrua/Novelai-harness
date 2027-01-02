@@ -57,6 +57,7 @@ abstract interface class StudioToolAssemblerHost {
   ThinkingEffort get currentThinkingEffort;
 
   NovelAiRepository get repository;
+  List<NaiGeneratedImage> get canvasGallery;
   ConfigService get configService;
   SkillRegistry get skillRegistry;
   SkillPackageService get skillPackageService;
@@ -521,7 +522,7 @@ class StudioToolAssembler {
         onPackAssets: (request) async {
           final workspaceRoot = await resolveWorkspaceRoot();
           final canvasImages = _selectCanvasImagesForBundle(
-            host.repository.history,
+            host.canvasGallery,
             includeCanvasImages: request.includeCanvasImages,
             canvasLimit: request.canvasLimit,
             canvasImageIds: request.canvasImageIds,

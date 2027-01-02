@@ -323,18 +323,36 @@ abstract final class ContextExportFormatter {
     return List<ChatImageEntry>.unmodifiable(entries);
   }
 
+  /// 过滤出实际会写入导出文档的消息列表（供 Markdown/JSON 格式化与统计共用）。
+  static List<AgentMessage> filterExportableMessages(
+    List<AgentMessage> messages, {
+    required bool includeToolCalls,
+  }) => List<AgentMessage>.unmodifiable([
+    for (final msg in messages)
+      if (msg.role != AgentRole.system &&
+          (msg.role != AgentRole.tool ||
+              includeToolCalls ||
+              msg.hasChatDisplayImages))
+        msg,
+  ]);
+
   /// 将选定消息格式化为可读 Markdown 文档。
   ///
-  /// [messageImagePaths] 按 `message.id -> List<String>` 映射对应聊天区图片的相对路径，
-  /// 在 ZIP 打包时自动内联为 `![label](images/...)` 链接。
+  /// [messageImagePaths] 按 `message.id -> {imageIndex: relativePath}` 精确映射
+  /// 对应聊天区图片的相对路径，在 ZIP 打包时自动内联为 `![label](images/...)` 链接，
+  /// 单张图片加载失败跳过时不会导致同条消息后续图片索引错位。
   static String formatMarkdown(
     List<AgentMessage> messages, {
     bool includeThoughts = false,
     bool includeToolCalls = true,
-    Map<String, List<String>>? messageImagePaths,
+    Map<String, Map<int, String>>? messageImagePaths,
     String? title,
     DateTime? exportedAt,
   }) {
+    final exportable = filterExportableMessages(
+      messages,
+      includeToolCalls: includeToolCalls,
+    );
     final buffer = StringBuffer();
     final heading = (title != null && title.trim().isNotEmpty)
         ? title.trim()
@@ -344,13 +362,11 @@ abstract final class ContextExportFormatter {
     buffer.writeln('# $heading');
     buffer.writeln();
     buffer.writeln('- Exported At: `$timestamp`');
-    buffer.writeln('- Messages: `${messages.length}`');
+    buffer.writeln('- Messages: `${exportable.length}`');
     buffer.writeln();
 
     var turnCounter = 0;
-    for (final msg in messages) {
-      if (msg.role == AgentRole.system) continue;
-
+    for (final msg in exportable) {
       switch (msg.role) {
         case AgentRole.user:
           turnCounter++;
@@ -404,11 +420,13 @@ abstract final class ContextExportFormatter {
               msg.toolCalls != null &&
               msg.toolCalls!.isNotEmpty) {
             for (final call in msg.toolCalls!) {
+              final argsJson = _prettyJson.convert(call.arguments);
+              final fence = _markdownFenceFor(argsJson);
               buffer.writeln('#### Tool Call · `${call.name}`');
               buffer.writeln();
-              buffer.writeln('```json');
-              buffer.writeln(_prettyJson.convert(call.arguments));
-              buffer.writeln('```');
+              buffer.writeln('${fence}json');
+              buffer.writeln(argsJson);
+              buffer.writeln(fence);
               buffer.writeln();
             }
           }
@@ -423,9 +441,10 @@ abstract final class ContextExportFormatter {
             buffer.writeln();
             final body = msg.content.trim();
             if (body.isNotEmpty) {
-              buffer.writeln('```text');
+              final fence = _markdownFenceFor(body);
+              buffer.writeln('${fence}text');
               buffer.writeln(body);
-              buffer.writeln('```');
+              buffer.writeln(fence);
               buffer.writeln();
             }
           }
@@ -446,23 +465,21 @@ abstract final class ContextExportFormatter {
     List<AgentMessage> messages, {
     bool includeThoughts = false,
     bool includeToolCalls = true,
-    Map<String, List<String>>? messageImagePaths,
+    Map<String, Map<int, String>>? messageImagePaths,
     String? title,
     DateTime? exportedAt,
   }) {
+    final exportable = filterExportableMessages(
+      messages,
+      includeToolCalls: includeToolCalls,
+    );
     final serialized = <Map<String, dynamic>>[];
-    for (final msg in messages) {
-      if (msg.role == AgentRole.system) continue;
-      if (msg.role == AgentRole.tool &&
-          !includeToolCalls &&
-          !msg.hasChatDisplayImages) {
-        continue;
-      }
-
+    for (final msg in exportable) {
       final images = msg.role == AgentRole.user
           ? msg.images.where((i) => i.hasImage).toList(growable: false)
           : msg.chatDisplayImages;
       final paths = messageImagePaths?[msg.id];
+      final includeToolDetails = msg.role != AgentRole.tool || includeToolCalls;
 
       final entry = <String, dynamic>{
         'id': msg.id,
@@ -470,9 +487,11 @@ abstract final class ContextExportFormatter {
         if (msg.replyNumber != null) 'replyNumber': msg.replyNumber,
         if (msg.model != null && msg.model!.isNotEmpty) 'model': msg.model,
         'createdAt': msg.createdAt.toIso8601String(),
-        'content': msg.role == AgentRole.assistant
-            ? ReplyMarker.strip(msg.content)
-            : msg.content,
+        'content': !includeToolDetails
+            ? ''
+            : (msg.role == AgentRole.assistant
+                  ? ReplyMarker.strip(msg.content)
+                  : msg.content),
         if (includeThoughts && msg.thoughts.trim().isNotEmpty)
           'thoughts': msg.thoughts,
         if (includeToolCalls &&
@@ -482,9 +501,12 @@ abstract final class ContextExportFormatter {
             for (final call in msg.toolCalls!)
               {'id': call.id, 'name': call.name, 'arguments': call.arguments},
           ],
-        if (msg.role == AgentRole.tool && msg.toolName != null)
+        if (msg.role == AgentRole.tool &&
+            includeToolCalls &&
+            msg.toolName != null)
           'toolName': msg.toolName,
-        if (msg.role == AgentRole.tool && msg.isError) 'isError': true,
+        if (msg.role == AgentRole.tool && includeToolCalls && msg.isError)
+          'isError': true,
         if (images.isNotEmpty)
           'images': [
             for (var i = 0; i < images.length; i++)
@@ -495,7 +517,7 @@ abstract final class ContextExportFormatter {
                   'fileName': images[i].fileName,
                 if (images[i].caption != null && images[i].caption!.isNotEmpty)
                   'caption': images[i].caption,
-                if (paths != null && i < paths.length) 'bundlePath': paths[i],
+                'bundlePath': ?paths?[i],
               },
           ],
       };
@@ -518,7 +540,7 @@ abstract final class ContextExportFormatter {
     List<AgentMessage> messages, {
     bool includeThoughts = false,
     bool includeToolCalls = true,
-    Map<String, List<String>>? messageImagePaths,
+    Map<String, Map<int, String>>? messageImagePaths,
     String? title,
     DateTime? exportedAt,
   }) =>
@@ -528,7 +550,7 @@ abstract final class ContextExportFormatter {
     StringBuffer buffer,
     AgentMessage msg,
     List<AgentMessageImage> images,
-    List<String>? relativePaths,
+    Map<int, String>? relativePaths,
   ) {
     if (images.isEmpty) return;
     for (var i = 0; i < images.length; i++) {
@@ -540,14 +562,31 @@ abstract final class ContextExportFormatter {
           : (msg.role == AgentRole.user
                 ? 'user_image_${i + 1}'
                 : 'chat_image_${i + 1}');
-      if (relativePaths != null && i < relativePaths.length) {
+      final relPath = relativePaths?[i];
+      if (relPath != null && relPath.isNotEmpty) {
         final safeLabel = label.replaceAll('[', '(').replaceAll(']', ')');
-        buffer.writeln('![$safeLabel](${relativePaths[i]})');
+        buffer.writeln('![$safeLabel]($relPath)');
       } else {
         buffer.writeln('- [Image] $label (`${img.mimeType}`)');
       }
     }
     buffer.writeln();
+  }
+
+  /// 计算不会与 [content] 内部连续反引号冲突的安全 Markdown 代码围栏。
+  static String _markdownFenceFor(String content) {
+    var maxRun = 0;
+    var currentRun = 0;
+    for (var i = 0; i < content.length; i++) {
+      if (content.codeUnitAt(i) == 0x60) {
+        currentRun++;
+        if (currentRun > maxRun) maxRun = currentRun;
+      } else {
+        currentRun = 0;
+      }
+    }
+    final length = maxRun >= 3 ? maxRun + 1 : 3;
+    return '`' * length;
   }
 
   static String _collapsePreview(String text, {required int maxChars}) {

@@ -422,6 +422,9 @@ class _StudioToolAssemblerHost implements StudioToolAssemblerHost {
   NovelAiRepository get repository => _vm._repository;
 
   @override
+  List<NaiGeneratedImage> get canvasGallery => _vm.canvas.gallery;
+
+  @override
   ConfigService get configService => _vm._configService;
 
   @override
