@@ -315,13 +315,14 @@ class AssistantMessageItem extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               timelineWidget,
-              ListenableBuilder(
+              _StreamingSliceBuilder<String?>(
                 listenable: streamingListenable,
-                builder: (context, _) => buildNoticeBar(readSnapshot().notice),
+                selector: () => readSnapshot().notice,
+                builder: (context, notice) => buildNoticeBar(notice),
               ),
-              ListenableBuilder(
+              _StreamingSliceBuilder<({String content, bool hasProcess})>(
                 listenable: streamingListenable,
-                builder: (context, _) {
+                selector: () {
                   final snap = readSnapshot();
                   final streamingBody = persistedContent.isEmpty
                       ? snap.content.trim()
@@ -329,52 +330,62 @@ class AssistantMessageItem extends StatelessWidget {
                   final content = persistedContent.isNotEmpty
                       ? persistedContent
                       : streamingBody;
-                  final isStreamingBody =
-                      persistedContent.isEmpty && streamingBody.isNotEmpty;
-                  final hasBody = content.isNotEmpty;
                   final hasProcess =
                       steps.isNotEmpty || snap.thoughts.trim().isNotEmpty;
-                  if (!hasBody) return const SizedBox.shrink();
+                  return (content: content, hasProcess: hasProcess);
+                },
+                builder: (context, slice) {
+                  final isStreamingBody =
+                      persistedContent.isEmpty && slice.content.isNotEmpty;
+                  if (slice.content.isEmpty) return const SizedBox.shrink();
                   return Padding(
                     padding: EdgeInsets.only(
-                      top: hasProcess ? AppSpacing.md : 0,
+                      top: slice.hasProcess ? AppSpacing.md : 0,
                     ),
                     child: AgentMarkdownBody(
-                      data: content,
+                      data: slice.content,
                       isStreaming: isStreamingBody,
                     ),
                   );
                 },
               ),
               ?mediaGallery,
-              ListenableBuilder(
+              _StreamingSliceBuilder<
+                ({bool isStreamingBody, bool showActions, bool hasBody})
+              >(
                 listenable: streamingListenable,
-                builder: (context, _) {
+                selector: () {
                   final snap = readSnapshot();
-                  final streamingBody = persistedContent.isEmpty
-                      ? snap.content.trim()
-                      : '';
-                  final content = persistedContent.isNotEmpty
-                      ? persistedContent
-                      : streamingBody;
-                  final isStreamingBody =
-                      persistedContent.isEmpty && streamingBody.isNotEmpty;
-                  final hasBody = content.isNotEmpty;
+                  final hasStreamingBody =
+                      persistedContent.isEmpty &&
+                      snap.content.trim().isNotEmpty;
+                  final hasBody =
+                      persistedContent.isNotEmpty || hasStreamingBody;
                   final hasProcess =
                       steps.isNotEmpty || snap.thoughts.trim().isNotEmpty;
                   final isProcessOnly = !hasBody && !hasChatMedia && hasProcess;
                   final showActions =
                       !isProcessOnly &&
-                      !isStreamingBody &&
+                      !hasStreamingBody &&
                       (hasBody ||
                           onRewind != null ||
                           (branch != null && onSwitchBranch != null) ||
                           onFork != null);
+                  return (
+                    isStreamingBody: hasStreamingBody,
+                    showActions: showActions,
+                    hasBody: hasBody,
+                  );
+                },
+                builder: (context, slice) {
+                  final content = persistedContent.isNotEmpty
+                      ? persistedContent
+                      : readSnapshot().content.trim();
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       AppPanelReveal(
-                        visible: isStreamingBody,
+                        visible: slice.isStreamingBody,
                         alignment: Alignment.topLeft,
                         openDuration: AppMotionDurations.fast,
                         closeDuration: AppMotionDurations.quick,
@@ -396,8 +407,8 @@ class AssistantMessageItem extends StatelessWidget {
                       ),
                       buildFooterActions(
                         hoveredListenable: hoveredListenable,
-                        showActions: showActions,
-                        hasBody: hasBody,
+                        showActions: slice.showActions,
+                        hasBody: slice.hasBody,
                         content: content,
                       ),
                     ],
@@ -492,4 +503,58 @@ class AssistantMessageItem extends StatelessWidget {
       ),
     );
   }
+}
+
+/// 流式状态切片监听器：仅当 [selector] 选出的局部值发生变化时才触发重建，
+/// 避免思考阶段频繁重建正文/底栏，或正文输出期间频繁重建重试提示栏与操作按钮栏。
+class _StreamingSliceBuilder<T> extends StatefulWidget {
+  final Listenable listenable;
+  final T Function() selector;
+  final Widget Function(BuildContext context, T value) builder;
+
+  const _StreamingSliceBuilder({
+    required this.listenable,
+    required this.selector,
+    required this.builder,
+  });
+
+  @override
+  State<_StreamingSliceBuilder<T>> createState() =>
+      _StreamingSliceBuilderState<T>();
+}
+
+class _StreamingSliceBuilderState<T> extends State<_StreamingSliceBuilder<T>> {
+  late T _value;
+
+  @override
+  void initState() {
+    super.initState();
+    _value = widget.selector();
+    widget.listenable.addListener(_onChanged);
+  }
+
+  @override
+  void didUpdateWidget(covariant _StreamingSliceBuilder<T> oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.listenable, widget.listenable)) {
+      oldWidget.listenable.removeListener(_onChanged);
+      widget.listenable.addListener(_onChanged);
+    }
+    _value = widget.selector();
+  }
+
+  void _onChanged() {
+    final next = widget.selector();
+    if (next == _value || !mounted) return;
+    setState(() => _value = next);
+  }
+
+  @override
+  void dispose() {
+    widget.listenable.removeListener(_onChanged);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.builder(context, _value);
 }

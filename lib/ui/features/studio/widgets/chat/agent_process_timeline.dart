@@ -63,6 +63,8 @@ class _AgentProcessTimelineState extends State<AgentProcessTimeline> {
   String _cachedLiveThoughts = '';
   bool _cachedLiveHasBody = false;
   bool _cachedLiveHasNotice = false;
+  String _cachedLiveFirstLineSourcePrefix = '';
+  String _cachedLiveFirstLine = '';
 
   @override
   void initState() {
@@ -163,7 +165,7 @@ class _AgentProcessTimelineState extends State<AgentProcessTimeline> {
         return l10n.chatTimelineRunningStep(meta.title);
       }
       if (liveThoughts.isNotEmpty) {
-        final line = firstCleanProcessLine(liveThoughts);
+        final line = _resolveLiveFirstCleanLine(liveThoughts);
         if (line.isNotEmpty) return line;
         return l10n.chatThinkingProgress;
       }
@@ -257,6 +259,26 @@ class _AgentProcessTimelineState extends State<AgentProcessTimeline> {
     );
   }
 
+  String _resolveLiveFirstCleanLine(String liveThoughts) {
+    if (_cachedLiveFirstLine.isNotEmpty &&
+        _cachedLiveFirstLineSourcePrefix.isNotEmpty &&
+        liveThoughts.startsWith(_cachedLiveFirstLineSourcePrefix)) {
+      return _cachedLiveFirstLine;
+    }
+    final line = firstCleanProcessLine(liveThoughts);
+    if (line.isNotEmpty) {
+      final nl = liveThoughts.indexOf('\n');
+      if (nl >= 0) {
+        _cachedLiveFirstLineSourcePrefix = liveThoughts.substring(0, nl + 1);
+        _cachedLiveFirstLine = line;
+      }
+    } else {
+      _cachedLiveFirstLineSourcePrefix = '';
+      _cachedLiveFirstLine = '';
+    }
+    return line;
+  }
+
   Widget _buildLiveTail(
     BuildContext context, {
     required Color railColor,
@@ -268,8 +290,7 @@ class _AgentProcessTimelineState extends State<AgentProcessTimeline> {
     final timelineActive =
         widget.isActiveTurn && !liveHasBody && !liveHasNotice;
     final isRunning = timelineActive && (_hasPendingTool || !liveHasBody);
-    final liveThoughtsCleaned = sanitizeThoughtParagraphs(liveThoughts);
-    final hasLiveThoughts = liveThoughtsCleaned.isNotEmpty;
+    final hasLiveThoughts = _hasNonWhitespace(liveThoughts);
     final showFooter = _toolSteps.isNotEmpty || isRunning;
     final runningLabel = _hasPendingTool
         ? l10n.chatTimelineFooterRunning
@@ -292,6 +313,8 @@ class _AgentProcessTimelineState extends State<AgentProcessTimeline> {
             child: _TimelineThoughtNode(
               text: liveThoughts,
               forceFullText: widget.forceExpanded,
+              isStreaming: true,
+              alreadyStripped: true,
             ),
           ),
         if (showFooter)
@@ -309,6 +332,14 @@ class _AgentProcessTimelineState extends State<AgentProcessTimeline> {
           ),
       ],
     );
+  }
+
+  static bool _hasNonWhitespace(String text) {
+    for (var i = 0; i < text.length; i++) {
+      final cu = text.codeUnitAt(i);
+      if (cu > 0x20 && cu != 0x00A0 && cu != 0x3000) return true;
+    }
+    return false;
   }
 
   @override
@@ -502,12 +533,21 @@ class _TimelineRailItem extends StatelessWidget {
   }
 }
 
-/// 时间线内的思考节点：内容与工具标题统一左起 x = 28.0，由外层 `_TimelineRailItem` 统一绘制连续竖线
+/// 时间线内的思考节点：内容与工具标题统一左起 x = 28.0，由外层 `_TimelineRailItem` 统一绘制连续竖线。
+/// 流式期间改用 [IncrementalThoughtSanitizer] 严格 O(delta) 增量清洗并缓存已提交块为 [RepaintBoundary]，
+/// 避免高 TPS 长思考链每帧重复全量正则清洗与整段 `SelectableText` 重排。
 class _TimelineThoughtNode extends StatefulWidget {
   final String text;
   final bool forceFullText;
+  final bool isStreaming;
+  final bool alreadyStripped;
 
-  const _TimelineThoughtNode({required this.text, this.forceFullText = false});
+  const _TimelineThoughtNode({
+    required this.text,
+    this.forceFullText = false,
+    this.isStreaming = false,
+    this.alreadyStripped = false,
+  });
 
   @override
   State<_TimelineThoughtNode> createState() => _TimelineThoughtNodeState();
@@ -517,41 +557,223 @@ class _TimelineThoughtNodeState extends State<_TimelineThoughtNode> {
   static const int _collapseCharThreshold = 420;
   static const int _collapsedMaxLines = 6;
   bool _showAll = false;
-  late String _cleanedText;
-  late int _lineCount;
+
+  // 非流式静态缓存
+  String _staticCleanedText = '';
+  int _staticLineCount = 0;
+
+  // 流式增量缓存
+  final IncrementalThoughtSanitizer _sanitizer = IncrementalThoughtSanitizer();
+  final List<Widget> _cachedStreamBlocks = <Widget>[];
+  Color? _cachedStreamColor;
+  String _resolvedStreamText = '';
+  String _collapsedStreamPreview = '';
+  bool _streamExceedsCollapse = false;
 
   @override
   void initState() {
     super.initState();
-    _recomputeTextCache();
+    _syncText();
   }
 
   @override
   void didUpdateWidget(covariant _TimelineThoughtNode oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.text != widget.text) {
-      _recomputeTextCache();
+    if (oldWidget.text != widget.text ||
+        oldWidget.isStreaming != widget.isStreaming ||
+        oldWidget.alreadyStripped != widget.alreadyStripped) {
+      _syncText();
     }
   }
 
-  void _recomputeTextCache() {
-    _cleanedText = sanitizeThoughtParagraphs(widget.text);
-    _lineCount = _cleanedText.isEmpty
+  void _syncText() {
+    if (widget.isStreaming) {
+      _resolvedStreamText = widget.text;
+      if (_sanitizer.advance(_resolvedStreamText)) {
+        _cachedStreamBlocks.clear();
+        _collapsedStreamPreview = '';
+      }
+      _updateCollapsedStreamPreview();
+      return;
+    }
+    _staticCleanedText = sanitizeThoughtParagraphs(
+      widget.text,
+      alreadyStripped: widget.alreadyStripped,
+    );
+    _staticLineCount = _staticCleanedText.isEmpty
         ? 0
-        : '\n'.allMatches(_cleanedText).length + 1;
+        : '\n'.allMatches(_staticCleanedText).length + 1;
+  }
+
+  /// 折叠预览只需前 6 行 / ~500 字符；一旦超过折叠阈值，缓存前段文本，后续流式增长 O(1) 零重排。
+  void _updateCollapsedStreamPreview() {
+    final committed = _sanitizer.committedBlocks;
+    if (_streamExceedsCollapse && _collapsedStreamPreview.isNotEmpty) {
+      return;
+    }
+    final buffer = StringBuffer();
+    var lineCount = 0;
+    for (var i = 0; i < committed.length; i++) {
+      final block = committed[i];
+      if (buffer.isNotEmpty) {
+        buffer.write(committed[i - 1].hasBlankGapAfter ? '\n\n' : '\n');
+        lineCount += committed[i - 1].hasBlankGapAfter ? 2 : 1;
+      }
+      buffer.write(block.text);
+      lineCount += '\n'.allMatches(block.text).length + 1;
+      if (buffer.length > _collapseCharThreshold ||
+          lineCount > _collapsedMaxLines) {
+        _streamExceedsCollapse = true;
+        _collapsedStreamPreview = buffer.toString();
+        return;
+      }
+    }
+    final tail = _sanitizer.tailText(_resolvedStreamText);
+    if (tail.isNotEmpty) {
+      if (buffer.isNotEmpty) {
+        buffer.write(committed.last.hasBlankGapAfter ? '\n\n' : '\n');
+        lineCount += committed.last.hasBlankGapAfter ? 2 : 1;
+      }
+      buffer.write(tail);
+      lineCount += '\n'.allMatches(tail).length + 1;
+    }
+    _collapsedStreamPreview = buffer.toString();
+    _streamExceedsCollapse =
+        _collapsedStreamPreview.length > _collapseCharThreshold ||
+        lineCount > _collapsedMaxLines;
+  }
+
+  Widget _buildStreamingBody(BuildContext context) {
+    final colors = context.colors;
+    final l10n = context.l10n;
+    final textColor = colors.textSecondary;
+    final textStyle = TextStyle(fontSize: 13, color: textColor, height: 1.6);
+
+    final isTruncatable = !widget.forceFullText && _streamExceedsCollapse;
+    final needsTruncate = isTruncatable && !_showAll;
+
+    if (needsTruncate) {
+      if (_collapsedStreamPreview.isEmpty) return const SizedBox.shrink();
+      return Padding(
+        padding: const EdgeInsets.only(left: kChatTimelineContentIndent),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SelectionContainer.disabled(
+              child: Text(
+                _collapsedStreamPreview,
+                maxLines: _collapsedMaxLines,
+                overflow: TextOverflow.ellipsis,
+                style: textStyle,
+              ),
+            ),
+            _buildExpandToggleButton(context, l10n),
+          ],
+        ),
+      );
+    }
+
+    if (_cachedStreamColor != textColor) {
+      _cachedStreamColor = textColor;
+      _cachedStreamBlocks.clear();
+    }
+    final committed = _sanitizer.committedBlocks;
+    while (_cachedStreamBlocks.length < committed.length) {
+      final index = _cachedStreamBlocks.length;
+      final blockText = committed[index].text;
+      _cachedStreamBlocks.add(
+        RepaintBoundary(
+          key: ValueKey('stream_thought_block_$index'),
+          child: Text(blockText, style: textStyle),
+        ),
+      );
+    }
+    final tail = _sanitizer.tailText(_resolvedStreamText);
+    if (committed.isEmpty && tail.isEmpty) return const SizedBox.shrink();
+
+    const double blankLineHeight = 13.0 * 1.6;
+    final children = <Widget>[];
+    for (var i = 0; i < committed.length; i++) {
+      children.add(_cachedStreamBlocks[i]);
+      final hasMore = i < committed.length - 1 || tail.isNotEmpty;
+      if (hasMore && committed[i].hasBlankGapAfter) {
+        children.add(const SizedBox(height: blankLineHeight));
+      }
+    }
+    if (tail.isNotEmpty) {
+      children.add(
+        Text(
+          tail,
+          key: ValueKey('stream_thought_tail_${committed.length}'),
+          style: textStyle,
+        ),
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.only(left: kChatTimelineContentIndent),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SelectionContainer.disabled(
+            child: children.length == 1
+                ? children.first
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: children,
+                  ),
+          ),
+          if (isTruncatable) _buildExpandToggleButton(context, l10n),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildExpandToggleButton(BuildContext context, AppLocalizations l10n) {
+    final c = context.colors;
+    return Padding(
+      padding: const EdgeInsets.only(top: AppSpacing.xs),
+      child: AppTactileSurface(
+        tier: AppTactileTier.micro,
+        onTap: () => setState(() => _showAll = !_showAll),
+        borderRadius: BorderRadius.circular(AppRadius.sm),
+        hoverColor: c.mutedBackground.withValues(alpha: AppOpacity.mutedHover),
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.xs,
+          vertical: AppSpacing.xs,
+        ),
+        semanticLabel: _showAll
+            ? l10n.sidebarCollapse
+            : l10n.chatTimelineShowFullReasoning,
+        semanticButton: true,
+        child: Text(
+          _showAll ? l10n.sidebarCollapse : l10n.chatTimelineShowFullReasoning,
+          style: TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w500,
+            color: c.textMuted,
+          ),
+        ),
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
+    if (widget.isStreaming) {
+      return _buildStreamingBody(context);
+    }
+
     final colors = context.colors;
     final l10n = context.l10n;
-    final cleaned = _cleanedText;
+    final cleaned = _staticCleanedText;
     if (cleaned.isEmpty) return const SizedBox.shrink();
 
     final isTruncatable =
         !widget.forceFullText &&
         (cleaned.length > _collapseCharThreshold ||
-            _lineCount > _collapsedMaxLines);
+            _staticLineCount > _collapsedMaxLines);
     final needsTruncate = isTruncatable && !_showAll;
 
     return Padding(
@@ -576,36 +798,7 @@ class _TimelineThoughtNodeState extends State<_TimelineThoughtNode> {
               ),
             ),
           ),
-          if (isTruncatable)
-            Padding(
-              padding: const EdgeInsets.only(top: AppSpacing.xs),
-              child: AppTactileSurface(
-                tier: AppTactileTier.micro,
-                onTap: () => setState(() => _showAll = !_showAll),
-                borderRadius: BorderRadius.circular(AppRadius.sm),
-                hoverColor: colors.mutedBackground.withValues(
-                  alpha: AppOpacity.mutedHover,
-                ),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.xs,
-                  vertical: AppSpacing.xs,
-                ),
-                semanticLabel: _showAll
-                    ? l10n.sidebarCollapse
-                    : l10n.chatTimelineShowFullReasoning,
-                semanticButton: true,
-                child: Text(
-                  _showAll
-                      ? l10n.sidebarCollapse
-                      : l10n.chatTimelineShowFullReasoning,
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w500,
-                    color: colors.textMuted,
-                  ),
-                ),
-              ),
-            ),
+          if (isTruncatable) _buildExpandToggleButton(context, l10n),
         ],
       ),
     );

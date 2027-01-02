@@ -172,19 +172,58 @@ class AgentChatCardState extends State<AgentChatCard> {
   /// 供年轻布局窗口外锚点的插值估算使用
   Map<int, double>? _anchorOldOffsets;
 
+  /// 移动端悬浮毛玻璃动态暂停控制器：流式高速输出或垂直滚动期间临时暂停实时高斯模糊，
+  /// 静止 140ms 后自动恢复，显著减轻 Android GPU 每帧离屏重模糊负担。
+  final AppFloatingDockMotionController _blurMotionController =
+      AppFloatingDockMotionController();
+  final BackdropKey _compactBackdropKey = BackdropKey();
+
+  /// 当前是否已有活跃的流式底部跟随帧链在跑，合并高频刷新避免重复排队回调
+  bool _followChainActive = false;
+  int _followRemainingFrames = 0;
+
   late Listenable _chatListenable;
+
+  void _scheduleStreamingPostFrame(VoidCallback onFrameCommitted) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) onFrameCommitted();
+    });
+  }
+
+  void _onStreamingTextChanged() {
+    if (!mounted || _extentFrozen) return;
+    if (widget.compact && widget.viewModel.chat.isChatStreaming) {
+      _blurMotionController.pulseMotion();
+    }
+    _autoScrollOnStream();
+  }
+
+  void _attachStreamingHooks(StudioViewModel vm) {
+    final streaming = vm.chat.streamingText;
+    streaming.attachFramePacer(_scheduleStreamingPostFrame);
+    streaming.addListener(_onStreamingTextChanged);
+  }
+
+  void _detachStreamingHooks(StudioViewModel vm) {
+    final streaming = vm.chat.streamingText;
+    streaming.detachFramePacer(_scheduleStreamingPostFrame);
+    streaming.removeListener(_onStreamingTextChanged);
+  }
 
   @override
   void initState() {
     super.initState();
     _chatListenable = widget.viewModel.chat;
+    _attachStreamingHooks(widget.viewModel);
   }
 
   @override
   void didUpdateWidget(covariant AgentChatCard oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (!identical(oldWidget.viewModel, widget.viewModel)) {
+      _detachStreamingHooks(oldWidget.viewModel);
       _chatListenable = widget.viewModel.chat;
+      _attachStreamingHooks(widget.viewModel);
     }
   }
 
@@ -206,6 +245,8 @@ class AgentChatCardState extends State<AgentChatCard> {
 
   @override
   void dispose() {
+    _detachStreamingHooks(widget.viewModel);
+    _blurMotionController.dispose();
     _scrollController.dispose();
     _cardFocusNode.dispose();
     _showScrollToBottom.dispose();
@@ -349,13 +390,22 @@ class AgentChatCardState extends State<AgentChatCard> {
 
     // 跳底时记录基准：后续帧里像素显著低于它即为用户主动上翻
     _lastFollowTarget = _scrollController.position.pixels;
-    _followStreamBottom(remainingFrames: 4, epoch: ++_followEpoch);
+    if (_followChainActive) {
+      // 合并进已活跃的帧链，不再每次增量都打断重排新 PostFrameCallback
+      if (_followRemainingFrames < 2) {
+        _followRemainingFrames = 2;
+      }
+      return;
+    }
+    _followChainActive = true;
+    _followRemainingFrames = 2;
+    _followStreamBottom(epoch: ++_followEpoch);
   }
 
   /// 流式底部跟随的链式校验：双向夹到 maxScrollExtent
   /// (既补上晚结算的增量，也纠正跳到过高估算值后的回落)；
   /// 用户滚动冷却期 / 显式暂停期间保持沉默，绝不打断用户手势滑行。
-  void _followStreamBottom({required int remainingFrames, required int epoch}) {
+  void _followStreamBottom({required int epoch}) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted ||
           epoch != _followEpoch ||
@@ -363,24 +413,34 @@ class AgentChatCardState extends State<AgentChatCard> {
           _followMutedByUser ||
           !widget.viewModel.chat.isChatStreaming ||
           !_scrollController.hasClients) {
+        if (epoch == _followEpoch) {
+          _followChainActive = false;
+          _followRemainingFrames = 0;
+        }
         return;
       }
       final pos = _scrollController.position;
       // 用户主动向上滚离 (低于上次跟随目标 32px 以上) 则停止跟随，绝不强拉
       final last = _lastFollowTarget;
-      if (last != null && pos.pixels < last - 32.0) return;
+      if (last != null && pos.pixels < last - 32.0) {
+        _followChainActive = false;
+        _followRemainingFrames = 0;
+        return;
+      }
       final target = pos.maxScrollExtent;
-      if ((pos.pixels - target).abs() > 0.5) {
+      final moved = (pos.pixels - target).abs() > 0.5;
+      if (moved) {
         _lastFollowTarget = target;
         // 程序化跳转，排除出用户意图侦测
         _suppressScrollIntentNote = true;
         _scrollController.jumpTo(target);
         _suppressScrollIntentNote = false;
       }
-      // 只要还在流式且预算未尽就继续校验：估算可能晚一帧才结算，
-      // “本轮无需跳转”不代表下一帧不需要
-      if (remainingFrames > 0) {
-        _followStreamBottom(remainingFrames: remainingFrames - 1, epoch: epoch);
+      if (_followRemainingFrames > 0) {
+        _followRemainingFrames--;
+        _followStreamBottom(epoch: epoch);
+      } else {
+        _followChainActive = false;
       }
     });
   }
@@ -388,6 +448,8 @@ class AgentChatCardState extends State<AgentChatCard> {
   void _pauseFollowing() {
     _followSuspended = true;
     _followEpoch++;
+    _followChainActive = false;
+    _followRemainingFrames = 0;
     _syncScrollToBottomButton();
   }
 
@@ -479,6 +541,13 @@ class AgentChatCardState extends State<AgentChatCard> {
       // 解冻补贴底才能把冻结期内增长的内容收进视口
       _listDragActive = false;
       _maybeUnfreezeExtent();
+    }
+    if (notification is ScrollUpdateNotification &&
+        notification.scrollDelta != null &&
+        notification.scrollDelta != 0) {
+      if (widget.compact) {
+        _blurMotionController.pulseMotion();
+      }
     }
     if (notification is ScrollUpdateNotification ||
         notification is ScrollEndNotification ||

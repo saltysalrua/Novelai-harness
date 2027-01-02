@@ -221,6 +221,13 @@ class _ZoomSafeScrollableSelectionDelegate
   }
 
   void scheduleLayoutChange() {
+    // 无活动选区且未在拖选时，跳过列表高速流式滚动期间的无效 layoutDidChange 回调，
+    // 避免 Android 高 TPS 自动跟底每帧都触发选区容器几何重算。
+    if (!value.hasSelection &&
+        _currentDragStartLocalToOrigin == null &&
+        _currentDragEndLocalToOrigin == null) {
+      return;
+    }
     if (_scheduledLayoutChange) return;
     _scheduledLayoutChange = true;
     SchedulerBinding.instance.addPostFrameCallback((_) {
@@ -232,9 +239,12 @@ class _ZoomSafeScrollableSelectionDelegate
 
   @override
   void didChangeSelectables() {
-    final set = selectables.toSet();
-    _selectableStartEdgeRecords.removeWhere((key, _) => !set.contains(key));
-    _selectableEndEdgeRecords.removeWhere((key, _) => !set.contains(key));
+    if (_selectableStartEdgeRecords.isNotEmpty ||
+        _selectableEndEdgeRecords.isNotEmpty) {
+      final set = selectables.toSet();
+      _selectableStartEdgeRecords.removeWhere((key, _) => !set.contains(key));
+      _selectableEndEdgeRecords.removeWhere((key, _) => !set.contains(key));
+    }
     super.didChangeSelectables();
   }
 

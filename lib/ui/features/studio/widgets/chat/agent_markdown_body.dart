@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform, kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:markdown/markdown.dart' as md;
@@ -134,6 +136,38 @@ class _AgentCodeBlockBuilder extends MarkdownElementBuilder {
   }
 }
 
+/// 流式尾段专用的轻量代码块构建器：
+/// 流式刷新期间跳过重量级 [SelectableText] / [EditableText] / [FocusNode] 反复创建与销毁，
+/// 代码块闭合提交进 `_committedWidgets` 或流式定稿后再切换为可横向划选的 [_AgentCodeBlock]。
+class _StreamingCodeBlockBuilder extends MarkdownElementBuilder {
+  @override
+  bool isBlockElement() => true;
+
+  @override
+  Widget? visitElementAfter(md.Element element, TextStyle? preferredStyle) {
+    var text = element.textContent;
+    if (text.endsWith('\n')) {
+      text = text.substring(0, text.length - 1);
+    }
+    final codeStyle =
+        (preferredStyle ??
+                const TextStyle(
+                  fontSize: 13,
+                  fontFamily: AppTheme.monoFontFamily,
+                  fontFamilyFallback: AppTheme.monoFontFamilyFallback,
+                ))
+            .copyWith(
+              backgroundColor: Colors.transparent,
+              fontFamilyFallback: AppTheme.monoFontFamilyFallback,
+            );
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.all(AppSpacing.sm),
+      child: Text(text, style: codeStyle),
+    );
+  }
+}
+
 class _AgentCodeBlock extends StatefulWidget {
   final String text;
   final TextStyle style;
@@ -195,6 +229,7 @@ class StreamingMarkdownBlockScanner {
   List<String> get committedBlocks => _committedBlocks;
   String get committedPrefix => _committedPrefix;
   int get tailBlockIndex => _tailBlockIndex;
+  bool get hasOpenFence => _openFenceMarker != null;
 
   /// 累计扫描字符数（供单测验证增量扫描严格线性 O(N)）
   @visibleForTesting
@@ -433,13 +468,119 @@ class _AgentMarkdownBodyState extends State<AgentMarkdownBody> {
     return children;
   }
 
-  MarkdownBody _buildMarkdown(BuildContext context, String text) {
+  MarkdownBody _buildMarkdown(
+    BuildContext context,
+    String text, {
+    bool isStreamingTail = false,
+  }) {
     return MarkdownBody(
       data: text,
       selectable: false,
       softLineBreak: true,
-      builders: {'pre': _AgentCodeBlockBuilder()},
+      builders: {
+        'pre': isStreamingTail
+            ? _StreamingCodeBlockBuilder()
+            : _AgentCodeBlockBuilder(),
+      },
       styleSheet: _cachedStyleSheet ??= buildAgentMarkdownStyleSheet(context),
+    );
+  }
+
+  /// 检测流式尾段是否由一个正在增长的未闭合围栏代码块组成；若是则拆出围栏前的普通文本与代码主体，
+  /// 交由 [_StreamingOpenFenceCodeBlock] 按固定行块增量缓存，避免 100+ 行代码流式输出时每帧全量 AST 解析与整块重排。
+  static ({String prefixMarkdown, String codeBody})? _splitOpenFenceTail(
+    String tail,
+  ) {
+    final len = tail.length;
+    var offset = 0;
+    while (offset < len) {
+      final nl = tail.indexOf('\n', offset);
+      final lineEnd = nl < 0 ? len : nl;
+      final trimmed = StreamingMarkdownBlockScanner._trimLeftRange(
+        tail,
+        offset,
+        lineEnd,
+      );
+      if (StreamingMarkdownBlockScanner._startsWithAt(
+            tail,
+            trimmed,
+            lineEnd,
+            '```',
+          ) ||
+          StreamingMarkdownBlockScanner._startsWithAt(
+            tail,
+            trimmed,
+            lineEnd,
+            '~~~',
+          )) {
+        if (nl < 0) return null;
+        final prefix = tail.substring(0, offset).trimRight();
+        final body = tail.substring(nl + 1);
+        return (prefixMarkdown: prefix, codeBody: body);
+      }
+      if (nl < 0) break;
+      offset = nl + 1;
+    }
+    return null;
+  }
+
+  Widget _buildStreamingTailWidget(BuildContext context, String tail) {
+    final styleSheet = _cachedStyleSheet ??= buildAgentMarkdownStyleSheet(
+      context,
+    );
+    Widget inner;
+    final openFence = _scanner.hasOpenFence ? _splitOpenFenceTail(tail) : null;
+    if (openFence != null) {
+      final codeStyle =
+          (styleSheet.code ??
+                  const TextStyle(
+                    fontSize: 13,
+                    fontFamily: AppTheme.monoFontFamily,
+                    fontFamilyFallback: AppTheme.monoFontFamilyFallback,
+                  ))
+              .copyWith(
+                backgroundColor: Colors.transparent,
+                fontFamilyFallback: AppTheme.monoFontFamilyFallback,
+              );
+      final codeWidget = _StreamingOpenFenceCodeBlock(
+        key: ValueKey('open_fence_${_scanner.tailBlockIndex}'),
+        code: openFence.codeBody,
+        style: codeStyle,
+        decoration: styleSheet.codeblockDecoration,
+      );
+      inner = openFence.prefixMarkdown.isEmpty
+          ? codeWidget
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _buildMarkdown(
+                  context,
+                  openFence.prefixMarkdown,
+                  isStreamingTail: true,
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                codeWidget,
+              ],
+            );
+    } else {
+      inner = _buildMarkdown(context, tail, isStreamingTail: true);
+    }
+
+    // 流式尾段每帧高频变动，临时移出外层 SelectionArea 注册，避免频繁触发
+    // SelectionRegistrar.add/remove 与整表 didChangeSelectables 重排序；
+    // 已提交块与流式终态均完整支持划选。
+    final isolated = SelectionContainer.disabled(child: inner);
+    final isMobile =
+        !kIsWeb &&
+        (defaultTargetPlatform == TargetPlatform.android ||
+            defaultTargetPlatform == TargetPlatform.iOS);
+    if (isMobile || _committedWidgets.isEmpty) {
+      return isolated;
+    }
+    return _StreamingBlockFade(
+      key: ValueKey(_scanner.tailBlockIndex),
+      child: isolated,
     );
   }
 
@@ -469,7 +610,9 @@ class _AgentMarkdownBodyState extends State<AgentMarkdownBody> {
     final tail = _scanner.tailOf(widget.data);
 
     if (_committedWidgets.isEmpty) {
-      return _buildMarkdown(context, tail);
+      return tail.isEmpty
+          ? const SizedBox.shrink()
+          : _buildStreamingTailWidget(context, tail);
     }
 
     return Column(
@@ -477,11 +620,127 @@ class _AgentMarkdownBodyState extends State<AgentMarkdownBody> {
       mainAxisSize: MainAxisSize.min,
       children: _buildBlockColumnChildren(
         tailWidget: tail.isNotEmpty
-            ? _StreamingBlockFade(
-                key: ValueKey(_scanner.tailBlockIndex),
-                child: _buildMarkdown(context, tail),
-              )
+            ? _buildStreamingTailWidget(context, tail)
             : null,
+      ),
+    );
+  }
+}
+
+/// 未闭合围栏代码块的增量分块渲染器：
+/// 将已完成的每 16 行代码冻结为 [RepaintBoundary] 缓存块，流式增长时仅重建最后不足 16 行的尾块，
+/// 保证超长代码流式输出在移动端维持 O(1) 帧开销。
+class _StreamingOpenFenceCodeBlock extends StatefulWidget {
+  final String code;
+  final TextStyle style;
+  final Decoration? decoration;
+
+  const _StreamingOpenFenceCodeBlock({
+    super.key,
+    required this.code,
+    required this.style,
+    required this.decoration,
+  });
+
+  @override
+  State<_StreamingOpenFenceCodeBlock> createState() =>
+      _StreamingOpenFenceCodeBlockState();
+}
+
+class _StreamingOpenFenceCodeBlockState
+    extends State<_StreamingOpenFenceCodeBlock> {
+  static const int _linesPerChunk = 16;
+
+  final List<String> _committedChunks = <String>[];
+  final List<Widget> _committedWidgets = <Widget>[];
+  String _committedPrefix = '';
+  int _scanOffset = 0;
+  int _currentChunkStart = 0;
+  int _linesInCurrentChunk = 0;
+  TextStyle? _cachedStyle;
+
+  @override
+  void initState() {
+    super.initState();
+    _advance(widget.code);
+  }
+
+  @override
+  void didUpdateWidget(covariant _StreamingOpenFenceCodeBlock oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.code != widget.code) {
+      _advance(widget.code);
+    }
+    if (oldWidget.style != widget.style) {
+      _cachedStyle = null;
+      _committedWidgets.clear();
+    }
+  }
+
+  void _reset() {
+    _committedChunks.clear();
+    _committedWidgets.clear();
+    _committedPrefix = '';
+    _scanOffset = 0;
+    _currentChunkStart = 0;
+    _linesInCurrentChunk = 0;
+  }
+
+  void _advance(String source) {
+    if (_committedPrefix.isNotEmpty && !source.startsWith(_committedPrefix)) {
+      _reset();
+    }
+    final len = source.length;
+    while (_scanOffset < len) {
+      final nl = source.indexOf('\n', _scanOffset);
+      if (nl < 0) break;
+      _scanOffset = nl + 1;
+      _linesInCurrentChunk++;
+      if (_linesInCurrentChunk >= _linesPerChunk) {
+        _committedChunks.add(source.substring(_currentChunkStart, nl));
+        _currentChunkStart = _scanOffset;
+        _committedPrefix = source.substring(0, _scanOffset);
+        _linesInCurrentChunk = 0;
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_cachedStyle != widget.style) {
+      _cachedStyle = widget.style;
+      _committedWidgets.clear();
+    }
+    while (_committedWidgets.length < _committedChunks.length) {
+      final idx = _committedWidgets.length;
+      _committedWidgets.add(
+        RepaintBoundary(
+          key: ValueKey('fence_chunk_$idx'),
+          child: Text(_committedChunks[idx], style: widget.style),
+        ),
+      );
+    }
+    var tail = _currentChunkStart <= widget.code.length
+        ? widget.code.substring(_currentChunkStart)
+        : '';
+    if (tail.endsWith('\n')) {
+      tail = tail.substring(0, tail.length - 1);
+    }
+
+    return DecoratedBox(
+      decoration: widget.decoration ?? const BoxDecoration(),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.all(AppSpacing.sm),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ..._committedWidgets,
+            if (tail.isNotEmpty || _committedWidgets.isEmpty)
+              Text(tail, style: widget.style),
+          ],
+        ),
       ),
     );
   }

@@ -221,25 +221,62 @@ class ReplyMarkerStreamFilter {
     _closeBrackets += close;
   }
 
+  /// O(n) 扫描是否包含触发字符「回」(0x56DE)，99.9% 的普通 token 直接跳过正则。
+  static bool _containsHui(String text) {
+    for (var i = 0; i < text.length; i++) {
+      if (text.codeUnitAt(i) == 0x56DE) return true;
+    }
+    return false;
+  }
+
+  /// 判断字符是否可能出现在 `[回复 #N]` 或其加粗/全角变体中。
+  static bool _isMarkerCodeUnit(int cu) =>
+      cu == 0x20 || // space
+      cu == 0x09 || // tab
+      cu == 0x3000 || // ideographic space
+      cu == 0x2A || // *
+      cu == 0x5B || // [
+      cu == 0xFF3B || // ［
+      cu == 0x5D || // ]
+      cu == 0xFF3D || // ］
+      cu == 0x56DE || // 回
+      cu == 0x590D || // 复
+      cu == 0x23 || // #
+      cu == 0xFF03 || // ＃
+      (cu >= 0x30 && cu <= 0x39) || // 0-9
+      (cu >= 0xFF10 && cu <= 0xFF19); // ０-９
+
   String _stripClosed(String text) {
+    if (!_containsHui(text)) return text;
     final stripped = text.replaceAll(ReplyMarker.closed, '');
     if (stripped.length != text.length) _stripped = true;
     return stripped;
   }
 
   String _stripLoose(String text) {
+    if (!_containsHui(text)) return text;
     final stripped = text.replaceAll(ReplyMarker.token, '');
     if (stripped.length != text.length) _stripped = true;
     return stripped;
   }
 
-  /// 取最长的「可能是标记一部分」的尾长 (取最大，确保整个标记都被扣住)
+  /// 取最长的「可能是标记一部分」的尾长 (取最大，确保整个标记都被扣住)。
+  /// 先从末尾反向扫描连续标记字符：若尾字符不在标记字符集内直接 O(1) 返回 0，
+  /// 避免高 TPS 流式场景下每个 token 都分配 32 个子串并跑 32 次正则。
   static int _holdbackLength(String text) {
-    final max = text.length < _maxHold ? text.length : _maxHold;
-    var hold = 0;
-    for (var k = 1; k <= max; k++) {
-      if (_partial.hasMatch(text.substring(text.length - k))) hold = k;
+    final len = text.length;
+    if (len == 0 || !_isMarkerCodeUnit(text.codeUnitAt(len - 1))) {
+      return 0;
     }
-    return hold;
+    final max = len < _maxHold ? len : _maxHold;
+    var candidateMax = 1;
+    while (candidateMax < max &&
+        _isMarkerCodeUnit(text.codeUnitAt(len - 1 - candidateMax))) {
+      candidateMax++;
+    }
+    for (var k = candidateMax; k >= 1; k--) {
+      if (_partial.hasMatch(text.substring(len - k))) return k;
+    }
+    return 0;
   }
 }

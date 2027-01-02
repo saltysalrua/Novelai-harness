@@ -89,13 +89,20 @@ class _IncrementalStreamingBuffer {
   }
 }
 
+/// 帧提交完成后的背压调度回调（生产 UI 挂载 `WidgetsBinding.instance.addPostFrameCallback`）。
+typedef StreamingFramePacer = void Function(VoidCallback onFrameCommitted);
+
 /// 流式对话瞬态文本控制器 (阶段 2 性能治理)。
 ///
 /// 思考链 / 正文增量与重试提示寄生在此独立轻量控制器上，由视图
 /// (对话流式气泡) 通过 ListenableBuilder 局部监听刷新：
 /// 流式期间 StudioViewModel 不再为每个增量执行 notifyListeners()，
-/// 主工作台、参数面板与画板零重绘。阶段 4 拆解领域 Controller 时
-/// 可直接整体迁移，无 ViewModel 寄生成本。
+/// 主工作台、参数面板与画板零重绘。
+///
+/// 高 TPS 保护机制：
+/// - 帧完成背压：挂载 [StreamingFramePacer] 后，每次通知必须等待当前帧渲染完成
+///   才开启下一轮冷却窗口，防止高 TPS + 长文本布局在移动端形成 Timer 背压雪崩；
+/// - 自适应节拍：按平台与瞬时吞吐量动态拉宽合并窗口，减少无意义的重复 Markdown 解析。
 class StreamingTextController extends ChangeNotifier
     with SafeChangeNotifierMixin {
   final _IncrementalStreamingBuffer _thoughts = _IncrementalStreamingBuffer();
@@ -103,13 +110,29 @@ class StreamingTextController extends ChangeNotifier
   String? _notice;
   Timer? _noticeCountdownTimer;
 
-  /// 增量批量刷新计时器 (40ms 窗口合并连续 token 增量)
+  static bool get _isMobilePlatform =>
+      !kIsWeb &&
+      (defaultTargetPlatform == TargetPlatform.android ||
+          defaultTargetPlatform == TargetPlatform.iOS);
+
+  static Duration get _baseFlushDelay => const Duration(milliseconds: 40);
+
+  /// 增量批量刷新计时器 (按平台与瞬时吞吐自适应合并连续 token 增量)
   late final DebouncedAction _flushDebounce = DebouncedAction(
-    delay: const Duration(milliseconds: 40),
+    delay: _baseFlushDelay,
     isAlive: () => isAlive,
     onFire: _onFlush,
   );
   bool _dirty = false;
+  int _pendingCharsInWindow = 0;
+  int _lastFlushedChars = 0;
+  StreamingFramePacer? _framePacer;
+  bool _awaitingFrame = false;
+  int _pacerEpoch = 0;
+
+  int _thoughtsRevision = 0;
+  int _contentRevision = 0;
+  int _noticeRevision = 0;
 
   /// 当前思考链累积文本
   String get thoughts => _thoughts.raw;
@@ -129,18 +152,49 @@ class StreamingTextController extends ChangeNotifier
   /// 是否存在待展示的重试提示
   bool get hasNotice => _notice != null && _notice!.isNotEmpty;
 
-  /// 追加思考链增量 (并入 40ms 批量刷新窗口)
+  /// 分通道版本号：供视图叶子节点跳过无关通道重建（如思考阶段不重建正文/底栏）
+  int get thoughtsRevision => _thoughtsRevision;
+  int get contentRevision => _contentRevision;
+  int get noticeRevision => _noticeRevision;
+
+  /// 当前生效的批量刷新窗口时长（供单测核对自适应节拍）
+  @visibleForTesting
+  Duration get currentFlushDelay => _flushDebounce.delay;
+
+  /// 挂载 UI 帧背压调度器，确保上一帧渲染提交后才进入下一轮刷新倒计时
+  void attachFramePacer(StreamingFramePacer pacer) {
+    _framePacer = pacer;
+  }
+
+  /// 卸载 UI 帧背压调度器；若当前正在等帧且有脏增量则立即恢复定时冲刷
+  void detachFramePacer(StreamingFramePacer pacer) {
+    if (!identical(_framePacer, pacer)) return;
+    _framePacer = null;
+    if (_awaitingFrame) {
+      _awaitingFrame = false;
+      _pacerEpoch++;
+      if (_dirty && isAlive) {
+        _scheduleFlush();
+      }
+    }
+  }
+
+  /// 追加思考链增量 (并入自适应批量刷新窗口)
   void appendThoughts(String delta) {
     if (delta.isEmpty) return;
     _thoughts.append(delta);
+    _thoughtsRevision++;
+    _pendingCharsInWindow += delta.length;
     _dirty = true;
     _scheduleFlush();
   }
 
-  /// 追加正文增量 (并入 40ms 批量刷新窗口)
+  /// 追加正文增量 (并入自适应批量刷新窗口)
   void appendContent(String delta) {
     if (delta.isEmpty) return;
     _content.append(delta);
+    _contentRevision++;
+    _pendingCharsInWindow += delta.length;
     _dirty = true;
     _scheduleFlush();
   }
@@ -148,7 +202,10 @@ class StreamingTextController extends ChangeNotifier
   /// 设置/清除重试提示 (低频但需即时可见，立即刷新局部监听者)
   void setNotice(String? notice) {
     _cancelNoticeCountdown();
-    _notice = notice;
+    if (_notice != notice) {
+      _notice = notice;
+      _noticeRevision++;
+    }
     _notifyNow();
   }
 
@@ -162,6 +219,7 @@ class StreamingTextController extends ChangeNotifier
     final totalMs = delay.inMilliseconds;
     if (totalMs <= 0) {
       _notice = buildNotice(0);
+      _noticeRevision++;
       _notifyNow();
       return;
     }
@@ -181,6 +239,7 @@ class StreamingTextController extends ChangeNotifier
             final doneText = buildNotice(0);
             if (_notice != doneText) {
               _notice = doneText;
+              _noticeRevision++;
               _notifyNow();
             }
             return;
@@ -189,6 +248,7 @@ class StreamingTextController extends ChangeNotifier
           final nextText = buildNotice(nextSeconds);
           if (_notice != nextText) {
             _notice = nextText;
+            _noticeRevision++;
             _notifyNow();
           }
           scheduleNext(leftMs);
@@ -198,6 +258,7 @@ class StreamingTextController extends ChangeNotifier
 
     final initialSeconds = (totalMs + 999) ~/ 1000;
     _notice = buildNotice(initialSeconds);
+    _noticeRevision++;
     _notifyNow();
     scheduleNext(totalMs);
   }
@@ -213,29 +274,72 @@ class StreamingTextController extends ChangeNotifier
     _thoughts.clear();
     _content.clear();
     _notice = null;
+    _thoughtsRevision++;
+    _contentRevision++;
+    _noticeRevision++;
+    _pendingCharsInWindow = 0;
+    _lastFlushedChars = 0;
+    _flushDebounce.delay = _baseFlushDelay;
     _notifyNow();
   }
 
+  Duration _resolveNextFlushDelay() {
+    final burst = _pendingCharsInWindow > _lastFlushedChars
+        ? _pendingCharsInWindow
+        : _lastFlushedChars;
+    if (_isMobilePlatform) {
+      if (burst >= 96) return const Duration(milliseconds: 110);
+      if (burst >= 24) return const Duration(milliseconds: 80);
+      return const Duration(milliseconds: 40);
+    }
+    if (burst >= 200) return const Duration(milliseconds: 80);
+    if (burst >= 80) return const Duration(milliseconds: 60);
+    return const Duration(milliseconds: 40);
+  }
+
   void _scheduleFlush() {
+    if (_awaitingFrame) return;
+    _flushDebounce.delay = _resolveNextFlushDelay();
     _flushDebounce.coalesce();
   }
 
   void _onFlush() {
     if (!_dirty) return;
     _dirty = false;
+    _lastFlushedChars = _pendingCharsInWindow;
+    _pendingCharsInWindow = 0;
+    _flushDebounce.delay = _resolveNextFlushDelay();
     notifyListeners();
+
+    final pacer = _framePacer;
+    if (pacer != null && isAlive) {
+      _awaitingFrame = true;
+      final epoch = ++_pacerEpoch;
+      pacer(() {
+        if (!isAlive || epoch != _pacerEpoch) return;
+        _awaitingFrame = false;
+        if (_dirty) {
+          _scheduleFlush();
+        }
+      });
+    }
   }
 
   /// 取消挂起的批量刷新，立即通知局部监听者
   void _notifyNow() {
     _flushDebounce.cancel();
     _dirty = false;
+    _awaitingFrame = false;
+    _pacerEpoch++;
     notifyListeners();
   }
 
   @override
   void dispose() {
     markDisposed();
+    _framePacer = null;
+    _awaitingFrame = false;
+    _pacerEpoch++;
     _cancelNoticeCountdown();
     _flushDebounce.dispose();
     super.dispose();

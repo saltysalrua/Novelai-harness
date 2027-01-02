@@ -132,6 +132,35 @@ void main() {
 
       controller.dispose();
     });
+
+    test('帧完成背压在上一帧提交前暂缓下一轮通知，高吞吐时自适应拉宽窗口', () async {
+      final controller = StreamingTextController();
+      final pendingFrames = <void Function()>[];
+      var notifyCount = 0;
+      controller.addListener(() => notifyCount++);
+      controller.attachFramePacer(pendingFrames.add);
+
+      // 高吞吐突发增量（>= 240 字符）触发自适应窗口拉宽
+      controller.appendContent('x' * 260);
+      expect(controller.currentFlushDelay.inMilliseconds, greaterThan(40));
+
+      await Future<void>.delayed(const Duration(milliseconds: 150));
+      expect(notifyCount, 1);
+      expect(pendingFrames.length, 1);
+
+      // 上一帧尚未完成时持续涌入的新增 token 不会触发第二轮通知（防背压雪崩）
+      controller.appendContent('y' * 120);
+      await Future<void>.delayed(const Duration(milliseconds: 150));
+      expect(notifyCount, 1);
+
+      // 模拟帧提交完成后恢复下一轮节拍
+      pendingFrames.removeAt(0)();
+      await Future<void>.delayed(const Duration(milliseconds: 150));
+      expect(notifyCount, 2);
+      expect(controller.content.endsWith('y' * 120), isTrue);
+
+      controller.dispose();
+    });
   });
 
   group('LiveProgressController', () {
