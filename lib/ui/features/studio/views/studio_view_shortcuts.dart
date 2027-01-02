@@ -223,7 +223,7 @@ extension _StudioViewShortcuts on _StudioViewState {
     final now = DateTime.now();
     final isDoublePress =
         _lastRootEscTime != null &&
-        now.difference(_lastRootEscTime!) <= const Duration(milliseconds: 400);
+        now.difference(_lastRootEscTime!) <= AppMotionDurations.slow;
     _lastRootEscTime = now;
 
     if (isDoublePress) {

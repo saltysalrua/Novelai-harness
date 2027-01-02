@@ -3,8 +3,7 @@ import 'dart:math' as math;
 import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
-import 'package:flutter/scheduler.dart';
+import 'package:flutter/semantics.dart' show SemanticsService;
 
 import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/models/app_toast_tone.dart';
@@ -13,6 +12,7 @@ import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
+import 'package:novelai_harness/ui/core/widgets/app_layout_size_reporter.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
 
@@ -1043,8 +1043,11 @@ class _AppToastStackHostState extends State<AppToastStackHost> {
     final interactive = !isExiting && (_isSpread || depth == 0);
 
     // 始终保留相同层级的 Dismissible，避免 isExiting 翻转时破坏子树 State 导致退场回调丢失。
-    final Widget content = _ToastHeightReporter(
-      onHeightChanged: (height) => _onItemHeightMeasured(entry.id, height),
+    final Widget content = AppLayoutSizeReporter(
+      changeThreshold: 0.5,
+      deferToPostFrame: true,
+      ignoreNonPositiveHeight: true,
+      onSizeChanged: (size) => _onItemHeightMeasured(entry.id, size.height),
       child: Dismissible(
         key: ValueKey('toast_dismissible_${entry.id}'),
         direction: interactive
@@ -1386,48 +1389,5 @@ class _AppToastCenterAnchorState extends State<AppToastCenterAnchor> {
       },
       child: SizeChangedLayoutNotifier(child: widget.child),
     );
-  }
-}
-
-class _ToastHeightReporter extends SingleChildRenderObjectWidget {
-  final ValueChanged<double> onHeightChanged;
-
-  const _ToastHeightReporter({required this.onHeightChanged, super.child});
-
-  @override
-  RenderObject createRenderObject(BuildContext context) {
-    return _RenderToastHeightReporter(onHeightChanged);
-  }
-
-  @override
-  void updateRenderObject(
-    BuildContext context,
-    covariant _RenderToastHeightReporter renderObject,
-  ) {
-    renderObject.onHeightChanged = onHeightChanged;
-  }
-}
-
-class _RenderToastHeightReporter extends RenderProxyBox {
-  ValueChanged<double> onHeightChanged;
-  double? _lastReportedHeight;
-
-  _RenderToastHeightReporter(this.onHeightChanged);
-
-  @override
-  void performLayout() {
-    super.performLayout();
-    final height = size.height;
-    if (height <= 0) return;
-    if (_lastReportedHeight != null &&
-        (height - _lastReportedHeight!).abs() <= 0.5) {
-      return;
-    }
-    _lastReportedHeight = height;
-    SchedulerBinding.instance.addPostFrameCallback((_) {
-      if (attached) {
-        onHeightChanged(height);
-      }
-    });
   }
 }

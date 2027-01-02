@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:math';
 
+import 'package:meta/meta.dart';
+
 import 'package:novelai_harness/core/harness/presets/agent_preset.dart';
 
 /// 本机 MCP Server 面对收费生图/超分请求时的点数保护策略。
@@ -85,6 +87,7 @@ abstract final class LocalMcpToolCatalog {
 /// 应用内置本机 MCP Server 配置（供外部 Agent 通过 Streamable HTTP 调用本应用能力）。
 ///
 /// 属于单机本地网络监听配置，不随云同步跨设备覆盖；`authToken` 独立存入 `SecretStore`。
+@immutable
 class LocalMcpServerConfig {
   static const int defaultPort = 17621;
   static const int minPort = 1024;
@@ -223,6 +226,7 @@ class LocalMcpServerConfig {
 enum LocalMcpServerStatus { stopped, starting, running, error }
 
 /// 本机 MCP Server 运行态快照（供设置页实时展示连接端点、暴露工具数与调用统计）。
+@immutable
 class LocalMcpServerRuntimeState {
   final LocalMcpServerStatus status;
   final int? boundPort;

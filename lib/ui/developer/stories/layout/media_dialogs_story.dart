@@ -35,9 +35,7 @@ Widget buildLayoutMediaDialogsStory(
   BuildContext context,
   DevStoryContext storyContext,
 ) {
-  return DeveloperMediaDialogsShowcase(
-    triggerAllEpoch: storyContext.triggerAllEpoch,
-  );
+  return _MediaDialogsStory(triggerAllEpoch: storyContext.triggerAllEpoch);
 }
 
 /// 1x1 像素演示用 PNG（纯内存字节，无磁盘或网络依赖）
@@ -54,21 +52,17 @@ final Uint8List _kDemoPngBytes = Uint8List.fromList(const <int>[
 ]);
 
 /// 扩展原子节点 2：媒体缩略图、拖拽覆盖层、弹窗外壳、自动补全与基础排版表面
-class DeveloperMediaDialogsShowcase extends StatefulWidget {
+class _MediaDialogsStory extends StatefulWidget {
   final int triggerAllEpoch;
 
-  const DeveloperMediaDialogsShowcase({
-    super.key,
-    required this.triggerAllEpoch,
-  });
+  const _MediaDialogsStory({required this.triggerAllEpoch});
 
   @override
-  State<DeveloperMediaDialogsShowcase> createState() =>
-      _DeveloperMediaDialogsShowcaseState();
+  State<_MediaDialogsStory> createState() => _MediaDialogsStoryState();
 }
 
-class _DeveloperMediaDialogsShowcaseState
-    extends State<DeveloperMediaDialogsShowcase> {
+class _MediaDialogsStoryState extends State<_MediaDialogsStory>
+    with DevStoryTriggerMixin<_MediaDialogsStory> {
   bool _isDraggingDrop = false;
   bool _overlayVisible = true;
   bool _thumbSelected = true;
@@ -82,17 +76,17 @@ class _DeveloperMediaDialogsShowcaseState
   ];
 
   @override
-  void didUpdateWidget(covariant DeveloperMediaDialogsShowcase oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (widget.triggerAllEpoch != oldWidget.triggerAllEpoch) {
-      setState(() {
-        _isDraggingDrop = !_isDraggingDrop;
-        _overlayVisible = !_overlayVisible;
-        _thumbSelected = !_thumbSelected;
-        _numericFocused = !_numericFocused;
-        _autocompleteIndex = (_autocompleteIndex + 1) % _suggestions.length;
-      });
-    }
+  int get storyTriggerAllEpoch => widget.triggerAllEpoch;
+
+  @override
+  void onStoryTriggerAll() {
+    setState(() {
+      _isDraggingDrop = !_isDraggingDrop;
+      _overlayVisible = !_overlayVisible;
+      _thumbSelected = !_thumbSelected;
+      _numericFocused = !_numericFocused;
+      _autocompleteIndex = (_autocompleteIndex + 1) % _suggestions.length;
+    });
   }
 
   Future<void> _openDialogScaffoldDemo() {

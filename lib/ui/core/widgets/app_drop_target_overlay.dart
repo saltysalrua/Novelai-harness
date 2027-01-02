@@ -83,7 +83,7 @@ class _AppDropTargetOverlayState extends State<AppDropTargetOverlay>
     _curved = CurvedAnimation(
       parent: _controller,
       curve: AppMotionCurves.smoothOut,
-      reverseCurve: AppMotionCurves.smoothOut.flipped,
+      reverseCurve: AppMotionCurves.smoothOutReverse,
     );
     _scaleAnimation = Tween<double>(
       begin: AppMotionScales.dropdown,

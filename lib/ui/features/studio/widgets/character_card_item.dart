@@ -9,6 +9,7 @@ import 'package:novelai_harness/ui/core/theme/app_theme.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
+import 'package:novelai_harness/ui/core/widgets/app_icon_label.dart';
 import 'package:novelai_harness/ui/core/widgets/app_morph_visibility.dart';
 import 'package:novelai_harness/ui/core/widgets/app_surface_containers.dart';
 import 'package:novelai_harness/ui/core/widgets/app_surface_tone_scope.dart';
@@ -467,7 +468,7 @@ class _CharacterCardItemState extends State<CharacterCardItem> {
     // 编辑模式下悬停卡片滚轮可切换选中角色 (带节流)
     return CharacterWheelCycleListener(
       viewModel: viewModel,
-      throttle: const Duration(milliseconds: 140),
+      throttle: AppMotionDurations.compactState,
       child: card,
     );
   }
@@ -517,31 +518,26 @@ class _PositionPill extends StatelessWidget {
             borderRadius: BorderRadius.circular(AppRadius.pill),
             boxShadow: context.shadowControl,
           ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                Icons.my_location_rounded,
-                size: 12,
-                color: isSelected
-                    ? colors.onPrimary
-                    : (isCustom ? colors.primary : colors.textMuted),
-              ),
-              const SizedBox(width: AppSpacing.xs),
-              Text(
-                label,
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w600,
-                  fontFamily: AppTheme.monoFontFamily,
-                  fontFamilyFallback: AppTheme.monoFontFamilyFallback,
-                  fontFeatures: const [FontFeature.tabularFigures()],
-                  color: isSelected
-                      ? colors.onPrimary
-                      : (isCustom ? colors.primary : colors.textSecondary),
-                ),
-              ),
-            ],
+          child: AppIconLabel(
+            gap: AppSpacing.xs,
+            leading: Icon(
+              Icons.my_location_rounded,
+              size: 12,
+              color: isSelected
+                  ? colors.onPrimary
+                  : (isCustom ? colors.primary : colors.textMuted),
+            ),
+            label: label,
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+              fontFamily: AppTheme.monoFontFamily,
+              fontFamilyFallback: AppTheme.monoFontFamilyFallback,
+              fontFeatures: const [FontFeature.tabularFigures()],
+              color: isSelected
+                  ? colors.onPrimary
+                  : (isCustom ? colors.primary : colors.textSecondary),
+            ),
           ),
         ),
       ),

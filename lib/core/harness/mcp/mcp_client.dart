@@ -3,10 +3,12 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:http/http.dart' as http;
+import 'package:meta/meta.dart';
 import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
 import 'package:novelai_harness/core/harness/mcp/mcp_models.dart';
 
 /// MCP 工具调用返回结果
+@immutable
 class McpCallResult {
   final String text;
   final bool isError;
@@ -131,18 +133,90 @@ List<McpToolDescriptor> parseMcpToolList(
   return tools;
 }
 
-/// Streamable HTTP / SSE MCP 客户端（跨平台，支持自定义请求头与 Mcp-Session-Id）
-class HttpMcpClient implements McpClient {
-  static const String _protocolVersion = '2025-03-26';
-
+/// JSON-RPC 2.0 MCP 客户端共享基类（统一请求 ID 分配、握手参数、工具调用封装与错误解码）。
+abstract class JsonRpcMcpClientBase implements McpClient {
   final McpServerConfig config;
-  final http.Client _httpClient;
-  final bool _ownsClient;
   int _nextId = 1;
-  String? _sessionId;
   bool _initialized = false;
 
-  HttpMcpClient({required this.config, http.Client? client})
+  JsonRpcMcpClientBase({required this.config});
+
+  @protected
+  bool get isInitialized => _initialized;
+
+  @protected
+  set isInitialized(bool value) => _initialized = value;
+
+  @protected
+  bool get isTransportReady => _initialized;
+
+  @protected
+  int nextRequestId() => _nextId++;
+
+  @protected
+  Map<String, dynamic> buildInitializeParams() => const {
+    'protocolVersion': kMcpProtocolVersion,
+    'capabilities': <String, Object?>{},
+    'clientInfo': {'name': 'salttoast', 'version': '1.0.0'},
+  };
+
+  @protected
+  Map<String, dynamic> buildRequestEnvelope({
+    required int id,
+    required String method,
+    required Map<String, dynamic> params,
+  }) => {'jsonrpc': '2.0', 'id': id, 'method': method, 'params': params};
+
+  @protected
+  Map<String, dynamic> buildNotificationEnvelope({
+    required String method,
+    Map<String, dynamic> params = const {},
+  }) => {'jsonrpc': '2.0', 'method': method, 'params': params};
+
+  @protected
+  Object? decodeRpcResponse(Map<String, dynamic> response) {
+    if (response['error'] case final Map<Object?, Object?> err) {
+      final code = err['code'];
+      final message = err['message'] ?? '未知错误';
+      throw McpException(
+        'MCP 错误 ($code): $message',
+        rpcCode: code is int ? code : int.tryParse('$code'),
+      );
+    }
+    return response['result'];
+  }
+
+  @protected
+  Future<Object?> sendRpc(String method, Map<String, dynamic> params);
+
+  @override
+  Future<List<McpToolDescriptor>> listTools() async {
+    if (!isTransportReady) await connect();
+    final result = await sendRpc('tools/list', const {});
+    return parseMcpToolList(config, result);
+  }
+
+  @override
+  Future<McpCallResult> callTool(
+    String name,
+    Map<String, dynamic> arguments,
+  ) async {
+    if (!isTransportReady) await connect();
+    final result = await sendRpc('tools/call', {
+      'name': name,
+      'arguments': arguments,
+    });
+    return parseMcpToolCallResult(result);
+  }
+}
+
+/// Streamable HTTP / SSE MCP 客户端（跨平台，支持自定义请求头与 Mcp-Session-Id）
+class HttpMcpClient extends JsonRpcMcpClientBase {
+  final http.Client _httpClient;
+  final bool _ownsClient;
+  String? _sessionId;
+
+  HttpMcpClient({required super.config, http.Client? client})
     : _httpClient = client ?? http.Client(),
       _ownsClient = client == null;
 
@@ -166,12 +240,8 @@ class HttpMcpClient implements McpClient {
 
   @override
   Future<void> connect() async {
-    await _sendRpc('initialize', {
-      'protocolVersion': _protocolVersion,
-      'capabilities': const <String, Object?>{},
-      'clientInfo': const {'name': 'salttoast', 'version': '1.0.0'},
-    });
-    _initialized = true;
+    await sendRpc('initialize', buildInitializeParams());
+    isInitialized = true;
     // 发送标准 initialized 通知（忽略 202/204 无响应体）
     try {
       await _sendNotification('notifications/initialized', const {});
@@ -185,48 +255,24 @@ class HttpMcpClient implements McpClient {
     }
   }
 
-  @override
-  Future<List<McpToolDescriptor>> listTools() async {
-    if (!_initialized) await connect();
-    final result = await _sendRpc('tools/list', const {});
-    return parseMcpToolList(config, result);
-  }
-
-  @override
-  Future<McpCallResult> callTool(
-    String name,
-    Map<String, dynamic> arguments,
-  ) async {
-    if (!_initialized) await connect();
-    final result = await _sendRpc('tools/call', {
-      'name': name,
-      'arguments': arguments,
-    });
-    return parseMcpToolCallResult(result);
-  }
-
   Future<void> _sendNotification(
     String method,
     Map<String, dynamic> params,
   ) async {
-    final body = jsonEncode({
-      'jsonrpc': '2.0',
-      'method': method,
-      'params': params,
-    });
+    final body = jsonEncode(
+      buildNotificationEnvelope(method: method, params: params),
+    );
     await _httpClient
         .post(_endpoint, headers: _buildHeaders(), body: body)
         .timeout(Duration(seconds: config.timeoutSeconds));
   }
 
-  Future<Object?> _sendRpc(String method, Map<String, dynamic> params) async {
-    final id = _nextId++;
-    final payload = jsonEncode({
-      'jsonrpc': '2.0',
-      'id': id,
-      'method': method,
-      'params': params,
-    });
+  @override
+  Future<Object?> sendRpc(String method, Map<String, dynamic> params) async {
+    final id = nextRequestId();
+    final payload = jsonEncode(
+      buildRequestEnvelope(id: id, method: method, params: params),
+    );
     final response = await _httpClient
         .post(_endpoint, headers: _buildHeaders(), body: payload)
         .timeout(Duration(seconds: config.timeoutSeconds));
@@ -252,15 +298,7 @@ class HttpMcpClient implements McpClient {
     if (decoded == null) {
       throw const FormatException('MCP 服务端未返回有效的 JSON-RPC 响应。');
     }
-    if (decoded['error'] case final Map<Object?, Object?> err) {
-      final code = err['code'];
-      final message = err['message'] ?? '未知错误';
-      throw McpException(
-        'MCP 错误 ($code): $message',
-        rpcCode: code is int ? code : int.tryParse('$code'),
-      );
-    }
-    return decoded['result'];
+    return decodeRpcResponse(decoded);
   }
 
   /// 解析 SSE (`text/event-stream`) 中的 JSON-RPC 响应消息
@@ -311,7 +349,7 @@ class HttpMcpClient implements McpClient {
 
   @override
   Future<void> close() async {
-    _initialized = false;
+    isInitialized = false;
     _sessionId = null;
     if (_ownsClient) {
       _httpClient.close();
@@ -320,22 +358,20 @@ class HttpMcpClient implements McpClient {
 }
 
 /// 桌面端本地命令行 Stdio MCP 客户端（JSON-RPC 2.0 换行分隔通信）
-class StdioMcpClient implements McpClient {
-  static const String _protocolVersion = '2025-03-26';
-
-  final McpServerConfig config;
+class StdioMcpClient extends JsonRpcMcpClientBase {
   Process? _process;
   StreamSubscription<String>? _stdoutSub;
   StreamSubscription<String>? _stderrSub;
   final Map<int, Completer<Map<String, dynamic>>> _pending = {};
   final List<String> _stderrTail = [];
-  int _nextId = 1;
-  bool _initialized = false;
 
-  StdioMcpClient({required this.config});
+  StdioMcpClient({required super.config});
 
   static bool get isSupportedPlatform =>
       Platform.isWindows || Platform.isMacOS || Platform.isLinux;
+
+  @override
+  bool get isTransportReady => super.isTransportReady && _process != null;
 
   @override
   Future<void> connect() async {
@@ -380,22 +416,16 @@ class StdioMcpClient implements McpClient {
               ? ''
               : '\nstderr: ${_stderrTail.join(' | ')}';
           _failAllPending(McpException('MCP 进程已退出 (code=$code)$tail'));
-          _initialized = false;
+          isInitialized = false;
         }
       }),
     );
 
-    await _sendRpc('initialize', {
-      'protocolVersion': _protocolVersion,
-      'capabilities': const <String, Object?>{},
-      'clientInfo': const {'name': 'salttoast', 'version': '1.0.0'},
-    });
-    _initialized = true;
-    _writeJsonLine({
-      'jsonrpc': '2.0',
-      'method': 'notifications/initialized',
-      'params': const <String, Object?>{},
-    });
+    await sendRpc('initialize', buildInitializeParams());
+    isInitialized = true;
+    _writeJsonLine(
+      buildNotificationEnvelope(method: 'notifications/initialized'),
+    );
   }
 
   void _handleStdoutLine(String line) {
@@ -423,17 +453,15 @@ class StdioMcpClient implements McpClient {
     process.stdin.writeln(jsonEncode(payload));
   }
 
-  Future<Object?> _sendRpc(String method, Map<String, dynamic> params) async {
-    final id = _nextId++;
+  @override
+  Future<Object?> sendRpc(String method, Map<String, dynamic> params) async {
+    final id = nextRequestId();
     final completer = Completer<Map<String, dynamic>>();
     _pending[id] = completer;
     try {
-      _writeJsonLine({
-        'jsonrpc': '2.0',
-        'id': id,
-        'method': method,
-        'params': params,
-      });
+      _writeJsonLine(
+        buildRequestEnvelope(id: id, method: method, params: params),
+      );
       final response = await completer.future.timeout(
         Duration(seconds: config.timeoutSeconds),
         onTimeout: () {
@@ -444,14 +472,7 @@ class StdioMcpClient implements McpClient {
           );
         },
       );
-      if (response['error'] case final Map<Object?, Object?> err) {
-        final code = err['code'];
-        throw McpException(
-          'MCP 错误 ($code): ${err['message'] ?? '未知错误'}',
-          rpcCode: code is int ? code : int.tryParse('$code'),
-        );
-      }
-      return response['result'];
+      return decodeRpcResponse(response);
     } catch (_) {
       _pending.remove(id);
       rethrow;
@@ -469,28 +490,8 @@ class StdioMcpClient implements McpClient {
   }
 
   @override
-  Future<List<McpToolDescriptor>> listTools() async {
-    if (!_initialized || _process == null) await connect();
-    final result = await _sendRpc('tools/list', const {});
-    return parseMcpToolList(config, result);
-  }
-
-  @override
-  Future<McpCallResult> callTool(
-    String name,
-    Map<String, dynamic> arguments,
-  ) async {
-    if (!_initialized || _process == null) await connect();
-    final result = await _sendRpc('tools/call', {
-      'name': name,
-      'arguments': arguments,
-    });
-    return parseMcpToolCallResult(result);
-  }
-
-  @override
   Future<void> close() async {
-    _initialized = false;
+    isInitialized = false;
     _failAllPending(StateError('MCP 连接已关闭。'));
     await _stdoutSub?.cancel();
     await _stderrSub?.cancel();

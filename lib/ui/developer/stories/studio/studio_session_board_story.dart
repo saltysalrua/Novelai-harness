@@ -37,7 +37,8 @@ class _StudioSessionBoardStory extends StatefulWidget {
       _StudioSessionBoardStoryState();
 }
 
-class _StudioSessionBoardStoryState extends State<_StudioSessionBoardStory> {
+class _StudioSessionBoardStoryState extends State<_StudioSessionBoardStory>
+    with DevStoryTriggerMixin<_StudioSessionBoardStory> {
   String _activeSessionId = 'sess_1';
   bool _batchSelecting = false;
   final Set<String> _batchSelected = <String>{'sess_2'};
@@ -73,16 +74,16 @@ class _StudioSessionBoardStoryState extends State<_StudioSessionBoardStory> {
   ];
 
   @override
-  void didUpdateWidget(covariant _StudioSessionBoardStory oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (widget.triggerAllEpoch != oldWidget.triggerAllEpoch) {
-      setState(() {
-        _activeSessionId = _activeSessionId == 'sess_1' ? 'sess_2' : 'sess_1';
-        _toolMode = _toolMode == AnnotationToolMode.rect
-            ? AnnotationToolMode.point
-            : AnnotationToolMode.rect;
-      });
-    }
+  int get storyTriggerAllEpoch => widget.triggerAllEpoch;
+
+  @override
+  void onStoryTriggerAll() {
+    setState(() {
+      _activeSessionId = _activeSessionId == 'sess_1' ? 'sess_2' : 'sess_1';
+      _toolMode = _toolMode == AnnotationToolMode.rect
+          ? AnnotationToolMode.point
+          : AnnotationToolMode.rect;
+    });
   }
 
   void _toast(String msg) {

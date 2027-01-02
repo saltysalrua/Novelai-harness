@@ -139,102 +139,11 @@ extension _PresetsSettingsActionsExt on _PresetsSettingsTabState {
   }
 
   Future<void> _openImportSkillDialog() async {
-    final l10n = context.l10n;
-    final source = await AppDialogScaffold.show<_SkillImportSource>(
-      context: context,
-      builder: (ctx) => AppDialogScaffold(
-        minimalChrome: true,
-        title: l10n.skillDialogImportTitle,
-        width: 460,
-        body: Padding(
-          padding: const EdgeInsets.fromLTRB(
-            22,
-            AppSpacing.sm,
-            22,
-            AppSpacing.xl,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              _ImportOptionCard(
-                icon: Icons.file_open_outlined,
-                title: l10n.skillImportFile,
-                onTap: () => Navigator.of(ctx).pop(_SkillImportSource.file),
-              ),
-              if (_isDesktop) ...[
-                const SizedBox(height: AppSpacing.sm),
-                _ImportOptionCard(
-                  icon: Icons.folder_open_outlined,
-                  title: l10n.skillImportFolder,
-                  onTap: () => Navigator.of(ctx).pop(_SkillImportSource.folder),
-                ),
-              ],
-              const SizedBox(height: AppSpacing.sm),
-              _ImportOptionCard(
-                icon: Icons.content_paste_outlined,
-                title: l10n.skillImportPaste,
-                onTap: () => Navigator.of(ctx).pop(_SkillImportSource.paste),
-              ),
-            ],
-          ),
-        ),
-      ),
+    final result = await SkillSettingsActions.runInteractiveImportDialog(
+      context,
+      widget.viewModel,
     );
-    if (source == null || !mounted) return;
-    try {
-      SkillPackage? package;
-      if (source == _SkillImportSource.file) {
-        // 移动端 .skill 无标准 MIME，且部分 SAF 文档不暴露本地路径，需同时拉取 bytes 并保留原始文件名。
-        final file = await widget.viewModel.pickLocalFile(
-          type: _isMobile ? PickedFileKind.any : PickedFileKind.custom,
-          allowedExtensions: _isMobile ? null : const ['zip', 'skill', 'md'],
-          loadBytes: _isMobile,
-        );
-        if (file == null || !mounted) return;
-        final bytes = file.bytes;
-        if (bytes != null && bytes.isNotEmpty) {
-          package = await widget.viewModel.readSkillImportBytes(
-            bytes,
-            file.name,
-          );
-        } else {
-          final path = file.path;
-          if (path == null || path.isEmpty) {
-            throw FormatException(l10n.skillFileUnreadable);
-          }
-          package = await widget.viewModel.readSkillImportFile(
-            path,
-            filename: file.name,
-          );
-        }
-      } else if (source == _SkillImportSource.folder) {
-        final path = await widget.viewModel.pickLocalDirectory();
-        if (path == null || !mounted) return;
-        package = await widget.viewModel.readSkillImportDirectory(path);
-      }
-      if (!mounted) return;
-      final imported = package;
-      final result = await AppDialogScaffold.show<Skill>(
-        context: context,
-        builder: (ctx) => SkillEditorDialog(
-          skill: imported?.skill,
-          isImportMode: true,
-          initialRawMode: imported == null,
-          previewFiles: imported?.files,
-          onSave: (skill) async {
-            if (imported == null) {
-              await widget.viewModel.saveCustomSkill(skill, requireNew: true);
-            } else {
-              await widget.viewModel.importSkillPackage(imported, skill);
-            }
-          },
-        ),
-      );
-      if (result != null && mounted) _enableImportedSkill(result.id);
-    } catch (error) {
-      _showSkillError(error);
-    }
+    if (result != null && mounted) _enableImportedSkill(result.id);
   }
 
   Future<void> _openEditSkillDialog(Skill skill) async {
@@ -425,60 +334,6 @@ class _PresetRailActionButton extends StatelessWidget {
         hoverColor: colors.mutedBackground,
         semanticButton: true,
         child: Center(child: Icon(icon, size: 15, color: colors.textSecondary)),
-      ),
-    );
-  }
-}
-
-/// 技能导入方式选择卡片 (Notion 风格可点击选项行)
-class _ImportOptionCard extends StatelessWidget {
-  final IconData icon;
-  final String title;
-  final VoidCallback onTap;
-
-  const _ImportOptionCard({
-    required this.icon,
-    required this.title,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.colors;
-    return AppCard(
-      onTap: onTap,
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.mdLg,
-        vertical: AppSpacing.md,
-      ),
-      radius: AppRadius.md,
-      backgroundColor: colors.elevatedBackground,
-      borderWidth: 0,
-      child: Row(
-        children: [
-          Container(
-            width: 34,
-            height: 34,
-            decoration: BoxDecoration(
-              color: colors.primaryTint,
-              borderRadius: BorderRadius.circular(AppRadius.md),
-            ),
-            child: Icon(icon, size: 17, color: colors.primary),
-          ),
-          const SizedBox(width: AppSpacing.md),
-          Expanded(
-            child: Text(
-              title,
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                color: colors.textPrimary,
-              ),
-            ),
-          ),
-          const SizedBox(width: AppSpacing.sm),
-          Icon(Icons.chevron_right_rounded, size: 18, color: colors.textMuted),
-        ],
       ),
     );
   }

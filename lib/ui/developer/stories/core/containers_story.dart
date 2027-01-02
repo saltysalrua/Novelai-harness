@@ -27,40 +27,37 @@ Widget buildCoreContainersStory(
   BuildContext context,
   DevStoryContext storyContext,
 ) {
-  return DeveloperContainersShowcase(
-    triggerAllEpoch: storyContext.triggerAllEpoch,
-  );
+  return _ContainersStory(triggerAllEpoch: storyContext.triggerAllEpoch);
 }
 
 /// 节点 5：卡片、阴影容器、折叠区、设置行、键值行、复制块与空状态
-class DeveloperContainersShowcase extends StatefulWidget {
+class _ContainersStory extends StatefulWidget {
   final int triggerAllEpoch;
 
-  const DeveloperContainersShowcase({super.key, required this.triggerAllEpoch});
+  const _ContainersStory({required this.triggerAllEpoch});
 
   @override
-  State<DeveloperContainersShowcase> createState() =>
-      _DeveloperContainersShowcaseState();
+  State<_ContainersStory> createState() => _ContainersStoryState();
 }
 
-class _DeveloperContainersShowcaseState
-    extends State<DeveloperContainersShowcase> {
+class _ContainersStoryState extends State<_ContainersStory>
+    with DevStoryTriggerMixin<_ContainersStory> {
   bool _selectedCard = true;
   bool _expanded = false;
   bool _settingSwitch = true;
   bool _selectableItem = true;
 
   @override
-  void didUpdateWidget(covariant DeveloperContainersShowcase oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (widget.triggerAllEpoch != oldWidget.triggerAllEpoch) {
-      setState(() {
-        _selectedCard = !_selectedCard;
-        _expanded = !_expanded;
-        _settingSwitch = !_settingSwitch;
-        _selectableItem = !_selectableItem;
-      });
-    }
+  int get storyTriggerAllEpoch => widget.triggerAllEpoch;
+
+  @override
+  void onStoryTriggerAll() {
+    setState(() {
+      _selectedCard = !_selectedCard;
+      _expanded = !_expanded;
+      _settingSwitch = !_settingSwitch;
+      _selectableItem = !_selectableItem;
+    });
   }
 
   @override

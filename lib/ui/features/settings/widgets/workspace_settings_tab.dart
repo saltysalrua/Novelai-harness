@@ -1,11 +1,10 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart'
-    show TargetPlatform, defaultTargetPlatform, kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
 import 'package:novelai_harness/data/models/app_config.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
+import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_action_button.dart';
@@ -91,8 +90,9 @@ class _WorkspaceSettingsTabState extends State<WorkspaceSettingsTab>
   @override
   NotifiableSettingsDraft get settingsDraft => _draft;
 
-  bool get _isAndroid =>
-      !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+  bool get _isAndroid => context.isAndroidPlatform;
+
+  bool _didInitAndroidStatus = false;
 
   String _defaultWorkspacePath = '';
   late WorkspaceProjectsCoordinator _coordinator;
@@ -120,8 +120,16 @@ class _WorkspaceSettingsTabState extends State<WorkspaceSettingsTab>
     _draft.workspaceDirController.addListener(_onWorkspaceDirChanged);
     unawaited(_loadDefaultDirectory());
     unawaited(_coordinator.refresh());
-    if (_isAndroid) {
-      unawaited(_refreshAndroidStatus());
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_didInitAndroidStatus) {
+      _didInitAndroidStatus = true;
+      if (_isAndroid) {
+        unawaited(_refreshAndroidStatus());
+      }
     }
   }
 
@@ -138,7 +146,9 @@ class _WorkspaceSettingsTabState extends State<WorkspaceSettingsTab>
       _coordinator = _createCoordinator();
       _draft.workspaceDirController.addListener(_onWorkspaceDirChanged);
       unawaited(_coordinator.refresh());
-      if (_isAndroid) unawaited(_refreshAndroidStatus());
+      if (_isAndroid) {
+        unawaited(_refreshAndroidStatus());
+      }
     }
   }
 
@@ -179,7 +189,7 @@ class _WorkspaceSettingsTabState extends State<WorkspaceSettingsTab>
   void _onWorkspaceDirChanged() {
     if (!_coordinator.handleDirectoryChanged(_configuredDir)) return;
     _dirDebounceTimer?.cancel();
-    _dirDebounceTimer = Timer(const Duration(milliseconds: 350), () {
+    _dirDebounceTimer = Timer(AppMotionDurations.medium, () {
       if (!mounted) return;
       unawaited(_coordinator.refresh());
     });
@@ -290,7 +300,7 @@ class _WorkspaceSettingsTabState extends State<WorkspaceSettingsTab>
           context,
           message: l10n.settingsWorkspaceCleanedToast(
             result.removedCount,
-            _formatSize(result.freedBytes),
+            formatByteSize(result.freedBytes),
           ),
           tone: AppToastTone.success,
         );
@@ -350,7 +360,7 @@ class _WorkspaceSettingsTabState extends State<WorkspaceSettingsTab>
         context,
         message: l10n.settingsWorkspaceCleanedToast(
           result.removedCount,
-          _formatSize(result.freedBytes),
+          formatByteSize(result.freedBytes),
         ),
         tone: AppToastTone.success,
       );
@@ -487,16 +497,6 @@ class _WorkspaceSettingsTabState extends State<WorkspaceSettingsTab>
     }
   }
 
-  static String _formatSize(int bytes) {
-    if (bytes >= 1024 * 1024) {
-      return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
-    }
-    if (bytes >= 1024) {
-      return '${(bytes / 1024).toStringAsFixed(1)} KB';
-    }
-    return '$bytes B';
-  }
-
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
@@ -508,7 +508,7 @@ class _WorkspaceSettingsTabState extends State<WorkspaceSettingsTab>
       _ when _isAndroidLinuxBusy => l10n.settingsWorkspaceWorking,
       final s when !s.supported => l10n.settingsWorkspaceStatusUnsupported,
       final s when s.installed => l10n.settingsWorkspaceStatusReady(
-        _formatSize(s.rootfsSizeBytes),
+        formatByteSize(s.rootfsSizeBytes),
       ),
       _ => l10n.settingsWorkspaceStatusNotInstalled,
     };
@@ -852,12 +852,12 @@ class _WorkspaceSettingsTabState extends State<WorkspaceSettingsTab>
     final statsSubtitle = project.tempBytes > 0
         ? l10n.settingsWorkspaceProjectStatsWithTemp(
             project.fileCount,
-            _formatSize(project.totalBytes),
-            _formatSize(project.tempBytes),
+            formatByteSize(project.totalBytes),
+            formatByteSize(project.tempBytes),
           )
         : l10n.settingsWorkspaceProjectStats(
             project.fileCount,
-            _formatSize(project.totalBytes),
+            formatByteSize(project.totalBytes),
           );
 
     return AppSettingTile(

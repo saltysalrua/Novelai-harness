@@ -32,3 +32,12 @@ int? readJsonNullableInt(Map<Object?, Object?> json, String key) {
 /// 将任意 JSON 列表元素或值安全转为 `double`；非 `num` 时返回 [fallback]。
 double coerceJsonDouble(Object? raw, [double fallback = 0.0]) =>
     raw is num ? raw.toDouble() : fallback;
+
+/// 将任意 JSON 对象安全规整为 `Map<String, dynamic>`；非 Map 时返回 `null`。
+Map<String, dynamic>? asStringMap(Object? raw) {
+  if (raw is Map<String, dynamic>) return raw;
+  if (raw is Map<Object?, Object?>) {
+    return {for (final entry in raw.entries) entry.key.toString(): entry.value};
+  }
+  return null;
+}

@@ -61,6 +61,7 @@ dependencies:
   material_color_utilities: ^0.13.0
 
   markdown: ^7.4.0
+  meta: ^1.16.0
   flutter_secure_storage: ^11.2.0
 dev_dependencies:
   flutter_test:

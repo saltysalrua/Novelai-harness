@@ -1,6 +1,6 @@
 part of '../models_settings_tab.dart';
 
-extension _ModelsImageEditSectionExt on _ModelsSettingsTabState {
+extension _ModelsOverviewAndProvidersSectionExt on _ModelsSettingsTabState {
   /// 跨供应商全局配置：AI 整图编辑绘图模型 (仅在直接展示供应商页、无总览页时保底显示)
   Widget _buildImageEditSection(AppLocalizations l10n) {
     final providers = _draft.snapshotProviders(
@@ -740,7 +740,7 @@ class _RoleModelPickerBodyState extends State<_RoleModelPickerBody> {
             ),
             child: AppSearchField(
               hintText: l10n.settingsSearchModelHint,
-              debounceDuration: const Duration(milliseconds: 120),
+              debounceDuration: AppMotionDurations.searchDebounce,
               onChanged: (q) => setState(() => _query = q.trim().toLowerCase()),
             ),
           ),
@@ -1104,7 +1104,7 @@ class _ModelGridSectionState extends State<_ModelGridSection> {
         hintText: l10n.settingsSearchModelHint,
         height: AppFormMetrics.toolbarHeight,
         fontSize: 12,
-        debounceDuration: const Duration(milliseconds: 150),
+        debounceDuration: AppMotionDurations.searchDebounce,
         onChanged: _onSearchChanged,
         onClear: _onSearchClear,
       );

@@ -6,6 +6,7 @@ import 'package:novelai_harness/data/models/session_models.dart';
 import 'package:novelai_harness/l10n/app_localizations.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_haptics.dart';
+import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/widgets/app_confirm_dialog.dart';
 import 'package:novelai_harness/ui/core/widgets/app_context_menu_region.dart';
 import 'package:novelai_harness/ui/core/widgets/app_prompt_dialog.dart';
@@ -226,7 +227,7 @@ class _AgentSessionListViewState extends State<AgentSessionListView> {
     _busy = true;
     _busyVisualTimer?.cancel();
     // 延迟展示加载条与禁用灰态：本地快速切换会话 (<160ms) 零灰闪、零布局跳动
-    _busyVisualTimer = Timer(const Duration(milliseconds: 160), () {
+    _busyVisualTimer = Timer(AppMotionDurations.scrollGlide, () {
       if (mounted && _busy && !_showBusyVisual) {
         setState(() => _showBusyVisual = true);
       }

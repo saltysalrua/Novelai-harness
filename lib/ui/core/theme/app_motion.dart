@@ -151,6 +151,27 @@ abstract final class AppMotionDurations {
 
   /// 700ms - 搜索框一键清空文本消散动画总时长
   static const Duration searchClearDissolve = Duration(milliseconds: 700);
+
+  /// 150ms - 统一搜索框防抖延迟 (`AppSearchField.debounceDuration`)
+  static const Duration searchDebounce = quick;
+
+  /// 120ms - 标签补全失焦延迟收起窗口
+  static const Duration tagFocusDismissDelay = Duration(milliseconds: 120);
+
+  /// 450ms - 语义检索输入防抖延迟
+  static const Duration semanticSearchDebounce = Duration(milliseconds: 450);
+
+  /// 1600ms - 轻量操作成功态 / Tooltip 停留展示时长
+  static const Duration feedbackHold = Duration(milliseconds: 1600);
+
+  /// 1250ms - 新手引导自动弹出延迟
+  static const Duration tourAutoOpenDelay = Duration(milliseconds: 1250);
+
+  /// 220ms - 新手引导切页后锚点稳定延迟
+  static const Duration tourSettle = scrollbarTrackJump;
+
+  /// 1200ms - 新手引导高亮脉冲周期
+  static const Duration tourPulse = matrixCycle;
 }
 
 /// 全局动效缓动曲线令牌 (Motion Curve Tokens)
@@ -257,6 +278,9 @@ abstract final class AppMotionCurves {
 
   /// [routeMorph] 的翻转退场曲线；用于次级路由返回归位。
   static const Curve routeMorphReverse = FlippedCurve(routeMorph);
+
+  /// [toggleBounce] 的翻转退场曲线；用于开关/勾选反向收起。
+  static const Curve toggleBounceReverse = FlippedCurve(toggleBounce);
 }
 
 /// 全局动效位移动距令牌 (Motion Distance Tokens, 逻辑像素 dp)
@@ -477,6 +501,9 @@ abstract final class AppMotion {
       reverseCurve: reverseCurve ?? curve.flipped,
     );
   }
+
+  /// 返回动态 [curve] 的对称翻转曲线，避免在业务组件中直接调用运行期 `.flipped`。
+  static Curve reverseCurve(Curve curve) => curve.flipped;
 
   /// 根据减弱动态效果偏好滚动到目标偏移量 [offset]。
   ///

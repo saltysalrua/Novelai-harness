@@ -14,6 +14,7 @@ import 'package:novelai_harness/ui/core/widgets/app_action_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_badge.dart';
 import 'package:novelai_harness/ui/core/widgets/app_dialog_scaffold.dart';
 import 'package:novelai_harness/ui/core/widgets/app_dropdown.dart';
+import 'package:novelai_harness/ui/core/widgets/app_form_chrome.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_progress_bar.dart';
 import 'package:novelai_harness/ui/core/widgets/app_segmented_controls.dart';
@@ -367,10 +368,16 @@ class _CloudflareWorkerManagerDialogState
       setState(() {
         _versionCheck = health.versionCheck;
       });
-    } catch (e) {
+    } catch (error, stackTrace) {
+      DiagnosticLogger.logError(
+        scope: 'CloudflareWorkerManagerDialog',
+        operation: 'checkVersion',
+        error: error,
+        stackTrace: stackTrace,
+      );
       if (!mounted) return;
       setState(() {
-        _feedbackMessage = e.toString();
+        _feedbackMessage = DiagnosticLogger.sanitizeError(error);
         _feedbackIsError = true;
       });
     } finally {
@@ -406,10 +413,16 @@ class _CloudflareWorkerManagerDialogState
       if (mounted && _accountIdController.text.trim().isNotEmpty) {
         await _inspectCurrentAccount(silentOnStart: true);
       }
-    } catch (e) {
+    } catch (error, stackTrace) {
+      DiagnosticLogger.logError(
+        scope: 'CloudflareWorkerManagerDialog',
+        operation: 'loadAccounts',
+        error: error,
+        stackTrace: stackTrace,
+      );
       if (!mounted) return;
       setState(() {
-        _feedbackMessage = e.toString();
+        _feedbackMessage = DiagnosticLogger.sanitizeError(error);
         _feedbackIsError = true;
       });
     } finally {
@@ -472,10 +485,16 @@ class _CloudflareWorkerManagerDialogState
         }
       });
       await _persistProfileSilently();
-    } catch (e) {
+    } catch (error, stackTrace) {
+      DiagnosticLogger.logError(
+        scope: 'CloudflareWorkerManagerDialog',
+        operation: 'inspectAccount',
+        error: error,
+        stackTrace: stackTrace,
+      );
       if (!mounted) return;
       setState(() {
-        _feedbackMessage = e.toString();
+        _feedbackMessage = DiagnosticLogger.sanitizeError(error);
         _feedbackIsError = true;
       });
     } finally {
@@ -495,10 +514,16 @@ class _CloudflareWorkerManagerDialogState
         _hasSavedTokenOnDisk = false;
         _apiTokenController.clear();
       });
-    } catch (e) {
+    } catch (error, stackTrace) {
+      DiagnosticLogger.logError(
+        scope: 'CloudflareWorkerManagerDialog',
+        operation: 'clearSavedToken',
+        error: error,
+        stackTrace: stackTrace,
+      );
       if (!mounted) return;
       setState(() {
-        _feedbackMessage = e.toString();
+        _feedbackMessage = DiagnosticLogger.sanitizeError(error);
         _feedbackIsError = true;
       });
     }
@@ -584,10 +609,18 @@ class _CloudflareWorkerManagerDialogState
             : AppToastTone.warning,
         duration: AppToastDurations.standard,
       );
-    } catch (e) {
+    } catch (error, stackTrace) {
+      DiagnosticLogger.logError(
+        scope: 'CloudflareWorkerManagerDialog',
+        operation: _mode == CloudflareWorkerManagerMode.upgrade
+            ? 'upgradeWorker'
+            : 'bootstrapWorker',
+        error: error,
+        stackTrace: stackTrace,
+      );
       if (!mounted) return;
       setState(() {
-        _feedbackMessage = e.toString();
+        _feedbackMessage = DiagnosticLogger.sanitizeError(error);
         _feedbackIsError = true;
       });
     } finally {
@@ -1032,11 +1065,7 @@ class _CloudflareWorkerManagerDialogState
     final colors = context.colors;
     final msg = _feedbackMessage;
     final hasMsg = msg != null && msg.isNotEmpty;
-
     final accent = _feedbackIsError ? colors.error : colors.success;
-    final bg = _feedbackIsError
-        ? colors.errorSurface
-        : colors.success.withValues(alpha: AppOpacity.tintSubtle);
     final endpoint = _lastDeployResult?.endpoint;
 
     return AppPanelReveal(
@@ -1046,54 +1075,18 @@ class _CloudflareWorkerManagerDialogState
           ? null
           : Padding(
               padding: const EdgeInsets.only(top: AppSpacing.md),
-              child: Container(
+              child: AppNoticeBanner(
+                tone: _feedbackIsError
+                    ? AppNoticeTone.error
+                    : AppNoticeTone.success,
+                message: msg,
+                monoDetail: !_feedbackIsError ? endpoint : null,
+                selectable: true,
                 padding: const EdgeInsets.all(AppSpacing.smMd),
-                decoration: BoxDecoration(
-                  color: bg,
-                  borderRadius: BorderRadius.circular(AppRadius.md),
-                  border: Border.all(
-                    color: accent.withValues(alpha: AppOpacity.disabled),
-                  ),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Icon(
-                          _feedbackIsError
-                              ? Icons.error_outline_rounded
-                              : Icons.check_circle_outline_rounded,
-                          size: 16,
-                          color: accent,
-                        ),
-                        const SizedBox(width: AppSpacing.sm),
-                        Expanded(
-                          child: SelectableText(
-                            msg,
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: colors.textPrimary,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    if (!_feedbackIsError &&
-                        endpoint != null &&
-                        endpoint.isNotEmpty) ...[
-                      const SizedBox(height: AppSpacing.xsSm),
-                      SelectableText(
-                        endpoint,
-                        style: AppTheme.monoStyle(
-                          fontSize: 11.5,
-                          color: colors.textSecondary,
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
+                iconSize: 16,
+                fontSize: 12,
+                contentAlignment: CrossAxisAlignment.start,
+                borderColor: accent.withValues(alpha: AppOpacity.disabled),
               ),
             ),
     );

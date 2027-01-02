@@ -38,7 +38,8 @@ class _StudioControlsLibraryStory extends StatefulWidget {
 }
 
 class _StudioControlsLibraryStoryState
-    extends State<_StudioControlsLibraryStory> {
+    extends State<_StudioControlsLibraryStory>
+    with DevStoryTriggerMixin<_StudioControlsLibraryStory> {
   int _width = 832;
   int _height = 1216;
   bool _ratioMpMode = false;
@@ -71,15 +72,15 @@ class _StudioControlsLibraryStoryState
   ).isOpusFree;
 
   @override
-  void didUpdateWidget(covariant _StudioControlsLibraryStory oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (widget.triggerAllEpoch != oldWidget.triggerAllEpoch) {
-      setState(() {
-        final next = _width == 832 ? (1216, 832) : (832, 1216);
-        _width = next.$1;
-        _height = next.$2;
-      });
-    }
+  int get storyTriggerAllEpoch => widget.triggerAllEpoch;
+
+  @override
+  void onStoryTriggerAll() {
+    setState(() {
+      final next = _width == 832 ? (1216, 832) : (832, 1216);
+      _width = next.$1;
+      _height = next.$2;
+    });
   }
 
   void _toast(String msg) {

@@ -21,6 +21,7 @@ import 'package:novelai_harness/ui/core/widgets/app_toast.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tooltip.dart';
 import 'package:novelai_harness/ui/core/widgets/smooth_wheel_scroll_controller.dart';
 import 'package:novelai_harness/ui/features/settings/view_models/settings_controller.dart';
+import 'package:novelai_harness/ui/features/settings/widgets/settings_shared.dart';
 
 /// 跨平台项目文件浏览与单文件清理弹窗（桌面端与安卓端通用）：
 /// 解决安卓应用私有目录无法用系统文件管理器直接清理 Agent 中间垃圾文件的问题。
@@ -281,7 +282,7 @@ class _WorkspaceFileBrowserDialogState
           context,
           message: l10n.settingsWorkspaceCleanedToast(
             result.removedCount,
-            _formatSize(result.freedBytes),
+            formatByteSize(result.freedBytes),
           ),
           tone: AppToastTone.success,
         );
@@ -311,16 +312,6 @@ class _WorkspaceFileBrowserDialogState
         _cleaningTemp = false;
       }
     }
-  }
-
-  static String _formatSize(int bytes) {
-    if (bytes >= 1024 * 1024) {
-      return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
-    }
-    if (bytes >= 1024) {
-      return '${(bytes / 1024).toStringAsFixed(1)} KB';
-    }
-    return '$bytes B';
   }
 
   Widget _buildSkeletonList() {
@@ -449,7 +440,7 @@ class _WorkspaceFileBrowserDialogState
                 ),
                 const SizedBox(width: AppSpacing.xsSm),
                 Text(
-                  _formatSize(entry.sizeBytes),
+                  formatByteSize(entry.sizeBytes),
                   style: TextStyle(fontSize: 12, color: colors.textMuted),
                 ),
                 if (entry.isDirectory) ...[

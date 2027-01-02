@@ -20,27 +20,21 @@ Widget buildLayoutPanGesturesStory(
   BuildContext context,
   DevStoryContext storyContext,
 ) {
-  return DeveloperPanGesturesShowcase(
-    triggerAllEpoch: storyContext.triggerAllEpoch,
-  );
+  return _PanGesturesStory(triggerAllEpoch: storyContext.triggerAllEpoch);
 }
 
 /// 扩展原子节点 5：AppPanGestureRegion 二维拖拽手势实验室
-class DeveloperPanGesturesShowcase extends StatefulWidget {
+class _PanGesturesStory extends StatefulWidget {
   final int triggerAllEpoch;
 
-  const DeveloperPanGesturesShowcase({
-    super.key,
-    required this.triggerAllEpoch,
-  });
+  const _PanGesturesStory({required this.triggerAllEpoch});
 
   @override
-  State<DeveloperPanGesturesShowcase> createState() =>
-      _DeveloperPanGesturesShowcaseState();
+  State<_PanGesturesStory> createState() => _PanGesturesStoryState();
 }
 
-class _DeveloperPanGesturesShowcaseState
-    extends State<DeveloperPanGesturesShowcase> {
+class _PanGesturesStoryState extends State<_PanGesturesStory>
+    with DevStoryTriggerMixin<_PanGesturesStory> {
   static const double _padHeight = 148.0;
 
   final ValueNotifier<({Offset norm, String phase, int events})> _state =
@@ -51,22 +45,22 @@ class _DeveloperPanGesturesShowcaseState
       ));
 
   @override
-  void didUpdateWidget(covariant DeveloperPanGesturesShowcase oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (widget.triggerAllEpoch != oldWidget.triggerAllEpoch) {
-      final step = widget.triggerAllEpoch % 4;
-      final preset = switch (step) {
-        0 => const Offset(0.5, 0.5),
-        1 => const Offset(0.25, 0.3),
-        2 => const Offset(0.75, 0.35),
-        _ => const Offset(0.65, 0.72),
-      };
-      _state.value = (
-        norm: preset,
-        phase: 'replay',
-        events: _state.value.events + 1,
-      );
-    }
+  int get storyTriggerAllEpoch => widget.triggerAllEpoch;
+
+  @override
+  void onStoryTriggerAll() {
+    final step = widget.triggerAllEpoch % 4;
+    final preset = switch (step) {
+      0 => const Offset(0.5, 0.5),
+      1 => const Offset(0.25, 0.3),
+      2 => const Offset(0.75, 0.35),
+      _ => const Offset(0.65, 0.72),
+    };
+    _state.value = (
+      norm: preset,
+      phase: 'replay',
+      events: _state.value.events + 1,
+    );
   }
 
   @override

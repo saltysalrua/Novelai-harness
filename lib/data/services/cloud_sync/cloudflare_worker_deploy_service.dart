@@ -5,11 +5,11 @@ import 'dart:math';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:http/http.dart' as http;
 import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
-import 'package:novelai_harness/core/utils/json_read_helpers.dart';
 import 'package:novelai_harness/data/models/cloud_sync_models.dart';
 import 'package:novelai_harness/data/services/cloud_sync/cloud_sync_transport.dart';
+import 'package:novelai_harness/data/services/cloud_sync/cloudflare_api_client.dart';
+import 'package:novelai_harness/data/services/cloud_sync/cloudflare_deploy_profile_store.dart';
 import 'package:novelai_harness/data/services/secret_store.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 typedef WorkerModuleLoader = Future<Map<String, String>> Function();
 typedef WorkerHealthChecker = Future<CloudSyncHealth> Function(
@@ -28,24 +28,24 @@ class CloudflareWorkerDeployService {
   CloudflareWorkerDeployService({
     http.Client? httpClient,
     SecretStore? secretStore,
+    CloudflareDeployProfileStore? profileStore,
+    CloudflareApiClient? apiClient,
     this._moduleLoader,
     this._healthRetryDelay = const Duration(milliseconds: 1200),
   }) : _injectedClient = httpClient,
-       _secretStore = secretStore ?? FlutterSecureStorageSecretStore();
+       _profileStore =
+           profileStore ??
+           CloudflareDeployProfileStore(
+             secretStore: secretStore,
+             defaultDatabaseName: defaultDatabaseName,
+           ),
+       _apiClient = apiClient ?? const CloudflareApiClient();
 
   static final CloudflareWorkerDeployService instance =
       CloudflareWorkerDeployService();
 
-  static const String _apiBaseUrl = 'https://api.cloudflare.com/client/v4';
   static const String defaultScriptName = 'novelai-prompt-library-sync';
   static const String defaultDatabaseName = 'prompt_library_sync';
-
-  // 仅存于本机（SharedPreferences + SecretStore），绝不进入 AppConfig 云同步作用域。
-  static const String _prefAccountId = 'cloudflare_deploy_account_id';
-  static const String _prefScriptName = 'cloudflare_deploy_script_name';
-  static const String _prefDatabaseName = 'cloudflare_deploy_database_name';
-  static const String _prefSaveToken = 'cloudflare_deploy_save_token';
-  static const String _secretApiToken = 'cloudflare_deploy_api_token';
 
   static const List<String> _keepBindingsOnUpgrade = <String>[
     'd1',
@@ -71,7 +71,8 @@ class CloudflareWorkerDeployService {
   );
 
   final http.Client? _injectedClient;
-  final SecretStore _secretStore;
+  final CloudflareDeployProfileStore _profileStore;
+  final CloudflareApiClient _apiClient;
   final WorkerModuleLoader? _moduleLoader;
   final Duration _healthRetryDelay;
 
@@ -119,99 +120,22 @@ class CloudflareWorkerDeployService {
     required String boundary,
     required Map<String, dynamic> metadata,
     required Map<String, String> modules,
-  }) {
-    final buffer = <int>[];
-    void writeStr(String s) => buffer.addAll(utf8.encode(s));
-
-    final metadataJson = jsonEncode(metadata);
-    writeStr('--$boundary\r\n');
-    writeStr('Content-Disposition: form-data; name="metadata"\r\n');
-    writeStr('Content-Type: application/json\r\n\r\n');
-    writeStr(metadataJson);
-    writeStr('\r\n');
-
-    final sortedNames = modules.keys.toList()..sort();
-    for (final name in sortedNames) {
-      final safeName = name.replaceAll('"', '');
-      final source = (modules[name] ?? '').replaceAll('\r\n', '\n');
-      writeStr('--$boundary\r\n');
-      writeStr(
-        'Content-Disposition: form-data; name="$safeName"; filename="$safeName"\r\n',
-      );
-      writeStr('Content-Type: application/javascript+module\r\n\r\n');
-      writeStr(source);
-      writeStr('\r\n');
-    }
-
-    writeStr('--$boundary--\r\n');
-    return buffer;
-  }
+  }) => CloudflareApiClient.buildWorkerMultipartBody(
+    boundary: boundary,
+    metadata: metadata,
+    modules: modules,
+  );
 
   /// 读取本机保存的 Cloudflare 部署辅助配置（不包含任何云同步路径）。
-  Future<CloudflareDeployProfile> loadLocalProfile() async {
-    final prefs = await SharedPreferences.getInstance();
-    final accountId = (prefs.getString(_prefAccountId) ?? '').trim();
-    final scriptName = (prefs.getString(_prefScriptName) ?? '').trim();
-    final databaseName = (prefs.getString(_prefDatabaseName) ?? '').trim();
-    final saveToken = prefs.getBool(_prefSaveToken) ?? false;
-    var apiToken = '';
-    if (saveToken) {
-      try {
-        apiToken = (await _secretStore.read(_secretApiToken))?.trim() ?? '';
-      } on SecretStoreException catch (error, stackTrace) {
-        DiagnosticLogger.logError(
-          scope: 'CloudflareWorkerDeployService',
-          operation: 'loadLocalProfile.readToken',
-          error: error,
-          stackTrace: stackTrace,
-        );
-      }
-    }
-    return CloudflareDeployProfile(
-      apiToken: apiToken,
-      accountId: accountId,
-      scriptName: scriptName,
-      databaseName: databaseName.isEmpty ? defaultDatabaseName : databaseName,
-      saveTokenLocally: saveToken && apiToken.isNotEmpty,
-    );
-  }
+  Future<CloudflareDeployProfile> loadLocalProfile() =>
+      _profileStore.loadLocalProfile();
 
   /// 保存本机部署辅助配置；仅当 `saveTokenLocally == true` 时才写入系统安全存储。
-  Future<void> saveLocalProfile(CloudflareDeployProfile profile) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_prefAccountId, profile.accountId.trim());
-    await prefs.setString(_prefScriptName, profile.scriptName.trim());
-    await prefs.setString(
-      _prefDatabaseName,
-      profile.databaseName.trim().isEmpty
-          ? defaultDatabaseName
-          : profile.databaseName.trim(),
-    );
-    final shouldPersistToken =
-        profile.saveTokenLocally && profile.apiToken.trim().isNotEmpty;
-    await prefs.setBool(_prefSaveToken, shouldPersistToken);
-    if (shouldPersistToken) {
-      await _secretStore.write(_secretApiToken, profile.apiToken.trim());
-    } else {
-      try {
-        await _secretStore.delete(_secretApiToken);
-      } on SecretStoreException catch (error, stackTrace) {
-        DiagnosticLogger.logError(
-          scope: 'CloudflareWorkerDeployService',
-          operation: 'saveLocalProfile.deleteToken',
-          error: error,
-          stackTrace: stackTrace,
-        );
-      }
-    }
-  }
+  Future<void> saveLocalProfile(CloudflareDeployProfile profile) =>
+      _profileStore.saveLocalProfile(profile);
 
   /// 立即从系统安全存储清除已保存的 Cloudflare API Token。
-  Future<void> clearSavedApiToken() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool(_prefSaveToken, false);
-    await _secretStore.delete(_secretApiToken);
-  }
+  Future<void> clearSavedApiToken() => _profileStore.clearSavedApiToken();
 
   /// 加载客户端内置的 10 个 Cloudflare Worker ES Module 源码。
   Future<Map<String, String>> loadBundledModules() async {
@@ -231,26 +155,10 @@ class CloudflareWorkerDeployService {
   /// 列出 API Token 可访问的 Cloudflare 账号列表。
   Future<List<CloudflareAccountInfo>> listAccounts(String apiToken) async {
     final token = _requireApiToken(apiToken);
-    return CloudSyncTransport.withHttpClient(_injectedClient, (client) async {
-      final data = await _sendCfJson(
-        client,
-        method: 'GET',
-        path: '/accounts?per_page=50',
-        apiToken: token,
-      );
-      final rawList = data['result'];
-      final accounts = <CloudflareAccountInfo>[];
-      if (rawList is List) {
-        for (final item in rawList) {
-          final map = _asStringMap(item);
-          if (map != null) {
-            final info = CloudflareAccountInfo.fromJson(map);
-            if (info.id.isNotEmpty) accounts.add(info);
-          }
-        }
-      }
-      return accounts;
-    });
+    return CloudSyncTransport.withHttpClient(
+      _injectedClient,
+      (client) => _apiClient.listAccounts(client, apiToken: token),
+    );
   }
 
   /// 一次性探测指定账号的 `workers.dev` 子域、已有 Worker 脚本与 D1 数据库列表。
@@ -261,14 +169,26 @@ class CloudflareWorkerDeployService {
     final token = _requireApiToken(apiToken);
     final accId = _requireAccountId(accountId);
     return CloudSyncTransport.withHttpClient(_injectedClient, (client) async {
-      final subdomainFuture = _fetchSubdomainOrNull(client, token, accId);
-      final scriptsFuture = _listWorkerScripts(client, token, accId);
+      final subdomainFuture = _apiClient.fetchSubdomainOrNull(
+        client,
+        apiToken: token,
+        accountId: accId,
+      );
+      final scriptsFuture = _apiClient.listWorkerScripts(
+        client,
+        apiToken: token,
+        accountId: accId,
+      );
 
       List<CloudflareD1DatabaseInfo> databases =
           const <CloudflareD1DatabaseInfo>[];
       var canListDatabases = true;
       try {
-        databases = await _listD1Databases(client, token, accId);
+        databases = await _apiClient.listD1Databases(
+          client,
+          apiToken: token,
+          accountId: accId,
+        );
       } on CloudflareWorkerDeployException catch (e) {
         if (e.statusCode == 403 || e.statusCode == 401) {
           canListDatabases = false;
@@ -300,7 +220,12 @@ class CloudflareWorkerDeployService {
     final name = _requireScriptName(scriptName);
     return CloudSyncTransport.withHttpClient(
       _injectedClient,
-      (client) => _getWorkerSettings(client, token, accId, name),
+      (client) => _apiClient.getWorkerSettings(
+        client,
+        apiToken: token,
+        accountId: accId,
+        scriptName: name,
+      ),
     );
   }
 
@@ -321,7 +246,12 @@ class CloudflareWorkerDeployService {
 
     return CloudSyncTransport.withHttpClient(_injectedClient, (client) async {
       onStage?.call(CloudflareWorkerDeployStage.inspectingWorker);
-      final settings = await _getWorkerSettings(client, token, accId, name);
+      final settings = await _apiClient.getWorkerSettings(
+        client,
+        apiToken: token,
+        accountId: accId,
+        scriptName: name,
+      );
       if (settings == null) {
         throw CloudflareWorkerDeployException(
           '未在账号中找到名为 "$name" 的 Worker，请核对脚本名称或改用「首次一键部署」。',
@@ -372,7 +302,7 @@ class CloudflareWorkerDeployService {
       final compatDate = resolveEffectiveCompatibilityDate(
         settings.compatibilityDate,
       );
-      await _uploadWorkerModules(
+      await _apiClient.uploadWorkerModules(
         client,
         apiToken: token,
         accountId: accId,
@@ -438,7 +368,11 @@ class CloudflareWorkerDeployService {
     return CloudSyncTransport.withHttpClient(_injectedClient, (client) async {
       // 1. 确保账号 workers.dev 子域存在
       onStage?.call(CloudflareWorkerDeployStage.ensuringSubdomain);
-      var subdomain = await _fetchSubdomainOrNull(client, token, accId);
+      var subdomain = await _apiClient.fetchSubdomainOrNull(
+        client,
+        apiToken: token,
+        accountId: accId,
+      );
       if (subdomain == null || subdomain.isEmpty) {
         final desiredSub = registerSubdomain?.trim().toLowerCase() ?? '';
         if (desiredSub.isEmpty) {
@@ -452,11 +386,11 @@ class CloudflareWorkerDeployService {
             'workers.dev 子域名仅支持小写字母、数字和短横线，且不能以短横线开头或结尾。',
           );
         }
-        subdomain = await _registerAccountSubdomain(
+        subdomain = await _apiClient.registerAccountSubdomain(
           client,
-          token,
-          accId,
-          desiredSub,
+          apiToken: token,
+          accountId: accId,
+          subdomain: desiredSub,
         );
       }
 
@@ -480,11 +414,11 @@ class CloudflareWorkerDeployService {
             'D1 数据库名称仅支持字母、数字、下划线和短横线 (1-63 字符)。',
           );
         }
-        final created = await _createD1Database(
+        final created = await _apiClient.createD1Database(
           client,
-          token,
-          accId,
-          desiredDbName,
+          apiToken: token,
+          accountId: accId,
+          name: desiredDbName,
         );
         dbId = created.uuid;
         dbName = created.name.isEmpty ? desiredDbName : created.name;
@@ -494,7 +428,7 @@ class CloudflareWorkerDeployService {
       // 3. 上传 Worker 模块源码 + D1 绑定 + SYNC_TOKEN Secret
       onStage?.call(CloudflareWorkerDeployStage.uploadingScript);
       final modules = await loadBundledModules();
-      await _uploadWorkerModules(
+      await _apiClient.uploadWorkerModules(
         client,
         apiToken: token,
         accountId: accId,
@@ -516,7 +450,12 @@ class CloudflareWorkerDeployService {
 
       // 4. 开启脚本的 workers.dev 路由
       onStage?.call(CloudflareWorkerDeployStage.enablingSubdomain);
-      await _enableScriptSubdomain(client, token, accId, name);
+      await _apiClient.enableScriptSubdomain(
+        client,
+        apiToken: token,
+        accountId: accId,
+        scriptName: name,
+      );
       final endpoint = 'https://$name.$subdomain.workers.dev';
 
       // 5. 健康检查并触发 ensureSchema 冷启动建全表
@@ -609,283 +548,6 @@ class CloudflareWorkerDeployService {
     return CloudSyncHealth.fromJson(data);
   }
 
-  Future<String?> _fetchSubdomainOrNull(
-    http.Client client,
-    String apiToken,
-    String accountId,
-  ) async {
-    try {
-      final data = await _sendCfJson(
-        client,
-        method: 'GET',
-        path: '/accounts/$accountId/workers/subdomain',
-        apiToken: apiToken,
-      );
-      final result = _asStringMap(data['result']);
-      final sub = (result?['subdomain'] as String?)?.trim();
-      return (sub != null && sub.isNotEmpty) ? sub : null;
-    } on CloudflareWorkerDeployException catch (e) {
-      if (e.statusCode == 404) return null;
-      rethrow;
-    }
-  }
-
-  Future<String> _registerAccountSubdomain(
-    http.Client client,
-    String apiToken,
-    String accountId,
-    String subdomain,
-  ) async {
-    final data = await _sendCfJson(
-      client,
-      method: 'PUT',
-      path: '/accounts/$accountId/workers/subdomain',
-      apiToken: apiToken,
-      body: <String, dynamic>{'subdomain': subdomain},
-    );
-    final result = _asStringMap(data['result']);
-    final registered = (result?['subdomain'] as String?)?.trim();
-    return (registered != null && registered.isNotEmpty)
-        ? registered
-        : subdomain;
-  }
-
-  Future<List<CloudflareWorkerScriptInfo>> _listWorkerScripts(
-    http.Client client,
-    String apiToken,
-    String accountId,
-  ) async {
-    final data = await _sendCfJson(
-      client,
-      method: 'GET',
-      path: '/accounts/$accountId/workers/scripts',
-      apiToken: apiToken,
-    );
-    final raw = data['result'];
-    final out = <CloudflareWorkerScriptInfo>[];
-    if (raw is List) {
-      for (final item in raw) {
-        final map = _asStringMap(item);
-        if (map != null) {
-          final info = CloudflareWorkerScriptInfo.fromJson(map);
-          if (info.id.isNotEmpty) out.add(info);
-        }
-      }
-    }
-    return out;
-  }
-
-  Future<List<CloudflareD1DatabaseInfo>> _listD1Databases(
-    http.Client client,
-    String apiToken,
-    String accountId,
-  ) async {
-    final data = await _sendCfJson(
-      client,
-      method: 'GET',
-      path: '/accounts/$accountId/d1/database?per_page=100',
-      apiToken: apiToken,
-    );
-    final raw = data['result'];
-    final out = <CloudflareD1DatabaseInfo>[];
-    if (raw is List) {
-      for (final item in raw) {
-        final map = _asStringMap(item);
-        if (map != null) {
-          final info = CloudflareD1DatabaseInfo.fromJson(map);
-          if (info.uuid.isNotEmpty) out.add(info);
-        }
-      }
-    }
-    return out;
-  }
-
-  Future<CloudflareD1DatabaseInfo> _createD1Database(
-    http.Client client,
-    String apiToken,
-    String accountId,
-    String name,
-  ) async {
-    final data = await _sendCfJson(
-      client,
-      method: 'POST',
-      path: '/accounts/$accountId/d1/database',
-      apiToken: apiToken,
-      body: <String, dynamic>{'name': name},
-    );
-    final result = _asStringMap(data['result']);
-    final info = result != null
-        ? CloudflareD1DatabaseInfo.fromJson(result)
-        : const CloudflareD1DatabaseInfo(uuid: '', name: '');
-    if (info.uuid.isEmpty) {
-      throw const CloudflareWorkerDeployException(
-        'Cloudflare D1 创建响应缺少数据库 UUID',
-      );
-    }
-    return info;
-  }
-
-  Future<CloudflareWorkerSettingsInfo?> _getWorkerSettings(
-    http.Client client,
-    String apiToken,
-    String accountId,
-    String scriptName,
-  ) async {
-    final encodedName = Uri.encodeComponent(scriptName);
-    try {
-      final data = await _sendCfJson(
-        client,
-        method: 'GET',
-        path: '/accounts/$accountId/workers/scripts/$encodedName/settings',
-        apiToken: apiToken,
-      );
-      final result = _asStringMap(data['result']);
-      if (result == null) return null;
-      return CloudflareWorkerSettingsInfo.fromJson(scriptName, result);
-    } on CloudflareWorkerDeployException catch (e) {
-      if (e.statusCode == 404 || e.apiErrorCode == 10007) {
-        return null;
-      }
-      rethrow;
-    }
-  }
-
-  Future<void> _uploadWorkerModules(
-    http.Client client, {
-    required String apiToken,
-    required String accountId,
-    required String scriptName,
-    required Map<String, dynamic> metadata,
-    required Map<String, String> modules,
-  }) async {
-    if (modules.isEmpty ||
-        !modules.containsKey(CloudflareWorkerBundle.mainModule)) {
-      throw const CloudflareWorkerDeployException('客户端内置 Worker 源码资产缺失');
-    }
-    final encodedName = Uri.encodeComponent(scriptName);
-    final uri = Uri.parse(
-      '$_apiBaseUrl/accounts/$accountId/workers/scripts/$encodedName',
-    );
-    final boundary =
-        '----NovelAIHarnessCF${DateTime.now().microsecondsSinceEpoch}';
-    final bodyBytes = buildWorkerMultipartBody(
-      boundary: boundary,
-      metadata: metadata,
-      modules: modules,
-    );
-    final request = http.Request('PUT', uri)
-      ..headers['Authorization'] = 'Bearer $apiToken'
-      ..headers['Content-Type'] = 'multipart/form-data; boundary=$boundary'
-      ..bodyBytes = bodyBytes;
-
-    final streamed = await client
-        .send(request)
-        .timeout(const Duration(seconds: 60));
-    final response = await http.Response.fromStream(streamed);
-    _decodeCloudflareEnvelope(response);
-  }
-
-  Future<void> _enableScriptSubdomain(
-    http.Client client,
-    String apiToken,
-    String accountId,
-    String scriptName,
-  ) async {
-    final encodedName = Uri.encodeComponent(scriptName);
-    await _sendCfJson(
-      client,
-      method: 'POST',
-      path: '/accounts/$accountId/workers/scripts/$encodedName/subdomain',
-      apiToken: apiToken,
-      body: const <String, dynamic>{'enabled': true},
-    );
-  }
-
-  Future<Map<String, dynamic>> _sendCfJson(
-    http.Client client, {
-    required String method,
-    required String path,
-    required String apiToken,
-    Map<String, dynamic>? body,
-  }) async {
-    final uri = Uri.parse('$_apiBaseUrl$path');
-    final headers = <String, String>{
-      'Authorization': 'Bearer $apiToken',
-      if (body != null) 'Content-Type': 'application/json',
-    };
-    final encodedBody = body != null ? jsonEncode(body) : null;
-    final http.Response resp;
-    switch (method) {
-      case 'GET':
-        resp = await client
-            .get(uri, headers: headers)
-            .timeout(const Duration(seconds: 30));
-      case 'POST':
-        resp = await client
-            .post(uri, headers: headers, body: encodedBody)
-            .timeout(const Duration(seconds: 45));
-      case 'PUT':
-        resp = await client
-            .put(uri, headers: headers, body: encodedBody)
-            .timeout(const Duration(seconds: 45));
-      default:
-        throw CloudflareWorkerDeployException('不支持的 HTTP 方法: $method');
-    }
-    return _decodeCloudflareEnvelope(resp);
-  }
-
-  Map<String, dynamic> _decodeCloudflareEnvelope(http.Response resp) {
-    Map<String, dynamic>? decoded;
-    if (resp.body.isNotEmpty) {
-      try {
-        final raw = jsonDecode(resp.body);
-        decoded = _asStringMap(raw);
-      } catch (error, stackTrace) {
-        DiagnosticLogger.logError(
-          scope: 'CloudflareWorkerDeployService',
-          operation: 'decodeCloudflareEnvelope',
-          error: error,
-          stackTrace: stackTrace,
-        );
-      }
-    }
-
-    final success = decoded?['success'] == true;
-    if (resp.statusCode >= 400 || !success) {
-      int? firstCode;
-      String? firstMessage;
-      final errors = decoded?['errors'];
-      if (errors is List && errors.isNotEmpty) {
-        final first = _asStringMap(errors.first);
-        if (first != null) {
-          firstCode = readJsonNullableInt(first, 'code');
-          firstMessage = (first['message'] as String?)?.trim();
-        }
-      }
-      final hint = switch (resp.statusCode) {
-        401 => 'Cloudflare API Token 无效或已过期 (401)',
-        403 => 'Cloudflare API Token 权限不足 (403)：升级需 Workers Scripts: Edit，首次部署还需 D1: Edit',
-        _ => null,
-      };
-      final detail = (firstMessage != null && firstMessage.isNotEmpty)
-          ? (hint != null ? '$hint · $firstMessage' : firstMessage)
-          : (hint ?? 'Cloudflare API 请求失败 (HTTP ${resp.statusCode})');
-      throw CloudflareWorkerDeployException(
-        detail,
-        statusCode: resp.statusCode,
-        apiErrorCode: firstCode,
-      );
-    }
-
-    if (decoded == null) {
-      throw CloudflareWorkerDeployException(
-        'Cloudflare API 返回了无法解析的响应',
-        statusCode: resp.statusCode,
-      );
-    }
-    return decoded;
-  }
-
   String _requireApiToken(String raw) {
     final token = raw.trim();
     if (token.isEmpty) {
@@ -912,11 +574,5 @@ class CloudflareWorkerDeployService {
       );
     }
     return name;
-  }
-
-  static Map<String, dynamic>? _asStringMap(Object? raw) {
-    if (raw is Map<String, dynamic>) return raw;
-    if (raw is Map<Object?, Object?>) return Map<String, dynamic>.from(raw);
-    return null;
   }
 }

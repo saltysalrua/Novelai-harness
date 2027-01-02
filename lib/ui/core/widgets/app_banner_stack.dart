@@ -349,7 +349,7 @@ class _BannerArrivalWrapperState extends State<_BannerArrivalWrapper>
     _curved = CurvedAnimation(
       parent: _controller,
       curve: AppMotionCurves.smoothOut,
-      reverseCurve: AppMotionCurves.smoothOut.flipped,
+      reverseCurve: AppMotionCurves.smoothOutReverse,
     );
     _controller.addStatusListener(_handleStatus);
     if (!widget.reduceMotion && !widget.exiting) {

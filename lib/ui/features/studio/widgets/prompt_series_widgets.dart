@@ -12,6 +12,7 @@ import 'package:novelai_harness/ui/core/widgets/app_context_menu_region.dart';
 import 'package:novelai_harness/ui/core/widgets/app_dialog_scaffold.dart';
 import 'package:novelai_harness/ui/core/widgets/app_empty_state.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
+import 'package:novelai_harness/ui/core/widgets/app_icon_label.dart';
 import 'package:novelai_harness/ui/core/widgets/app_search_field.dart';
 import 'package:novelai_harness/ui/core/widgets/app_segmented_controls.dart';
 import 'package:novelai_harness/ui/core/widgets/app_surface_containers.dart';
@@ -363,24 +364,15 @@ class _SeriesActionPill extends StatelessWidget {
       borderRadius: BorderRadius.circular(AppRadius.sm),
       semanticLabel: label,
       semanticButton: true,
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: compact ? 11.5 : 12.5, color: colors.primary),
-          const SizedBox(width: AppSpacing.xs),
-          Flexible(
-            child: Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: compact ? 10.5 : 11,
-                fontWeight: FontWeight.w600,
-                color: colors.primary,
-              ),
-            ),
-          ),
-        ],
+      child: AppIconLabel(
+        gap: AppSpacing.xs,
+        leading: Icon(icon, size: compact ? 11.5 : 12.5, color: colors.primary),
+        label: label,
+        style: TextStyle(
+          fontSize: compact ? 10.5 : 11,
+          fontWeight: FontWeight.w600,
+          color: colors.primary,
+        ),
       ),
     );
   }

@@ -73,7 +73,7 @@ class _ResizableThreeSplitViewState extends State<ResizableThreeSplitView>
     _leftCollapseCurve = CurvedAnimation(
       parent: _leftCollapseController,
       curve: AppMotionCurves.smoothOut,
-      reverseCurve: AppMotionCurves.smoothOut.flipped,
+      reverseCurve: AppMotionCurves.smoothOutReverse,
     );
   }
 
