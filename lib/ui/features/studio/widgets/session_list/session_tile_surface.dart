@@ -12,8 +12,10 @@ import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toggle_controls.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/session_list/session_list_models.dart';
 
-typedef SessionContextMenuCallback =
-    void Function(BuildContext anchorContext, Offset position);
+typedef SessionContextMenuCallback = void Function(
+  BuildContext anchorContext,
+  Offset position,
+);
 
 /// 极简会话项：仅保留用户关心的三要素（标题 / 摘要 / 时间），风格对齐新版回溯列表
 class SessionTileCard extends StatelessWidget {

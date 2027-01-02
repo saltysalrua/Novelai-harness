@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:novelai_harness/core/harness/presets/agent_preset.dart';
 import 'package:novelai_harness/core/harness/skills/skills.dart';
@@ -53,64 +54,59 @@ void main() {
     await temp.delete(recursive: true);
   });
 
-  test(
-    'import persists descriptors; edit and rename retain resources and preset references',
-    () async {
-      await vm.savePreset(
-        BuiltinPresets.v5Architect.copyWith(
-          id: 'custom',
-          isBuiltin: false,
-          enabledSkillIds: ['bundle'],
+  test('import persists descriptors; edit and rename retain resources and preset references', () async {
+    await vm.savePreset(
+      BuiltinPresets.v5Architect.copyWith(
+        id: 'custom',
+        isBuiltin: false,
+        enabledSkillIds: ['bundle'],
+      ),
+    );
+    final installed = await vm.importSkillPackage(_package(), _skill);
+    expect(vm.availableSkills.any((s) => s.id == 'bundle'), isTrue);
+    final config = await ConfigService.forTesting().loadConfig();
+    expect(config.customSkills.single.packageId, installed.packageId);
+    expect(config.customSkills.single.extraFrontmatter, {'license': 'MIT'});
+    expect(
+      utf8.decode(
+        await service.readResource(
+          config.customSkills.single,
+          'references/test.md',
         ),
-      );
-      final installed = await vm.importSkillPackage(_package(), _skill);
-      expect(vm.availableSkills.any((s) => s.id == 'bundle'), isTrue);
-      final config = await ConfigService.forTesting().loadConfig();
-      expect(config.customSkills.single.packageId, installed.packageId);
-      expect(config.customSkills.single.extraFrontmatter, {'license': 'MIT'});
-      expect(
-        utf8.decode(
-          await service.readResource(
-            config.customSkills.single,
-            'references/test.md',
-          ),
-        ),
-        'retained resource',
-      );
-      await vm.saveCustomSkill(
-        installed.copyWith(id: 'renamed', systemPrompt: 'new instructions'),
-        originalId: installed.id,
-      );
-      expect(vm.availableSkills.any((s) => s.id == 'bundle'), isFalse);
-      final renamed = vm.availableSkills.singleWhere((s) => s.id == 'renamed');
-      expect(renamed.resourcePaths, installed.resourcePaths);
-      expect(renamed.packageId, installed.packageId);
-      expect(vm.presets.singleWhere((p) => p.id == 'custom').enabledSkillIds, [
-        'renamed',
-      ]);
-      final exported = SkillPackageService.decodeImport(
-        await vm.exportSkillPackage(renamed),
-        'export.zip',
-      );
-      expect(exported.skill.systemPrompt, 'new instructions');
-      expect(
-        utf8.decode(exported.files['references/test.md']!),
-        'retained resource',
-      );
-      await vm.deleteCustomSkill('renamed');
-      expect(vm.config.customSkills, isEmpty);
-      expect(
-        vm.presets.singleWhere((p) => p.id == 'custom').enabledSkillIds,
-        isEmpty,
-      );
-      expect(
-        await Directory(
-          '${temp.path}/packages/${installed.packageId}',
-        ).exists(),
-        isFalse,
-      );
-    },
-  );
+      ),
+      'retained resource',
+    );
+    await vm.saveCustomSkill(
+      installed.copyWith(id: 'renamed', systemPrompt: 'new instructions'),
+      originalId: installed.id,
+    );
+    expect(vm.availableSkills.any((s) => s.id == 'bundle'), isFalse);
+    final renamed = vm.availableSkills.singleWhere((s) => s.id == 'renamed');
+    expect(renamed.resourcePaths, installed.resourcePaths);
+    expect(renamed.packageId, installed.packageId);
+    expect(vm.presets.singleWhere((p) => p.id == 'custom').enabledSkillIds, [
+      'renamed',
+    ]);
+    final exported = SkillPackageService.decodeImport(
+      await vm.exportSkillPackage(renamed),
+      'export.zip',
+    );
+    expect(exported.skill.systemPrompt, 'new instructions');
+    expect(
+      utf8.decode(exported.files['references/test.md']!),
+      'retained resource',
+    );
+    await vm.deleteCustomSkill('renamed');
+    expect(vm.config.customSkills, isEmpty);
+    expect(
+      vm.presets.singleWhere((p) => p.id == 'custom').enabledSkillIds,
+      isEmpty,
+    );
+    expect(
+      await Directory('${temp.path}/packages/${installed.packageId}').exists(),
+      isFalse,
+    );
+  });
 
   test(
     'duplicate imports and builtin collisions cannot overwrite existing skills',
@@ -178,35 +174,27 @@ void main() {
     expect(draft.currentPreset.enabledSkillIds, isEmpty);
   });
 
-  test(
-    'batch updateSkillsCategory and deleteCustomSkills preserve builtins and clean packages',
-    () async {
-      final first = await vm.importSkillPackage(_package(), _skill);
-      final second = await vm.importSkillPackage(
-        _package(),
-        _skill.copyWith(id: 'second-bundle', name: 'Second'),
-      );
+  test('batch updateSkillsCategory and deleteCustomSkills preserve builtins and clean packages', () async {
+    final first = await vm.importSkillPackage(_package(), _skill);
+    final second = await vm.importSkillPackage(
+      _package(),
+      _skill.copyWith(id: 'second-bundle', name: 'Second'),
+    );
 
-      final updated = await vm.updateSkillsCategory([
-        first.id,
-        second.id,
-      ], '工作流');
-      expect(updated, 2);
-      expect(vm.skillCategories, ['工作流']);
+    final updated = await vm.updateSkillsCategory([first.id, second.id], '工作流');
+    expect(updated, 2);
+    expect(vm.skillCategories, ['工作流']);
 
-      final deleted = await vm.deleteCustomSkills([
-        first.id,
-        BuiltinSkills.v5PromptArchitect.id,
-      ]);
-      expect(deleted, 1);
-      expect(vm.config.customSkills.map((s) => s.id), [second.id]);
-      expect(
-        vm.availableSkills.any(
-          (s) => s.id == BuiltinSkills.v5PromptArchitect.id,
-        ),
-        isTrue,
-      );
-      expect(await Directory('${temp.path}/packages').list().length, 1);
-    },
-  );
+    final deleted = await vm.deleteCustomSkills([
+      first.id,
+      BuiltinSkills.v5PromptArchitect.id,
+    ]);
+    expect(deleted, 1);
+    expect(vm.config.customSkills.map((s) => s.id), [second.id]);
+    expect(
+      vm.availableSkills.any((s) => s.id == BuiltinSkills.v5PromptArchitect.id),
+      isTrue,
+    );
+    expect(await Directory('${temp.path}/packages').list().length, 1);
+  });
 }

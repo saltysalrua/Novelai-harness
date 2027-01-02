@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -86,67 +87,61 @@ void main() {
       expect(e3.isCharacter, isFalse);
     });
 
-    test(
-      'copyWith preserves negativePrompt for style and cleans style/negative fields on other categories',
-      () {
-        final charEntry = PromptComboEntry(
-          id: '1',
-          title: 'Miku',
-          category: '角色',
-          prompt: '1girl, hatsune miku',
-          negativePrompt: 'bad hands, lowres',
-          createdAt: DateTime.now(),
-          updatedAt: DateTime.now(),
-        );
+    test('copyWith preserves negativePrompt for style and cleans style/negative fields on other categories', () {
+      final charEntry = PromptComboEntry(
+        id: '1',
+        title: 'Miku',
+        category: '角色',
+        prompt: '1girl, hatsune miku',
+        negativePrompt: 'bad hands, lowres',
+        createdAt: DateTime.now(),
+        updatedAt: DateTime.now(),
+      );
 
-        final styleEntry = charEntry.copyWith(
-          category: '风格',
-          prefixPrompt: 'artist:foo',
-          suffixPrompt: 'very aesthetic',
-        );
-        expect(styleEntry.category, '风格');
-        expect(styleEntry.isStyle, isTrue);
-        expect(styleEntry.negativePrompt, 'bad hands, lowres');
-        expect(styleEntry.prefixPrompt, 'artist:foo');
-        expect(styleEntry.suffixPrompt, 'very aesthetic');
+      final styleEntry = charEntry.copyWith(
+        category: '风格',
+        prefixPrompt: 'artist:foo',
+        suffixPrompt: 'very aesthetic',
+      );
+      expect(styleEntry.category, '风格');
+      expect(styleEntry.isStyle, isTrue);
+      expect(styleEntry.negativePrompt, 'bad hands, lowres');
+      expect(styleEntry.prefixPrompt, 'artist:foo');
+      expect(styleEntry.suffixPrompt, 'very aesthetic');
 
-        final attireEntry = styleEntry.copyWith(category: '服装');
-        expect(attireEntry.category, '服装');
-        expect(attireEntry.isCharacter, isFalse);
-        expect(attireEntry.isStyle, isFalse);
-        expect(attireEntry.negativePrompt, '');
-        expect(attireEntry.prefixPrompt, '');
-        expect(attireEntry.suffixPrompt, '');
-      },
-    );
+      final attireEntry = styleEntry.copyWith(category: '服装');
+      expect(attireEntry.category, '服装');
+      expect(attireEntry.isCharacter, isFalse);
+      expect(attireEntry.isStyle, isFalse);
+      expect(attireEntry.negativePrompt, '');
+      expect(attireEntry.prefixPrompt, '');
+      expect(attireEntry.suffixPrompt, '');
+    });
 
-    test(
-      'style entry toJson and fromJson round-trip keeps affixes and negativePrompt',
-      () {
-        final original = PromptComboEntry(
-          id: 'style_100',
-          title: '水彩厚涂',
-          category: '风格',
-          prefixPrompt: 'artist:foo, watercolor style',
-          suffixPrompt: 'very aesthetic, soft lighting',
-          negativePrompt: '3d, photorealistic',
-          createdAt: DateTime(2026, 8, 1),
-          updatedAt: DateTime(2026, 8, 2),
-          tags: ['watercolor'],
-        );
+    test('style entry toJson and fromJson round-trip keeps affixes and negativePrompt', () {
+      final original = PromptComboEntry(
+        id: 'style_100',
+        title: '水彩厚涂',
+        category: '风格',
+        prefixPrompt: 'artist:foo, watercolor style',
+        suffixPrompt: 'very aesthetic, soft lighting',
+        negativePrompt: '3d, photorealistic',
+        createdAt: DateTime(2026, 8, 1),
+        updatedAt: DateTime(2026, 8, 2),
+        tags: ['watercolor'],
+      );
 
-        final json = original.toJson();
-        expect(json['prefixPrompt'], 'artist:foo, watercolor style');
-        expect(json['suffixPrompt'], 'very aesthetic, soft lighting');
-        expect(json['negativePrompt'], '3d, photorealistic');
+      final json = original.toJson();
+      expect(json['prefixPrompt'], 'artist:foo, watercolor style');
+      expect(json['suffixPrompt'], 'very aesthetic, soft lighting');
+      expect(json['negativePrompt'], '3d, photorealistic');
 
-        final reconstructed = PromptComboEntry.fromJson(json);
-        expect(reconstructed.prefixPrompt, original.prefixPrompt);
-        expect(reconstructed.suffixPrompt, original.suffixPrompt);
-        expect(reconstructed.negativePrompt, original.negativePrompt);
-        expect(reconstructed.hasEffectiveContent, isTrue);
-      },
-    );
+      final reconstructed = PromptComboEntry.fromJson(json);
+      expect(reconstructed.prefixPrompt, original.prefixPrompt);
+      expect(reconstructed.suffixPrompt, original.suffixPrompt);
+      expect(reconstructed.negativePrompt, original.negativePrompt);
+      expect(reconstructed.hasEffectiveContent, isTrue);
+    });
 
     test('toJson and fromJson round-trip keeps values intact', () {
       final original = PromptComboEntry(
@@ -344,107 +339,101 @@ void main() {
       expect(count, 1);
     });
 
-    test(
-      'importFromJson strips out-of-bounds, traversal, and escaping symlink paths while preserving Vibe encodings',
-      () async {
-        final outsideDir = await Directory.systemTemp.createTemp(
-          'prompt_lib_outside_',
-        );
-        addTearDown(() async {
-          if (outsideDir.existsSync()) {
-            outsideDir.deleteSync(recursive: true);
-          }
-        });
+    test('importFromJson strips out-of-bounds, traversal, and escaping symlink paths while preserving Vibe encodings', () async {
+      final outsideDir = await Directory.systemTemp.createTemp(
+        'prompt_lib_outside_',
+      );
+      addTearDown(() async {
+        if (outsideDir.existsSync()) {
+          outsideDir.deleteSync(recursive: true);
+        }
+      });
 
-        final canaryFile = File(
-          '${outsideDir.path}${Platform.pathSeparator}canary.txt',
-        );
-        await canaryFile.writeAsString('SECRET_CANARY_OUTSIDE_PREVIEW_DIR');
+      final canaryFile = File(
+        '${outsideDir.path}${Platform.pathSeparator}canary.txt',
+      );
+      await canaryFile.writeAsString('SECRET_CANARY_OUTSIDE_PREVIEW_DIR');
 
-        final previewDir = await service.getPreviewDirectory();
-        final validManaged = File(
-          '${previewDir.path}${Platform.pathSeparator}valid_managed.png',
-        );
-        await validManaged.writeAsBytes(const [
-          0x89,
-          0x50,
-          0x4E,
-          0x47,
-          0x0D,
-          0x0A,
-          0x1A,
-          0x0A,
-        ]);
+      final previewDir = await service.getPreviewDirectory();
+      final validManaged = File(
+        '${previewDir.path}${Platform.pathSeparator}valid_managed.png',
+      );
+      await validManaged.writeAsBytes(const [
+        0x89,
+        0x50,
+        0x4E,
+        0x47,
+        0x0D,
+        0x0A,
+        0x1A,
+        0x0A,
+      ]);
 
-        final escapeLink = await tryCreateTestSymlink(
-          '${previewDir.path}${Platform.pathSeparator}escape_link.png',
-          canaryFile.path,
-        );
+      final escapeLink = await tryCreateTestSymlink(
+        '${previewDir.path}${Platform.pathSeparator}escape_link.png',
+        canaryFile.path,
+      );
 
-        final traversalPath =
-            '${previewDir.path}${Platform.pathSeparator}..${Platform.pathSeparator}..${Platform.pathSeparator}${outsideDir.path.split(Platform.pathSeparator).last}${Platform.pathSeparator}canary.txt';
+      final traversalPath =
+          '${previewDir.path}${Platform.pathSeparator}..${Platform.pathSeparator}..${Platform.pathSeparator}${outsideDir.path.split(Platform.pathSeparator).last}${Platform.pathSeparator}canary.txt';
 
-        final craftedJson = jsonEncode([
-          {
-            'id': 'crafted_1',
-            'title': 'Crafted Import',
-            'prompt': '1girl, solo',
-            'category': '角色',
-            'previewImagePath': canaryFile.path,
-            'preciseReferences': [
-              {'id': 'p_outside', 'imagePath': canaryFile.path},
-              {'id': 'p_traversal', 'imagePath': traversalPath},
-              if (escapeLink != null)
-                {'id': 'p_symlink', 'imagePath': escapeLink.path},
-              {'id': 'p_valid', 'imagePath': validManaged.path},
-            ],
-            'vibeReferences': [
-              {
-                'id': 'v_with_encoding',
-                'displayName': 'Encoded Vibe',
-                'rawImagePath': canaryFile.path,
-                'thumbnailPath': escapeLink?.path ?? canaryFile.path,
-                'encodingsByModel': {'nai-diffusion-4-5-full': 'ENCODED_VEC'},
-              },
-              {
-                'id': 'v_no_encoding',
-                'displayName': 'Raw Only Outside',
-                'rawImagePath': canaryFile.path,
-              },
-            ],
-          },
-        ]);
+      final craftedJson = jsonEncode([
+        {
+          'id': 'crafted_1',
+          'title': 'Crafted Import',
+          'prompt': '1girl, solo',
+          'category': '角色',
+          'previewImagePath': canaryFile.path,
+          'preciseReferences': [
+            {'id': 'p_outside', 'imagePath': canaryFile.path},
+            {'id': 'p_traversal', 'imagePath': traversalPath},
+            if (escapeLink != null)
+              {'id': 'p_symlink', 'imagePath': escapeLink.path},
+            {'id': 'p_valid', 'imagePath': validManaged.path},
+          ],
+          'vibeReferences': [
+            {
+              'id': 'v_with_encoding',
+              'displayName': 'Encoded Vibe',
+              'rawImagePath': canaryFile.path,
+              'thumbnailPath': escapeLink?.path ?? canaryFile.path,
+              'encodingsByModel': {'nai-diffusion-4-5-full': 'ENCODED_VEC'},
+            },
+            {
+              'id': 'v_no_encoding',
+              'displayName': 'Raw Only Outside',
+              'rawImagePath': canaryFile.path,
+            },
+          ],
+        },
+      ]);
 
-        final importedCount = await service.importFromJson(
-          craftedJson,
-          replaceAll: true,
-        );
-        expect(importedCount, 1);
+      final importedCount = await service.importFromJson(
+        craftedJson,
+        replaceAll: true,
+      );
+      expect(importedCount, 1);
 
-        final entries = await service.loadEntries();
-        final entry = entries.singleWhere((e) => e.id == 'crafted_1');
-        expect(entry.previewImagePath, isNull);
-        expect(entry.preciseReferences.map((r) => r.id).toList(), ['p_valid']);
-        expect(entry.vibeReferences.map((v) => v.id).toList(), [
-          'v_with_encoding',
-        ]);
-        expect(entry.vibeReferences.single.rawImagePath, isNull);
-        expect(entry.vibeReferences.single.thumbnailPath, isNull);
-        expect(
-          entry
-              .vibeReferences
-              .single
-              .encodingsByModel['nai-diffusion-4-5-full'],
-          'ENCODED_VEC',
-        );
+      final entries = await service.loadEntries();
+      final entry = entries.singleWhere((e) => e.id == 'crafted_1');
+      expect(entry.previewImagePath, isNull);
+      expect(entry.preciseReferences.map((r) => r.id).toList(), ['p_valid']);
+      expect(entry.vibeReferences.map((v) => v.id).toList(), [
+        'v_with_encoding',
+      ]);
+      expect(entry.vibeReferences.single.rawImagePath, isNull);
+      expect(entry.vibeReferences.single.thumbnailPath, isNull);
+      expect(
+        entry.vibeReferences.single.encodingsByModel['nai-diffusion-4-5-full'],
+        'ENCODED_VEC',
+      );
 
-        // exportToJson must omit machine-specific local filesystem paths
-        final exportedJson = await service.exportToJson();
-        expect(exportedJson, isNot(contains(previewDir.path)));
-        expect(exportedJson, isNot(contains('valid_managed.png')));
-        expect(exportedJson, contains('ENCODED_VEC'));
-      },
-    );
+      // exportToJson must omit machine-specific local filesystem paths
+      final exportedJson = await service.exportToJson();
+      expect(exportedJson, isNot(contains(previewDir.path)));
+      expect(exportedJson, isNot(contains('valid_managed.png')));
+      expect(exportedJson, contains('ENCODED_VEC'));
+    });
   });
 
   group('StudioViewModel Library Mixin Tests', () {
@@ -535,118 +524,112 @@ void main() {
       expect(vm.params.characterPrompts.last.enabled, isTrue);
     });
 
-    test(
-      'searchAsSuggestions suggests all combos with prompt as insertText and isPromptCombo true',
-      () async {
-        // 准备自定义词库条目 (不再有内置预设)
-        final now = DateTime.now();
-        await service.saveEntries([
-          PromptComboEntry(
-            id: 's_watercolor',
-            title: '日系二次元水彩风',
-            category: '风格',
-            prompt: 'watercolor style, pastel',
-            createdAt: now,
-            updatedAt: now,
-            tags: ['watercolor'],
-          ),
-          PromptComboEntry(
-            id: 's_miku',
-            title: '初音未来 (Hatsune Miku)',
-            category: '角色',
-            prompt: '1girl, hatsune miku',
-            negativePrompt: 'lowres',
-            createdAt: now,
-            updatedAt: now,
-            tags: ['miku'],
-          ),
-        ]);
-
-        // 查询水彩 (风格条目)
-        final styleMatches = service.searchAsSuggestions('水彩');
-        expect(styleMatches.isNotEmpty, isTrue);
-        final match = styleMatches.first;
-        expect(match.tag, '日系二次元水彩风');
-        expect(match.customCategoryLabel, '风格');
-        expect(match.insertText, contains('watercolor style'));
-        expect(match.isPromptCombo, isTrue);
-
-        // 角色分类条目 (如 初音未来) 同样支持补全，且 insertText 仅为主提示词
-        final charMatches = service.searchAsSuggestions('初音');
-        expect(charMatches.isNotEmpty, isTrue);
-        final charMatch = charMatches.first;
-        expect(charMatch.tag, '初音未来 (Hatsune Miku)');
-        expect(charMatch.customCategoryLabel, '角色');
-        expect(charMatch.insertText, contains('hatsune miku'));
-        expect(charMatch.isPromptCombo, isTrue);
-      },
-    );
-
-    test(
-      'applyPromptCombo asStyle populates affixes and negative prompt with replace/append and legacy fallback',
-      () async {
-        final vm = StudioViewModel(
-          configService: ConfigService.forTesting(),
-          promptLibraryService: service,
-        );
-        await vm.init();
-
-        vm.updateParams(
-          vm.params.copyWith(
-            prefixPrompt: 'old_prefix',
-            suffixPrompt: 'old_suffix',
-            negativePrompt: 'existing_uc',
-            applyFixedPrompts: false,
-          ),
-        );
-
-        final styleWithNegative = PromptComboEntry(
-          id: 'st_1',
-          title: '赛博水彩',
+    test('searchAsSuggestions suggests all combos with prompt as insertText and isPromptCombo true', () async {
+      // 准备自定义词库条目 (不再有内置预设)
+      final now = DateTime.now();
+      await service.saveEntries([
+        PromptComboEntry(
+          id: 's_watercolor',
+          title: '日系二次元水彩风',
           category: '风格',
-          prefixPrompt: 'watercolor, neon',
-          suffixPrompt: 'very aesthetic',
-          negativePrompt: '3d, photo',
-          createdAt: DateTime.now(),
-          updatedAt: DateTime.now(),
-        );
+          prompt: 'watercolor style, pastel',
+          createdAt: now,
+          updatedAt: now,
+          tags: ['watercolor'],
+        ),
+        PromptComboEntry(
+          id: 's_miku',
+          title: '初音未来 (Hatsune Miku)',
+          category: '角色',
+          prompt: '1girl, hatsune miku',
+          negativePrompt: 'lowres',
+          createdAt: now,
+          updatedAt: now,
+          tags: ['miku'],
+        ),
+      ]);
 
-        // 追加模式
-        vm.library.applyCombo(styleWithNegative, asStyle: true, replace: false);
-        expect(vm.params.applyFixedPrompts, isTrue);
-        expect(vm.params.prefixPrompt, 'old_prefix, watercolor, neon');
-        expect(vm.params.suffixPrompt, 'old_suffix, very aesthetic');
-        expect(vm.params.negativePrompt, 'existing_uc, 3d, photo');
+      // 查询水彩 (风格条目)
+      final styleMatches = service.searchAsSuggestions('水彩');
+      expect(styleMatches.isNotEmpty, isTrue);
+      final match = styleMatches.first;
+      expect(match.tag, '日系二次元水彩风');
+      expect(match.customCategoryLabel, '风格');
+      expect(match.insertText, contains('watercolor style'));
+      expect(match.isPromptCombo, isTrue);
 
-        // 覆盖模式 (且风格负面词为空时不得清空工作台现有负面词)
-        final styleNoNegative = PromptComboEntry(
-          id: 'st_2',
-          title: '油画',
-          category: '风格',
-          prefixPrompt: 'oil painting',
-          suffixPrompt: '',
-          negativePrompt: '',
-          createdAt: DateTime.now(),
-          updatedAt: DateTime.now(),
-        );
-        vm.library.applyCombo(styleNoNegative, asStyle: true, replace: true);
-        expect(vm.params.prefixPrompt, 'oil painting');
-        expect(vm.params.suffixPrompt, '');
-        expect(vm.params.negativePrompt, 'existing_uc, 3d, photo');
+      // 角色分类条目 (如 初音未来) 同样支持补全，且 insertText 仅为主提示词
+      final charMatches = service.searchAsSuggestions('初音');
+      expect(charMatches.isNotEmpty, isTrue);
+      final charMatch = charMatches.first;
+      expect(charMatch.tag, '初音未来 (Hatsune Miku)');
+      expect(charMatch.customCategoryLabel, '角色');
+      expect(charMatch.insertText, contains('hatsune miku'));
+      expect(charMatch.isPromptCombo, isTrue);
+    });
 
-        // 旧版仅填 prompt 的风格条目作为 prefix 回退
-        final legacyStyle = PromptComboEntry(
-          id: 'st_legacy',
-          title: '旧水彩',
-          category: '风格',
-          prompt: 'legacy watercolor',
-          createdAt: DateTime.now(),
-          updatedAt: DateTime.now(),
-        );
-        vm.library.applyCombo(legacyStyle, asStyle: true, replace: true);
-        expect(vm.params.prefixPrompt, 'legacy watercolor');
-      },
-    );
+    test('applyPromptCombo asStyle populates affixes and negative prompt with replace/append and legacy fallback', () async {
+      final vm = StudioViewModel(
+        configService: ConfigService.forTesting(),
+        promptLibraryService: service,
+      );
+      await vm.init();
+
+      vm.updateParams(
+        vm.params.copyWith(
+          prefixPrompt: 'old_prefix',
+          suffixPrompt: 'old_suffix',
+          negativePrompt: 'existing_uc',
+          applyFixedPrompts: false,
+        ),
+      );
+
+      final styleWithNegative = PromptComboEntry(
+        id: 'st_1',
+        title: '赛博水彩',
+        category: '风格',
+        prefixPrompt: 'watercolor, neon',
+        suffixPrompt: 'very aesthetic',
+        negativePrompt: '3d, photo',
+        createdAt: DateTime.now(),
+        updatedAt: DateTime.now(),
+      );
+
+      // 追加模式
+      vm.library.applyCombo(styleWithNegative, asStyle: true, replace: false);
+      expect(vm.params.applyFixedPrompts, isTrue);
+      expect(vm.params.prefixPrompt, 'old_prefix, watercolor, neon');
+      expect(vm.params.suffixPrompt, 'old_suffix, very aesthetic');
+      expect(vm.params.negativePrompt, 'existing_uc, 3d, photo');
+
+      // 覆盖模式 (且风格负面词为空时不得清空工作台现有负面词)
+      final styleNoNegative = PromptComboEntry(
+        id: 'st_2',
+        title: '油画',
+        category: '风格',
+        prefixPrompt: 'oil painting',
+        suffixPrompt: '',
+        negativePrompt: '',
+        createdAt: DateTime.now(),
+        updatedAt: DateTime.now(),
+      );
+      vm.library.applyCombo(styleNoNegative, asStyle: true, replace: true);
+      expect(vm.params.prefixPrompt, 'oil painting');
+      expect(vm.params.suffixPrompt, '');
+      expect(vm.params.negativePrompt, 'existing_uc, 3d, photo');
+
+      // 旧版仅填 prompt 的风格条目作为 prefix 回退
+      final legacyStyle = PromptComboEntry(
+        id: 'st_legacy',
+        title: '旧水彩',
+        category: '风格',
+        prompt: 'legacy watercolor',
+        createdAt: DateTime.now(),
+        updatedAt: DateTime.now(),
+      );
+      vm.library.applyCombo(legacyStyle, asStyle: true, replace: true);
+      expect(vm.params.prefixPrompt, 'legacy watercolor');
+    });
   });
 
   group('PromptLibraryMention Tests', () {
@@ -706,17 +689,14 @@ void main() {
       },
     );
 
-    test(
-      'matchCharacterMentionSuggestions filters characters only and ranks favorites',
-      () {
-        final all = matchCharacterMentionSuggestions('', entries);
-        expect(all.any((e) => e.id == 's_wc'), isFalse);
-        expect(all.first.id, 'c_miku');
+    test('matchCharacterMentionSuggestions filters characters only and ranks favorites', () {
+      final all = matchCharacterMentionSuggestions('', entries);
+      expect(all.any((e) => e.id == 's_wc'), isFalse);
+      expect(all.first.id, 'c_miku');
 
-        final byTag = matchCharacterMentionSuggestions('vocaloid', entries);
-        expect(byTag.single.id, 'c_miku');
-      },
-    );
+      final byTag = matchCharacterMentionSuggestions('vocaloid', entries);
+      expect(byTag.single.id, 'c_miku');
+    });
 
     test(
       'extractLinkedCharacters and removeCharacterMention handle @[title]',
@@ -731,30 +711,27 @@ void main() {
       },
     );
 
-    test(
-      'resolveLibraryCharactersForMessage resolves explicit, implicit alias, and sanitizes banned words',
-      () {
-        final ctx1 = resolveLibraryCharactersForMessage(
-          '让 Hatsune Miku 和 @[镜音铃] 一起喝奶茶',
-          entries,
-          sanitizeText: (s) =>
-              s.replaceAll('secret_tag', '').replaceAll('secret_uc', ''),
-        );
-        expect(ctx1, isNotNull);
-        expect(ctx1, contains('<library_characters>'));
-        expect(ctx1, contains('hatsune miku, aqua hair'));
-        expect(ctx1, contains('kagamine rin, blonde hair'));
-        expect(ctx1, isNot(contains('secret_tag')));
-        expect(ctx1, isNot(contains('secret_uc')));
+    test('resolveLibraryCharactersForMessage resolves explicit, implicit alias, and sanitizes banned words', () {
+      final ctx1 = resolveLibraryCharactersForMessage(
+        '让 Hatsune Miku 和 @[镜音铃] 一起喝奶茶',
+        entries,
+        sanitizeText: (s) =>
+            s.replaceAll('secret_tag', '').replaceAll('secret_uc', ''),
+      );
+      expect(ctx1, isNotNull);
+      expect(ctx1, contains('<library_characters>'));
+      expect(ctx1, contains('hatsune miku, aqua hair'));
+      expect(ctx1, contains('kagamine rin, blonde hair'));
+      expect(ctx1, isNot(contains('secret_tag')));
+      expect(ctx1, isNot(contains('secret_uc')));
 
-        // 单字符名称 'K' 不得误触发隐式关联
-        final ctxNoShort = resolveLibraryCharactersForMessage(
-          'ok let us draw a cat',
-          entries,
-        );
-        expect(ctxNoShort, isNull);
-      },
-    );
+      // 单字符名称 'K' 不得误触发隐式关联
+      final ctxNoShort = resolveLibraryCharactersForMessage(
+        'ok let us draw a cat',
+        entries,
+      );
+      expect(ctxNoShort, isNull);
+    });
 
     test('角色隐式关联：形态括注单独出现不触发，与主名共现时用于同主名形态消歧', () {
       final now = DateTime(2026, 1, 1);
@@ -825,435 +802,415 @@ void main() {
       expect(implicitKeys('少女'), ['entry:girl']);
     });
 
-    test(
-      'ChatMentionTextController encodes/decodes inline atomic tokens without drift',
-      () {
-        var loaded = <PromptComboEntry>[];
-        final controller = ChatMentionTextController(
-          entriesProvider: () => loaded,
-        );
-        addTearDown(controller.dispose);
+    test('ChatMentionTextController encodes/decodes inline atomic tokens without drift', () {
+      var loaded = <PromptComboEntry>[];
+      final controller = ChatMentionTextController(
+        entriesProvider: () => loaded,
+      );
+      addTearDown(controller.dispose);
 
-        // 词库未加载前保留纯文本，加载后 upgradeRawMentions 原地升级并保持光标正确
-        controller.setSerializedText('画 @[镜音铃] 在海边');
-        expect(controller.text, '画 @[镜音铃] 在海边');
+      // 词库未加载前保留纯文本，加载后 upgradeRawMentions 原地升级并保持光标正确
+      controller.setSerializedText('画 @[镜音铃] 在海边');
+      expect(controller.text, '画 @[镜音铃] 在海边');
 
-        loaded = entries;
-        controller.upgradeRawMentions();
-        expect(controller.text.length, 7); // '画 ' + 1 占位符 + ' 在海边'
-        expect(controller.toSerializedText(), '画 @[镜音铃] 在海边');
-        expect(controller.selection.baseOffset, 7);
+      loaded = entries;
+      controller.upgradeRawMentions();
+      expect(controller.text.length, 7); // '画 ' + 1 占位符 + ' 在海边'
+      expect(controller.toSerializedText(), '画 @[镜音铃] 在海边');
+      expect(controller.selection.baseOffset, 7);
 
-        // 插入第二个角色并校验范围序列化与原子移除
-        controller.insertMention(
-          '初音未来 (Hatsune Miku)',
-          replaceStart: 7,
-          replaceEnd: 7,
-        );
-        expect(
-          controller.toSerializedText(),
-          '画 @[镜音铃] 在海边@[初音未来 (Hatsune Miku)] ',
-        );
-        expect(
-          controller.containsMentionInRange(0, controller.text.length),
-          isTrue,
-        );
-        expect(controller.serializeRange(2, 3), '@[镜音铃]');
+      // 插入第二个角色并校验范围序列化与原子移除
+      controller.insertMention(
+        '初音未来 (Hatsune Miku)',
+        replaceStart: 7,
+        replaceEnd: 7,
+      );
+      expect(
+        controller.toSerializedText(),
+        '画 @[镜音铃] 在海边@[初音未来 (Hatsune Miku)] ',
+      );
+      expect(
+        controller.containsMentionInRange(0, controller.text.length),
+        isTrue,
+      );
+      expect(controller.serializeRange(2, 3), '@[镜音铃]');
 
-        // 在占位符后直接输入 @ 不会把占位符误并入查询，也不会阻断新提及
-        final withAt = '${controller.text}@初';
-        final active = extractActiveCharacterMention(withAt, withAt.length);
-        expect(active, isNotNull);
-        expect(active!.query, '初');
+      // 在占位符后直接输入 @ 不会把占位符误并入查询，也不会阻断新提及
+      final withAt = '${controller.text}@初';
+      final active = extractActiveCharacterMention(withAt, withAt.length);
+      expect(active, isNotNull);
+      expect(active!.query, '初');
 
-        // 点击卡片删除后，顺带清理多余空格且保留后续文本
-        controller.removeTokenAt(2);
-        expect(controller.toSerializedText(), '画 在海边@[初音未来 (Hatsune Miku)] ');
+      // 点击卡片删除后，顺带清理多余空格且保留后续文本
+      controller.removeTokenAt(2);
+      expect(controller.toSerializedText(), '画 在海边@[初音未来 (Hatsune Miku)] ');
 
-        // clearAll 后状态重置
-        controller.clearAll();
-        expect(controller.text, isEmpty);
-        expect(controller.toSerializedText(), isEmpty);
-      },
-    );
+      // clearAll 后状态重置
+      controller.clearAll();
+      expect(controller.text, isEmpty);
+      expect(controller.toSerializedText(), isEmpty);
+    });
   });
 
   group('Prompt Library Inbox Tests', () {
-    test(
-      'fromGenerationParams extracts main prompt & enabled characters while excluding fixed affixes',
-      () {
-        final params = NaiGenerationParams(
-          prompt: '1girl, solo, white stockings, sunlit classroom',
-          negativePrompt: 'lowres, bad hands',
-          prefixPrompt: 'artist:secret_prefix, masterpiece',
-          suffixPrompt: 'very aesthetic, absurdres',
+    test('fromGenerationParams extracts main prompt & enabled characters while excluding fixed affixes', () {
+      final params = NaiGenerationParams(
+        prompt: '1girl, solo, white stockings, sunlit classroom',
+        negativePrompt: 'lowres, bad hands',
+        prefixPrompt: 'artist:secret_prefix, masterpiece',
+        suffixPrompt: 'very aesthetic, absurdres',
+        applyFixedPrompts: true,
+        characterPrompts: [
+          NaiCharacterPrompt(
+            id: 'c1',
+            name: '祈酱',
+            prompt: 'black hair, golden eyes, white thighhighs',
+            negativePrompt: 'extra fingers',
+            enabled: true,
+          ),
+          NaiCharacterPrompt(
+            id: 'c2',
+            name: '已禁用角色',
+            prompt: 'should_not_appear',
+            enabled: false,
+          ),
+          NaiCharacterPrompt(
+            id: 'c3',
+            name: '空白角色',
+            prompt: '   ',
+            enabled: true,
+          ),
+        ],
+      );
+
+      final inbox = PromptInboxItem.fromGenerationParams(
+        params,
+        id: 'inbox_test_1',
+      );
+
+      expect(inbox.prompt, '1girl, solo, white stockings, sunlit classroom');
+      expect(inbox.prompt, isNot(contains('secret_prefix')));
+      expect(inbox.prompt, isNot(contains('very aesthetic')));
+      expect(inbox.negativePrompt, 'lowres, bad hands');
+      expect(inbox.characterPrompts.length, 1);
+      expect(inbox.characterPrompts.first.name, '祈酱');
+      expect(
+        inbox.characterPrompts.first.prompt,
+        'black hair, golden eyes, white thighhighs',
+      );
+      expect(inbox.characterPrompts.first.negativePrompt, 'extra fingers');
+
+      // JSON round-trip
+      final restored = PromptInboxItem.fromJson(inbox.toJson());
+      expect(restored.id, 'inbox_test_1');
+      expect(restored.prompt, inbox.prompt);
+      expect(restored.negativePrompt, inbox.negativePrompt);
+      expect(restored.characterPrompts.length, 1);
+      expect(restored.characterPrompts.first.name, '祈酱');
+    });
+
+    test('inbox persistence, image reference safety across combo promotion and sync cleanup', () async {
+      final imgBytes = kTestPngBytes;
+
+      final sharedImgPath = await service.savePreviewImageBytes(
+        imgBytes,
+        prefix: 'inbox',
+      );
+      final unsharedImgPath = await service.savePreviewImageBytes(
+        Uint8List.fromList([...imgBytes, 0x00]),
+        prefix: 'inbox',
+      );
+      expect(sharedImgPath, isNotNull);
+      expect(unsharedImgPath, isNotNull);
+
+      final now = DateTime.now();
+      await service.addInboxItem(
+        PromptInboxItem(
+          id: 'in_1',
+          prompt: 'shared image prompt',
+          imagePath: sharedImgPath,
+          createdAt: now,
+          updatedAt: now,
+        ),
+      );
+      await service.addInboxItem(
+        PromptInboxItem(
+          id: 'in_2',
+          prompt: 'unshared image prompt',
+          imagePath: unsharedImgPath,
+          createdAt: now,
+          updatedAt: now,
+        ),
+      );
+
+      // applySyncOutcome with empty formal entries must NOT delete inbox images
+      await service.applySyncOutcome(
+        entries: const [],
+        syncState: const PromptLibrarySyncState(),
+      );
+      expect(File(sharedImgPath!).existsSync(), isTrue);
+      expect(File(unsharedImgPath!).existsSync(), isTrue);
+
+      // Promote in_1's image to a formal PromptComboEntry
+      await service.addEntry(
+        PromptComboEntry(
+          id: 'formal_1',
+          title: '正式条目',
+          category: PromptComboCategories.character,
+          prompt: 'shared image prompt',
+          previewImagePath: sharedImgPath,
+          createdAt: now,
+          updatedAt: now,
+        ),
+      );
+
+      // Delete both inbox items: sharedImgPath stays (referenced by formal_1),
+      // unsharedImgPath is cleaned up!
+      final removed = await service.deleteInboxItems(['in_1', 'in_2']);
+      expect(removed, 2);
+      expect(await service.loadInboxItems(), isEmpty);
+      expect(File(sharedImgPath).existsSync(), isTrue);
+      expect(File(unsharedImgPath).existsSync(), isFalse);
+    });
+
+    test('StudioViewModel.saveImageToPromptInbox saves image and excludes fixed affixes', () async {
+      final vm = StudioViewModel(
+        configService: ConfigService.forTesting(),
+        promptLibraryService: service,
+      );
+      await vm.init();
+      addTearDown(vm.dispose);
+
+      final pngBytes = kTestPngBytes;
+
+      final generated = NaiGeneratedImage(
+        id: 'gen_inbox_1',
+        bytes: pngBytes,
+        params: NaiGenerationParams(
+          prompt: '2girls, cherry blossoms, spring park',
+          negativePrompt: 'blurry',
+          prefixPrompt: 'artist:fixed_prefix',
+          suffixPrompt: 'fixed_suffix_tag',
           applyFixedPrompts: true,
           characterPrompts: [
             NaiCharacterPrompt(
-              id: 'c1',
-              name: '祈酱',
-              prompt: 'black hair, golden eyes, white thighhighs',
-              negativePrompt: 'extra fingers',
-              enabled: true,
-            ),
-            NaiCharacterPrompt(
-              id: 'c2',
-              name: '已禁用角色',
-              prompt: 'should_not_appear',
-              enabled: false,
-            ),
-            NaiCharacterPrompt(
-              id: 'c3',
-              name: '空白角色',
-              prompt: '   ',
+              id: 'c_a',
+              name: '妹妹',
+              prompt: 'girl, black hair, white stockings',
+              negativePrompt: 'bad feet',
               enabled: true,
             ),
           ],
-        );
+        ),
+        createdAt: DateTime.now(),
+        seed: 42,
+        isOpusFree: true,
+      );
 
-        final inbox = PromptInboxItem.fromGenerationParams(
-          params,
-          id: 'inbox_test_1',
-        );
+      final saved = await vm.library.saveImageToInbox(generated);
+      expect(saved, isNotNull);
+      expect(vm.library.inboxItems.length, 1);
+      expect(saved!.prompt, '2girls, cherry blossoms, spring park');
+      expect(saved.prompt, isNot(contains('fixed_prefix')));
+      expect(saved.prompt, isNot(contains('fixed_suffix_tag')));
+      expect(saved.characterPrompts.length, 1);
+      expect(saved.characterPrompts.first.name, '妹妹');
+      expect(saved.imagePath, isNotNull);
+      expect(File(saved.imagePath!).existsSync(), isTrue);
+    });
 
-        expect(inbox.prompt, '1girl, solo, white stockings, sunlit classroom');
-        expect(inbox.prompt, isNot(contains('secret_prefix')));
-        expect(inbox.prompt, isNot(contains('very aesthetic')));
-        expect(inbox.negativePrompt, 'lowres, bad hands');
-        expect(inbox.characterPrompts.length, 1);
-        expect(inbox.characterPrompts.first.name, '祈酱');
-        expect(
-          inbox.characterPrompts.first.prompt,
-          'black hair, golden eyes, white thighhighs',
-        );
-        expect(inbox.characterPrompts.first.negativePrompt, 'extra fingers');
-
-        // JSON round-trip
-        final restored = PromptInboxItem.fromJson(inbox.toJson());
-        expect(restored.id, 'inbox_test_1');
-        expect(restored.prompt, inbox.prompt);
-        expect(restored.negativePrompt, inbox.negativePrompt);
-        expect(restored.characterPrompts.length, 1);
-        expect(restored.characterPrompts.first.name, '祈酱');
-      },
-    );
-
-    test(
-      'inbox persistence, image reference safety across combo promotion and sync cleanup',
-      () async {
-        final imgBytes = kTestPngBytes;
-
-        final sharedImgPath = await service.savePreviewImageBytes(
-          imgBytes,
-          prefix: 'inbox',
-        );
-        final unsharedImgPath = await service.savePreviewImageBytes(
-          Uint8List.fromList([...imgBytes, 0x00]),
-          prefix: 'inbox',
-        );
-        expect(sharedImgPath, isNotNull);
-        expect(unsharedImgPath, isNotNull);
-
-        final now = DateTime.now();
-        await service.addInboxItem(
-          PromptInboxItem(
-            id: 'in_1',
-            prompt: 'shared image prompt',
-            imagePath: sharedImgPath,
-            createdAt: now,
-            updatedAt: now,
+    test('combo with characterPrompts & linkedEntryIds round-trips, applies to workbench, and resolves all-category @ mentions with links', () async {
+      final now = DateTime(2026, 11, 26, 18, 0);
+      final charEntry = PromptComboEntry(
+        id: 'char_inori',
+        title: '祈酱',
+        category: PromptComboCategories.character,
+        prompt: 'black hair, golden eyes, ahoge',
+        negativePrompt: 'bad hands',
+        createdAt: now,
+        updatedAt: now,
+      );
+      final outfitEntry = PromptComboEntry(
+        id: 'attire_maid',
+        title: '祈酱女仆装',
+        category: PromptComboCategories.attire,
+        prompt: 'maid headdress, black frilled dress, white thighhighs',
+        linkedEntryIds: const ['char_inori'],
+        createdAt: now,
+        updatedAt: now,
+      );
+      final sceneEntry = PromptComboEntry(
+        id: 'comp_duet',
+        title: '窗边双人构图',
+        category: PromptComboCategories.composition,
+        prompt: '2girls, sunlit classroom, window light',
+        characterPrompts: const [
+          PromptInboxCharacter(
+            name: '祈酱',
+            prompt: 'black hair, golden eyes, sitting on desk',
+            negativePrompt: 'extra limbs',
           ),
-        );
-        await service.addInboxItem(
-          PromptInboxItem(
-            id: 'in_2',
-            prompt: 'unshared image prompt',
-            imagePath: unsharedImgPath,
-            createdAt: now,
-            updatedAt: now,
-          ),
-        );
+        ],
+        linkedEntryIds: const ['char_inori', 'attire_maid'],
+        createdAt: now,
+        updatedAt: now,
+      );
 
-        // applySyncOutcome with empty formal entries must NOT delete inbox images
-        await service.applySyncOutcome(
-          entries: const [],
-          syncState: const PromptLibrarySyncState(),
-        );
-        expect(File(sharedImgPath!).existsSync(), isTrue);
-        expect(File(unsharedImgPath!).existsSync(), isTrue);
+      // JSON round-trip preserves characterPrompts & linkedEntryIds
+      final restored = PromptComboEntry.fromJson(sceneEntry.toJson());
+      expect(restored.characterPrompts.length, 1);
+      expect(restored.characterPrompts.first.name, '祈酱');
+      expect(restored.linkedEntryIds, ['char_inori', 'attire_maid']);
 
-        // Promote in_1's image to a formal PromptComboEntry
-        await service.addEntry(
-          PromptComboEntry(
-            id: 'formal_1',
-            title: '正式条目',
-            category: PromptComboCategories.character,
-            prompt: 'shared image prompt',
-            previewImagePath: sharedImgPath,
-            createdAt: now,
-            updatedAt: now,
-          ),
-        );
+      // One-way link resolution by default (character card is NOT bloated by reverse outfit links)
+      final all = [charEntry, outfitEntry, sceneEntry];
+      final outfitLinks = resolveLinkedLibraryEntries(outfitEntry, all);
+      expect(outfitLinks.map((e) => e.id), ['char_inori']);
+      final charLinksDefault = resolveLinkedLibraryEntries(charEntry, all);
+      expect(charLinksDefault, isEmpty);
+      // Optional incoming backlinks remain available when explicitly requested
+      final charLinksWithIncoming = resolveLinkedLibraryEntries(
+        charEntry,
+        all,
+        includeIncoming: true,
+      );
+      expect(
+        charLinksWithIncoming.map((e) => e.id),
+        containsAll(['attire_maid', 'comp_duet']),
+      );
 
-        // Delete both inbox items: sharedImgPath stays (referenced by formal_1),
-        // unsharedImgPath is cleaned up!
-        final removed = await service.deleteInboxItems(['in_1', 'in_2']);
-        expect(removed, 2);
-        expect(await service.loadInboxItems(), isEmpty);
-        expect(File(sharedImgPath).existsSync(), isTrue);
-        expect(File(unsharedImgPath).existsSync(), isFalse);
-      },
-    );
+      // All-category @ mention suggestions & explicit resolution include outfit & linked character info
+      final suggestions = matchCharacterMentionSuggestions(
+        '女仆',
+        all,
+        charactersOnly: false,
+      );
+      expect(suggestions.map((e) => e.id), contains('attire_maid'));
 
-    test(
-      'StudioViewModel.saveImageToPromptInbox saves image and excludes fixed affixes',
-      () async {
-        final vm = StudioViewModel(
-          configService: ConfigService.forTesting(),
-          promptLibraryService: service,
-        );
-        await vm.init();
-        addTearDown(vm.dispose);
+      final mentionCtx = resolveLibraryCharactersForMessage(
+        '帮我重跑 @[祈酱女仆装] 的预览图',
+        all,
+      );
+      expect(mentionCtx, isNotNull);
+      expect(mentionCtx!, contains('祈酱女仆装'));
+      expect(mentionCtx, contains('关联词库条目'));
+      expect(mentionCtx, contains('祈酱'));
 
-        final pngBytes = kTestPngBytes;
+      // Applying a combo with characterPrompts writes both main prompt and character cards
+      final vm = StudioViewModel(
+        configService: ConfigService.forTesting(),
+        promptLibraryService: service,
+      );
+      await vm.init();
+      addTearDown(vm.dispose);
 
-        final generated = NaiGeneratedImage(
-          id: 'gen_inbox_1',
-          bytes: pngBytes,
-          params: NaiGenerationParams(
-            prompt: '2girls, cherry blossoms, spring park',
-            negativePrompt: 'blurry',
-            prefixPrompt: 'artist:fixed_prefix',
-            suffixPrompt: 'fixed_suffix_tag',
-            applyFixedPrompts: true,
-            characterPrompts: [
-              NaiCharacterPrompt(
-                id: 'c_a',
-                name: '妹妹',
-                prompt: 'girl, black hair, white stockings',
-                negativePrompt: 'bad feet',
-                enabled: true,
-              ),
-            ],
-          ),
-          createdAt: DateTime.now(),
-          seed: 42,
-          isOpusFree: true,
-        );
+      vm.library.applyCombo(sceneEntry, replace: true);
+      expect(vm.params.prompt, '2girls, sunlit classroom, window light');
+      expect(vm.params.characterPrompts.length, 1);
+      expect(vm.params.characterPrompts.first.name, '祈酱');
+      expect(
+        vm.params.characterPrompts.first.prompt,
+        'black hair, golden eyes, sitting on desk',
+      );
+    });
 
-        final saved = await vm.library.saveImageToInbox(generated);
-        expect(saved, isNotNull);
-        expect(vm.library.inboxItems.length, 1);
-        expect(saved!.prompt, '2girls, cherry blossoms, spring park');
-        expect(saved.prompt, isNot(contains('fixed_prefix')));
-        expect(saved.prompt, isNot(contains('fixed_suffix_tag')));
-        expect(saved.characterPrompts.length, 1);
-        expect(saved.characterPrompts.first.name, '妹妹');
-        expect(saved.imagePath, isNotNull);
-        expect(File(saved.imagePath!).existsSync(), isTrue);
-      },
-    );
+    test('series grouping, batch assignment/rename, @[系列:名称] mention resolution, controller swap, and implicit suppression', () async {
+      final now = DateTime(2026, 12, 1, 21, 0);
+      final formA = PromptComboEntry(
+        id: 'inori_daily',
+        title: '小祈 - 白丝常服',
+        category: PromptComboCategories.character,
+        series: '小祈',
+        prompt: 'black hair, side ponytail, white cardigan, white thighhighs',
+        createdAt: now,
+        updatedAt: now,
+      );
+      final formB = PromptComboEntry(
+        id: 'inori_twintail',
+        title: '小祈 - 双马尾女仆',
+        category: PromptComboCategories.character,
+        series: '小祈',
+        prompt: 'black hair, twintails, maid dress, white thighhighs',
+        createdAt: now,
+        updatedAt: now,
+      );
+      final outfit = PromptComboEntry(
+        id: 'inori_swim',
+        title: '白色荷叶边泳装',
+        category: PromptComboCategories.attire,
+        series: '小祈',
+        prompt: 'white frilled swimsuit',
+        createdAt: now,
+        updatedAt: now,
+      );
+      final all = [formA, formB, outfit];
 
-    test(
-      'combo with characterPrompts & linkedEntryIds round-trips, applies to workbench, and resolves all-category @ mentions with links',
-      () async {
-        final now = DateTime(2026, 11, 26, 18, 0);
-        final charEntry = PromptComboEntry(
-          id: 'char_inori',
-          title: '祈酱',
-          category: PromptComboCategories.character,
-          prompt: 'black hair, golden eyes, ahoge',
-          negativePrompt: 'bad hands',
-          createdAt: now,
-          updatedAt: now,
-        );
-        final outfitEntry = PromptComboEntry(
-          id: 'attire_maid',
-          title: '祈酱女仆装',
-          category: PromptComboCategories.attire,
-          prompt: 'maid headdress, black frilled dress, white thighhighs',
-          linkedEntryIds: const ['char_inori'],
-          createdAt: now,
-          updatedAt: now,
-        );
-        final sceneEntry = PromptComboEntry(
-          id: 'comp_duet',
-          title: '窗边双人构图',
-          category: PromptComboCategories.composition,
-          prompt: '2girls, sunlit classroom, window light',
-          characterPrompts: const [
-            PromptInboxCharacter(
-              name: '祈酱',
-              prompt: 'black hair, golden eyes, sitting on desk',
-              negativePrompt: 'extra limbs',
-            ),
-          ],
-          linkedEntryIds: const ['char_inori', 'attire_maid'],
-          createdAt: now,
-          updatedAt: now,
-        );
+      // 1. Series grouping & sibling resolution (cross-category)
+      final groups = groupEntriesBySeries(all);
+      expect(groups.length, 1);
+      expect(groups.single.name, '小祈');
+      expect(groups.single.count, 3);
+      expect(resolveSeriesSiblings(formA, all).map((e) => e.id), [
+        'inori_twintail',
+        'inori_swim',
+      ]);
 
-        // JSON round-trip preserves characterPrompts & linkedEntryIds
-        final restored = PromptComboEntry.fromJson(sceneEntry.toJson());
-        expect(restored.characterPrompts.length, 1);
-        expect(restored.characterPrompts.first.name, '祈酱');
-        expect(restored.linkedEntryIds, ['char_inori', 'attire_maid']);
+      // 2. Explicit @[系列:小祈] injects all forms in the series
+      final seriesCtx = resolveLibraryCharactersForMessage(
+        '帮我画 ${formatSeriesMention('小祈')} 在海边',
+        all,
+      );
+      expect(seriesCtx, isNotNull);
+      expect(seriesCtx!, contains('小祈 - 白丝常服'));
+      expect(seriesCtx, contains('小祈 - 双马尾女仆'));
+      expect(seriesCtx, contains('白色荷叶边泳装'));
 
-        // One-way link resolution by default (character card is NOT bloated by reverse outfit links)
-        final all = [charEntry, outfitEntry, sceneEntry];
-        final outfitLinks = resolveLinkedLibraryEntries(outfitEntry, all);
-        expect(outfitLinks.map((e) => e.id), ['char_inori']);
-        final charLinksDefault = resolveLinkedLibraryEntries(charEntry, all);
-        expect(charLinksDefault, isEmpty);
-        // Optional incoming backlinks remain available when explicitly requested
-        final charLinksWithIncoming = resolveLinkedLibraryEntries(
-          charEntry,
-          all,
-          includeIncoming: true,
-        );
-        expect(
-          charLinksWithIncoming.map((e) => e.id),
-          containsAll(['attire_maid', 'comp_duet']),
-        );
+      // 3. Explicit single form mentions siblings in same series
+      final singleCtx = resolveLibraryCharactersForMessage(
+        '帮我画 ${formatCharacterMention(formA.title)}',
+        all,
+      );
+      expect(singleCtx, isNotNull);
+      expect(singleCtx!, contains('[系列: 小祈]'));
+      expect(singleCtx, contains('同系列其他形态/条目'));
+      expect(singleCtx, contains('小祈 - 双马尾女仆'));
 
-        // All-category @ mention suggestions & explicit resolution include outfit & linked character info
-        final suggestions = matchCharacterMentionSuggestions(
-          '女仆',
-          all,
-          charactersOnly: false,
-        );
-        expect(suggestions.map((e) => e.id), contains('attire_maid'));
+      // 4. Implicit preview matches series name & respects suppressedKeys
+      final implicit = previewImplicitLibraryMatches('帮我画小祈在教室', all);
+      expect(implicit.length, 1);
+      expect(implicit.single.isSeries, isTrue);
+      expect(implicit.single.series!.name, '小祈');
 
-        final mentionCtx = resolveLibraryCharactersForMessage(
-          '帮我重跑 @[祈酱女仆装] 的预览图',
-          all,
-        );
-        expect(mentionCtx, isNotNull);
-        expect(mentionCtx!, contains('祈酱女仆装'));
-        expect(mentionCtx, contains('关联词库条目'));
-        expect(mentionCtx, contains('祈酱'));
+      final suppressedCtx = resolveLibraryCharactersForMessage(
+        '帮我画小祈在教室',
+        all,
+        suppressedImplicitKeys: {implicit.single.key},
+      );
+      expect(suppressedCtx, isNull);
 
-        // Applying a combo with characterPrompts writes both main prompt and character cards
-        final vm = StudioViewModel(
-          configService: ConfigService.forTesting(),
-          promptLibraryService: service,
-        );
-        await vm.init();
-        addTearDown(vm.dispose);
+      // 5. ChatMentionTextController encodes @[系列:小祈] and swaps token in-place
+      final controller = ChatMentionTextController(entriesProvider: () => all);
+      addTearDown(controller.dispose);
+      controller.setSerializedText('画 ${formatSeriesMention('小祈')} 喝茶');
+      expect(controller.toSerializedText(), '画 @[系列:小祈] 喝茶');
+      controller.replaceTokenAt(2, formB.title);
+      expect(controller.toSerializedText(), '画 @[小祈 - 双马尾女仆] 喝茶');
 
-        vm.library.applyCombo(sceneEntry, replace: true);
-        expect(vm.params.prompt, '2girls, sunlit classroom, window light');
-        expect(vm.params.characterPrompts.length, 1);
-        expect(vm.params.characterPrompts.first.name, '祈酱');
-        expect(
-          vm.params.characterPrompts.first.prompt,
-          'black hair, golden eyes, sitting on desk',
-        );
-      },
-    );
+      // 6. Service batch assignEntriesToSeries & renameSeries
+      await service.saveEntries(all);
+      final renamed = await service.renameSeries('小祈', '祈酱');
+      expect(renamed, 3);
+      final afterRename = await service.loadEntries();
+      expect(afterRename.every((e) => e.series == '祈酱'), isTrue);
 
-    test(
-      'series grouping, batch assignment/rename, @[系列:名称] mention resolution, controller swap, and implicit suppression',
-      () async {
-        final now = DateTime(2026, 12, 1, 21, 0);
-        final formA = PromptComboEntry(
-          id: 'inori_daily',
-          title: '小祈 - 白丝常服',
-          category: PromptComboCategories.character,
-          series: '小祈',
-          prompt: 'black hair, side ponytail, white cardigan, white thighhighs',
-          createdAt: now,
-          updatedAt: now,
-        );
-        final formB = PromptComboEntry(
-          id: 'inori_twintail',
-          title: '小祈 - 双马尾女仆',
-          category: PromptComboCategories.character,
-          series: '小祈',
-          prompt: 'black hair, twintails, maid dress, white thighhighs',
-          createdAt: now,
-          updatedAt: now,
-        );
-        final outfit = PromptComboEntry(
-          id: 'inori_swim',
-          title: '白色荷叶边泳装',
-          category: PromptComboCategories.attire,
-          series: '小祈',
-          prompt: 'white frilled swimsuit',
-          createdAt: now,
-          updatedAt: now,
-        );
-        final all = [formA, formB, outfit];
-
-        // 1. Series grouping & sibling resolution (cross-category)
-        final groups = groupEntriesBySeries(all);
-        expect(groups.length, 1);
-        expect(groups.single.name, '小祈');
-        expect(groups.single.count, 3);
-        expect(resolveSeriesSiblings(formA, all).map((e) => e.id), [
-          'inori_twintail',
-          'inori_swim',
-        ]);
-
-        // 2. Explicit @[系列:小祈] injects all forms in the series
-        final seriesCtx = resolveLibraryCharactersForMessage(
-          '帮我画 ${formatSeriesMention('小祈')} 在海边',
-          all,
-        );
-        expect(seriesCtx, isNotNull);
-        expect(seriesCtx!, contains('小祈 - 白丝常服'));
-        expect(seriesCtx, contains('小祈 - 双马尾女仆'));
-        expect(seriesCtx, contains('白色荷叶边泳装'));
-
-        // 3. Explicit single form mentions siblings in same series
-        final singleCtx = resolveLibraryCharactersForMessage(
-          '帮我画 ${formatCharacterMention(formA.title)}',
-          all,
-        );
-        expect(singleCtx, isNotNull);
-        expect(singleCtx!, contains('[系列: 小祈]'));
-        expect(singleCtx, contains('同系列其他形态/条目'));
-        expect(singleCtx, contains('小祈 - 双马尾女仆'));
-
-        // 4. Implicit preview matches series name & respects suppressedKeys
-        final implicit = previewImplicitLibraryMatches('帮我画小祈在教室', all);
-        expect(implicit.length, 1);
-        expect(implicit.single.isSeries, isTrue);
-        expect(implicit.single.series!.name, '小祈');
-
-        final suppressedCtx = resolveLibraryCharactersForMessage(
-          '帮我画小祈在教室',
-          all,
-          suppressedImplicitKeys: {implicit.single.key},
-        );
-        expect(suppressedCtx, isNull);
-
-        // 5. ChatMentionTextController encodes @[系列:小祈] and swaps token in-place
-        final controller = ChatMentionTextController(
-          entriesProvider: () => all,
-        );
-        addTearDown(controller.dispose);
-        controller.setSerializedText('画 ${formatSeriesMention('小祈')} 喝茶');
-        expect(controller.toSerializedText(), '画 @[系列:小祈] 喝茶');
-        controller.replaceTokenAt(2, formB.title);
-        expect(controller.toSerializedText(), '画 @[小祈 - 双马尾女仆] 喝茶');
-
-        // 6. Service batch assignEntriesToSeries & renameSeries
-        await service.saveEntries(all);
-        final renamed = await service.renameSeries('小祈', '祈酱');
-        expect(renamed, 3);
-        final afterRename = await service.loadEntries();
-        expect(afterRename.every((e) => e.series == '祈酱'), isTrue);
-
-        final removed = await service.assignEntriesToSeries(['inori_swim'], '');
-        expect(removed, 1);
-        final afterRemove = await service.loadEntries();
-        expect(
-          afterRemove.firstWhere((e) => e.id == 'inori_swim').series,
-          isEmpty,
-        );
-      },
-    );
+      final removed = await service.assignEntriesToSeries(['inori_swim'], '');
+      expect(removed, 1);
+      final afterRemove = await service.loadEntries();
+      expect(
+        afterRemove.firstWhere((e) => e.id == 'inori_swim').series,
+        isEmpty,
+      );
+    });
   });
 
   group('PromptLibraryVectorService 增量向量化与混合重排', () {
@@ -1759,52 +1716,49 @@ void main() {
       expect(loaded.semanticSearch, semantic);
     });
 
-    test(
-      'cleanupStaleFiles removes stale .tmp and orphaned previews safely, skipping when JSON is corrupt',
-      () async {
-        final dir = Directory.systemTemp.createTempSync('pl_cleanup_');
-        addTearDown(() => dir.deleteSync(recursive: true));
+    test('cleanupStaleFiles removes stale .tmp and orphaned previews safely, skipping when JSON is corrupt', () async {
+      final dir = Directory.systemTemp.createTempSync('pl_cleanup_');
+      addTearDown(() => dir.deleteSync(recursive: true));
 
-        final svc = PromptLibraryService.instance;
-        svc.setCustomStorageDirectory(dir.path);
-        addTearDown(() => svc.setCustomStorageDirectory(null));
+      final svc = PromptLibraryService.instance;
+      svc.setCustomStorageDirectory(dir.path);
+      addTearDown(() => svc.setCustomStorageDirectory(null));
 
-        final keepPreview = await svc.savePreviewImageBytes(
-          Uint8List.fromList([1, 2, 3, 4]),
-        );
-        final orphanPreview = await svc.savePreviewImageBytes(
-          Uint8List.fromList([5, 6, 7, 8]),
-        );
-        final now = DateTime.now();
-        await svc.saveEntries([
-          PromptComboEntry(
-            id: 'e1',
-            title: 'Keep',
-            category: '风格',
-            prompt: '1girl',
-            previewImagePath: keepPreview,
-            createdAt: now,
-            updatedAt: now,
-          ),
-        ]);
-        final staleTmp = File('${dir.path}/prompt_library.json.999.1.tmp')
-          ..writeAsStringSync('partial');
+      final keepPreview = await svc.savePreviewImageBytes(
+        Uint8List.fromList([1, 2, 3, 4]),
+      );
+      final orphanPreview = await svc.savePreviewImageBytes(
+        Uint8List.fromList([5, 6, 7, 8]),
+      );
+      final now = DateTime.now();
+      await svc.saveEntries([
+        PromptComboEntry(
+          id: 'e1',
+          title: 'Keep',
+          category: '风格',
+          prompt: '1girl',
+          previewImagePath: keepPreview,
+          createdAt: now,
+          updatedAt: now,
+        ),
+      ]);
+      final staleTmp = File('${dir.path}/prompt_library.json.999.1.tmp')
+        ..writeAsStringSync('partial');
 
-        final removed = await svc.cleanupStaleFiles(minAge: Duration.zero);
-        expect(removed, 2);
-        expect(staleTmp.existsSync(), isFalse);
-        expect(File(keepPreview!).existsSync(), isTrue);
-        expect(File(orphanPreview!).existsSync(), isFalse);
+      final removed = await svc.cleanupStaleFiles(minAge: Duration.zero);
+      expect(removed, 2);
+      expect(staleTmp.existsSync(), isFalse);
+      expect(File(keepPreview!).existsSync(), isTrue);
+      expect(File(orphanPreview!).existsSync(), isFalse);
 
-        // 损坏的 JSON 文件不得触发误删预览图
-        File('${dir.path}/prompt_library.json').writeAsStringSync('{corrupt');
-        final removedWhenCorrupt = await svc.cleanupStaleFiles(
-          minAge: Duration.zero,
-        );
-        expect(removedWhenCorrupt, 0);
-        expect(File(keepPreview).existsSync(), isTrue);
-      },
-    );
+      // 损坏的 JSON 文件不得触发误删预览图
+      File('${dir.path}/prompt_library.json').writeAsStringSync('{corrupt');
+      final removedWhenCorrupt = await svc.cleanupStaleFiles(
+        minAge: Duration.zero,
+      );
+      expect(removedWhenCorrupt, 0);
+      expect(File(keepPreview).existsSync(), isTrue);
+    });
   });
 
   group('PromptLibrarySearchService 缓存索引与惰性中文翻译', () {
@@ -2276,223 +2230,214 @@ void main() {
   });
 
   group('PromptLibraryService Cache, Batch & Suggestion Index', () {
-    test(
-      'batch addEntries/updateEntries/deleteEntries perform single disk write and zero redundant reads',
-      () async {
-        final dir = await Directory.systemTemp.createTemp('pl_batch_');
-        addTearDown(() async {
-          if (await dir.exists()) await dir.delete(recursive: true);
-        });
-        final svc = PromptLibraryService.forTesting();
-        svc.setCustomStorageDirectory(dir.path);
+    test('batch addEntries/updateEntries/deleteEntries perform single disk write and zero redundant reads', () async {
+      final dir = await Directory.systemTemp.createTemp('pl_batch_');
+      addTearDown(() async {
+        if (await dir.exists()) await dir.delete(recursive: true);
+      });
+      final svc = PromptLibraryService.forTesting();
+      svc.setCustomStorageDirectory(dir.path);
 
-        await svc.loadEntries();
-        final readsAfterInit = svc.debugEntriesReadCount;
-        final writesAfterInit = svc.debugEntriesWriteCount;
+      await svc.loadEntries();
+      final readsAfterInit = svc.debugEntriesReadCount;
+      final writesAfterInit = svc.debugEntriesWriteCount;
 
-        final now = DateTime.now();
-        final items = List.generate(
-          5,
-          (i) => PromptComboEntry(
-            id: 'batch_$i',
-            title: 'Title $i',
-            category: '风格',
-            prompt: 'tag_$i, masterpiece',
-            createdAt: now,
-            updatedAt: now,
-          ),
-        );
-
-        await svc.addEntries(items);
-        expect(svc.debugEntriesWriteCount - writesAfterInit, equals(1));
-        expect(svc.debugEntriesReadCount, equals(readsAfterInit));
-
-        await svc.updateEntries(
-          items
-              .map((e) => e.copyWith(title: '${e.title} updated'))
-              .toList(growable: false),
-        );
-        expect(svc.debugEntriesWriteCount - writesAfterInit, equals(2));
-        expect(svc.debugEntriesReadCount, equals(readsAfterInit));
-
-        final deleted = await svc.deleteEntries(
-          items.take(3).map((e) => e.id).toList(growable: false),
-        );
-        expect(deleted, equals(3));
-        expect(svc.debugEntriesWriteCount - writesAfterInit, equals(3));
-        expect(svc.debugEntriesReadCount, equals(readsAfterInit));
-
-        final remaining = await svc.loadEntries();
-        expect(
-          remaining.map((e) => e.id),
-          unorderedEquals(['batch_3', 'batch_4']),
-        );
-      },
-    );
-
-    test(
-      'searchAsSuggestions reuses cached normalized entry index across repeated queries',
-      () async {
-        final dir = await Directory.systemTemp.createTemp('pl_suggest_idx_');
-        addTearDown(() async {
-          if (await dir.exists()) await dir.delete(recursive: true);
-        });
-        final svc = PromptLibraryService.forTesting();
-        svc.setCustomStorageDirectory(dir.path);
-
-        final now = DateTime.now();
-        await svc.addEntries([
-          PromptComboEntry(
-            id: 's1',
-            title: 'Starlight Girl',
-            category: '角色',
-            prompt: 'starry sky, glowing eyes',
-            tags: const ['fantasy', 'night'],
-            createdAt: now,
-            updatedAt: now,
-          ),
-          PromptComboEntry(
-            id: 's2',
-            title: 'Watercolor Forest',
-            category: '风格',
-            prompt: 'watercolor, sunlit trees',
-            tags: const ['nature'],
-            createdAt: now,
-            updatedAt: now,
-          ),
-        ]);
-
-        final r1 = svc.searchAsSuggestions('star');
-        expect(r1, hasLength(1));
-        final buildsAfterFirst = svc.debugSuggestionIndexBuildCount;
-        expect(buildsAfterFirst, greaterThan(0));
-
-        final r2 = svc.searchAsSuggestions('water');
-        expect(r2, hasLength(1));
-        final r3 = svc.searchAsSuggestions('fantasy');
-        expect(r3, hasLength(1));
-        expect(svc.debugSuggestionIndexBuildCount, equals(buildsAfterFirst));
-      },
-    );
-
-    test(
-      'PromptLibraryInboxStore serializes concurrent load/add and preserves last good cache on write failure',
-      () async {
-        final dir = await Directory.systemTemp.createTemp('pl_inbox_race_');
-        addTearDown(() async {
-          if (await dir.exists()) await dir.delete(recursive: true);
-        });
-
-        final writeStarted = Completer<void>();
-        final releaseFirstWrite = Completer<void>();
-        var pauseNextWrite = true;
-        var failNextWrite = false;
-
-        Future<File> resolveFile(String name) async =>
-            File(p.join(dir.path, name));
-
-        Future<void> controlledAtomicWrite(File file, String content) async {
-          if (failNextWrite) {
-            throw const FileSystemException('injected write failure');
-          }
-          if (pauseNextWrite) {
-            pauseNextWrite = false;
-            writeStarted.complete();
-            await releaseFirstWrite.future;
-          }
-          await AtomicFileWriter.writeString(file, content);
-        }
-
-        final syncMeta = PromptLibrarySyncMetadataStore(
-          resolveDataFile: resolveFile,
-          atomicWriteString: AtomicFileWriter.writeString,
-        );
-        final previewAssets = PromptLibraryPreviewAssetStore(
-          resolveBaseDirectoryPath: () async => dir.path,
-          resolvePreviewDirectory: () async {
-            final d = Directory(p.join(dir.path, 'prompt_previews'));
-            if (!d.existsSync()) d.createSync(recursive: true);
-            return d;
-          },
-        );
-        final store = PromptLibraryInboxStore(
-          resolveDataFile: resolveFile,
-          atomicWriteString: controlledAtomicWrite,
-          loadEntries: () async => const [],
-          syncMetadata: syncMeta,
-          previewAssets: previewAssets,
-        );
-
-        final now = DateTime.now().toUtc();
-        final itemA = PromptInboxItem(
-          id: 'inbox_a',
-          prompt: 'prompt_a',
+      final now = DateTime.now();
+      final items = List.generate(
+        5,
+        (i) => PromptComboEntry(
+          id: 'batch_$i',
+          title: 'Title $i',
+          category: '风格',
+          prompt: 'tag_$i, masterpiece',
           createdAt: now,
           updatedAt: now,
-        );
-        final itemB = PromptInboxItem(
-          id: 'inbox_b',
-          prompt: 'prompt_b',
-          createdAt: now.add(const Duration(seconds: 1)),
-          updatedAt: now.add(const Duration(seconds: 1)),
-        );
-        final itemC = PromptInboxItem(
-          id: 'inbox_c',
-          prompt: 'prompt_c',
-          createdAt: now.add(const Duration(seconds: 2)),
-          updatedAt: now.add(const Duration(seconds: 2)),
-        );
+        ),
+      );
 
-        // Start adding A and pause before the atomic write hits disk.
-        final addAFuture = store.addInboxItem(itemA);
-        await writeStarted.future;
+      await svc.addEntries(items);
+      expect(svc.debugEntriesWriteCount - writesAfterInit, equals(1));
+      expect(svc.debugEntriesReadCount, equals(readsAfterInit));
 
-        // Cache must not publish A before the write succeeds.
-        expect(store.cachedInboxItems, isEmpty);
+      await svc.updateEntries(
+        items
+            .map((e) => e.copyWith(title: '${e.title} updated'))
+            .toList(growable: false),
+      );
+      expect(svc.debugEntriesWriteCount - writesAfterInit, equals(2));
+      expect(svc.debugEntriesReadCount, equals(readsAfterInit));
 
-        // Concurrent loadInboxItems() must wait behind the mutex, not read empty disk.
-        var loadCompleted = false;
-        final concurrentLoad = store.loadInboxItems().then((items) {
-          loadCompleted = true;
-          return items;
-        });
-        await Future<void>.delayed(const Duration(milliseconds: 20));
-        expect(loadCompleted, isFalse);
+      final deleted = await svc.deleteEntries(
+        items.take(3).map((e) => e.id).toList(growable: false),
+      );
+      expect(deleted, equals(3));
+      expect(svc.debugEntriesWriteCount - writesAfterInit, equals(3));
+      expect(svc.debugEntriesReadCount, equals(readsAfterInit));
 
-        // Release A's write; both addA and concurrentLoad complete consistently.
-        releaseFirstWrite.complete();
-        await addAFuture;
-        final loadedAfterA = await concurrentLoad;
-        expect(loadedAfterA.map((e) => e.id), equals(['inbox_a']));
-        expect(store.cachedInboxItems.map((e) => e.id), equals(['inbox_a']));
+      final remaining = await svc.loadEntries();
+      expect(
+        remaining.map((e) => e.id),
+        unorderedEquals(['batch_3', 'batch_4']),
+      );
+    });
 
-        // Adding B must keep A on both cache and disk.
-        await store.addInboxItem(itemB);
-        expect(
-          store.cachedInboxItems.map((e) => e.id),
-          equals(['inbox_b', 'inbox_a']),
-        );
-        final reloaded = await store.loadInboxItems();
-        expect(reloaded.map((e) => e.id), equals(['inbox_b', 'inbox_a']));
+    test('searchAsSuggestions reuses cached normalized entry index across repeated queries', () async {
+      final dir = await Directory.systemTemp.createTemp('pl_suggest_idx_');
+      addTearDown(() async {
+        if (await dir.exists()) await dir.delete(recursive: true);
+      });
+      final svc = PromptLibraryService.forTesting();
+      svc.setCustomStorageDirectory(dir.path);
 
-        // Failed write must preserve the last successful cache and disk state.
-        failNextWrite = true;
-        await expectLater(
-          store.addInboxItem(itemC),
-          throwsA(isA<FileSystemException>()),
-        );
-        failNextWrite = false;
-        expect(
-          store.cachedInboxItems.map((e) => e.id),
-          equals(['inbox_b', 'inbox_a']),
-        );
-        final reloadedAfterFailure = await store.loadInboxItems();
-        expect(
-          reloadedAfterFailure.map((e) => e.id),
-          equals(['inbox_b', 'inbox_a']),
-        );
-      },
-    );
+      final now = DateTime.now();
+      await svc.addEntries([
+        PromptComboEntry(
+          id: 's1',
+          title: 'Starlight Girl',
+          category: '角色',
+          prompt: 'starry sky, glowing eyes',
+          tags: const ['fantasy', 'night'],
+          createdAt: now,
+          updatedAt: now,
+        ),
+        PromptComboEntry(
+          id: 's2',
+          title: 'Watercolor Forest',
+          category: '风格',
+          prompt: 'watercolor, sunlit trees',
+          tags: const ['nature'],
+          createdAt: now,
+          updatedAt: now,
+        ),
+      ]);
+
+      final r1 = svc.searchAsSuggestions('star');
+      expect(r1, hasLength(1));
+      final buildsAfterFirst = svc.debugSuggestionIndexBuildCount;
+      expect(buildsAfterFirst, greaterThan(0));
+
+      final r2 = svc.searchAsSuggestions('water');
+      expect(r2, hasLength(1));
+      final r3 = svc.searchAsSuggestions('fantasy');
+      expect(r3, hasLength(1));
+      expect(svc.debugSuggestionIndexBuildCount, equals(buildsAfterFirst));
+    });
+
+    test('PromptLibraryInboxStore serializes concurrent load/add and preserves last good cache on write failure', () async {
+      final dir = await Directory.systemTemp.createTemp('pl_inbox_race_');
+      addTearDown(() async {
+        if (await dir.exists()) await dir.delete(recursive: true);
+      });
+
+      final writeStarted = Completer<void>();
+      final releaseFirstWrite = Completer<void>();
+      var pauseNextWrite = true;
+      var failNextWrite = false;
+
+      Future<File> resolveFile(String name) async =>
+          File(p.join(dir.path, name));
+
+      Future<void> controlledAtomicWrite(File file, String content) async {
+        if (failNextWrite) {
+          throw const FileSystemException('injected write failure');
+        }
+        if (pauseNextWrite) {
+          pauseNextWrite = false;
+          writeStarted.complete();
+          await releaseFirstWrite.future;
+        }
+        await AtomicFileWriter.writeString(file, content);
+      }
+
+      final syncMeta = PromptLibrarySyncMetadataStore(
+        resolveDataFile: resolveFile,
+        atomicWriteString: AtomicFileWriter.writeString,
+      );
+      final previewAssets = PromptLibraryPreviewAssetStore(
+        resolveBaseDirectoryPath: () async => dir.path,
+        resolvePreviewDirectory: () async {
+          final d = Directory(p.join(dir.path, 'prompt_previews'));
+          if (!d.existsSync()) d.createSync(recursive: true);
+          return d;
+        },
+      );
+      final store = PromptLibraryInboxStore(
+        resolveDataFile: resolveFile,
+        atomicWriteString: controlledAtomicWrite,
+        loadEntries: () async => const [],
+        syncMetadata: syncMeta,
+        previewAssets: previewAssets,
+      );
+
+      final now = DateTime.now().toUtc();
+      final itemA = PromptInboxItem(
+        id: 'inbox_a',
+        prompt: 'prompt_a',
+        createdAt: now,
+        updatedAt: now,
+      );
+      final itemB = PromptInboxItem(
+        id: 'inbox_b',
+        prompt: 'prompt_b',
+        createdAt: now.add(const Duration(seconds: 1)),
+        updatedAt: now.add(const Duration(seconds: 1)),
+      );
+      final itemC = PromptInboxItem(
+        id: 'inbox_c',
+        prompt: 'prompt_c',
+        createdAt: now.add(const Duration(seconds: 2)),
+        updatedAt: now.add(const Duration(seconds: 2)),
+      );
+
+      // Start adding A and pause before the atomic write hits disk.
+      final addAFuture = store.addInboxItem(itemA);
+      await writeStarted.future;
+
+      // Cache must not publish A before the write succeeds.
+      expect(store.cachedInboxItems, isEmpty);
+
+      // Concurrent loadInboxItems() must wait behind the mutex, not read empty disk.
+      var loadCompleted = false;
+      final concurrentLoad = store.loadInboxItems().then((items) {
+        loadCompleted = true;
+        return items;
+      });
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(loadCompleted, isFalse);
+
+      // Release A's write; both addA and concurrentLoad complete consistently.
+      releaseFirstWrite.complete();
+      await addAFuture;
+      final loadedAfterA = await concurrentLoad;
+      expect(loadedAfterA.map((e) => e.id), equals(['inbox_a']));
+      expect(store.cachedInboxItems.map((e) => e.id), equals(['inbox_a']));
+
+      // Adding B must keep A on both cache and disk.
+      await store.addInboxItem(itemB);
+      expect(
+        store.cachedInboxItems.map((e) => e.id),
+        equals(['inbox_b', 'inbox_a']),
+      );
+      final reloaded = await store.loadInboxItems();
+      expect(reloaded.map((e) => e.id), equals(['inbox_b', 'inbox_a']));
+
+      // Failed write must preserve the last successful cache and disk state.
+      failNextWrite = true;
+      await expectLater(
+        store.addInboxItem(itemC),
+        throwsA(isA<FileSystemException>()),
+      );
+      failNextWrite = false;
+      expect(
+        store.cachedInboxItems.map((e) => e.id),
+        equals(['inbox_b', 'inbox_a']),
+      );
+      final reloadedAfterFailure = await store.loadInboxItems();
+      expect(
+        reloadedAfterFailure.map((e) => e.id),
+        equals(['inbox_b', 'inbox_a']),
+      );
+    });
   });
 
   group('PromptLibraryStyleParams Codec & Application Tests', () {
@@ -2557,247 +2502,231 @@ void main() {
       },
     );
 
-    test(
-      'applyTo overrides only specified fields and keeps untouched workbench values',
-      () {
-        const base = NaiGenerationParams(
-          prompt: '1girl',
-          negativePrompt: 'bad hands',
-          model: NaiModel.v5Full,
-          effort: NaiEffort.high,
-          steps: 28,
-          scale: 7.0,
-          cfgRescale: 0.1,
-          sampler: NaiSampler.kEuler,
-          noiseSchedule: NoiseSchedule.karras,
-          qualityToggle: true,
-          qualityPreset: 'Standard',
-          ucPresetKey: 'Heavy',
-        );
-        const partial = PromptLibraryStyleParams(
-          ucPresetKey: 'Light',
-          qualityPreset: 'None',
-          scale: 5.5,
-        );
+    test('applyTo overrides only specified fields and keeps untouched workbench values', () {
+      const base = NaiGenerationParams(
+        prompt: '1girl',
+        negativePrompt: 'bad hands',
+        model: NaiModel.v5Full,
+        effort: NaiEffort.high,
+        steps: 28,
+        scale: 7.0,
+        cfgRescale: 0.1,
+        sampler: NaiSampler.kEuler,
+        noiseSchedule: NoiseSchedule.karras,
+        qualityToggle: true,
+        qualityPreset: 'Standard',
+        ucPresetKey: 'Heavy',
+      );
+      const partial = PromptLibraryStyleParams(
+        ucPresetKey: 'Light',
+        qualityPreset: 'None',
+        scale: 5.5,
+      );
 
-        final applied = partial.applyTo(base);
-        expect(applied.ucPresetKey, 'Light');
-        expect(applied.qualityPreset, 'None');
-        expect(applied.qualityToggle, isFalse);
-        expect(applied.scale, 5.5);
-        // 未配置项严格保持原值
-        expect(applied.model, NaiModel.v5Full);
-        expect(applied.effort, NaiEffort.high);
-        expect(applied.steps, 28);
-        expect(applied.cfgRescale, 0.1);
-        expect(applied.sampler, NaiSampler.kEuler);
-        expect(applied.noiseSchedule, NoiseSchedule.karras);
-      },
-    );
+      final applied = partial.applyTo(base);
+      expect(applied.ucPresetKey, 'Light');
+      expect(applied.qualityPreset, 'None');
+      expect(applied.qualityToggle, isFalse);
+      expect(applied.scale, 5.5);
+      // 未配置项严格保持原值
+      expect(applied.model, NaiModel.v5Full);
+      expect(applied.effort, NaiEffort.high);
+      expect(applied.steps, 28);
+      expect(applied.cfgRescale, 0.1);
+      expect(applied.sampler, NaiSampler.kEuler);
+      expect(applied.noiseSchedule, NoiseSchedule.karras);
+    });
   });
 
   group('Managed Preview Migration & Orphan Cleanup Safety', () {
-    test(
-      'cleanupStaleFiles preserves migrated legacy prompt_previews files and deletes only real orphans',
-      () async {
-        final companyRoot = await Directory.systemTemp.createTemp(
-          'pl_mig_company_',
-        );
-        addTearDown(() async {
-          await companyRoot.delete(recursive: true);
-        });
-        final legacyDir = Directory(p.join(companyRoot.path, 'novelai_harness'))
-          ..createSync(recursive: true);
-        final migratedDir = Directory(p.join(companyRoot.path, 'SaltToast'))
-          ..createSync(recursive: true);
-        final migratedPreviewDir = Directory(
-          p.join(migratedDir.path, 'prompt_previews'),
-        )..createSync(recursive: true);
+    test('cleanupStaleFiles preserves migrated legacy prompt_previews files and deletes only real orphans', () async {
+      final companyRoot = await Directory.systemTemp.createTemp(
+        'pl_mig_company_',
+      );
+      addTearDown(() async {
+        await companyRoot.delete(recursive: true);
+      });
+      final legacyDir = Directory(p.join(companyRoot.path, 'novelai_harness'))
+        ..createSync(recursive: true);
+      final migratedDir = Directory(p.join(companyRoot.path, 'SaltToast'))
+        ..createSync(recursive: true);
+      final migratedPreviewDir = Directory(
+        p.join(migratedDir.path, 'prompt_previews'),
+      )..createSync(recursive: true);
 
-        final activePreview = File(
-          p.join(migratedPreviewDir.path, 'preview_keep123.png'),
-        )..writeAsBytesSync(kTestPngBytes);
-        final activeInbox = File(
-          p.join(migratedPreviewDir.path, 'inbox_keep456.png'),
-        )..writeAsBytesSync(kTestPngBytes);
-        final orphanFile = File(
-          p.join(migratedPreviewDir.path, 'preview_orphan999.png'),
-        )..writeAsBytesSync(kTestPngBytes);
+      final activePreview = File(
+        p.join(migratedPreviewDir.path, 'preview_keep123.png'),
+      )..writeAsBytesSync(kTestPngBytes);
+      final activeInbox = File(
+        p.join(migratedPreviewDir.path, 'inbox_keep456.png'),
+      )..writeAsBytesSync(kTestPngBytes);
+      final orphanFile = File(
+        p.join(migratedPreviewDir.path, 'preview_orphan999.png'),
+      )..writeAsBytesSync(kTestPngBytes);
 
-        final oldTime = DateTime.now().subtract(const Duration(hours: 2));
-        activePreview.setLastModifiedSync(oldTime);
-        activeInbox.setLastModifiedSync(oldTime);
-        orphanFile.setLastModifiedSync(oldTime);
+      final oldTime = DateTime.now().subtract(const Duration(hours: 2));
+      activePreview.setLastModifiedSync(oldTime);
+      activeInbox.setLastModifiedSync(oldTime);
+      orphanFile.setLastModifiedSync(oldTime);
 
-        // JSON files still contain pre-migration absolute paths pointing to novelai_harness
-        final legacyPreviewPath = p.join(
-          legacyDir.path,
-          'prompt_previews',
-          'preview_keep123.png',
-        );
-        final legacyInboxPath = p.join(
-          legacyDir.path,
-          'prompt_previews',
-          'inbox_keep456.png',
-        );
-        final now = DateTime.utc(2027, 1, 1, 8);
-        File(p.join(migratedDir.path, 'prompt_library.json')).writeAsStringSync(
-          jsonEncode([
-            PromptComboEntry(
-              id: 'mig_1',
-              title: 'Migrated Entry',
-              prompt: '1girl, solo',
-              previewImagePath: legacyPreviewPath,
-              createdAt: now,
-              updatedAt: now,
-            ).toJson(),
-          ]),
-        );
-        File(
-          p.join(migratedDir.path, 'prompt_library_inbox.json'),
-        ).writeAsStringSync(
-          jsonEncode([
-            PromptInboxItem(
-              id: 'mig_inbox_1',
-              prompt: '1girl, close-up',
-              imagePath: legacyInboxPath,
-              createdAt: now,
-              updatedAt: now,
-            ).toJson(),
-          ]),
-        );
+      // JSON files still contain pre-migration absolute paths pointing to novelai_harness
+      final legacyPreviewPath = p.join(
+        legacyDir.path,
+        'prompt_previews',
+        'preview_keep123.png',
+      );
+      final legacyInboxPath = p.join(
+        legacyDir.path,
+        'prompt_previews',
+        'inbox_keep456.png',
+      );
+      final now = DateTime.utc(2027, 1, 1, 8);
+      File(p.join(migratedDir.path, 'prompt_library.json')).writeAsStringSync(
+        jsonEncode([
+          PromptComboEntry(
+            id: 'mig_1',
+            title: 'Migrated Entry',
+            prompt: '1girl, solo',
+            previewImagePath: legacyPreviewPath,
+            createdAt: now,
+            updatedAt: now,
+          ).toJson(),
+        ]),
+      );
+      File(p.join(migratedDir.path, 'prompt_library_inbox.json'))
+          .writeAsStringSync(
+            jsonEncode([
+              PromptInboxItem(
+                id: 'mig_inbox_1',
+                prompt: '1girl, close-up',
+                imagePath: legacyInboxPath,
+                createdAt: now,
+                updatedAt: now,
+              ).toJson(),
+            ]),
+          );
 
-        final isolated = PromptLibraryService.forTesting()
-          ..setCustomStorageDirectory(migratedDir.path);
-        final removed = await isolated.cleanupStaleFiles();
+      final isolated = PromptLibraryService.forTesting()
+        ..setCustomStorageDirectory(migratedDir.path);
+      final removed = await isolated.cleanupStaleFiles();
 
-        expect(removed, 1);
-        expect(activePreview.existsSync(), isTrue);
-        expect(activeInbox.existsSync(), isTrue);
-        expect(orphanFile.existsSync(), isFalse);
-      },
-    );
+      expect(removed, 1);
+      expect(activePreview.existsSync(), isTrue);
+      expect(activeInbox.existsSync(), isTrue);
+      expect(orphanFile.existsSync(), isFalse);
+    });
 
-    test(
-      'loadEntries, loadInboxItems and loadSyncState rebind migrated legacy preview paths and persist rewrite',
-      () async {
-        final companyRoot = await Directory.systemTemp.createTemp(
-          'pl_rebind_company_',
-        );
-        addTearDown(() async {
-          await companyRoot.delete(recursive: true);
-        });
-        final legacyDir = Directory(p.join(companyRoot.path, 'novelai_harness'))
-          ..createSync(recursive: true);
-        final migratedDir = Directory(p.join(companyRoot.path, 'SaltToast'))
-          ..createSync(recursive: true);
-        final migratedPreviewDir = Directory(
-          p.join(migratedDir.path, 'prompt_previews'),
-        )..createSync(recursive: true);
+    test('loadEntries, loadInboxItems and loadSyncState rebind migrated legacy preview paths and persist rewrite', () async {
+      final companyRoot = await Directory.systemTemp.createTemp(
+        'pl_rebind_company_',
+      );
+      addTearDown(() async {
+        await companyRoot.delete(recursive: true);
+      });
+      final legacyDir = Directory(p.join(companyRoot.path, 'novelai_harness'))
+        ..createSync(recursive: true);
+      final migratedDir = Directory(p.join(companyRoot.path, 'SaltToast'))
+        ..createSync(recursive: true);
+      final migratedPreviewDir = Directory(
+        p.join(migratedDir.path, 'prompt_previews'),
+      )..createSync(recursive: true);
 
-        final expectedPreview = p.join(
-          migratedPreviewDir.path,
-          'preview_aaa111.png',
-        );
-        final expectedRef = p.join(migratedPreviewDir.path, 'ref_bbb222.png');
-        final expectedInbox = p.join(
-          migratedPreviewDir.path,
-          'inbox_ccc333.png',
-        );
-        File(expectedPreview).writeAsBytesSync(kTestPngBytes);
-        File(expectedRef).writeAsBytesSync(kTestPngBytes);
-        File(expectedInbox).writeAsBytesSync(kTestPngBytes);
+      final expectedPreview = p.join(
+        migratedPreviewDir.path,
+        'preview_aaa111.png',
+      );
+      final expectedRef = p.join(migratedPreviewDir.path, 'ref_bbb222.png');
+      final expectedInbox = p.join(migratedPreviewDir.path, 'inbox_ccc333.png');
+      File(expectedPreview).writeAsBytesSync(kTestPngBytes);
+      File(expectedRef).writeAsBytesSync(kTestPngBytes);
+      File(expectedInbox).writeAsBytesSync(kTestPngBytes);
 
-        final legacyPreview = p.join(
-          legacyDir.path,
-          'prompt_previews',
-          'preview_aaa111.png',
-        );
-        final legacyRef = p.join(
-          legacyDir.path,
-          'prompt_previews',
-          'ref_bbb222.png',
-        );
-        final legacyInbox = p.join(
-          legacyDir.path,
-          'prompt_previews',
-          'inbox_ccc333.png',
-        );
-        final now = DateTime.utc(2027, 1, 1, 8);
+      final legacyPreview = p.join(
+        legacyDir.path,
+        'prompt_previews',
+        'preview_aaa111.png',
+      );
+      final legacyRef = p.join(
+        legacyDir.path,
+        'prompt_previews',
+        'ref_bbb222.png',
+      );
+      final legacyInbox = p.join(
+        legacyDir.path,
+        'prompt_previews',
+        'inbox_ccc333.png',
+      );
+      final now = DateTime.utc(2027, 1, 1, 8);
 
-        File(p.join(migratedDir.path, 'prompt_library.json')).writeAsStringSync(
-          jsonEncode([
-            PromptComboEntry(
-              id: 'rebind_1',
-              title: 'Rebind Entry',
-              prompt: '1girl',
-              previewImagePath: legacyPreview,
-              preciseReferences: [
-                PromptLibraryPreciseRef(id: 'ref_1', imagePath: legacyRef),
-              ],
-              createdAt: now,
-              updatedAt: now,
-            ).toJson(),
-          ]),
-        );
-        File(
-          p.join(migratedDir.path, 'prompt_library_inbox.json'),
-        ).writeAsStringSync(
-          jsonEncode([
-            PromptInboxItem(
-              id: 'rebind_inbox_1',
-              prompt: '1girl',
-              imagePath: legacyInbox,
-              createdAt: now,
-              updatedAt: now,
-            ).toJson(),
-          ]),
-        );
-        File(
-          p.join(migratedDir.path, 'prompt_library_sync_state.json'),
-        ).writeAsStringSync(
-          jsonEncode(
-            PromptLibrarySyncState(
-              lastRevision: 10,
-              previewHashCache: {
-                legacyPreview: const PromptPreviewHashCacheEntry(
-                  sha256:
-                      'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
-                  ext: 'png',
-                  sizeBytes: 64,
-                  modifiedMs: 1000,
-                ),
-              },
-            ).toJson(),
-          ),
-        );
+      File(p.join(migratedDir.path, 'prompt_library.json')).writeAsStringSync(
+        jsonEncode([
+          PromptComboEntry(
+            id: 'rebind_1',
+            title: 'Rebind Entry',
+            prompt: '1girl',
+            previewImagePath: legacyPreview,
+            preciseReferences: [
+              PromptLibraryPreciseRef(id: 'ref_1', imagePath: legacyRef),
+            ],
+            createdAt: now,
+            updatedAt: now,
+          ).toJson(),
+        ]),
+      );
+      File(p.join(migratedDir.path, 'prompt_library_inbox.json'))
+          .writeAsStringSync(
+            jsonEncode([
+              PromptInboxItem(
+                id: 'rebind_inbox_1',
+                prompt: '1girl',
+                imagePath: legacyInbox,
+                createdAt: now,
+                updatedAt: now,
+              ).toJson(),
+            ]),
+          );
+      File(p.join(migratedDir.path, 'prompt_library_sync_state.json'))
+          .writeAsStringSync(
+            jsonEncode(
+              PromptLibrarySyncState(
+                lastRevision: 10,
+                previewHashCache: {
+                  legacyPreview: const PromptPreviewHashCacheEntry(
+                    sha256: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+                    ext: 'png',
+                    sizeBytes: 64,
+                    modifiedMs: 1000,
+                  ),
+                },
+              ).toJson(),
+            ),
+          );
 
-        final isolated = PromptLibraryService.forTesting()
-          ..setCustomStorageDirectory(migratedDir.path);
-        final entries = await isolated.loadEntries();
-        final inbox = await isolated.loadInboxItems();
-        final syncState = await isolated.loadSyncState();
+      final isolated = PromptLibraryService.forTesting()
+        ..setCustomStorageDirectory(migratedDir.path);
+      final entries = await isolated.loadEntries();
+      final inbox = await isolated.loadInboxItems();
+      final syncState = await isolated.loadSyncState();
 
-        expect(entries.single.previewImagePath, expectedPreview);
-        expect(entries.single.preciseReferences.single.imagePath, expectedRef);
-        expect(inbox.single.imagePath, expectedInbox);
-        expect(syncState.previewHashCache.containsKey(expectedPreview), isTrue);
-        expect(syncState.previewHashCache.containsKey(legacyPreview), isFalse);
+      expect(entries.single.previewImagePath, expectedPreview);
+      expect(entries.single.preciseReferences.single.imagePath, expectedRef);
+      expect(inbox.single.imagePath, expectedInbox);
+      expect(syncState.previewHashCache.containsKey(expectedPreview), isTrue);
+      expect(syncState.previewHashCache.containsKey(legacyPreview), isFalse);
 
-        // Persisted JSON must also have been rewritten to SaltToast paths
-        final persistedLibRaw = File(
-          p.join(migratedDir.path, 'prompt_library.json'),
-        ).readAsStringSync();
-        expect(persistedLibRaw, isNot(contains('novelai_harness')));
-        final persistedInboxRaw = File(
-          p.join(migratedDir.path, 'prompt_library_inbox.json'),
-        ).readAsStringSync();
-        expect(persistedInboxRaw, isNot(contains('novelai_harness')));
-        final persistedSyncRaw = File(
-          p.join(migratedDir.path, 'prompt_library_sync_state.json'),
-        ).readAsStringSync();
-        expect(persistedSyncRaw, isNot(contains('novelai_harness')));
-      },
-    );
+      // Persisted JSON must also have been rewritten to SaltToast paths
+      final persistedLibRaw = File(
+        p.join(migratedDir.path, 'prompt_library.json'),
+      ).readAsStringSync();
+      expect(persistedLibRaw, isNot(contains('novelai_harness')));
+      final persistedInboxRaw = File(
+        p.join(migratedDir.path, 'prompt_library_inbox.json'),
+      ).readAsStringSync();
+      expect(persistedInboxRaw, isNot(contains('novelai_harness')));
+      final persistedSyncRaw = File(
+        p.join(migratedDir.path, 'prompt_library_sync_state.json'),
+      ).readAsStringSync();
+      expect(persistedSyncRaw, isNot(contains('novelai_harness')));
+    });
   });
 }

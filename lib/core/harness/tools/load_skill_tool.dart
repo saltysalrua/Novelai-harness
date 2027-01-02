@@ -30,8 +30,7 @@ class LoadSkillTool extends AgentTool {
        super(
          name: 'load_skill',
          label: '加载专业技能指令',
-         description:
-             '加载技能指令（skill_name/skill_names）、列出可用技能（list_skills=true）或读取包内资源（skill_name + path/paths 或 list_resources=true；支持 offset/limit 分页，图片须单路径读取）。',
+         description: '加载技能指令（skill_name/skill_names）、列出可用技能（list_skills=true）或读取包内资源（skill_name + path/paths 或 list_resources=true；支持 offset/limit 分页，图片须单路径读取）。',
          parameters: {
            'type': 'object',
            'properties': {

@@ -72,9 +72,8 @@ class ImageStorageDirectoryService {
       final directory = await Directory(path).create(recursive: true);
       probe = await directory.createTemp('.nai_storage_check_');
       // 不只测试 PNG：作用域存储可能允许媒体文件，却拒绝 JSON 历史索引。
-      final file = await File(
-        p.join(probe.path, 'history.json'),
-      ).create(exclusive: true);
+      final file = await File(p.join(probe.path, 'history.json'))
+          .create(exclusive: true);
       await file.writeAsString('[]', flush: true);
       return await file.readAsString() == '[]';
     } on FileSystemException {

@@ -90,9 +90,9 @@ void main() {
         model: 'gpt-test',
         streaming: false,
         client: MockClient.streaming((request, bodyStream) async {
-          body =
-              jsonDecode(await bodyStream.bytesToString())
-                  as Map<String, dynamic>;
+          body = jsonDecode(
+            await bodyStream.bytesToString(),
+          ) as Map<String, dynamic>;
           return _json({
             'choices': [
               {
@@ -225,9 +225,9 @@ void main() {
         thinkingEffort: 'low',
         streaming: false,
         client: MockClient.streaming((request, bodyStream) async {
-          body =
-              jsonDecode(await bodyStream.bytesToString())
-                  as Map<String, dynamic>;
+          body = jsonDecode(
+            await bodyStream.bytesToString(),
+          ) as Map<String, dynamic>;
           return _json({
             'output': [
               {
@@ -322,9 +322,9 @@ void main() {
         thinkingEffort: 'low',
         streaming: false,
         client: MockClient.streaming((request, bodyStream) async {
-          body =
-              jsonDecode(await bodyStream.bytesToString())
-                  as Map<String, dynamic>;
+          body = jsonDecode(
+            await bodyStream.bytesToString(),
+          ) as Map<String, dynamic>;
           return _json({
             'stop_reason': 'tool_use',
             'content': [
@@ -426,9 +426,9 @@ void main() {
         streaming: false,
         client: MockClient.streaming((request, bodyStream) async {
           headers = request.headers;
-          body =
-              jsonDecode(await bodyStream.bytesToString())
-                  as Map<String, dynamic>;
+          body = jsonDecode(
+            await bodyStream.bytesToString(),
+          ) as Map<String, dynamic>;
           return _json({
             'status': 'completed',
             'output': [

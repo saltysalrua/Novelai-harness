@@ -308,9 +308,9 @@ void main() {
       usage: const TokenUsage(input: 10, output: 5),
     );
     await vm.flushPendingSaves();
-    final ledger =
-        jsonDecode(await File('${temp.path}/usage-ledger.json').readAsString())
-            as Map<String, Object?>;
+    final ledger = jsonDecode(
+      await File('${temp.path}/usage-ledger.json').readAsString(),
+    ) as Map<String, Object?>;
     expect(
       (ledger['keys'] as Map<String, Object?>).containsKey('close_usage'),
       isTrue,
@@ -351,9 +351,9 @@ void main() {
     vm.inpaint.setCustomModel(null);
     await vm.flushPendingParameterSave();
     expect(
-      (await service.loadStudioBootPrefs(
-        const AppConfig(),
-      )).inpaint.customModel,
+      (await service.loadStudioBootPrefs(const AppConfig()))
+          .inpaint
+          .customModel,
       isNull,
     );
   });

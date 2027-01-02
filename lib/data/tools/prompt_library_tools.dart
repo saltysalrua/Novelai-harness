@@ -21,8 +21,10 @@ part 'prompt_library/prompt_library_unified_tool.dart';
 part 'prompt_library/prompt_library_update_tool.dart';
 
 /// 预览图降采样回调（未注入时原样落盘；由宿主层按需注入 `engine_image_codec.dart` 的 `downscalePreviewBytes`）。
-typedef PromptLibraryPreviewDownscaler =
-    Future<Uint8List> Function(Uint8List bytes, {int maxDimension});
+typedef PromptLibraryPreviewDownscaler = Future<Uint8List> Function(
+  Uint8List bytes, {
+  int maxDimension,
+});
 
 /// 词库条目列表读取器
 typedef PromptLibraryEntriesGetter = List<PromptComboEntry> Function();
@@ -45,20 +47,24 @@ typedef PromptLibraryInboxDelete = Future<int> Function(Iterable<String> ids);
 typedef PromptLibraryVisionChecker = bool Function();
 
 /// 词库条目新增回调
-typedef PromptLibraryAddEntry =
-    Future<PromptComboEntry> Function(PromptComboEntry entry);
+typedef PromptLibraryAddEntry = Future<PromptComboEntry> Function(
+  PromptComboEntry entry,
+);
 
 /// 词库条目批量新增回调
-typedef PromptLibraryAddEntries =
-    Future<List<PromptComboEntry>> Function(List<PromptComboEntry> entries);
+typedef PromptLibraryAddEntries = Future<List<PromptComboEntry>> Function(
+  List<PromptComboEntry> entries,
+);
 
 /// 词库条目更新回调
-typedef PromptLibraryUpdateEntry =
-    Future<void> Function(PromptComboEntry entry);
+typedef PromptLibraryUpdateEntry = Future<void> Function(
+  PromptComboEntry entry,
+);
 
 /// 词库条目批量更新回调
-typedef PromptLibraryUpdateEntries =
-    Future<void> Function(List<PromptComboEntry> entries);
+typedef PromptLibraryUpdateEntries = Future<void> Function(
+  List<PromptComboEntry> entries,
+);
 
 /// 词库条目删除回调
 typedef PromptLibraryDeleteEntry = Future<void> Function(String id);
@@ -70,16 +76,19 @@ typedef PromptLibraryDeleteEntries = Future<int> Function(Iterable<String> ids);
 typedef PromptLibraryHistoryGetter = List<NaiGeneratedImage> Function();
 
 /// 历史大图字节加载器 (内存缺失时按需从磁盘缓存回载)
-typedef PromptLibraryImageBytesLoader =
-    Future<Uint8List?> Function(NaiGeneratedImage image);
+typedef PromptLibraryImageBytesLoader = Future<Uint8List?> Function(
+  NaiGeneratedImage image,
+);
 
 /// 预览图字节落盘器 (写入托管预览目录并返回持久化路径)
-typedef PromptLibraryPreviewBytesSaver =
-    Future<String?> Function(Uint8List bytes);
+typedef PromptLibraryPreviewBytesSaver = Future<String?> Function(
+  Uint8List bytes,
+);
 
 /// 外部图片路径复制器 (拷入托管预览目录并返回新路径)
-typedef PromptLibraryPreviewPathCopier =
-    Future<String?> Function(String sourcePath);
+typedef PromptLibraryPreviewPathCopier = Future<String?> Function(
+  String sourcePath,
+);
 
 /// 将当前工作台精准参考落盘为词库托管条目
 typedef PromptLibraryWorkspacePreciseSnapshot =

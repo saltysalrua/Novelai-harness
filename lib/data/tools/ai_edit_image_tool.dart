@@ -7,12 +7,11 @@ import 'package:novelai_harness/data/services/config_service.dart';
 import 'package:novelai_harness/data/tools/novelai_tools.dart';
 import 'package:novelai_harness/data/tools/tool_image_helpers.dart';
 
-typedef OnConfirmPaidAiEditCallback =
-    Future<bool> Function({
-      required String providerName,
-      required String modelId,
-      required AiImageEditTask task,
-    });
+typedef OnConfirmPaidAiEditCallback = Future<bool> Function({
+  required String providerName,
+  required String modelId,
+  required AiImageEditTask task,
+});
 
 /// AI 整图编辑工具：把整张图片发给外部绘图模型 (如 nano banana) 按指令重绘
 ///
@@ -35,8 +34,7 @@ class AiEditImageTool extends AgentTool {
          name: 'ai_edit_image',
          label: 'AI 整图编辑',
          executionMode: ToolExecutionMode.sequential,
-         description:
-             '用外部绘图模型整图编辑（不耗 Anlas）。prompt 写自然语言指令（勿堆 Danbooru 标签）；upscale/decompose/svg_layering 可省 prompt。',
+         description: '用外部绘图模型整图编辑（不耗 Anlas）。prompt 写自然语言指令（勿堆 Danbooru 标签）；upscale/decompose/svg_layering 可省 prompt。',
          parameters: {
            'type': 'object',
            'properties': {
@@ -47,8 +45,7 @@ class AiEditImageTool extends AgentTool {
              'task': {
                'type': 'string',
                'enum': ['edit', 'upscale', 'decompose', 'svg_layering'],
-               'description':
-                   'edit(默认) | upscale(高清放大) | decompose(拆层PNG) | svg_layering(分层SVG)',
+               'description': 'edit(默认) | upscale(高清放大) | decompose(拆层PNG) | svg_layering(分层SVG)',
              },
              'aspect_ratio': {
                'type': 'string',

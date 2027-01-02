@@ -12,6 +12,7 @@
 library;
 
 import 'dart:typed_data';
+
 import 'package:flutter/foundation.dart' show immutable, mapEquals;
 import 'package:novelai_harness/data/models/nai_catalog.dart';
 

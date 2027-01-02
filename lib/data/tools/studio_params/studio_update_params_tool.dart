@@ -51,8 +51,7 @@ class NovelAiUpdateParamsTool extends AgentTool {
                  'portrait_large',
                  'landscape_large',
                ],
-               'description':
-                   'portrait(832x1216)/landscape(1216x832)/square(1024x1024)/wallpaper(1920x1088)',
+               'description': 'portrait(832x1216)/landscape(1216x832)/square(1024x1024)/wallpaper(1920x1088)',
              },
              'aspect_ratio': {
                'type': 'string',

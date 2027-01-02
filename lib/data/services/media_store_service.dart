@@ -10,8 +10,10 @@ export 'package:novelai_harness/data/models/media_store_models.dart';
 /// 公共图库导出钩子签名：(处理后的成品字节, 命名模板相对路径)。
 ///
 /// 由 [MediaStoreService.saveImage] 消费，也可在测试中注入替身。
-typedef MediaGalleryExportFn =
-    Future<void> Function(Uint8List bytes, String relativePath);
+typedef MediaGalleryExportFn = Future<void> Function(
+  Uint8List bytes,
+  String relativePath,
+);
 
 /// 安卓系统媒体库 (MediaStore) 与剪贴板的原生通道封装。
 ///

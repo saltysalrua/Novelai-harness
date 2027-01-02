@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
+
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
 import 'package:novelai_harness/core/utils/isolated_compute.dart';
@@ -620,9 +621,9 @@ class PromptLibraryService {
     return jsonEncode(
       list
           .map(
-            (e) => PromptLibraryPreviewAssetStore.sanitizeEntryLocalPaths(
-              e,
-            ).toJson(),
+            (e) =>
+                PromptLibraryPreviewAssetStore.sanitizeEntryLocalPaths(e)
+                    .toJson(),
           )
           .toList(),
     );

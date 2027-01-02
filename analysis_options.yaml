@@ -20,13 +20,12 @@ analyzer:
     cancel_subscriptions: warning
     close_sinks: warning
     always_declare_return_types: warning
-    unnecessary_await_in_return: warning
     unnecessary_ignore: warning
     empty_catches: warning
     discarded_futures: warning
     avoid_dynamic_calls: warning
     only_throw_errors: warning
-    # Keep deprecation notices at info so SDK deltas (e.g. CI 3.47.4 vs local
+    # Keep deprecation notices at info so SDK deltas (e.g. CI 3.50.4 vs local
     # newer Flutter SDKs) stay visible without breaking builds.
     deprecated_member_use: info
   exclude:
@@ -64,7 +63,6 @@ linter:
     prefer_final_locals: true
     prefer_single_quotes: true
     unawaited_futures: true
-    unnecessary_await_in_return: true
     unnecessary_breaks: true
     unnecessary_lambdas: true
     unnecessary_parenthesis: true

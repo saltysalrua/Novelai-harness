@@ -97,9 +97,9 @@ class _SeriesPickerPopoverSheetState extends State<_SeriesPickerPopoverSheet> {
                           vertical: AppSpacing.sm,
                         ),
                         semanticSelected: isSelected,
-                        onTap: () => Navigator.of(
-                          context,
-                        ).pop(isSelected ? '' : group.name),
+                        onTap: () =>
+                            Navigator.of(context)
+                                .pop(isSelected ? '' : group.name),
                         child: Row(
                           children: [
                             Icon(

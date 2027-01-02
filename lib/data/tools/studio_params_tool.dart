@@ -27,8 +27,9 @@ typedef StudioEffectivePrompts = ({
 });
 
 /// 按当次参数快照解析当前后端的实际发送串。
-typedef StudioEffectivePromptsResolver =
-    StudioEffectivePrompts Function(NaiGenerationParams params);
+typedef StudioEffectivePromptsResolver = StudioEffectivePrompts Function(
+  NaiGenerationParams params,
+);
 
 /// 回调类型：检查参数是否允许修改
 typedef ParamPermissionChecker = bool Function(String paramKey);

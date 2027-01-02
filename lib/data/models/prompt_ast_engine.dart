@@ -339,9 +339,8 @@ class PromptAstEngine {
       final currentChunk = text.substring(curStart, curEnd);
 
       // 3.1 NAI 官方数值权重前缀 (如 1.2::, -0.5::)
-      final weightPrefixMatch = RegExp(
-        r'^-?\d+(?:\.\d+)?::',
-      ).firstMatch(currentChunk);
+      final weightPrefixMatch = RegExp(r'^-?\d+(?:\.\d+)?::')
+          .firstMatch(currentChunk);
       if (weightPrefixMatch != null) {
         final len = weightPrefixMatch.group(0)!.length;
         curStart += len;
@@ -371,9 +370,8 @@ class PromptAstEngine {
       }
 
       // 3.4 SD 冒号权重后缀 (如 :1.2, :1.2))
-      final sdWeightMatch = RegExp(
-        r':-?\d+(?:\.\d+)?\)?$',
-      ).firstMatch(currentChunk);
+      final sdWeightMatch = RegExp(r':-?\d+(?:\.\d+)?\)?$')
+          .firstMatch(currentChunk);
       if (sdWeightMatch != null && sdWeightMatch.start > 0) {
         curEnd = curStart + sdWeightMatch.start;
         changed = true;

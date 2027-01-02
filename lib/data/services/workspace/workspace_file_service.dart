@@ -317,9 +317,8 @@ class WorkspaceFileService {
       1,
       maxVisitedEntries ?? math.max(fileLimit, defaultMaxSearchVisitedEntries),
     );
-    final canonicalWorkspaceRoot = Directory(
-      workspaceRoot,
-    ).resolveSymbolicLinksSync();
+    final canonicalWorkspaceRoot = Directory(workspaceRoot)
+        .resolveSymbolicLinksSync();
     final hits = <String>[];
     var visitedEntries = 0;
     var scannedFiles = 0;

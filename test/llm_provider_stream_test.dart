@@ -239,9 +239,9 @@ void main() {
         thinkingEffort: effort,
         thinkingParamFormat: format,
         client: MockClient.streaming((request, body) async {
-          captured =
-              jsonDecode(utf8.decode(await body.toBytes()))
-                  as Map<String, dynamic>;
+          captured = jsonDecode(
+            utf8.decode(await body.toBytes()),
+          ) as Map<String, dynamic>;
           return _sse([
             _delta({'content': 'ok'}),
           ]);
@@ -421,9 +421,9 @@ void main() {
       String model = 'test-model',
     }) {
       final client = MockClient.streaming((req, body) async {
-        capturedBody =
-            jsonDecode(utf8.decode(await body.toBytes()))
-                as Map<String, dynamic>;
+        capturedBody = jsonDecode(
+          utf8.decode(await body.toBytes()),
+        ) as Map<String, dynamic>;
         return _sse([
           _delta({'content': 'ok'}),
         ]);
@@ -883,8 +883,7 @@ void main() {
         });
 
         final provider = OpenAiCompatibleProvider(
-          baseUrl:
-              'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions',
+          baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions',
           apiKey: 'test-key',
           model: 'gemini-4-argon',
           reasoning: true,

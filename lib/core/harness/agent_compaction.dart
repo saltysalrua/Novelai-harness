@@ -48,9 +48,9 @@ extension AgentCompaction on AgentHarness {
         .sublist(_contextStartIndex, cut)
         .map((m) => m.id)
         .toSet();
-    final snapshot = _buildRequestMessages(
-      '',
-    ).where((m) => ids.contains(m.id)).toList();
+    final snapshot = _buildRequestMessages('')
+        .where((m) => ids.contains(m.id))
+        .toList();
     _compactionError = null;
     try {
       // 小窗口压缩模型分批迭代；保守字符预算确保中文也不会超窗。

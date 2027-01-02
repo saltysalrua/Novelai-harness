@@ -462,8 +462,7 @@ class WebResearchTool extends AgentTool {
        super(
          name: 'web_research',
          label: '网络搜索与网页提取',
-         description:
-             '联网搜索与网页提取。action：search(query, limit/sub_domain/params) | extract(url/urls) | domains(domains)。',
+         description: '联网搜索与网页提取。action：search(query, limit/sub_domain/params) | extract(url/urls) | domains(domains)。',
          parameters: const {
            'type': 'object',
            'properties': {

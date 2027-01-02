@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:collection';
 import 'dart:convert';
 import 'dart:math' as math;
+
 import 'package:novelai_harness/core/harness/context_memory.dart';
 import 'package:novelai_harness/core/harness/harness_input_queue.dart';
 import 'package:novelai_harness/core/harness/harness_mid_conversation_anchor.dart';

@@ -223,9 +223,8 @@ void main() {
         ..writeAsBytesSync(kTestPngBytes);
       final rawFile = File(p.join(saveDir.path, 'nai_saved_raw.png'))
         ..writeAsBytesSync(kTestPngBytes);
-      File(
-        p.join(saveDir.path, 'image_history.json'),
-      ).writeAsStringSync('[{"id":"x"}]');
+      File(p.join(saveDir.path, 'image_history.json'))
+          .writeAsStringSync('[{"id":"x"}]');
 
       repo.addImageForTesting(
         NaiGeneratedImage(
@@ -485,9 +484,10 @@ void main() {
         isTrue,
       );
 
-      final exported = Directory(
-        exportDir.path,
-      ).listSync(recursive: true).whereType<File>().toList();
+      final exported = Directory(exportDir.path)
+          .listSync(recursive: true)
+          .whereType<File>()
+          .toList();
       expect(exported.length, 2, reason: '重复导出必须产出两个独立文件，不能静默覆盖');
 
       // 命名模板生效：导出到日期子目录，文件名包含种子；SAF 文件名也同源

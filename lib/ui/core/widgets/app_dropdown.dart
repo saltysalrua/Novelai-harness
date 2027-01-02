@@ -1334,9 +1334,8 @@ class _AppDropdownPopoverSheetState<T>
                                   semanticButton: true,
                                   semanticSelected: isSelected,
                                   semanticLabel: item.label,
-                                  onTap: () => Navigator.of(
-                                    context,
-                                  ).pop<({T value})>((value: item.value)),
+                                  onTap: () => Navigator.of(context)
+                                      .pop<({T value})>((value: item.value)),
                                   child: DecoratedBox(
                                     decoration: BoxDecoration(
                                       color: rowBg,

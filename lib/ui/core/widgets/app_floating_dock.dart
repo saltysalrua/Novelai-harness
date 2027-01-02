@@ -1,6 +1,7 @@
 import 'dart:async' show Timer;
 import 'dart:math' as math;
 import 'dart:ui' as ui;
+
 import 'package:flutter/foundation.dart' show ValueListenable, listEquals;
 import 'package:flutter/material.dart';
 import 'package:novelai_harness/ui/core/safe_change_notifier_mixin.dart';

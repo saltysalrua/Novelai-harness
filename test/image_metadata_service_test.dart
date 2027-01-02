@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
@@ -296,103 +297,91 @@ void main() {
       expect(restored.hasData, isTrue);
     });
 
-    test(
-      'embedNovelAiMetadata embeds NovelAI chunks and parseMetadata reads it back correctly',
-      () {
-        final blankImage = img.Image(width: 48, height: 48);
-        final rawPngBytes = Uint8List.fromList(img.encodePng(blankImage));
+    test('embedNovelAiMetadata embeds NovelAI chunks and parseMetadata reads it back correctly', () {
+      final blankImage = img.Image(width: 48, height: 48);
+      final rawPngBytes = Uint8List.fromList(img.encodePng(blankImage));
 
-        const params = NaiGenerationParams(
-          prompt: '1girl, cyberpunk, neon light',
-          negativePrompt: 'blurry, low quality',
-          model: NaiModel.v5Full,
-          sampler: NaiSampler.kDpmpp2m,
-          noiseSchedule: NoiseSchedule.karras,
-          steps: 28,
-          scale: 6.5,
-          width: 832,
-          height: 1216,
-        );
+      const params = NaiGenerationParams(
+        prompt: '1girl, cyberpunk, neon light',
+        negativePrompt: 'blurry, low quality',
+        model: NaiModel.v5Full,
+        sampler: NaiSampler.kDpmpp2m,
+        noiseSchedule: NoiseSchedule.karras,
+        steps: 28,
+        scale: 6.5,
+        width: 832,
+        height: 1216,
+      );
 
-        final pngWithMeta = ImageMetadataService.embedNovelAiMetadata(
-          pngBytes: rawPngBytes,
-          params: params,
-          seed: 987654321,
-        );
+      final pngWithMeta = ImageMetadataService.embedNovelAiMetadata(
+        pngBytes: rawPngBytes,
+        params: params,
+        seed: 987654321,
+      );
 
-        final result = ImageMetadataService.parseMetadata(pngWithMeta);
-        expect(result, isNotNull);
-        expect(result!.prompt, equals('1girl, cyberpunk, neon light'));
-        expect(result.negativePrompt, equals('blurry, low quality'));
-        expect(result.steps, equals(28));
-        expect(result.scale, equals(6.5));
-        expect(result.seed, equals(987654321));
-        expect(result.sampler, equals('k_dpmpp_2m'));
-        expect(result.model, equals('nai-diffusion-5-full'));
-      },
-    );
+      final result = ImageMetadataService.parseMetadata(pngWithMeta);
+      expect(result, isNotNull);
+      expect(result!.prompt, equals('1girl, cyberpunk, neon light'));
+      expect(result.negativePrompt, equals('blurry, low quality'));
+      expect(result.steps, equals(28));
+      expect(result.scale, equals(6.5));
+      expect(result.seed, equals(987654321));
+      expect(result.sampler, equals('k_dpmpp_2m'));
+      expect(result.model, equals('nai-diffusion-5-full'));
+    });
 
-    test(
-      'toMetadataComment embeds full effective prompt/uc with official fields',
-      () {
-        const params = NaiGenerationParams(
-          prompt: '1girl, cyberpunk, neon light',
-          negativePrompt: 'blurry, low quality',
-          model: NaiModel.v5Full,
-          sampler: NaiSampler.kDpmpp2m,
-          noiseSchedule: NoiseSchedule.karras,
-          steps: 28,
-          scale: 6.5,
-          width: 832,
-          height: 1216,
-        );
+    test('toMetadataComment embeds full effective prompt/uc with official fields', () {
+      const params = NaiGenerationParams(
+        prompt: '1girl, cyberpunk, neon light',
+        negativePrompt: 'blurry, low quality',
+        model: NaiModel.v5Full,
+        sampler: NaiSampler.kDpmpp2m,
+        noiseSchedule: NoiseSchedule.karras,
+        steps: 28,
+        scale: 6.5,
+        width: 832,
+        height: 1216,
+      );
 
-        final comment = params.toMetadataComment(seed: 42);
+      final comment = params.toMetadataComment(seed: 42);
 
-        // prompt/uc 携带完整生效文本 (质量词后缀 + UC 预设前缀 + nsfw 前置)
-        expect(
-          comment['prompt'],
-          equals(
-            '1girl, cyberpunk, neon light, very aesthetic, masterpiece, no text',
-          ),
-        );
-        expect(
-          (comment['uc'] as String).startsWith('nsfw, lowres, artistic error'),
-          isTrue,
-        );
-        expect(
-          (comment['uc'] as String).endsWith('blank page, blurry, low quality'),
-          isTrue,
-        );
-        // 官方标准字段
-        expect(comment['version'], equals(1));
-        expect(comment['uncond_scale'], equals(0.0));
-        expect(comment['sm'], isFalse);
-        expect(comment['n_samples'], equals(1));
-        expect(comment['tag_hint_qt'], equals(1));
-        expect(comment['tag_hint_uc_preset'], equals(2));
-        expect(comment['legacy_uc'], isFalse);
-        // v4 多角色结构
-        final v4 = comment['v4_prompt'] as Map<String, dynamic>;
-        expect(
-          (v4['caption'] as Map)['base_caption'],
-          equals(comment['prompt']),
-        );
-        expect(v4['use_order'], isTrue);
-        final v4Neg = comment['v4_negative_prompt'] as Map<String, dynamic>;
-        expect(v4Neg['use_order'], isFalse);
-        expect(
-          (v4Neg['caption'] as Map)['base_caption'],
-          equals(comment['uc']),
-        );
-        // v3 模型不带 v4_prompt 结构且 version 为 'v3'
-        final v3Comment = params
-            .copyWith(model: NaiModel.v3)
-            .toMetadataComment(seed: 42);
-        expect(v3Comment['version'], equals('v3'));
-        expect(v3Comment.containsKey('v4_prompt'), isFalse);
-      },
-    );
+      // prompt/uc 携带完整生效文本 (质量词后缀 + UC 预设前缀 + nsfw 前置)
+      expect(
+        comment['prompt'],
+        equals(
+          '1girl, cyberpunk, neon light, very aesthetic, masterpiece, no text',
+        ),
+      );
+      expect(
+        (comment['uc'] as String).startsWith('nsfw, lowres, artistic error'),
+        isTrue,
+      );
+      expect(
+        (comment['uc'] as String).endsWith('blank page, blurry, low quality'),
+        isTrue,
+      );
+      // 官方标准字段
+      expect(comment['version'], equals(1));
+      expect(comment['uncond_scale'], equals(0.0));
+      expect(comment['sm'], isFalse);
+      expect(comment['n_samples'], equals(1));
+      expect(comment['tag_hint_qt'], equals(1));
+      expect(comment['tag_hint_uc_preset'], equals(2));
+      expect(comment['legacy_uc'], isFalse);
+      // v4 多角色结构
+      final v4 = comment['v4_prompt'] as Map<String, dynamic>;
+      expect((v4['caption'] as Map)['base_caption'], equals(comment['prompt']));
+      expect(v4['use_order'], isTrue);
+      final v4Neg = comment['v4_negative_prompt'] as Map<String, dynamic>;
+      expect(v4Neg['use_order'], isFalse);
+      expect((v4Neg['caption'] as Map)['base_caption'], equals(comment['uc']));
+      // v3 模型不带 v4_prompt 结构且 version 为 'v3'
+      final v3Comment = params
+          .copyWith(model: NaiModel.v3)
+          .toMetadataComment(seed: 42);
+      expect(v3Comment['version'], equals('v3'));
+      expect(v3Comment.containsKey('v4_prompt'), isFalse);
+    });
 
     test(
       'toMetadataComment with multi-character mirrors payload char captions',
@@ -434,8 +423,7 @@ void main() {
       // 官网/第三方 comment：仅带数字提示，无 qualityToggle/qualityPreset/ucPreset 字段
       final naiJson = jsonEncode({
         'prompt': '1girl, solo, very aesthetic, masterpiece, no text',
-        'uc':
-            'nsfw, lowres, artistic error, film grain, scan artifacts, worst quality, bad quality, jpeg artifacts, very displeasing, chromatic aberration, dithering, halftone, screentone, multiple views, logo, too many watermarks, negative space, blank page, blurry, low quality',
+        'uc': 'nsfw, lowres, artistic error, film grain, scan artifacts, worst quality, bad quality, jpeg artifacts, very displeasing, chromatic aberration, dithering, halftone, screentone, multiple views, logo, too many watermarks, negative space, blank page, blurry, low quality',
         'steps': 28,
         'scale': 7.0,
         'seed': 12345678,
@@ -465,8 +453,7 @@ void main() {
     test('restores Light tier from tag_hint_qt 3', () {
       final naiJson = jsonEncode({
         'prompt': '1girl, solo, very aesthetic, amazing quality, no text',
-        'uc':
-            'nsfw, lowres, bad hands, bad anatomy, artistic error, sepia, white haze, worst quality, very displeasing, jpeg artifacts, 0::ai-generated::, extra tag',
+        'uc': 'nsfw, lowres, bad hands, bad anatomy, artistic error, sepia, white haze, worst quality, very displeasing, jpeg artifacts, 0::ai-generated::, extra tag',
         'steps': 28,
         'scale': 7.0,
         'seed': 12345678,
@@ -530,8 +517,7 @@ void main() {
 
     test('strips transparent background tag when hint is set', () {
       final naiJson = jsonEncode({
-        'prompt':
-            '1girl, solo, transparent background, very aesthetic, masterpiece, no text',
+        'prompt': '1girl, solo, transparent background, very aesthetic, masterpiece, no text',
         'uc': 'nsfw, lowres, artistic error, worst quality',
         'steps': 28,
         'scale': 7.0,
@@ -707,35 +693,32 @@ void main() {
       },
     );
 
-    test(
-      'reads UTF-8 Chinese text chunks without mojibake (official site layout)',
-      () {
-        // 官方网页可能把 UTF-8 字节直接写进 tEXt 块，读取侧需 UTF-8 优先探测。
-        // 修复前读取侧按 Latin-1 解码，中文会变成 "ç”·å­©" 乱码。
-        const chinesePrompt =
-            '1girl, nahida_(genshin_impact), 男孩第一人称视角，伸出一只手看手机，屏幕顶部居中显示大号白色时间：“23:27”';
-        const params = NaiGenerationParams(
-          prompt: chinesePrompt,
-          negativePrompt: 'lowres',
-          model: NaiModel.v5Full,
-        );
+    test('reads UTF-8 Chinese text chunks without mojibake (official site layout)', () {
+      // 官方网页可能把 UTF-8 字节直接写进 tEXt 块，读取侧需 UTF-8 优先探测。
+      // 修复前读取侧按 Latin-1 解码，中文会变成 "ç”·å­©" 乱码。
+      const chinesePrompt =
+          '1girl, nahida_(genshin_impact), 男孩第一人称视角，伸出一只手看手机，屏幕顶部居中显示大号白色时间：“23:27”';
+      const params = NaiGenerationParams(
+        prompt: chinesePrompt,
+        negativePrompt: 'lowres',
+        model: NaiModel.v5Full,
+      );
 
-        final blank = img.Image(width: 48, height: 48);
-        final pngWithMeta = ImageMetadataService.embedNovelAiMetadata(
-          pngBytes: Uint8List.fromList(img.encodePng(blank)),
-          params: params,
-          seed: 42,
-        );
+      final blank = img.Image(width: 48, height: 48);
+      final pngWithMeta = ImageMetadataService.embedNovelAiMetadata(
+        pngBytes: Uint8List.fromList(img.encodePng(blank)),
+        params: params,
+        seed: 42,
+      );
 
-        final textData = ImageMetadataService.extractPngTextData(pngWithMeta);
-        expect(textData['Description'], contains('男孩第一人称视角'));
+      final textData = ImageMetadataService.extractPngTextData(pngWithMeta);
+      expect(textData['Description'], contains('男孩第一人称视角'));
 
-        final result = ImageMetadataService.parseMetadata(pngWithMeta);
-        expect(result, isNotNull);
-        expect(result!.prompt, contains('男孩第一人称视角'));
-        expect(result.prompt, contains('大号白色时间'));
-      },
-    );
+      final result = ImageMetadataService.parseMetadata(pngWithMeta);
+      expect(result, isNotNull);
+      expect(result!.prompt, contains('男孩第一人称视角'));
+      expect(result.prompt, contains('大号白色时间'));
+    });
 
     test('falls back to Latin-1 for legacy non-UTF-8 text chunk values', () {
       // 老图可能把 Latin-1 高位字节写进 tEXt；字节序列不是合法 UTF-8 时应回退 Latin-1。
@@ -865,43 +848,40 @@ void _registerBoundedDecompressionTests() {
       return out.toBytes();
     }
 
-    test(
-      'skips 64 MiB zTXt and iTXt zlib bombs while preserving valid tEXt chunks',
-      () {
-        const targetBytes = 64 * 1024 * 1024;
-        final bombRaw = Uint8List(targetBytes)..fillRange(0, targetBytes, 0x41);
-        final zData = ZLibCodec().encode(bombRaw);
+    test('skips 64 MiB zTXt and iTXt zlib bombs while preserving valid tEXt chunks', () {
+      const targetBytes = 64 * 1024 * 1024;
+      final bombRaw = Uint8List(targetBytes)..fillRange(0, targetBytes, 0x41);
+      final zData = ZLibCodec().encode(bombRaw);
 
-        final zTxtData = BytesBuilder(copy: false)
-          ..add(latin1.encode('Comment'))
-          ..addByte(0)
-          ..addByte(0) // zlib compression method
-          ..add(zData);
+      final zTxtData = BytesBuilder(copy: false)
+        ..add(latin1.encode('Comment'))
+        ..addByte(0)
+        ..addByte(0) // zlib compression method
+        ..add(zData);
 
-        final iTxtData = BytesBuilder(copy: false)
-          ..add(latin1.encode('Description'))
-          ..addByte(0)
-          ..addByte(1) // compressed
-          ..addByte(0) // zlib compression method
-          ..addByte(0) // empty language tag
-          ..addByte(0) // empty translated keyword
-          ..add(zData);
+      final iTxtData = BytesBuilder(copy: false)
+        ..add(latin1.encode('Description'))
+        ..addByte(0)
+        ..addByte(1) // compressed
+        ..addByte(0) // zlib compression method
+        ..addByte(0) // empty language tag
+        ..addByte(0) // empty translated keyword
+        ..add(zData);
 
-        final baseImage = img.Image(width: 16, height: 16);
-        baseImage.textData = {'Software': 'NovelAI'};
-        final basePng = Uint8List.fromList(img.encodePng(baseImage));
+      final baseImage = img.Image(width: 16, height: 16);
+      baseImage.textData = {'Software': 'NovelAI'};
+      final basePng = Uint8List.fromList(img.encodePng(baseImage));
 
-        final craftedPng = injectChunksBeforeIend(basePng, [
-          buildPngChunk('zTXt', zTxtData.toBytes()),
-          buildPngChunk('iTXt', iTxtData.toBytes()),
-        ]);
+      final craftedPng = injectChunksBeforeIend(basePng, [
+        buildPngChunk('zTXt', zTxtData.toBytes()),
+        buildPngChunk('iTXt', iTxtData.toBytes()),
+      ]);
 
-        final extracted = ImageMetadataService.extractPngTextData(craftedPng);
-        expect(extracted.containsKey('Comment'), isFalse);
-        expect(extracted.containsKey('Description'), isFalse);
-        expect(extracted['Software'], equals('NovelAI'));
-      },
-    );
+      final extracted = ImageMetadataService.extractPngTextData(craftedPng);
+      expect(extracted.containsKey('Comment'), isFalse);
+      expect(extracted.containsKey('Description'), isFalse);
+      expect(extracted['Software'], equals('NovelAI'));
+    });
 
     test('rejects oversized gzip bomb in stealth alpha LSB metadata', () {
       const targetBytes = 8 * 1024 * 1024; // > 4 MiB stealth cap
@@ -913,75 +893,69 @@ void _registerBoundedDecompressionTests() {
       expect(ImageMetadataService.extractStealthMetadataText(pngBytes), isNull);
     });
 
-    test(
-      'readClipboardImageAsync logs error via DiagnosticLogger and returns (null, null) on failure',
-      () async {
-        TestWidgetsFlutterBinding.ensureInitialized();
-        final logged = <({String scope, String operation})>[];
-        DiagnosticLogger.setSink((
-          message, {
-          required scope,
-          required operation,
-          required sanitizedError,
-          stackTrace,
-        }) {
-          logged.add((scope: scope, operation: operation));
-        });
-        addTearDown(() => DiagnosticLogger.setSink(null));
+    test('readClipboardImageAsync logs error via DiagnosticLogger and returns (null, null) on failure', () async {
+      TestWidgetsFlutterBinding.ensureInitialized();
+      final logged = <({String scope, String operation})>[];
+      DiagnosticLogger.setSink((
+        message, {
+        required scope,
+        required operation,
+        required sanitizedError,
+        stackTrace,
+      }) {
+        logged.add((scope: scope, operation: operation));
+      });
+      addTearDown(() => DiagnosticLogger.setSink(null));
 
-        final result = await ImageMetadataService.readClipboardImageAsync();
-        expect(result.$1, isNull);
-        expect(result.$2, isNull);
-        expect(
-          logged,
-          contains((
-            scope: 'ImageMetadataService',
-            operation: 'readClipboardImageAsync',
-          )),
-        );
-      },
-    );
+      final result = await ImageMetadataService.readClipboardImageAsync();
+      expect(result.$1, isNull);
+      expect(result.$2, isNull);
+      expect(
+        logged,
+        contains((
+          scope: 'ImageMetadataService',
+          operation: 'readClipboardImageAsync',
+        )),
+      );
+    });
 
-    test(
-      'malformed ComfyUI and InvokeAI PNG metadata log via DiagnosticLogger and return null',
-      () {
-        final logged = <({String scope, String operation})>[];
-        DiagnosticLogger.setSink((
-          message, {
-          required scope,
-          required operation,
-          required sanitizedError,
-          stackTrace,
-        }) {
-          logged.add((scope: scope, operation: operation));
-        });
-        addTearDown(() => DiagnosticLogger.setSink(null));
+    test('malformed ComfyUI and InvokeAI PNG metadata log via DiagnosticLogger and return null', () {
+      final logged = <({String scope, String operation})>[];
+      DiagnosticLogger.setSink((
+        message, {
+        required scope,
+        required operation,
+        required sanitizedError,
+        stackTrace,
+      }) {
+        logged.add((scope: scope, operation: operation));
+      });
+      addTearDown(() => DiagnosticLogger.setSink(null));
 
-        final comfyImg = img.Image(width: 8, height: 8)
-          ..textData = {'prompt': '{invalid json'};
-        final badComfyPng = Uint8List.fromList(img.encodePng(comfyImg));
-        expect(ImageMetadataService.parseMetadata(badComfyPng), isNull);
-        expect(
-          logged,
-          contains((
-            scope: 'ImageMetadataService',
-            operation: 'parseComfyUiMetadata',
-          )),
-        );
+      final comfyImg = img.Image(width: 8, height: 8)
+        ..textData = {'prompt': '{invalid json'};
+      final badComfyPng = Uint8List.fromList(img.encodePng(comfyImg));
+      expect(ImageMetadataService.parseMetadata(badComfyPng), isNull);
+      expect(
+        logged,
+        contains((
+          scope: 'ImageMetadataService',
+          operation: 'parseComfyUiMetadata',
+        )),
+      );
 
-        logged.clear();
-        final invokeImg = img.Image(width: 8, height: 8)
-          ..textData = {'sd-metadata': '{invalid json'};
-        final badInvokePng = Uint8List.fromList(img.encodePng(invokeImg));
-        expect(ImageMetadataService.parseMetadata(badInvokePng), isNull);
-        expect(
-          logged,
-          contains((
-            scope: 'ImageMetadataService',
-            operation: 'parseInvokeAiMetadata',
-          )),
-        );
-      },
-    );
+      logged.clear();
+      final invokeImg = img.Image(width: 8, height: 8)
+        ..textData = {'sd-metadata': '{invalid json'};
+      final badInvokePng = Uint8List.fromList(img.encodePng(invokeImg));
+      expect(ImageMetadataService.parseMetadata(badInvokePng), isNull);
+      expect(
+        logged,
+        contains((
+          scope: 'ImageMetadataService',
+          operation: 'parseInvokeAiMetadata',
+        )),
+      );
+    });
   });
 }

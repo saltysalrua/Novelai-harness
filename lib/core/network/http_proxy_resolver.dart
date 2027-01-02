@@ -662,9 +662,9 @@ bool _matchesBypassRule(String host, int? port, String rawRule) {
 
   // 通配符规则（如 192.168.*、*.local、127.*）
   if (ruleHost.contains('*') || ruleHost.contains('?')) {
-    final escaped = RegExp.escape(
-      ruleHost,
-    ).replaceAll(r'\*', '.*').replaceAll(r'\?', '.');
+    final escaped = RegExp.escape(ruleHost)
+        .replaceAll(r'\*', '.*')
+        .replaceAll(r'\?', '.');
     return RegExp('^$escaped\$').hasMatch(host);
   }
 

@@ -261,48 +261,45 @@ void main() {
       },
     );
 
-    test(
-      'custom mode on V5 sends continuous decimal centers for every enabled character',
-      () {
-        const params = NaiGenerationParams(
-          prompt: 'sunset',
-          model: NaiModel.v5Full,
-          characterAiPosition: false,
-          characterPrompts: [
-            NaiCharacterPrompt(
-              id: 'bbbb0001',
-              name: 'A',
-              prompt: 'girl',
-              useCustomPosition: true,
-              positionX: 0.123,
-              positionY: 0.456,
-            ),
-            NaiCharacterPrompt(
-              id: 'bbbb0002',
-              name: 'B',
-              prompt: 'girl',
-              // 未手动定位 → 按启用顺序自动布局
-            ),
-          ],
-        );
-        final parameters =
-            params.toApiPayload()['parameters'] as Map<String, dynamic>;
-        expect(parameters['use_coords'], isTrue);
-        final entries = parameters['characterPrompts'] as List<dynamic>;
-        expect(entries, hasLength(2));
-        final firstCenter =
-            (entries[0] as Map<String, dynamic>)['center']
-                as Map<String, dynamic>;
-        expect(firstCenter['x'], closeTo(0.123, 0.001));
-        expect(firstCenter['y'], closeTo(0.456, 0.001));
-        // 未手动定位的第二个角色落到两角色自动布局右侧
-        final secondCenter =
-            (entries[1] as Map<String, dynamic>)['center']
-                as Map<String, dynamic>;
-        expect(secondCenter['x'], closeTo(0.75, 0.001));
-        expect(secondCenter['y'], closeTo(0.5, 0.001));
-      },
-    );
+    test('custom mode on V5 sends continuous decimal centers for every enabled character', () {
+      const params = NaiGenerationParams(
+        prompt: 'sunset',
+        model: NaiModel.v5Full,
+        characterAiPosition: false,
+        characterPrompts: [
+          NaiCharacterPrompt(
+            id: 'bbbb0001',
+            name: 'A',
+            prompt: 'girl',
+            useCustomPosition: true,
+            positionX: 0.123,
+            positionY: 0.456,
+          ),
+          NaiCharacterPrompt(
+            id: 'bbbb0002',
+            name: 'B',
+            prompt: 'girl',
+            // 未手动定位 → 按启用顺序自动布局
+          ),
+        ],
+      );
+      final parameters =
+          params.toApiPayload()['parameters'] as Map<String, dynamic>;
+      expect(parameters['use_coords'], isTrue);
+      final entries = parameters['characterPrompts'] as List<dynamic>;
+      expect(entries, hasLength(2));
+      final firstCenter =
+          (entries[0] as Map<String, dynamic>)['center']
+              as Map<String, dynamic>;
+      expect(firstCenter['x'], closeTo(0.123, 0.001));
+      expect(firstCenter['y'], closeTo(0.456, 0.001));
+      // 未手动定位的第二个角色落到两角色自动布局右侧
+      final secondCenter =
+          (entries[1] as Map<String, dynamic>)['center']
+              as Map<String, dynamic>;
+      expect(secondCenter['x'], closeTo(0.75, 0.001));
+      expect(secondCenter['y'], closeTo(0.5, 0.001));
+    });
 
     test('custom mode on V4 quantizes coordinates to the 5x5 grid', () {
       const params = NaiGenerationParams(
@@ -655,18 +652,12 @@ void main() {
       expect(result.content, contains('自定义定位'));
     });
 
-    test(
-      'AI position mode report hides default coordinates to avoid nudging custom positioning',
-      () {
-        final report = buildCharacterPromptsReport(
-          characters,
-          aiPosition: true,
-        );
-        expect(report, contains('AI 自动布局'));
-        expect(report, isNot(contains('position_x')));
-        expect(report, isNot(contains('position_y')));
-      },
-    );
+    test('AI position mode report hides default coordinates to avoid nudging custom positioning', () {
+      final report = buildCharacterPromptsReport(characters, aiPosition: true);
+      expect(report, contains('AI 自动布局'));
+      expect(report, isNot(contains('position_x')));
+      expect(report, isNot(contains('position_y')));
+    });
 
     test(
       'CharacterPromptsTool: 省略 args/action 默认 list，写参智能推断且仅传 id 不误删',

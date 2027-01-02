@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
+
 import 'package:archive/archive.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:novelai_harness/core/harness/skills/skills.dart';
@@ -126,54 +127,50 @@ void main() {
     expect(package.files.keys, ['SKILL.md']);
   });
 
-  test(
-    'directory preview does not install, source can be removed after confirmation',
-    () async {
-      final source = Directory(p.join(temp.path, 'source'));
-      for (final entry in _files('').entries) {
-        final file = File(p.join(source.path, entry.key));
-        await file.parent.create(recursive: true);
-        await file.writeAsBytes(entry.value);
-      }
-      final package = await service.readImportDirectory(source.path);
-      expect(await Directory(p.join(temp.path, 'managed')).exists(), isFalse);
-      final installed = await service.install(package, package.skill);
-      expect(installed.packageId, startsWith('pkg_'));
-      expect(await source.exists(), isTrue);
-      await source.delete(recursive: true);
-      final restored = Skill.fromJson(
-        jsonDecode(jsonEncode(installed.toJson())) as Map<String, dynamic>,
-      );
-      final restarted = SkillPackageService(
-        rootDirectory: () async => Directory(p.join(temp.path, 'managed')),
-      );
-      expect(
-        utf8.decode(
-          await restarted.readResource(restored, 'references/guide.md'),
-        ),
-        '参考内容 0123456789',
-      );
-      final edited = restored.copyWith(systemPrompt: 'edited instructions');
-      final exported = SkillPackageService.decodeImport(
-        await restarted.exportPackage(edited),
-        'round-trip.zip',
-      );
-      expect(exported.skill.systemPrompt, 'edited instructions');
-      expect(exported.skill.extraFrontmatter, installed.extraFrontmatter);
-      expect(exported.files['assets/template.bin'], [0, 255, 20, 42]);
-      expect(
-        exported.files['scripts/example.py'],
-        package.files['scripts/example.py'],
-      );
-      await restarted.deletePackage(restored);
-      expect(
-        await Directory(
-          p.join(temp.path, 'managed', restored.packageId!),
-        ).exists(),
-        isFalse,
-      );
-    },
-  );
+  test('directory preview does not install, source can be removed after confirmation', () async {
+    final source = Directory(p.join(temp.path, 'source'));
+    for (final entry in _files('').entries) {
+      final file = File(p.join(source.path, entry.key));
+      await file.parent.create(recursive: true);
+      await file.writeAsBytes(entry.value);
+    }
+    final package = await service.readImportDirectory(source.path);
+    expect(await Directory(p.join(temp.path, 'managed')).exists(), isFalse);
+    final installed = await service.install(package, package.skill);
+    expect(installed.packageId, startsWith('pkg_'));
+    expect(await source.exists(), isTrue);
+    await source.delete(recursive: true);
+    final restored = Skill.fromJson(
+      jsonDecode(jsonEncode(installed.toJson())) as Map<String, dynamic>,
+    );
+    final restarted = SkillPackageService(
+      rootDirectory: () async => Directory(p.join(temp.path, 'managed')),
+    );
+    expect(
+      utf8.decode(
+        await restarted.readResource(restored, 'references/guide.md'),
+      ),
+      '参考内容 0123456789',
+    );
+    final edited = restored.copyWith(systemPrompt: 'edited instructions');
+    final exported = SkillPackageService.decodeImport(
+      await restarted.exportPackage(edited),
+      'round-trip.zip',
+    );
+    expect(exported.skill.systemPrompt, 'edited instructions');
+    expect(exported.skill.extraFrontmatter, installed.extraFrontmatter);
+    expect(exported.files['assets/template.bin'], [0, 255, 20, 42]);
+    expect(
+      exported.files['scripts/example.py'],
+      package.files['scripts/example.py'],
+    );
+    await restarted.deletePackage(restored);
+    expect(
+      await Directory(p.join(temp.path, 'managed', restored.packageId!))
+          .exists(),
+      isFalse,
+    );
+  });
 
   test('independent installs never overwrite each other', () async {
     final package = SkillPackageService.decodeImport(_zip(_files()), 'a.zip');
@@ -210,50 +207,47 @@ void main() {
     },
   );
 
-  test(
-    'blocks traversal, absolute paths, ADS, aliases and file-directory collisions',
-    () {
-      for (final bad in [
-        '../escape',
-        '/absolute',
-        'C:/absolute',
-        'assets/../escape',
-        'assets//bad',
-        'assets/a:stream',
-        'assets/CON.txt',
-        'assets/trailing.',
-        'assets/trailing ',
-      ]) {
-        expect(
-          () => SkillPackageService.decodeImport(
-            _zip({
-              ..._files(''),
-              bad: [1],
-            }),
-            'a.zip',
-          ),
-          throwsFormatException,
-          reason: bad,
-        );
-      }
-      for (final files in [
-        {
-          ..._files(''),
-          'A.txt': [1],
-          'a.txt': [2],
-        },
-        {
-          ..._files(''),
-          'references': [1],
-        },
-      ]) {
-        expect(
-          () => SkillPackageService.decodeImport(_zip(files), 'a.zip'),
-          throwsFormatException,
-        );
-      }
-    },
-  );
+  test('blocks traversal, absolute paths, ADS, aliases and file-directory collisions', () {
+    for (final bad in [
+      '../escape',
+      '/absolute',
+      'C:/absolute',
+      'assets/../escape',
+      'assets//bad',
+      'assets/a:stream',
+      'assets/CON.txt',
+      'assets/trailing.',
+      'assets/trailing ',
+    ]) {
+      expect(
+        () => SkillPackageService.decodeImport(
+          _zip({
+            ..._files(''),
+            bad: [1],
+          }),
+          'a.zip',
+        ),
+        throwsFormatException,
+        reason: bad,
+      );
+    }
+    for (final files in [
+      {
+        ..._files(''),
+        'A.txt': [1],
+        'a.txt': [2],
+      },
+      {
+        ..._files(''),
+        'references': [1],
+      },
+    ]) {
+      expect(
+        () => SkillPackageService.decodeImport(_zip(files), 'a.zip'),
+        throwsFormatException,
+      );
+    }
+  });
 
   test('ZIP symlinks are rejected before content extraction', () {
     final archive = Archive()
@@ -274,9 +268,8 @@ void main() {
   test('limits advertised and actual decompressed sizes', () {
     final bytes = _zip(_files(''));
     // 中央目录第一项的 uncompressed size。伪造很小的声明值也不能绕过输出限额。
-    final headerOffset = ZipDirectory.read(
-      InputStream(bytes),
-    ).centralDirectoryOffset;
+    final headerOffset = ZipDirectory.read(InputStream(bytes))
+        .centralDirectoryOffset;
     final data = ByteData.sublistView(bytes);
     data.setUint32(headerOffset + 24, 1, Endian.little);
     expect(
@@ -420,100 +413,90 @@ void main() {
     },
   );
 
-  test(
-    'readImportBytes and readImportFile support mobile bytes and extensionless cache paths',
-    () async {
-      final zipBytes = _zip(_files('example-skill/'));
-      final fromBytes = await service.readImportBytes(zipBytes, 'demo.skill');
-      expect(fromBytes.skill.id, 'example-skill');
-      expect(fromBytes.files.keys, contains('references/guide.md'));
+  test('readImportBytes and readImportFile support mobile bytes and extensionless cache paths', () async {
+    final zipBytes = _zip(_files('example-skill/'));
+    final fromBytes = await service.readImportBytes(zipBytes, 'demo.skill');
+    expect(fromBytes.skill.id, 'example-skill');
+    expect(fromBytes.files.keys, contains('references/guide.md'));
 
-      final cachedFile = File(p.join(temp.path, 'content_cache_item'));
-      await cachedFile.writeAsBytes(zipBytes, flush: true);
+    final cachedFile = File(p.join(temp.path, 'content_cache_item'));
+    await cachedFile.writeAsBytes(zipBytes, flush: true);
 
-      final fromFallback = await service.readImportFile(
-        cachedFile.path,
-        filename: 'demo.skill',
-      );
-      expect(fromFallback.skill.id, 'example-skill');
-      expect(fromFallback.files.keys, contains('assets/template.bin'));
-    },
-  );
+    final fromFallback = await service.readImportFile(
+      cachedFile.path,
+      filename: 'demo.skill',
+    );
+    expect(fromFallback.skill.id, 'example-skill');
+    expect(fromFallback.files.keys, contains('assets/template.bin'));
+  });
 
-  test(
-    'Windows backslash ZIP entries, lowercase skill.md, junk files and multi-skill archives work',
-    () async {
-      final winZip = _zip({
-        r'win-pack\skill.md': utf8.encode(_md),
-        r'win-pack\references\guide.md': utf8.encode('# Guide'),
-        '__MACOSX/win-pack/._skill.md': [0, 1, 2],
-        r'win-pack\Thumbs.db': [9, 9],
-      });
-      final single = SkillPackageService.decodeImport(winZip, 'win.zip');
-      expect(single.skill.id, 'example-skill');
-      expect(single.skill.resourcePaths, ['references/guide.md']);
-      expect(single.files.containsKey('SKILL.md'), isTrue);
+  test('Windows backslash ZIP entries, lowercase skill.md, junk files and multi-skill archives work', () async {
+    final winZip = _zip({
+      r'win-pack\skill.md': utf8.encode(_md),
+      r'win-pack\references\guide.md': utf8.encode('# Guide'),
+      '__MACOSX/win-pack/._skill.md': [0, 1, 2],
+      r'win-pack\Thumbs.db': [9, 9],
+    });
+    final single = SkillPackageService.decodeImport(winZip, 'win.zip');
+    expect(single.skill.id, 'example-skill');
+    expect(single.skill.resourcePaths, ['references/guide.md']);
+    expect(single.files.containsKey('SKILL.md'), isTrue);
 
-      final multiZip = _zip({
-        'bundle/alpha/SKILL.md': utf8.encode(
-          '---\nname: alpha-skill\ndescription: Alpha skill\n---\nalpha body',
-        ),
-        'bundle/alpha/ref.txt': utf8.encode('alpha ref'),
-        'bundle/beta/skill.md': utf8.encode(
-          '---\nname: beta-skill\ndescription: Beta skill\n---\nbeta body',
-        ),
-      });
-      final multi = SkillPackageService.decodeImportAll(multiZip, 'bundle.zip');
-      expect(multi.map((p) => p.skill.id), ['alpha-skill', 'beta-skill']);
-      expect(multi.first.skill.resourcePaths, ['ref.txt']);
+    final multiZip = _zip({
+      'bundle/alpha/SKILL.md': utf8.encode(
+        '---\nname: alpha-skill\ndescription: Alpha skill\n---\nalpha body',
+      ),
+      'bundle/alpha/ref.txt': utf8.encode('alpha ref'),
+      'bundle/beta/skill.md': utf8.encode(
+        '---\nname: beta-skill\ndescription: Beta skill\n---\nbeta body',
+      ),
+    });
+    final multi = SkillPackageService.decodeImportAll(multiZip, 'bundle.zip');
+    expect(multi.map((p) => p.skill.id), ['alpha-skill', 'beta-skill']);
+    expect(multi.first.skill.resourcePaths, ['ref.txt']);
 
-      // LoadSkillTool 规范化 ./ 与 \ 资源路径
-      final installed = await service.install(single, single.skill);
-      final tool = LoadSkillTool(
-        skillResolver: (_) => installed,
-        availableSkillIds: () => [installed.id],
-        readResource: service.readResource,
-      );
-      final r1 = await tool.execute('c1', {
-        'skill_name': installed.id,
-        'path': './references/guide.md',
-      });
-      expect(r1.isError, isFalse);
-      expect(r1.content, contains('# Guide'));
-      final r2 = await tool.execute('c2', {
-        'skill_name': installed.id,
-        'path': r'references\guide.md',
-      });
-      expect(r2.isError, isFalse);
-      expect(r2.content, contains('# Guide'));
-    },
-  );
+    // LoadSkillTool 规范化 ./ 与 \ 资源路径
+    final installed = await service.install(single, single.skill);
+    final tool = LoadSkillTool(
+      skillResolver: (_) => installed,
+      availableSkillIds: () => [installed.id],
+      readResource: service.readResource,
+    );
+    final r1 = await tool.execute('c1', {
+      'skill_name': installed.id,
+      'path': './references/guide.md',
+    });
+    expect(r1.isError, isFalse);
+    expect(r1.content, contains('# Guide'));
+    final r2 = await tool.execute('c2', {
+      'skill_name': installed.id,
+      'path': r'references\guide.md',
+    });
+    expect(r2.isError, isFalse);
+    expect(r2.content, contains('# Guide'));
+  });
 
-  test(
-    'pruneOrphanedPackages removes unreferenced pkg_* dirs and keeps active/unrelated dirs',
-    () async {
-      final pkg = SkillPackageService.decodeImport(_zip(_files()), 'a.zip');
-      final active = await service.install(pkg, pkg.skill);
-      final orphan = await service.install(pkg, pkg.skill);
-      final rootDir = Directory(p.join(temp.path, 'managed'));
-      final unrelated = Directory(p.join(rootDir.path, 'keep_me'))
-        ..createSync();
+  test('pruneOrphanedPackages removes unreferenced pkg_* dirs and keeps active/unrelated dirs', () async {
+    final pkg = SkillPackageService.decodeImport(_zip(_files()), 'a.zip');
+    final active = await service.install(pkg, pkg.skill);
+    final orphan = await service.install(pkg, pkg.skill);
+    final rootDir = Directory(p.join(temp.path, 'managed'));
+    final unrelated = Directory(p.join(rootDir.path, 'keep_me'))..createSync();
 
-      final removed = await service.pruneOrphanedPackages({
-        active.packageId!,
-      }, minAge: Duration.zero);
-      expect(removed, 1);
-      expect(
-        Directory(p.join(rootDir.path, active.packageId!)).existsSync(),
-        isTrue,
-      );
-      expect(
-        Directory(p.join(rootDir.path, orphan.packageId!)).existsSync(),
-        isFalse,
-      );
-      expect(unrelated.existsSync(), isTrue);
-    },
-  );
+    final removed = await service.pruneOrphanedPackages({
+      active.packageId!,
+    }, minAge: Duration.zero);
+    expect(removed, 1);
+    expect(
+      Directory(p.join(rootDir.path, active.packageId!)).existsSync(),
+      isTrue,
+    );
+    expect(
+      Directory(p.join(rootDir.path, orphan.packageId!)).existsSync(),
+      isFalse,
+    );
+    expect(unrelated.existsSync(), isTrue);
+  });
 
   test('Skill category round-trips through SKILL.md and JSON', () {
     const skill = Skill(

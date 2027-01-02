@@ -2,7 +2,7 @@
 
 ## 项目概要
 project:
-  type: Flutter 跨平台应用 (Dart 3.12+ / Impeller 全平台渲染引擎 / Windows, macOS, Linux, Android)
+  type: Flutter 跨平台应用 (Dart 3.14+ / Impeller 全平台渲染引擎 / Windows, macOS, Linux, Android)
   architecture: 三层架构 (Core Harness / Data / UI) + MVVM (StudioViewModel 薄协调器 + 10 个 Scoped 领域控制器 + CanvasModeController / SyncChangeBus；设置域收敛于 SettingsController)
   ui_style: Material 3 + 亮/暗/跟随系统主题 + MD3 动态强调色 (AppTheme / AppAccentController) + 统一设计令牌 (AppTokens / AppOpacity / ThemeContextX / AppMotion / AppHaptics / AppTooltip) + MiSans 字体 + 宽屏三栏/窄屏双舞台 (< 900px) + 中英多语言 (lib/l10n/ ARB)
   extras: Cloudflare Workers + D1 全域云同步 v2 (E2EE)、Windows RTX VSR 本地放大、多协议 LLM (OpenAI Chat/Responses、Anthropic、Gemini Interactions) + CodeMode + MCP (HTTP/Stdio)、本地量化语义向量/Rerank、ComfyUI Bridge、AnySearch
@@ -59,7 +59,7 @@ when_to_do:
 how_to_do:
   dart_syntax:
     - 严格静态类型: analysis_options.yaml 已启用 strict-casts / strict-inference / strict-raw-types，严禁无理由 dynamic 或隐式强转 (仅外部原始 JSON 边界除外)
-    - 遵守项目 Lint: 统一使用 package:novelai_harness/... 导入 (always_use_package_imports，零相对路径 export)，并满足 always_declare_return_types、avoid_dynamic_calls、avoid_void_async、cancel_subscriptions、close_sinks、directives_ordering、discarded_futures、only_throw_errors、prefer_const_declarations、prefer_final_locals、prefer_single_quotes、unawaited_futures、unnecessary_await_in_return、unnecessary_breaks、unnecessary_lambdas、unnecessary_parenthesis、use_colored_box、use_decorated_box、use_super_parameters
+    - 遵守项目 Lint: 统一使用 package:novelai_harness/... 导入 (always_use_package_imports，零相对路径 export)，并满足 always_declare_return_types、avoid_dynamic_calls、avoid_void_async、cancel_subscriptions、close_sinks、directives_ordering、discarded_futures、only_throw_errors、prefer_const_declarations、prefer_final_locals、prefer_single_quotes、unawaited_futures、unnecessary_breaks、unnecessary_lambdas、unnecessary_parenthesis、use_colored_box、use_decorated_box、use_super_parameters
     - 条件分流优先使用 Pattern Matching 与 switch 表达式；私有变量与内部方法严格以 _ 开头，命名清晰直接
     - 错误处理与诊断: 禁止新增静默空 catch (...) {}，统一通过 DiagnosticLogger.logError(...) 记录错误、DiagnosticLogger.logInfo(...) 记录结构化运行信息（禁止在 DiagnosticLogger.setSink / setInfoSink 之外直接调用 debugPrint）；若删减了既有存量命中，须同步收紧 tool/gates/baselines.dart 中对应的 8 张对称精确棘轮基线表 (kEmptyCatchBaseline / kEmptyOnClauseBaseline / kEmptyCatchErrorBaseline / kDataToFlutterUiBaseline / kUiToCoreHarnessBaseline / kSettingsStudioCrossFeatureBaseline / kRawSpacingBaseline / kRawOpacityBaseline)
     - 杜绝废弃 API: 统一使用 withValues(alpha: ...) 替代 withOpacity；使用 CardThemeData 替代 CardTheme
