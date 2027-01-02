@@ -3,12 +3,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
-import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
-import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
-import 'package:novelai_harness/ui/core/widgets/app_bottom_sheet.dart';
 import 'package:novelai_harness/ui/core/widgets/app_context_menu_region.dart';
-import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
-import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toast.dart';
 
 /// UI 层对话媒体交互载荷（零 `core/harness` 依赖，严格遵循 MVVM 分层边界）。
@@ -130,7 +125,7 @@ Future<void> triggerChatMediaOpenExternal(
   }
 }
 
-/// 统一弹出聊天区媒体操作菜单：桌面端在指针处弹出右键菜单，移动端长按弹出底部操作表。
+/// 统一弹出聊天区媒体上下文菜单（桌面端右键、移动端长按共用 [showAppContextMenu]）。
 void showChatMediaContextMenu(
   BuildContext context, {
   required Offset position,
@@ -169,115 +164,5 @@ void showChatMediaContextMenu(
     ),
   ];
 
-  if (context.isDesktopPlatform) {
-    showAppContextMenu(context, position: position, actions: actions);
-    return;
-  }
-
-  unawaited(
-    showAppBottomSheet<void>(
-      context: context,
-      builder: (sheetCtx) => _ChatMediaMobileActionSheet(
-        title: media.fileName?.trim().isNotEmpty == true
-            ? media.fileName!.trim()
-            : null,
-        actions: actions,
-      ),
-    ),
-  );
-}
-
-class _ChatMediaMobileActionSheet extends StatelessWidget {
-  final String? title;
-  final List<ContextMenuAction> actions;
-
-  const _ChatMediaMobileActionSheet({this.title, required this.actions});
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.colors;
-    return SafeArea(
-      top: false,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(
-          AppSpacing.md,
-          AppSpacing.xs,
-          AppSpacing.md,
-          AppSpacing.md,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (title != null && title!.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  AppSpacing.sm,
-                  AppSpacing.xs,
-                  AppSpacing.sm,
-                  AppSpacing.sm,
-                ),
-                child: Text(
-                  title!,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w600,
-                    color: colors.textSecondary,
-                  ),
-                ),
-              ),
-            for (final action in actions)
-              if (action is ContextMenuItem)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: AppSpacing.xs),
-                  child: AppTactileSurface(
-                    tier: AppTactileTier.row,
-                    borderRadius: BorderRadius.circular(AppRadius.md),
-                    focusBorderRadius: BorderRadius.circular(AppRadius.md),
-                    backgroundColor: colors.mutedBackground,
-                    hoverColor: context.controlHoverOver(
-                      colors.mutedBackground,
-                    ),
-                    semanticButton: true,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.md,
-                      vertical: AppSpacing.smMd,
-                    ),
-                    onTap: () {
-                      Navigator.of(context).pop();
-                      action.onTap?.call();
-                    },
-                    child: Row(
-                      children: [
-                        Icon(
-                          action.icon,
-                          size: 18,
-                          color: action.isDestructive
-                              ? colors.error
-                              : colors.textPrimary,
-                        ),
-                        const SizedBox(width: AppSpacing.smMd),
-                        Expanded(
-                          child: Text(
-                            action.label,
-                            style: TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w500,
-                              color: action.isDestructive
-                                  ? colors.error
-                                  : colors.textPrimary,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-          ],
-        ),
-      ),
-    );
-  }
+  showAppContextMenu(context, position: position, actions: actions);
 }
