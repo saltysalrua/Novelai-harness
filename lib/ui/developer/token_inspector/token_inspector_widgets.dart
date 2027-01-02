@@ -160,7 +160,9 @@ class _ContrastRow extends StatelessWidget {
         ),
         const SizedBox(width: AppSpacing.sm),
         AppBadge(
-          label: passAaa ? 'AAA' : (passAa ? 'AA' : 'FAIL'),
+          label: passAaa
+              ? 'AAA'
+              : (passAa ? 'AA' : context.l10n.tokenInspectorWcagFail),
           variant: passAaa
               ? AppBadgeVariant.success
               : (passAa ? AppBadgeVariant.primary : AppBadgeVariant.error),
@@ -211,6 +213,12 @@ class _ShadowScalePreviewColumn extends StatelessWidget {
               shadow: scopedContext.shadowComposerFocused,
             ),
             (name: 'shadowElevated', shadow: scopedContext.shadowElevated),
+            (name: 'shadowBoardCard', shadow: scopedContext.shadowBoardCard),
+            (
+              name: 'shadowBoardToolbar',
+              shadow: scopedContext.shadowBoardToolbar,
+            ),
+            (name: 'shadowBoardNote', shadow: scopedContext.shadowBoardNote),
             (
               name: scopedContext.l10n.tokenInspectorShadowDialogUnscaled,
               shadow: scopedContext.shadowDialog,
@@ -280,7 +288,7 @@ class _TypographySample extends StatelessWidget {
             style: AppTheme.monoStyle(fontSize: 10.5, color: colors.textMuted),
           ),
           const SizedBox(height: AppSpacing.xxs),
-          Text('SaltToast — 0123456789 AaBbCc', style: style),
+          Text('SaltToast 盐吐司 — 0123456789 AaBbCc', style: style),
         ],
       ),
     );
@@ -686,12 +694,16 @@ class _TokenChipTile extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(
-              name,
-              style: AppTheme.monoStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w600,
-                color: colors.textPrimary,
+            Flexible(
+              child: Text(
+                name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppTheme.monoStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                  color: colors.textPrimary,
+                ),
               ),
             ),
             const SizedBox(width: AppSpacing.sm),
@@ -704,11 +716,15 @@ class _TokenChipTile extends StatelessWidget {
                 animate: false,
               )
             else
-              Text(
-                value,
-                style: AppTheme.monoStyle(
-                  fontSize: 10.5,
-                  color: colors.textMuted,
+              Flexible(
+                child: Text(
+                  value,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTheme.monoStyle(
+                    fontSize: 10.5,
+                    color: colors.textMuted,
+                  ),
                 ),
               ),
           ],

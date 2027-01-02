@@ -109,7 +109,7 @@ abstract final class DiagnosticLogger {
   );
 
   static final RegExp _jsonSensitiveFieldPattern = RegExp(
-    r'("(?:api[_-]?key|access[_-]?token|refresh[_-]?token|sync[_-]?token|auth[_-]?token|token|secret|password|passphrase|proxy-authorization|authorization|x-goog-api-key|x-api-key|x-auth-token|set-cookie|cookie)"\s*:\s*")([^"]*)(")',
+    r'("(?:(?:[a-z0-9]+[_-])*(?:api[_-]?key|access[_-]?token|refresh[_-]?token|sync[_-]?token|auth[_-]?token|token|secret|password|passphrase)|proxy-authorization|authorization|x-goog-api-key|x-api-key|x-auth-token|set-cookie|cookie)"\s*:\s*")([^"]*)(")',
     caseSensitive: false,
   );
 
@@ -125,12 +125,12 @@ abstract final class DiagnosticLogger {
   );
 
   static final RegExp _kvSensitivePattern = RegExp(
-    r'(\b(?:api[_-]?key|access[_-]?token|refresh[_-]?token|sync[_-]?token|auth[_-]?token|x-goog-api-key|proxy-authorization|x-auth-token|token|secret|password|passphrase)\s*[=:]\s*)(?:(?:\[REDACTED\]|[^\s&;,}\]])+)',
+    r'(\b(?:(?:[a-z0-9]+[_-])*(?:api[_-]?key|access[_-]?token|refresh[_-]?token|sync[_-]?token|auth[_-]?token|token|secret|password|passphrase)|x-goog-api-key|proxy-authorization|x-auth-token)\s*[=:]\s*)(?:(?:\[REDACTED\]|[^\s&;,}\]])+)',
     caseSensitive: false,
   );
 
   static final RegExp _knownTokenPrefixPattern = RegExp(
-    r'\b(?:pst-[A-Za-z0-9_-]{8,}|sk-(?:ant-|proj-)?[A-Za-z0-9_-]{12,}|AIza[A-Za-z0-9_-]{16,}|gh[pousr]_[A-Za-z0-9_]{16,})',
+    r'\b(?:pst-[A-Za-z0-9_-]{8,}|sk-(?:ant-|proj-)?[A-Za-z0-9_-]{12,}|AIza[A-Za-z0-9_-]{16,}|gh[pousr]_[A-Za-z0-9_]{16,}|st_mcp_[A-Za-z0-9_-]{16,})',
   );
 
   /// Binds (or clears when `null`) a custom error log sink such as `debugPrint`.

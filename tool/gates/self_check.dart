@@ -1563,6 +1563,66 @@ abstract final class CloudflareWorkerBundle {
         'expected stale story registry to fail',
       );
 
+      final syntaxFile = File('${storiesDir.path}/syntax_story.dart');
+      syntaxFile.writeAsStringSync(
+        "import 'package:flutter/material.dart';\n"
+        "import 'package:novelai_harness/ui/developer/dev_story.dart';\n"
+        '@DevStory(\n'
+        '  /* outer /* nested ) block comment */ still comment */\n'
+        "  id: 'core.syntax',\n"
+        '  category: DevStoryCategory.core,\n'
+        '  title:\n'
+        "      'Adjacent '\n"
+        "      'Multi-line ' r'Raw (Title)',\n"
+        "  subtitle: '''Triple\n"
+        "Quoted ) Subtitle''',\n"
+        '  icon: Icons.code_rounded,\n'
+        '  width: 420,\n'
+        '  estimatedHeight: 510,\n'
+        ')\n'
+        '/* comment before pragma */\n'
+        "@pragma('vm:entry-point')\n"
+        'Widget buildSyntaxStory(BuildContext context, DevStoryContext ctx) =>\n'
+        '    const SizedBox.shrink();\n',
+      );
+      final parsedSyntax = generateDevStoryRegistry(rootDir: tempDir.path);
+      final syntaxStory = parsedSyntax.stories
+          .where((s) => s.id == 'core.syntax')
+          .firstOrNull;
+      expect(
+        parsedSyntax.ok &&
+            syntaxStory != null &&
+            syntaxStory.titleLiteral == "'Adjacent Multi-line Raw (Title)'" &&
+            syntaxStory.subtitleLiteral == r"'Triple\nQuoted ) Subtitle'",
+        'dev-story-codegen-parses-hardened-syntax',
+        'expected hardened syntax to parse cleanly, errors=${parsedSyntax.errors}, story=${syntaxStory?.titleLiteral} / ${syntaxStory?.subtitleLiteral}',
+      );
+      syntaxFile.deleteSync();
+
+      final badDimsFile = File('${storiesDir.path}/bad_dims_story.dart');
+      badDimsFile.writeAsStringSync(
+        "import 'package:flutter/material.dart';\n"
+        "import 'package:novelai_harness/ui/developer/dev_story.dart';\n"
+        '@DevStory(\n'
+        "  id: 'core.bad_dims',\n"
+        '  category: DevStoryCategory.core,\n'
+        "  title: 'Bad Dims',\n"
+        '  icon: Icons.error_outline,\n'
+        '  width: 0,\n'
+        '  estimatedHeight: -10,\n'
+        ')\n'
+        'Widget buildBadDimsStory(BuildContext context, DevStoryContext ctx) =>\n'
+        '    const SizedBox.shrink();\n',
+      );
+      final parsedBadDims = generateDevStoryRegistry(rootDir: tempDir.path);
+      expect(
+        !parsedBadDims.ok &&
+            parsedBadDims.errors.any((e) => e.contains('width')),
+        'dev-story-codegen-rejects-non-positive-dims',
+        'expected non-positive width/estimatedHeight to fail, errors=${parsedBadDims.errors}',
+      );
+      badDimsFile.deleteSync();
+
       final vmFile = File(
         '${tempDir.path}/lib/ui/features/studio/view_models/mock_vm.dart',
       )..createSync(recursive: true);

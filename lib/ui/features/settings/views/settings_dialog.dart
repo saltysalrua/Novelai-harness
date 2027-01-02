@@ -534,6 +534,13 @@ class _SettingsDialogState extends State<SettingsDialog> {
         androidLinuxDistro: widget.viewModel.config.androidLinuxDistro,
         onCloseWindow: widget.viewModel.closeWindow,
         controller: _settingsController,
+        localMcpStatusBuilder: () {
+          final cfg = widget.viewModel.localMcpServerConfig;
+          final runtime = widget.viewModel.localMcpServerState;
+          final effectivePort = runtime.boundPort ?? cfg.port;
+          final enabledLabel = cfg.enabled ? 'enabled' : 'disabled';
+          return '$enabledLabel · ${runtime.status.name} · port $effectivePort';
+        },
       ),
     ];
   }

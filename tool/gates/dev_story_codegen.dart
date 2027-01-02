@@ -25,7 +25,6 @@ class ParsedDevStory {
   final String widthExpr;
   final String estimatedHeightExpr;
   final int order;
-  final bool isRealComponent;
   final String functionName;
   final String sourcePath;
   final String packageImportUri;
@@ -40,7 +39,6 @@ class ParsedDevStory {
     required this.widthExpr,
     required this.estimatedHeightExpr,
     required this.order,
-    required this.isRealComponent,
     required this.functionName,
     required this.sourcePath,
     required this.packageImportUri,
@@ -112,7 +110,7 @@ DevStoryCodegenResult generateDevStoryRegistry({String rootDir = '.'}) {
       }
 
       final argsBody = rawSource.substring(openParen + 1, closeParen);
-      final afterAnnotation = _skipWhitespaceAndComments(
+      final afterAnnotation = _skipWhitespaceCommentsAndAnnotations(
         rawSource,
         closeParen + 1,
       );
@@ -140,9 +138,8 @@ DevStoryCodegenResult generateDevStoryRegistry({String rootDir = '.'}) {
       final widthRaw = namedArgs['width'] ?? '416';
       final estimatedHeightRaw = namedArgs['estimatedHeight'] ?? '520';
       final orderRaw = namedArgs['order'] ?? '100';
-      final isRealRaw = namedArgs['isRealComponent'] ?? 'true';
 
-      final idValue = _unquoteSingleLineString(idRaw);
+      final idValue = _unquoteStringLiteral(idRaw);
       if (idValue == null || idValue.isEmpty) {
         errors.add('$relPath ($functionName): @DevStory 缺少有效的字符串参数 id。');
         continue;
@@ -169,13 +166,17 @@ DevStoryCodegenResult generateDevStoryRegistry({String rootDir = '.'}) {
         continue;
       }
 
-      if (titleRaw == null || _unquoteSingleLineString(titleRaw) == null) {
+      final titleValue = _unquoteStringLiteral(titleRaw);
+      if (titleValue == null) {
         errors.add('$relPath ($functionName): @DevStory 缺少有效的字符串参数 title。');
         continue;
       }
+      final subtitleValue = subtitleRaw == null || subtitleRaw == 'null'
+          ? null
+          : _unquoteStringLiteral(subtitleRaw);
       if (subtitleRaw != null &&
           subtitleRaw != 'null' &&
-          _unquoteSingleLineString(subtitleRaw) == null) {
+          subtitleValue == null) {
         errors.add(
           '$relPath ($functionName): @DevStory 参数 subtitle 必须为字符串字面量。',
         );
@@ -186,15 +187,24 @@ DevStoryCodegenResult generateDevStoryRegistry({String rootDir = '.'}) {
         continue;
       }
 
+      final widthValue = double.tryParse(widthRaw);
+      if (widthValue == null || !widthValue.isFinite || widthValue <= 0) {
+        errors.add('$relPath ($functionName): @DevStory 参数 width 必须为有限正数。');
+        continue;
+      }
+      final estimatedHeightValue = double.tryParse(estimatedHeightRaw);
+      if (estimatedHeightValue == null ||
+          !estimatedHeightValue.isFinite ||
+          estimatedHeightValue <= 0) {
+        errors.add(
+          '$relPath ($functionName): @DevStory 参数 estimatedHeight 必须为有限正数。',
+        );
+        continue;
+      }
+
       final orderValue = int.tryParse(orderRaw);
       if (orderValue == null) {
         errors.add('$relPath ($functionName): @DevStory 参数 order 必须为整数。');
-        continue;
-      }
-      if (isRealRaw != 'true' && isRealRaw != 'false') {
-        errors.add(
-          '$relPath ($functionName): @DevStory 参数 isRealComponent 必须为布尔字面量。',
-        );
         continue;
       }
 
@@ -206,15 +216,14 @@ DevStoryCodegenResult generateDevStoryRegistry({String rootDir = '.'}) {
           id: idValue,
           categoryExpr: categoryRaw,
           categoryName: categoryName,
-          titleLiteral: _normalizeSingleQuoteLiteral(titleRaw),
-          subtitleLiteral: subtitleRaw == null || subtitleRaw == 'null'
+          titleLiteral: "'${_escapeSingleQuoted(titleValue)}'",
+          subtitleLiteral: subtitleValue == null
               ? null
-              : _normalizeSingleQuoteLiteral(subtitleRaw),
+              : "'${_escapeSingleQuoted(subtitleValue)}'",
           iconExpr: iconRaw,
           widthExpr: widthRaw,
           estimatedHeightExpr: estimatedHeightRaw,
           order: orderValue,
-          isRealComponent: isRealRaw == 'true',
           functionName: functionName,
           sourcePath: relPath,
           packageImportUri: 'package:novelai_harness/$packagePath',
@@ -285,7 +294,6 @@ DevStoryCodegenResult generateDevStoryRegistry({String rootDir = '.'}) {
       ..writeln('    width: ${story.widthExpr},')
       ..writeln('    estimatedHeight: ${story.estimatedHeightExpr},')
       ..writeln('    order: ${story.order},')
-      ..writeln('    isRealComponent: ${story.isRealComponent},')
       ..writeln("    sourcePath: '${_escapeSingleQuoted(story.sourcePath)}',")
       ..writeln('    builder: $alias.${story.functionName},')
       ..writeln('  ),');
@@ -394,19 +402,45 @@ bool _isInsideCommentOrString(String source, int targetOffset) {
 int _findBalancedParen(String source, int openIdx) {
   var depth = 1;
   var i = openIdx + 1;
+  var blockDepth = 0;
   String? quote;
+  var triple = false;
   var raw = false;
 
   while (i < source.length && depth > 0) {
     final ch = source[i];
     final next = i + 1 < source.length ? source[i + 1] : '';
 
+    if (blockDepth > 0) {
+      if (ch == '/' && next == '*') {
+        blockDepth++;
+        i += 2;
+      } else if (ch == '*' && next == '/') {
+        blockDepth--;
+        i += 2;
+      } else {
+        i++;
+      }
+      continue;
+    }
+
     if (quote != null) {
       if (!raw && ch == '\\') {
         i += 2;
         continue;
       }
-      if (ch == quote) {
+      if (triple) {
+        if (i + 2 < source.length &&
+            source[i] == quote &&
+            source[i + 1] == quote &&
+            source[i + 2] == quote) {
+          quote = null;
+          triple = false;
+          raw = false;
+          i += 3;
+          continue;
+        }
+      } else if (ch == quote) {
         quote = null;
         raw = false;
       }
@@ -420,16 +454,35 @@ int _findBalancedParen(String source, int openIdx) {
       i = nl + 1;
       continue;
     }
+    if (ch == '/' && next == '*') {
+      blockDepth = 1;
+      i += 2;
+      continue;
+    }
     if (ch == 'r' && (next == "'" || next == '"')) {
       raw = true;
       quote = next;
-      i += 2;
+      if (i + 3 < source.length &&
+          source[i + 2] == next &&
+          source[i + 3] == next) {
+        triple = true;
+        i += 4;
+      } else {
+        triple = false;
+        i += 2;
+      }
       continue;
     }
     if (ch == "'" || ch == '"') {
       raw = false;
       quote = ch;
-      i++;
+      if (i + 2 < source.length && source[i + 1] == ch && source[i + 2] == ch) {
+        triple = true;
+        i += 3;
+      } else {
+        triple = false;
+        i += 1;
+      }
       continue;
     }
     if (ch == '(') {
@@ -459,9 +512,21 @@ int _skipWhitespaceAndComments(String source, int start) {
       continue;
     }
     if (ch == '/' && next == '*') {
-      final end = source.indexOf('*/', i + 2);
-      if (end < 0) return source.length;
-      i = end + 2;
+      var depth = 1;
+      i += 2;
+      while (i < source.length && depth > 0) {
+        final c = source[i];
+        final n = i + 1 < source.length ? source[i + 1] : '';
+        if (c == '/' && n == '*') {
+          depth++;
+          i += 2;
+        } else if (c == '*' && n == '/') {
+          depth--;
+          i += 2;
+        } else {
+          i++;
+        }
+      }
       continue;
     }
     break;
@@ -469,16 +534,74 @@ int _skipWhitespaceAndComments(String source, int start) {
   return i;
 }
 
+final RegExp _annotationHeadPattern = RegExp(
+  r'^@[a-zA-Z_][a-zA-Z0-9_]*(?:\.[a-zA-Z_][a-zA-Z0-9_]*)*',
+);
+
+/// 跳过空白、注释以及 `@DevStory(...)` 与顶层构建函数之间的其他注解（如 `@pragma(...)`）。
+int _skipWhitespaceCommentsAndAnnotations(String source, int start) {
+  var i = _skipWhitespaceAndComments(source, start);
+  while (i < source.length && source[i] == '@') {
+    final m = _annotationHeadPattern.firstMatch(source.substring(i));
+    if (m == null) break;
+    i += m.end;
+    final afterHead = _skipWhitespaceAndComments(source, i);
+    if (afterHead < source.length && source[afterHead] == '<') {
+      final closeType = _findBalancedAngle(source, afterHead);
+      if (closeType < 0) break;
+      i = _skipWhitespaceAndComments(source, closeType + 1);
+    } else {
+      i = afterHead;
+    }
+    if (i < source.length && source[i] == '(') {
+      final closeParen = _findBalancedParen(source, i);
+      if (closeParen < 0) break;
+      i = closeParen + 1;
+    }
+    i = _skipWhitespaceAndComments(source, i);
+  }
+  return i;
+}
+
+int _findBalancedAngle(String source, int openIdx) {
+  var depth = 1;
+  var i = openIdx + 1;
+  while (i < source.length && depth > 0) {
+    final ch = source[i];
+    if (ch == '<') {
+      depth++;
+    } else if (ch == '>') {
+      depth--;
+      if (depth == 0) return i;
+    }
+    i++;
+  }
+  return -1;
+}
+
 Map<String, String> _parseNamedArgs(String body) {
   final parts = <String>[];
   final buf = StringBuffer();
   var depth = 0;
+  var blockDepth = 0;
   String? quote;
+  var triple = false;
   var raw = false;
 
   for (var i = 0; i < body.length; i++) {
     final ch = body[i];
     final next = i + 1 < body.length ? body[i + 1] : '';
+
+    if (blockDepth > 0) {
+      if (ch == '/' && next == '*') {
+        blockDepth++;
+        i++;
+      } else if (ch == '*' && next == '/') {
+        blockDepth--;
+        i++;
+      }
+      continue;
+    }
 
     if (quote != null) {
       buf.write(ch);
@@ -487,7 +610,20 @@ Map<String, String> _parseNamedArgs(String body) {
         i++;
         continue;
       }
-      if (ch == quote) {
+      if (triple) {
+        if (i + 2 < body.length &&
+            body[i] == quote &&
+            body[i + 1] == quote &&
+            body[i + 2] == quote) {
+          buf
+            ..write(body[i + 1])
+            ..write(body[i + 2]);
+          i += 2;
+          quote = null;
+          triple = false;
+          raw = false;
+        }
+      } else if (ch == quote) {
         quote = null;
         raw = false;
       }
@@ -500,18 +636,41 @@ Map<String, String> _parseNamedArgs(String body) {
       i = nl;
       continue;
     }
+    if (ch == '/' && next == '*') {
+      blockDepth = 1;
+      i++;
+      continue;
+    }
     if (ch == 'r' && (next == "'" || next == '"')) {
       raw = true;
       quote = next;
       buf.write(ch);
       buf.write(next);
-      i++;
+      if (i + 3 < body.length && body[i + 2] == next && body[i + 3] == next) {
+        triple = true;
+        buf
+          ..write(body[i + 2])
+          ..write(body[i + 3]);
+        i += 3;
+      } else {
+        triple = false;
+        i++;
+      }
       continue;
     }
     if (ch == "'" || ch == '"') {
       raw = false;
       quote = ch;
       buf.write(ch);
+      if (i + 2 < body.length && body[i + 1] == ch && body[i + 2] == ch) {
+        triple = true;
+        buf
+          ..write(body[i + 1])
+          ..write(body[i + 2]);
+        i += 2;
+      } else {
+        triple = false;
+      }
       continue;
     }
     if (ch == '(' || ch == '[' || ch == '{') {
@@ -546,27 +705,105 @@ Map<String, String> _parseNamedArgs(String body) {
   return result;
 }
 
-String? _unquoteSingleLineString(String? raw) {
-  if (raw == null || raw.length < 2) return null;
-  final trimmed = raw.trim();
-  final first = trimmed[0];
-  final last = trimmed[trimmed.length - 1];
-  if ((first == "'" && last == "'") || (first == '"' && last == '"')) {
-    return trimmed
-        .substring(1, trimmed.length - 1)
-        .replaceAll(r"\'", "'")
-        .replaceAll(r'\"', '"');
-  }
-  return null;
-}
+/// 解析单个或相邻拼接的 Dart 字符串字面量（支持单/双引号、原始字符串 `r'...'` 与三引号多行字面量）。
+String? _unquoteStringLiteral(String? raw) {
+  if (raw == null) return null;
+  final s = raw.trim();
+  if (s.isEmpty) return null;
 
-String _normalizeSingleQuoteLiteral(String raw) {
-  final value = _unquoteSingleLineString(raw) ?? '';
-  return "'${_escapeSingleQuoted(value)}'";
+  final out = StringBuffer();
+  var i = 0;
+  var segments = 0;
+
+  while (i < s.length) {
+    i = _skipWhitespaceAndComments(s, i);
+    if (i >= s.length) break;
+
+    var isRaw = false;
+    if (s[i] == 'r' &&
+        i + 1 < s.length &&
+        (s[i + 1] == "'" || s[i + 1] == '"')) {
+      isRaw = true;
+      i++;
+    }
+    if (i >= s.length || (s[i] != "'" && s[i] != '"')) {
+      return null;
+    }
+    final quote = s[i];
+    final isTriple = i + 2 < s.length && s[i + 1] == quote && s[i + 2] == quote;
+    i += isTriple ? 3 : 1;
+
+    // Dart 规范：三引号字面量紧跟开头换行的第一个换行符不计入内容。
+    if (isTriple && i < s.length) {
+      if (s[i] == '\r' && i + 1 < s.length && s[i + 1] == '\n') {
+        i += 2;
+      } else if (s[i] == '\n') {
+        i += 1;
+      }
+    }
+
+    var closed = false;
+    while (i < s.length) {
+      final ch = s[i];
+      if (isTriple) {
+        if (i + 2 < s.length &&
+            s[i] == quote &&
+            s[i + 1] == quote &&
+            s[i + 2] == quote) {
+          i += 3;
+          closed = true;
+          break;
+        }
+      } else if (ch == quote) {
+        i++;
+        closed = true;
+        break;
+      } else if (ch == '\n' || ch == '\r') {
+        return null;
+      }
+
+      if (!isRaw && ch == '\\') {
+        if (i + 1 >= s.length) return null;
+        final esc = s[i + 1];
+        switch (esc) {
+          case 'n':
+            out.write('\n');
+          case 'r':
+            out.write('\r');
+          case 't':
+            out.write('\t');
+          case '\\':
+            out.write('\\');
+          case "'":
+            out.write("'");
+          case '"':
+            out.write('"');
+          case r'$':
+            out.write(r'$');
+          default:
+            out.write(esc);
+        }
+        i += 2;
+        continue;
+      }
+
+      out.write(ch);
+      i++;
+    }
+    if (!closed) return null;
+    segments++;
+  }
+
+  return segments > 0 ? out.toString() : null;
 }
 
 String _escapeSingleQuoted(String value) {
-  return value.replaceAll(r'\', r'\\').replaceAll("'", r"\'");
+  return value
+      .replaceAll(r'\', r'\\')
+      .replaceAll("'", r"\'")
+      .replaceAll('\n', r'\n')
+      .replaceAll('\r', r'\r')
+      .replaceAll(r'$', r'\$');
 }
 
 /// 折叠非注释空白与尾逗号差异，便于门禁零子进程校验生成文件是否与注解保持同步。

@@ -697,20 +697,18 @@ class _OpenSourceLicensesPageState extends State<OpenSourceLicensesPage> {
     final colors = context.colors;
 
     if (_isLoading) {
-      return Padding(
+      return ListView(
         padding: const EdgeInsets.symmetric(
           horizontal: AppSpacing.md,
           vertical: AppSpacing.sm,
         ),
-        child: Column(
-          children: [
-            for (var i = 0; i < 8; i++)
-              const Padding(
-                padding: EdgeInsets.only(bottom: AppSpacing.sm),
-                child: AppSkeletonBox(height: 36, radius: AppRadius.lg),
-              ),
-          ],
-        ),
+        children: [
+          for (var i = 0; i < 8; i++)
+            const Padding(
+              padding: EdgeInsets.only(bottom: AppSpacing.sm),
+              child: AppSkeletonBox(height: 36, radius: AppRadius.lg),
+            ),
+        ],
       );
     }
 
@@ -1008,15 +1006,10 @@ class _VirtualizedLicenseDetailItem extends StatelessWidget {
 
   const _VirtualizedLicenseDetailItem({required this.row});
 
-  BorderSide _cardBorderSide(BuildContext context) {
-    final color = context.surfaceBorderColor ?? context.colors.borderSubtle;
-    return BorderSide(color: color, width: 1);
-  }
-
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    final side = _cardBorderSide(context);
+    final side = context.surfaceBorderSide;
 
     return switch (row) {
       _LicenseCardTopRow(
@@ -1042,11 +1035,9 @@ class _VirtualizedLicenseDetailItem extends StatelessWidget {
                   children: [
                     Text(
                       '#$entryIndex',
-                      style: TextStyle(
+                      style: AppTheme.monoStyle(
                         fontSize: 11.5,
                         fontWeight: FontWeight.w600,
-                        fontFamily: AppTheme.monoFontFamily,
-                        fontFamilyFallback: AppTheme.monoFontFamilyFallback,
                         fontFeatures: const [FontFeature.tabularFigures()],
                         color: colors.textMuted,
                       ),
