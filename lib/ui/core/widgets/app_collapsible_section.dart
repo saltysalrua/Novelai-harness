@@ -225,7 +225,6 @@ class _AppCollapsibleSectionState extends State<AppCollapsibleSection>
       },
       child: AppTactilePressable(
         tier: AppTactileTier.row,
-        maxTiltDeg: 0.0,
         hapticTier: AppHapticTier.selection,
         focusBorderRadius: BorderRadius.circular(widget.radius),
         semanticButton: true,

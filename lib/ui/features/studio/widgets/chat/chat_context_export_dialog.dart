@@ -743,7 +743,6 @@ class _ChatContextExportDialogState extends State<ChatContextExportDialog> {
 
               return AppTactileSurface(
                 tier: AppTactileTier.row,
-                maxTiltDeg: 0.0,
                 enabled: !_isBusy,
                 borderRadius: BorderRadius.circular(AppRadius.md),
                 backgroundColor: selected ? selectedBg : Colors.transparent,

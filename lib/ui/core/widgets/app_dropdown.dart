@@ -642,7 +642,6 @@ class _AppPopoverRowTileState<T> extends State<AppPopoverRowTile<T>> {
             : null,
         child: AppTactilePressable(
           tier: AppTactileTier.row,
-          maxTiltDeg: 0.0,
           hapticTier: AppHapticTier.selection,
           enabled: widget.enabled,
           focusBorderRadius: BorderRadius.circular(AppRadius.md),

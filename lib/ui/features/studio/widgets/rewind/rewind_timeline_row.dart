@@ -315,7 +315,6 @@ class _RewindGraphRowTileState extends State<RewindGraphRowTile>
               return AppTactileSurface(
                 key: ValueKey('rewind_graph_node_${node.id}'),
                 tier: AppTactileTier.row,
-                maxTiltDeg: 0.0,
                 onTap: widget.onTap,
                 borderRadius: radius,
                 focusBorderRadius: radius,

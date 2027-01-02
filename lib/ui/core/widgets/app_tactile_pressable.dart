@@ -32,7 +32,7 @@ enum AppTactileTier {
     defaultHaptic: AppHapticTier.light,
   ),
 
-  /// L4 整行列表/标题栏：按压缩放 0.985，倾角 3.5°
+  /// L4 整行列表/标题栏：按压缩放 0.985，禁用 3D 倾斜 (0°)
   row(
     pressScale: AppMotionScales.tactileL4,
     maxTiltDeg: AppMotionTilts.l4,
@@ -328,22 +328,47 @@ class _AppTactilePressableState extends State<AppTactilePressable>
     }
   }
 
+  static bool _shouldDisableTiltForSize(Size size) {
+    final aspectRatio = size.width / size.height;
+    if (size.width >= AppMotionTilts.wideBarDisableWidth &&
+        aspectRatio >= AppMotionTilts.wideBarDisableAspectRatio) {
+      return true;
+    }
+    if (size.width >= AppMotionTilts.ultraWideDisableWidth &&
+        aspectRatio >= AppMotionTilts.ultraWideDisableAspectRatio) {
+      return true;
+    }
+    return false;
+  }
+
+  static double _clampAxisTiltRad(double desiredRad, double spanDp) {
+    final halfSpan = spanDp * 0.5;
+    if (halfSpan <= AppMotionTilts.maxEdgeDepthDp) return desiredRad;
+    final maxAllowed = math.asin(
+      (AppMotionTilts.maxEdgeDepthDp / halfSpan).clamp(0.0, 1.0),
+    );
+    return math.min(desiredRad, maxAllowed);
+  }
+
   (double rotX, double rotY) _computeTilt(Offset localPosition) {
     if (_effectiveMaxTiltDeg <= 0.0) return (0.0, 0.0);
     final renderBox = context.findRenderObject() as RenderBox?;
     if (renderBox == null || !renderBox.hasSize) return (0.0, 0.0);
     final size = renderBox.size;
     if (size.width <= 0 || size.height <= 0) return (0.0, 0.0);
+    if (_shouldDisableTiltForSize(size)) return (0.0, 0.0);
 
     final nx = ((localPosition.dx / size.width) * 2.0 - 1.0).clamp(-1.0, 1.0);
     final ny = ((localPosition.dy / size.height) * 2.0 - 1.0).clamp(-1.0, 1.0);
-    final maxRad = _effectiveMaxTiltDeg * math.pi / 180.0;
+    final baseMaxRad = _effectiveMaxTiltDeg * math.pi / 180.0;
+    final maxRadX = _clampAxisTiltRad(baseMaxRad, size.height);
+    final maxRadY = _clampAxisTiltRad(baseMaxRad, size.width);
     // Flutter setEntry(3, 2, +p) 坐标系下 +Z 指向屏幕内 (远离观察者，视觉缩小下沉)，
     // z' = y * sin(rotX) - x * sin(rotY)，与 CSS perspective(+Z 朝外) 恰好互为反号：
     // - 按左侧 (nx < 0) -> rotY > 0 -> 左侧 (x < 0) 获得 z' > 0 真实下沉
     // - 按下方 (ny > 0) -> rotX > 0 -> 下方 (y > 0) 获得 z' > 0 真实下沉
-    final rotY = -nx * maxRad;
-    final rotX = ny * maxRad;
+    final rotY = -nx * maxRadY;
+    final rotX = ny * maxRadX;
     return (rotX, rotY);
   }
 

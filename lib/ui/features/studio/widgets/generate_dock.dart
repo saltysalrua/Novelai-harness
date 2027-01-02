@@ -239,6 +239,7 @@ class _GenerateDockState extends State<GenerateDock> {
                     enabled: isEnabled,
                     child: AppTactilePressable(
                       tier: AppTactileTier.button,
+                      maxTiltDeg: 0.0,
                       hapticTier: AppHapticTier.medium,
                       focusBorderRadius: BorderRadius.circular(AppRadius.pill),
                       enabled: isEnabled,

@@ -366,8 +366,23 @@ abstract final class AppMotionTilts {
   /// L3 卡片/网格项最大倾角 (度)
   static const double l3 = 7.0;
 
-  /// L4 整行列表/标题栏最大倾角 (度)
-  static const double l4 = 3.5;
+  /// L4 整行列表/标题栏最大倾角 (度，整行控件禁用 3D 倾斜，仅保留按压微缩反馈)
+  static const double l4 = 0.0;
+
+  /// 宽扁长条自动禁用 3D 倾斜的最小宽度阈值 (dp)
+  static const double wideBarDisableWidth = 220.0;
+
+  /// 宽扁长条自动禁用 3D 倾斜的最小宽高比阈值 (width / height)
+  static const double wideBarDisableAspectRatio = 4.5;
+
+  /// 超宽整行卡片自动禁用 3D 倾斜的最小宽度阈值 (dp)
+  static const double ultraWideDisableWidth = 420.0;
+
+  /// 超宽整行卡片自动禁用 3D 倾斜的最小宽高比阈值 (width / height)
+  static const double ultraWideDisableAspectRatio = 2.5;
+
+  /// 单边 3D 倾斜最大 Z 轴沉降深度上限 (dp)，防止中大尺寸卡片透视过度畸变
+  static const double maxEdgeDepthDp = 14.0;
 }
 
 /// 通用交互物理弹簧预设（全部独立于玻璃材质开关，仅受「减少动画」偏好控制）

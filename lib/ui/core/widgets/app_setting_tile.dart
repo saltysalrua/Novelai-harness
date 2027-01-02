@@ -353,7 +353,6 @@ class _AppSettingTileState extends State<AppSettingTile> {
       },
       child: AppTactilePressable(
         tier: AppTactileTier.row,
-        maxTiltDeg: 0.0,
         hapticTier: AppHapticTier.selection,
         enabled: interactive,
         focusBorderRadius: BorderRadius.circular(resolvedRadius),

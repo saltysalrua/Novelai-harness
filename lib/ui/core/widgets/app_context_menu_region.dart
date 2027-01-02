@@ -481,7 +481,6 @@ class _ContextMenuItemRowState extends State<_ContextMenuItemRow> {
       child: AppTactilePressable(
         tier: AppTactileTier.row,
         pressScale: 0.97,
-        maxTiltDeg: 3.0,
         hapticTier: widget.isDestructive
             ? AppHapticTier.heavy
             : AppHapticTier.light,

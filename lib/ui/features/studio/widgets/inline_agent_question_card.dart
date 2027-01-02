@@ -662,7 +662,6 @@ class _BinaryConfirmTileState extends State<_BinaryConfirmTile> {
       onExit: (_) => setState(() => _hovered = false),
       child: AppTactilePressable(
         tier: AppTactileTier.row,
-        maxTiltDeg: 0.0,
         hapticTier: widget.isPrimary
             ? AppHapticTier.medium
             : AppHapticTier.light,
@@ -790,7 +789,6 @@ class _QuestionOptionTileState extends State<_QuestionOptionTile> {
       onExit: (_) => setState(() => _hovered = false),
       child: AppTactilePressable(
         tier: AppTactileTier.row,
-        maxTiltDeg: 0.0,
         hapticTier: AppHapticTier.selection,
         onTap: widget.onTap,
         child: AnimatedContainer(
