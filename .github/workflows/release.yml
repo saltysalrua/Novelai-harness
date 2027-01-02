@@ -48,6 +48,8 @@ jobs:
           exit 1
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Validate version and release notes
         id: ver
@@ -92,7 +94,7 @@ jobs:
               raise SystemExit(f'正式版 Release v{version} 已存在，请先更新 pubspec.yaml 版本号。')
 
           check_tag = subprocess.run(
-              ['git', 'ls-remote', '--exit-code', '--tags', 'origin', f'refs/tags/v{version}'],
+              ['gh', 'api', f'repos/{repo}/git/ref/tags/v{version}'],
               capture_output=True,
               text=True,
               check=False,
@@ -101,8 +103,8 @@ jobs:
               raise SystemExit(
                   f'远程 Git 标签 refs/tags/v{version} 已存在，请先更新 pubspec.yaml 版本号或清理孤立标签。'
               )
-          if check_tag.returncode != 2:
-              detail = check_tag.stderr.strip() or f'exit code {check_tag.returncode}'
+          if 'HTTP 404' not in check_tag.stderr:
+              detail = check_tag.stderr.strip() or check_tag.stdout.strip() or f'exit code {check_tag.returncode}'
               raise SystemExit(f'检查远程标签 refs/tags/v{version} 失败: {detail}')
 
           with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf-8') as out:
@@ -131,14 +133,10 @@ jobs:
       build_number: ${{ needs.check.outputs.build_number }}
       include_macos: ${{ inputs.include_macos }}
       require_android_signing: true
-    secrets:
-      ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-      ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-      ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
 
   release:
     name: Create GitHub Release
+    environment: release
     needs: [check, verify, build]
     if: >-
       !failure() && !cancelled() &&

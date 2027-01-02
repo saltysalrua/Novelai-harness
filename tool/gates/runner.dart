@@ -1265,7 +1265,7 @@ Future<bool> runPrePushGate({String? remoteName}) async {
   final cloudflareTargets = <String, List<String>>{};
   final cloudflareSyncCommits = <String>{};
   final workflowLintTargets = <String, List<String>>{};
-  final secretScanRanges = <String>[];
+  final secretScanTargets = <String, List<String>>{};
 
   for (final update in activeUpdates) {
     final commitRes = _runGitSync([
@@ -1334,7 +1334,9 @@ Future<bool> runPrePushGate({String? remoteName}) async {
         return reporter.fail('无法计算推送提交列表');
       }
       if (newCommitsRes.stdout.toString().trim().isNotEmpty) {
-        secretScanRanges.add('${update.remoteSha}..$localCommit');
+        secretScanTargets
+            .putIfAbsent(localCommit, () => <String>[])
+            .add('${update.remoteSha}..$localCommit');
       }
     } else {
       final revListRes = _runGitSync([
@@ -1379,7 +1381,9 @@ Future<bool> runPrePushGate({String? remoteName}) async {
         return reporter.fail('无法读取新分支文件变更');
       }
       changedFiles = const LineSplitter().convert(logRes.stdout.toString());
-      secretScanRanges.add('$localCommit --not $remoteExclude');
+      secretScanTargets
+          .putIfAbsent(localCommit, () => <String>[])
+          .add('$localCommit --not $remoteExclude');
     }
 
     final touchesCloudflare = changedFiles.any((line) {
@@ -1414,11 +1418,10 @@ Future<bool> runPrePushGate({String? remoteName}) async {
     }
   }
 
-  final hasSecretRanges = secretScanRanges.isNotEmpty;
   final totalGates =
       cloudflareTargets.length +
       workflowLintTargets.length +
-      (hasSecretRanges ? 1 : 0);
+      secretScanTargets.length;
   if (totalGates == 0) {
     final reporter = GateReporter('门禁 · pre-push', scriptStart);
     reporter.info('[gates] 待推送引用未包含新的提交，已跳过测试与密钥扫描。');
@@ -1449,14 +1452,46 @@ Future<bool> runPrePushGate({String? remoteName}) async {
     stepIndex++;
   }
 
-  if (hasSecretRanges) {
-    final okSecrets = await runSecretScanGate(
-      stagedOnly: false,
-      logOptsList: secretScanRanges,
-      stepIndex: stepIndex,
-      totalGates: totalGates,
+  for (final entry in secretScanTargets.entries) {
+    final commitSha = entry.key;
+    final ranges = entry.value;
+    final tmpDir = Directory.systemTemp.createTempSync(
+      'novelai_gates_gitleaks_',
     );
-    if (!okSecrets) return false;
+    try {
+      final String configPath;
+      try {
+        configPath = resolveCommitGitleaksConfigPath(
+          commitSha: commitSha,
+          tempDir: tmpDir,
+          runGitSync: _runGitSync,
+        );
+      } on StateError catch (e) {
+        final reporter = GateReporter(
+          '门禁 $stepIndex/$totalGates · secret scan (gitleaks @${_shortSha(commitSha)})',
+          scriptStart,
+        );
+        reporter.error('[gates] ${e.message}');
+        return reporter.fail('提取提交 .gitleaks.toml 失败');
+      }
+      final okSecrets = await runSecretScanGate(
+        stagedOnly: false,
+        logOptsList: ranges,
+        configPath: configPath,
+        stepIndex: stepIndex,
+        totalGates: totalGates,
+      );
+      if (!okSecrets) return false;
+      stepIndex++;
+    } finally {
+      try {
+        if (tmpDir.existsSync()) {
+          tmpDir.deleteSync(recursive: true);
+        }
+      } on FileSystemException catch (e) {
+        stderr.writeln('[gates] 警告：清理临时目录 ${tmpDir.path} 失败: $e');
+      }
+    }
   }
 
   return true;

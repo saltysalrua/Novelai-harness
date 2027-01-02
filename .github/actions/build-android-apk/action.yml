@@ -1,0 +1,121 @@
+name: Build Android APK
+description: Set up Java/Gradle/Flutter with shared Gradle cache, build split-ABI Android APKs, optionally verify signatures, and upload artifacts
+
+inputs:
+  version:
+    description: "Application semantic version (without leading v)"
+    required: true
+  build_number:
+    description: "Application build number from pubspec.yaml"
+    required: true
+  flutter_version:
+    description: "Flutter SDK version"
+    required: true
+  flutter_channel:
+    description: "Flutter SDK channel"
+    required: true
+  require_android_signing:
+    description: "Whether release keystore signing and signature verification are required ('true' or 'false')"
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+      with:
+        distribution: temurin
+        java-version: "17"
+
+    - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+      with:
+        cache-disabled: true
+
+    - name: Cache Gradle dependencies and wrapper
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: |
+          ~/.gradle/caches/modules-2
+          ~/.gradle/wrapper
+        key: gradle-deps-${{ runner.os }}-${{ hashFiles('android/gradle/wrapper/gradle-wrapper.properties', 'android/settings.gradle.kts', 'android/build.gradle.kts', 'android/app/build.gradle.kts', 'android/gradle.properties', 'pubspec.lock') }}
+        restore-keys: |
+          gradle-deps-${{ runner.os }}-
+
+    - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+      with:
+        flutter-version: ${{ inputs.flutter_version }}
+        channel: ${{ inputs.flutter_channel }}
+        cache: true
+
+    - name: Build Android APK (split per ABI, stripped symbols)
+      shell: bash
+      env:
+        ORG_GRADLE_PROJECT_requireReleaseSigning: ${{ inputs.require_android_signing == 'true' && 'true' || 'false' }}
+        APP_VERSION: ${{ inputs.version }}
+        APP_BUILD_NUMBER: ${{ inputs.build_number }}
+      run: |
+        set -euo pipefail
+        flutter config --no-analytics
+        flutter pub get
+        flutter build apk --release --split-per-abi \
+          --split-debug-info=build/app/outputs/symbols \
+          --dart-define="APP_VERSION=${APP_VERSION}" \
+          --dart-define="APP_BUILD_NUMBER=${APP_BUILD_NUMBER}"
+
+    - name: Rename APKs
+      shell: bash
+      env:
+        VERSION: ${{ inputs.version }}
+      run: |
+        set -euo pipefail
+        shopt -s nullglob
+        APKS=(build/app/outputs/flutter-apk/app-*-release.apk)
+        if [ "${#APKS[@]}" -eq 0 ]; then
+          echo "::error::No release APKs found in build/app/outputs/flutter-apk/."
+          exit 1
+        fi
+        for apk in "${APKS[@]}"; do
+          abi=$(basename "$apk" | sed -E 's/^app-(.*)-release\.apk$/\1/')
+          out="SaltToast-v${VERSION}-android-${abi}.apk"
+          cp "$apk" "$out"
+        done
+        ls -lh SaltToast-*-android-*.apk
+
+    - name: Verify Android APK signatures
+      if: inputs.require_android_signing == 'true'
+      shell: bash
+      run: |
+        set -euo pipefail
+        shopt -s nullglob
+        SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+        if [ -z "$SDK_ROOT" ] || [ ! -d "$SDK_ROOT/build-tools" ]; then
+          echo "::error::Android SDK build-tools directory not found (ANDROID_HOME / ANDROID_SDK_ROOT unset)."
+          exit 1
+        fi
+        BUILD_TOOLS_DIR=$(find "$SDK_ROOT/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)
+        APKSIGNER="${BUILD_TOOLS_DIR}/apksigner"
+        if [ ! -x "$APKSIGNER" ]; then
+          echo "::error::apksigner not found or not executable at: $APKSIGNER"
+          exit 1
+        fi
+        APKS=(SaltToast-*-android-*.apk)
+        if [ "${#APKS[@]}" -eq 0 ]; then
+          echo "::error::No SaltToast-*-android-*.apk files found to verify."
+          exit 1
+        fi
+        for apk in "${APKS[@]}"; do
+          echo "Verifying APK signature: $apk"
+          CERT_OUT=$("$APKSIGNER" verify --verbose --print-certs "$apk")
+          echo "$CERT_OUT"
+          if grep -Fq "CN=Android Debug" <<< "$CERT_OUT"; then
+            echo "::error::APK $apk is signed with the Android Debug certificate!"
+            exit 1
+          fi
+        done
+
+    - name: Upload Android artifact
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: android-apk
+        path: SaltToast-*-android-*.apk
+        if-no-files-found: error
+        retention-days: 1

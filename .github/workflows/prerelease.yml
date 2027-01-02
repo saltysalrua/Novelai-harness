@@ -1,15 +1,16 @@
 name: Pre-release
 
 # 滚动预发布流水线：
-#   - push 到 master 且 pubspec.yaml 有变动时自动触发
+#   - master 上的 CI 工作流成功完成后自动触发（仅当 pubspec.yaml 版本号发生变更时执行构建发布）
 #   - 也支持 workflow_dispatch 手动触发（可选仅构建 / 跳过测试）
 #   - 仅构建 Windows (x64) / Linux (x64) / Android (split ABI)，不构建 macOS
 #   - 始终复用并刷新单一滚动 tag `prerelease`，避免堆积大量版本 tag 与历史预发布
 #   - 发布完成后自动删除本次 run 的临时 Actions Artifacts，节省存储额度
 on:
-  push:
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
     branches: [master]
-    paths: ["pubspec.yaml"]
   workflow_dispatch:
     inputs:
       build_only:
@@ -30,12 +31,19 @@ env:
 jobs:
   check:
     name: Check version
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'workflow_run' &&
+       github.event.workflow_run.event == 'push' &&
+       github.event.workflow_run.head_branch == 'master' &&
+       github.event.workflow_run.conclusion == 'success')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:
       version: ${{ steps.ver.outputs.version }}
       build_number: ${{ steps.ver.outputs.build_number }}
       should_run: ${{ steps.ver.outputs.should_run }}
+      target_sha: ${{ steps.ver.outputs.target_sha }}
     steps:
       - name: Enforce master branch for publishing pre-release
         if: github.ref != 'refs/heads/master' && !(github.event_name == 'workflow_dispatch' && inputs.build_only == true)
@@ -45,13 +53,15 @@ jobs:
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Read and validate version from pubspec.yaml
         id: ver
         env:
           EVENT_NAME: ${{ github.event_name }}
-          PUSH_BEFORE: ${{ github.event.before }}
+          TARGET_SHA: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
         run: |
           python3 - <<'PY'
           import os
@@ -63,7 +73,6 @@ jobs:
               r'^version:\s*[\'"]?([0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?)\+([0-9]+)[\'"]?\s*(?:#.*)?$',
               re.MULTILINE,
           )
-          ZERO_SHA = '0000000000000000000000000000000000000000'
 
           text = Path('pubspec.yaml').read_text(encoding='utf-8')
           match = VERSION_RE.search(text)
@@ -77,12 +86,14 @@ jobs:
           full_version = f'{version}+{build_number}'
 
           event_name = os.environ.get('EVENT_NAME', '')
-          push_before = os.environ.get('PUSH_BEFORE', '').strip()
+          target_sha = os.environ.get('TARGET_SHA', '').strip()
+          if not target_sha:
+              raise SystemExit('Failed to resolve target_sha for pre-release workflow')
           should_run = True
 
-          if event_name == 'push' and push_before and push_before != ZERO_SHA:
+          if event_name == 'workflow_run':
               prev = subprocess.run(
-                  ['git', 'show', f'{push_before}:pubspec.yaml'],
+                  ['git', 'show', f'{target_sha}^:pubspec.yaml'],
                   capture_output=True,
                   text=True,
                   check=False,
@@ -102,14 +113,15 @@ jobs:
                           )
               else:
                   print(
-                      f'无法读取 {push_before}:pubspec.yaml，按变更处理并继续预发布流程。'
+                      f'无法读取 {target_sha}^:pubspec.yaml，按变更处理并继续预发布流程。'
                   )
 
           with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf-8') as out:
               out.write(f'version={version}\n')
               out.write(f'build_number={build_number}\n')
               out.write(f'should_run={"true" if should_run else "false"}\n')
-          print(f'解析到预发布版本号: {full_version} (should_run={should_run})')
+              out.write(f'target_sha={target_sha}\n')
+          print(f'解析到预发布版本号: {full_version} (target_sha={target_sha}, should_run={should_run})')
           PY
 
   verify:
@@ -117,12 +129,14 @@ jobs:
     needs: check
     if: >-
       needs.check.outputs.should_run == 'true' &&
-      !(github.event_name == 'workflow_dispatch' && inputs.skip_tests == true)
+      github.event_name == 'workflow_dispatch' &&
+      inputs.skip_tests != true
     concurrency:
       group: ${{ (github.event_name == 'workflow_dispatch' && inputs.build_only == true) && 'prerelease-build-only' || 'prerelease-build' }}
       cancel-in-progress: true
     uses: ./.github/workflows/_verify.yml
     with:
+      skip_heavy_on_docs_only: true
       include_build_smoke: false
 
   build:
@@ -141,14 +155,11 @@ jobs:
       build_number: ${{ needs.check.outputs.build_number }}
       include_macos: false
       require_android_signing: ${{ !(github.event_name == 'workflow_dispatch' && inputs.build_only == true) }}
-    secrets:
-      ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-      ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-      ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+      ref: ${{ needs.check.outputs.target_sha }}
 
   publish-prerelease:
     name: Refresh Pre-release
+    environment: release
     needs: [check, verify, build]
     if: >-
       !failure() && !cancelled() &&
@@ -170,6 +181,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ needs.check.outputs.target_sha }}
           fetch-depth: 0
           persist-credentials: false
 
@@ -280,6 +292,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ needs.check.outputs.version }}
           TAG: ${{ env.PRERELEASE_TAG }}
+          TARGET_SHA: ${{ needs.check.outputs.target_sha }}
         run: |
           set -euo pipefail
           shopt -s nullglob
@@ -313,12 +326,12 @@ jobs:
           sync_rolling_tag() {
             if gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${TAG}" > /dev/null 2>&1; then
               gh api --method PATCH "repos/${GITHUB_REPOSITORY}/git/refs/tags/${TAG}" \
-                -f sha="$GITHUB_SHA" \
+                -f sha="$TARGET_SHA" \
                 -F force=true > /dev/null
             else
               gh api --method POST "repos/${GITHUB_REPOSITORY}/git/refs" \
                 -f ref="refs/tags/${TAG}" \
-                -f sha="$GITHUB_SHA" > /dev/null
+                -f sha="$TARGET_SHA" > /dev/null
             fi
           }
 
@@ -339,7 +352,7 @@ jobs:
 
             gh release edit "$TAG" \
               --repo "$GITHUB_REPOSITORY" \
-              --target "$GITHUB_SHA" \
+              --target "$TARGET_SHA" \
               --prerelease \
               --title "$TITLE" \
               --notes-file release_notes.md
@@ -361,7 +374,7 @@ jobs:
 
             gh release create "$TAG" \
               --repo "$GITHUB_REPOSITORY" \
-              --target "$GITHUB_SHA" \
+              --target "$TARGET_SHA" \
               --draft \
               --prerelease \
               --title "$TITLE" \
@@ -378,7 +391,7 @@ jobs:
               --repo "$GITHUB_REPOSITORY" \
               --draft=false \
               --prerelease \
-              --target "$GITHUB_SHA" \
+              --target "$TARGET_SHA" \
               --title "$TITLE" \
               --notes-file release_notes.md
           fi

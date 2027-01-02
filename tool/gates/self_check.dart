@@ -362,18 +362,28 @@ Map<String, int> map(Object value) =>
     }
   }
 
-  // 8. Verify .gitleaks.toml [allowlist].paths are ^-anchored and exempt zero lib/ Dart files.
+  // 8. Verify .gitleaks.toml [allowlist].paths are ^-anchored, exempt zero lib/ Dart files,
+  // and are covered by .gitignore (unless explicitly listed in kJustifiedTrackedGitleaksAllowlistPatterns).
   {
     final gitleaksConfig = File('.gitleaks.toml');
+    final gitignoreFile = File('.gitignore');
     expect(
       gitleaksConfig.existsSync(),
       'gitleaks-config-exists',
       'expected .gitleaks.toml to exist at repository root',
     );
+    expect(
+      gitignoreFile.existsSync(),
+      'gitleaks-gitignore-exists',
+      'expected .gitignore to exist at repository root',
+    );
     if (gitleaksConfig.existsSync()) {
       final allowlistPaths = _extractGitleaksAllowlistPaths(
         gitleaksConfig.readAsStringSync(),
       );
+      final gitignoreContent = gitignoreFile.existsSync()
+          ? gitignoreFile.readAsStringSync()
+          : '';
       expect(
         allowlistPaths.isNotEmpty,
         'gitleaks-allowlist-paths-non-empty',
@@ -398,7 +408,59 @@ Map<String, int> map(Object value) =>
           'gitleaks-allowlist-no-lib-match-$pattern',
           'expected .gitleaks.toml allowlist path "$pattern" to match 0 lib/ files, matched ${matchedLibFiles.length} (e.g. ${matchedLibFiles.take(3).join(', ')})',
         );
+        expect(
+          _isGitleaksAllowlistPatternCovered(
+            pattern: pattern,
+            gitignoreContent: gitignoreContent,
+          ),
+          'gitleaks-allowlist-gitignored-$pattern',
+          'expected .gitleaks.toml allowlist path "$pattern" to be ignored by .gitignore or explicitly justified in kJustifiedTrackedGitleaksAllowlistPatterns',
+        );
       }
+
+      // Fixture assertions for .gitignore coverage and tracked-safe justification map.
+      const sampleGitignore = '''
+# External reference clones
+/reference/
+# /tools/
+/negated/
+!/negated/
+''';
+      expect(
+        _isGitleaksAllowlistPatternCovered(
+          pattern: '^reference/',
+          gitignoreContent: sampleGitignore,
+        ),
+        'gitleaks-allowlist-fixture-ignored-reference',
+        'expected ^reference/ to pass when /reference/ is ignored by .gitignore',
+      );
+      expect(
+        !_isGitleaksAllowlistPatternCovered(
+          pattern: '^tools/',
+          gitignoreContent: sampleGitignore,
+        ),
+        'gitleaks-allowlist-fixture-unignored-tools',
+        'expected ^tools/ to fail when /tools/ is not ignored by .gitignore',
+      );
+      expect(
+        !_isGitleaksAllowlistPatternCovered(
+          pattern: '^negated/',
+          gitignoreContent: sampleGitignore,
+        ),
+        'gitleaks-allowlist-fixture-negated-dir',
+        'expected ^negated/ to fail when re-included by !/negated/ in .gitignore',
+      );
+      expect(
+        _isGitleaksAllowlistPatternCovered(
+          pattern: '^fixtures/synthetic/',
+          gitignoreContent: sampleGitignore,
+          justifiedTrackedPatterns: const {
+            '^fixtures/synthetic/': 'Synthetic non-secret test fixtures',
+          },
+        ),
+        'gitleaks-allowlist-fixture-justified-tracked',
+        'expected explicitly justified tracked-safe pattern to pass',
+      );
     }
   }
 
@@ -457,6 +519,80 @@ Map<String, int> map(Object value) =>
             '.gitleaks.toml',
         'precommit-staged-gitleaks-config-fallback',
         'expected fallback .gitleaks.toml when absent from snapshot',
+      );
+
+      // Pre-push commit .gitleaks.toml extraction, fallback, fail-closed error, and temp cleanup.
+      const commitWithConfig = '1111111111111111111111111111111111111111';
+      const commitConfigBody = '[extend]\nuseDefault = true\n';
+      final prepushTempDir = Directory('${tempDir.path}/prepush_commit_cfg')
+        ..createSync(recursive: true);
+      final extractedPath = resolveCommitGitleaksConfigPath(
+        commitSha: commitWithConfig,
+        tempDir: prepushTempDir,
+        runGitSync: (args) {
+          if (args.length == 3 &&
+              args[0] == 'cat-file' &&
+              args[1] == '-e' &&
+              args[2] == '$commitWithConfig:.gitleaks.toml') {
+            return ProcessResult(0, 0, '', '');
+          }
+          if (args.length == 2 &&
+              args[0] == 'show' &&
+              args[1] == '$commitWithConfig:.gitleaks.toml') {
+            return ProcessResult(0, 0, commitConfigBody, '');
+          }
+          return ProcessResult(0, 1, '', 'unexpected git args: $args');
+        },
+      );
+      final extractedFile = File(extractedPath);
+      expect(
+        extractedPath ==
+                '${prepushTempDir.path}${Platform.pathSeparator}.gitleaks.toml' &&
+            extractedFile.existsSync() &&
+            extractedFile.readAsStringSync() == commitConfigBody,
+        'prepush-commit-gitleaks-config-extracted',
+        'expected commit .gitleaks.toml to be extracted to tempDir with exact contents',
+      );
+
+      const commitWithoutConfig = '2222222222222222222222222222222222222222';
+      final fallbackPath = resolveCommitGitleaksConfigPath(
+        commitSha: commitWithoutConfig,
+        tempDir: prepushTempDir,
+        runGitSync: (args) => ProcessResult(0, 1, '', 'missing blob'),
+      );
+      expect(
+        fallbackPath == '.gitleaks.toml',
+        'prepush-commit-gitleaks-config-fallback',
+        'expected fallback .gitleaks.toml when absent from pushed commit',
+      );
+
+      const commitBrokenShow = '3333333333333333333333333333333333333333';
+      var showErrorThrown = false;
+      try {
+        resolveCommitGitleaksConfigPath(
+          commitSha: commitBrokenShow,
+          tempDir: prepushTempDir,
+          runGitSync: (args) {
+            if (args.first == 'cat-file') {
+              return ProcessResult(0, 0, '', '');
+            }
+            return ProcessResult(0, 128, '', 'fatal: corrupt object');
+          },
+        );
+      } on StateError {
+        showErrorThrown = true;
+      }
+      expect(
+        showErrorThrown,
+        'prepush-commit-gitleaks-show-failure-fail-closed',
+        'expected StateError when git show fails on an existing commit .gitleaks.toml blob',
+      );
+
+      prepushTempDir.deleteSync(recursive: true);
+      expect(
+        !extractedFile.existsSync() && !prepushTempDir.existsSync(),
+        'prepush-commit-gitleaks-temp-cleanup',
+        'expected extracted commit .gitleaks.toml and tempDir to be removed after cleanup',
       );
     } finally {
       if (tempDir.existsSync()) {
@@ -1672,4 +1808,56 @@ List<String> _extractGitleaksAllowlistPaths(String tomlContent) {
     }
   }
   return result;
+}
+
+/// Explicitly justified tracked-safe `.gitleaks.toml` `[allowlist].paths` entries.
+/// Empty by default so any tracked exemption requires explicit code review.
+const Map<String, String> kJustifiedTrackedGitleaksAllowlistPatterns = {};
+
+String? _extractLeadingAllowlistDirPrefix(String pattern) {
+  final match = RegExp(
+    r'^\^([A-Za-z0-9._-]+(?:/[A-Za-z0-9._-]+)*)/',
+  ).firstMatch(pattern);
+  return match?.group(1);
+}
+
+bool _isDirIgnoredByGitignore(String dirPrefix, String gitignoreContent) {
+  var ignored = false;
+  for (final rawLine in gitignoreContent.split(RegExp(r'\r?\n'))) {
+    final trimmed = rawLine.trim();
+    if (trimmed.isEmpty || trimmed.startsWith('#')) continue;
+    final isNegated = trimmed.startsWith('!');
+    var rule = isNegated ? trimmed.substring(1).trim() : trimmed;
+    if (rule.startsWith('/')) {
+      rule = rule.substring(1);
+    }
+    if (rule.endsWith('/**')) {
+      rule = rule.substring(0, rule.length - 3);
+    } else if (rule.endsWith('/*')) {
+      rule = rule.substring(0, rule.length - 2);
+    } else if (rule.endsWith('/')) {
+      rule = rule.substring(0, rule.length - 1);
+    }
+    if (rule.isEmpty) continue;
+    if (rule == dirPrefix || dirPrefix.startsWith('$rule/')) {
+      ignored = !isNegated;
+    }
+  }
+  return ignored;
+}
+
+bool _isGitleaksAllowlistPatternCovered({
+  required String pattern,
+  required String gitignoreContent,
+  Map<String, String> justifiedTrackedPatterns =
+      kJustifiedTrackedGitleaksAllowlistPatterns,
+}) {
+  if (justifiedTrackedPatterns.containsKey(pattern)) {
+    return true;
+  }
+  final dirPrefix = _extractLeadingAllowlistDirPrefix(pattern);
+  if (dirPrefix == null) {
+    return false;
+  }
+  return _isDirIgnoredByGitignore(dirPrefix, gitignoreContent);
 }

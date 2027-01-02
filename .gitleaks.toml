@@ -6,8 +6,7 @@
 useDefault = true
 
 [allowlist]
-description = "Third-party reference clones and local data tools"
+description = "Third-party reference clones"
 paths = [
   '''^reference/''',
-  '''^tools/''',
 ]
