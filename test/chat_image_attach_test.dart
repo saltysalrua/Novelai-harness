@@ -474,24 +474,21 @@ void main() {
   });
 
   group('processImageAttachment fallback decode-time downsampling', () {
-    test(
-      'BMP (unsupported by probeImageHeaderSize) downsamples via decodeResizedImage fallback',
-      () async {
-        final largeBmpImg = img.Image(width: 2048, height: 1024);
-        img.fill(largeBmpImg, color: img.ColorRgb8(90, 160, 210));
-        final bmpBytes = Uint8List.fromList(img.encodeBmp(largeBmpImg));
+    test('BMP (unsupported by probeImageHeaderSize) downsamples via decodeResizedImage fallback', () async {
+      final largeBmpImg = img.Image(width: 2048, height: 1024);
+      img.fill(largeBmpImg, color: img.ColorRgb8(90, 160, 210));
+      final bmpBytes = Uint8List.fromList(img.encodeBmp(largeBmpImg));
 
-        // Confirm it takes the fallback branch (probeImageHeaderSize returns null for BMP).
-        expect(probeImageHeaderSize(bmpBytes), isNull);
+      // Confirm it takes the fallback branch (probeImageHeaderSize returns null for BMP).
+      expect(probeImageHeaderSize(bmpBytes), isNull);
 
-        final processed = await processImageAttachment(bmpBytes);
-        expect(processed, isNotNull);
-        final outSize = probeImageHeaderSize(processed!.bytes);
-        expect(outSize, isNotNull);
-        expect(outSize!.width, equals(kChatImageMaxSide));
-        expect(outSize.height, equals(512));
-      },
-    );
+      final processed = await processImageAttachment(bmpBytes);
+      expect(processed, isNotNull);
+      final outSize = probeImageHeaderSize(processed!.bytes);
+      expect(outSize, isNotNull);
+      expect(outSize!.width, equals(kChatImageMaxSide));
+      expect(outSize.height, equals(512));
+    });
 
     test('invalid or empty bytes return null', () async {
       expect(await processImageAttachment(Uint8List(0)), isNull);

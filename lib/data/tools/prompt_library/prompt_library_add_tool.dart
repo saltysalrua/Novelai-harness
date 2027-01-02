@@ -16,10 +16,8 @@ class AddPromptLibraryEntryTool extends AgentTool {
           'prefix_prompt': '前置词 (仅风格分类生效，对应工作台固定前置词缀)',
           'suffix_prompt': '后置词 (仅风格分类生效，对应工作台固定后置词缀)',
           'negative_prompt': '负面提示词 (角色与风格分类生效)',
-          'style_params':
-              '可选：画风绑定的官方预设与模型参数 (仅风格分类生效，留空字段不修改工作台原值；支持 uc_preset / quality_preset / model / effort / sampler / noise_schedule / steps / scale / cfg_rescale)',
-          'tags':
-              '检索用标签列表（建议同时填写中英文核心特征与常见别名，如 ["狐娘", "fox girl", "fox ears", "白发"]）',
+          'style_params': '可选：画风绑定的官方预设与模型参数 (仅风格分类生效，留空字段不修改工作台原值；支持 uc_preset / quality_preset / model / effort / sampler / noise_schedule / steps / scale / cfg_rescale)',
+          'tags': '检索用标签列表（建议同时填写中英文核心特征与常见别名，如 ["狐娘", "fox girl", "fox ears", "白发"]）',
           'favorite': '是否收藏',
         },
       ),
@@ -188,9 +186,8 @@ class AddPromptLibraryEntryTool extends AgentTool {
           for (final dup in duplicates) ...[
             '• [${dup.entry.id}] ${dup.entry.title} (${dup.entry.category}) — ${dup.reason} (相似度 ${(dup.similarity * 100).round()}%)'
                 '${dup.sharedTags.isNotEmpty ? ' | 重合特征: ${dup.sharedTags.take(8).join(', ')}' : ''}',
-            if (PromptLibrarySearchService.buildBriefPromptPreview(
-              dup.entry,
-            ).isNotEmpty)
+            if (PromptLibrarySearchService.buildBriefPromptPreview(dup.entry)
+                .isNotEmpty)
               '  现有摘要: ${PromptLibrarySearchService.buildBriefPromptPreview(dup.entry)}',
           ],
           '请先调用 prompt_library(action: "get", id: "${duplicates.first.entry.id}") 核对内容：'

@@ -143,9 +143,8 @@ void main() {
     expect(exported.getPixel(32, 32).r, 255);
     expect(original.getPixel(32, 32).r, 20);
     final restarted = NovelAiRepository();
-    final restored = (await restarted.loadPersistedHistory(
-      saveDir: dir.path,
-    )).firstWhere((entry) => entry.id == image.id);
+    final restored = (await restarted.loadPersistedHistory(saveDir: dir.path))
+        .firstWhere((entry) => entry.id == image.id);
     expect(restored.bytes, isEmpty);
     expect(restored.originalFilePath, image.originalFilePath);
     expect(restored.localFilePath, image.localFilePath);
@@ -253,9 +252,8 @@ void main() {
       persistence: persistence,
     )).single;
     final restarted = NovelAiRepository(service: service);
-    final restored = (await restarted.loadPersistedHistory(
-      saveDir: dir.path,
-    )).single;
+    final restored = (await restarted.loadPersistedHistory(saveDir: dir.path))
+        .single;
     final image = await restarted.upscale(
       apiKey: 'mock',
       sourceImage: restored,
@@ -365,12 +363,10 @@ void main() {
       seed: 1,
       isOpusFree: true,
     );
-    File(
-      p.join(dir.path, 'image_history.json'),
-    ).writeAsStringSync(jsonEncode([image.toJson()]));
-    final restored = (await repo.loadPersistedHistory(
-      saveDir: dir.path,
-    )).single;
+    File(p.join(dir.path, 'image_history.json'))
+        .writeAsStringSync(jsonEncode([image.toJson()]));
+    final restored = (await repo.loadPersistedHistory(saveDir: dir.path))
+        .single;
     expect(restored.originalFilePath, original.path);
     expect(await repo.loadHistoryImageBytes(restored), raw);
     original.deleteSync();
@@ -400,9 +396,8 @@ void main() {
     for (final image in images) {
       expect(File(image.originalFilePath!).readAsBytesSync(), image.bytes);
       expect(
-        File(
-          '${p.withoutExtension(image.localFilePath!)}_raw.png',
-        ).existsSync(),
+        File('${p.withoutExtension(image.localFilePath!)}_raw.png')
+            .existsSync(),
         isTrue,
       );
     }
@@ -486,9 +481,8 @@ void main() {
       expect(image.outputModel, 'comfyui');
       expect(image.isUnsaved, !autoSave);
       final restarted = NovelAiRepository();
-      final restored = (await restarted.loadPersistedHistory(
-        saveDir: dir.path,
-      )).single;
+      final restored = (await restarted.loadPersistedHistory(saveDir: dir.path))
+          .single;
       expect(restored.outputModel, 'comfyui');
       final saved = autoSave
           ? image

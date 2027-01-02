@@ -83,16 +83,15 @@ void main() {
     );
     expect(legacy.promptToolUse, isFalse);
     expect(
-      LlmProviderConfig.fromJson(
-        legacy.toJson()..remove('promptToolUse'),
-      ).promptToolUse,
+      LlmProviderConfig.fromJson(legacy.toJson()..remove('promptToolUse'))
+          .promptToolUse,
       isFalse,
     );
     final enabled = legacy.copyWith(promptToolUse: true);
     expect(
-      LlmProviderConfig.fromJson(
-        enabled.toJson(),
-      ).copyWith(name: 'new').promptToolUse,
+      LlmProviderConfig.fromJson(enabled.toJson())
+          .copyWith(name: 'new')
+          .promptToolUse,
       isTrue,
     );
     final draft = ModelsSettingsDraft(
@@ -191,9 +190,9 @@ void main() {
     Map<String, dynamic>? body;
     final provider = _provider(
       MockClient.streaming((req, stream) async {
-        body =
-            jsonDecode(utf8.decode(await stream.toBytes()))
-                as Map<String, dynamic>;
+        body = jsonDecode(
+          utf8.decode(await stream.toBytes()),
+        ) as Map<String, dynamic>;
         return _sse([
           {
             'tool_calls': [
@@ -253,9 +252,9 @@ void main() {
     Map<String, dynamic>? body;
     final provider = _provider(
       MockClient.streaming((req, stream) async {
-        body =
-            jsonDecode(utf8.decode(await stream.toBytes()))
-                as Map<String, dynamic>;
+        body = jsonDecode(
+          utf8.decode(await stream.toBytes()),
+        ) as Map<String, dynamic>;
         return _sse([
           {'content': 'ok'},
         ]);

@@ -17,8 +17,7 @@ import 'package:novelai_harness/ui/developer/stories/motion/motion_story_helpers
   id: 'motion.reveal',
   category: DevStoryCategory.motion,
   title: 'Motion Lab · Reveals & Progress',
-  subtitle:
-      'ui/core/widgets/app_{morph_visibility,skeleton,progress_bar,banner_stack}*',
+  subtitle: 'ui/core/widgets/app_{morph_visibility,skeleton,progress_bar,banner_stack}*',
   icon: Icons.auto_awesome_motion_rounded,
   estimatedHeight: 820,
   order: 20,

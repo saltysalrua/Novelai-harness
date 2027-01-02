@@ -9,46 +9,42 @@ import 'package:novelai_harness/data/services/anlas_calculator.dart';
 import 'package:path/path.dart' as p;
 
 /// 精准参考添加回调
-typedef AddPreciseReferenceCallback =
-    void Function(
-      Uint8List bytes, {
-      String? fileName,
-      NaiPreciseRefType? type,
-      bool? preferSameOutfit,
-      double? strength,
-      double? fidelity,
-      bool replace,
-    });
+typedef AddPreciseReferenceCallback = void Function(
+  Uint8List bytes, {
+  String? fileName,
+  NaiPreciseRefType? type,
+  bool? preferSameOutfit,
+  double? strength,
+  double? fidelity,
+  bool replace,
+});
 
 /// 精准参考更新回调
-typedef UpdatePreciseReferenceCallback =
-    void Function(
-      String id, {
-      NaiPreciseRefType? type,
-      bool? preferSameOutfit,
-      double? strength,
-      double? fidelity,
-      bool? enabled,
-    });
+typedef UpdatePreciseReferenceCallback = void Function(
+  String id, {
+  NaiPreciseRefType? type,
+  bool? preferSameOutfit,
+  double? strength,
+  double? fidelity,
+  bool? enabled,
+});
 
 /// Vibe 从字节导入回调
-typedef ImportVibeFromBytesCallback =
-    Future<int> Function({
-      required String fileName,
-      required Uint8List bytes,
-      double? strength,
-      double? informationExtracted,
-      bool replace,
-    });
+typedef ImportVibeFromBytesCallback = Future<int> Function({
+  required String fileName,
+  required Uint8List bytes,
+  double? strength,
+  double? informationExtracted,
+  bool replace,
+});
 
 /// Vibe 更新回调
-typedef UpdateVibeReferenceCallback =
-    void Function(
-      String id, {
-      double? strength,
-      double? informationExtracted,
-      bool? enabled,
-    });
+typedef UpdateVibeReferenceCallback = void Function(
+  String id, {
+  double? strength,
+  double? informationExtracted,
+  bool? enabled,
+});
 
 /// 从词库条目加载参考引导回调
 typedef ApplyLibraryReferencesCallback =
@@ -368,8 +364,7 @@ class ReferenceGuidesTool extends AgentTool {
       'clear' => _clear(toolCallId, args),
       _ => ToolResult.error(
         toolCallId: toolCallId,
-        content:
-            '错误：reference_guides 的 action 必须是 list / add_from_canvas / add_from_library / update / remove / clear。',
+        content: '错误：reference_guides 的 action 必须是 list / add_from_canvas / add_from_library / update / remove / clear。',
       ),
     };
   }

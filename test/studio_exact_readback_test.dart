@@ -350,11 +350,10 @@ void main() {
         bannedWords: 'banned',
       );
       final result =
-          await NovelAiGetStudioParamsTool(
-            getCurrentParams: () => params,
-          ).execute('read-visible', {
-            'keys': ['prompt', 'negative_prompt', 'effective_prompt'],
-          });
+          await NovelAiGetStudioParamsTool(getCurrentParams: () => params)
+              .execute('read-visible', {
+                'keys': ['prompt', 'negative_prompt', 'effective_prompt'],
+              });
 
       expect(result.content, contains('原始正向提示词: 1girl, banned'));
       expect(result.content, contains('原始负向提示词: lowres, banned'));

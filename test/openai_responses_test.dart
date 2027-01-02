@@ -1470,8 +1470,7 @@ void main() {
               utf8.encode(
                 jsonEncode({
                   'error': {
-                    'message':
-                        'Unknown parameter: include with reasoning.encrypted_content',
+                    'message': 'Unknown parameter: include with reasoning.encrypted_content',
                   },
                 }),
               ),

@@ -1,6 +1,5 @@
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';
@@ -277,9 +276,8 @@ class _ParametersPageState extends State<ParametersPage> {
 
         return ListView(
           scrollCacheExtent: const ScrollCacheExtent.pixels(1500),
-          padding: const EdgeInsets.all(
-            AppSpacing.lg,
-          ).copyWith(top: AppSpacing.lg + widget.topContentInset),
+          padding: const EdgeInsets.all(AppSpacing.lg)
+              .copyWith(top: AppSpacing.lg + widget.topContentInset),
           children: [
             PageHeader(title: l10n.tabParameters),
             const SizedBox(height: AppSpacing.lg),

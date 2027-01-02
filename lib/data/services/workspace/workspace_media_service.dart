@@ -559,9 +559,8 @@ class WorkspaceMediaService {
     var fps = 0.0;
     var codec = '';
 
-    final durMatch = RegExp(
-      r'Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)',
-    ).firstMatch(stderr);
+    final durMatch = RegExp(r'Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)')
+        .firstMatch(stderr);
     if (durMatch != null) {
       final h = int.tryParse(durMatch.group(1)!) ?? 0;
       final m = int.tryParse(durMatch.group(2)!) ?? 0;

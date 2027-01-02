@@ -80,7 +80,7 @@ gh attestation verify <file> --owner saltysalrua
 
 ### 从源码运行
 
-需要 Flutter SDK 与 Dart SDK (`>= 3.12.0`)：
+需要 Flutter SDK 与 Dart SDK (`>= 3.14.0`)：
 
 ```bash
 flutter pub get

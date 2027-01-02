@@ -12,8 +12,9 @@ import 'package:novelai_harness/data/services/secret_store.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 typedef WorkerModuleLoader = Future<Map<String, String>> Function();
-typedef WorkerHealthChecker =
-    Future<CloudSyncHealth> Function(CloudSyncConfig config);
+typedef WorkerHealthChecker = Future<CloudSyncHealth> Function(
+  CloudSyncConfig config,
+);
 
 /// Cloudflare Workers + D1 远程部署与版本升级服务。
 ///
@@ -863,8 +864,7 @@ class CloudflareWorkerDeployService {
       }
       final hint = switch (resp.statusCode) {
         401 => 'Cloudflare API Token 无效或已过期 (401)',
-        403 =>
-          'Cloudflare API Token 权限不足 (403)：升级需 Workers Scripts: Edit，首次部署还需 D1: Edit',
+        403 => 'Cloudflare API Token 权限不足 (403)：升级需 Workers Scripts: Edit，首次部署还需 D1: Edit',
         _ => null,
       };
       final detail = (firstMessage != null && firstMessage.isNotEmpty)

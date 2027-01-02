@@ -35,13 +35,12 @@ abstract final class SettingsPageMetrics {
 }
 
 /// 分段设置页子页面构建器，接收由 [SettingsPageMetrics] 统一计算的水平与顶部留白。
-typedef SettingsSegmentedPageBuilder =
-    Widget Function(
-      BuildContext context,
-      int index,
-      double horizontalPadding,
-      double topPadding,
-    );
+typedef SettingsSegmentedPageBuilder = Widget Function(
+  BuildContext context,
+  int index,
+  double horizontalPadding,
+  double topPadding,
+);
 
 /// 统一分段设置页外壳：封装响应式留白、可选子分段条与 [AppPageStack] 切页容器。
 class SettingsSegmentedTabScaffold<T extends Enum> extends StatelessWidget {

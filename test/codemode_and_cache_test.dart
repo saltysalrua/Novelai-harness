@@ -261,176 +261,170 @@ void main() {
   });
 
   group('AgentHarness Dual-Track Compact Surface & Cache Stability', () {
-    test(
-      'compactToolSurface sends only primary tools while secondary tools stay indexed and runnable via run_pipeline',
-      () async {
-        final registry = ToolRegistry();
-        final updateTool = _DummyCaptureTool(
-          name: 'update_studio_parameters',
-          label: '修改参数',
-        );
-        final searchTool = _DummyTagSearchTool();
-        registry.registerAll([updateTool, searchTool]);
+    test('compactToolSurface sends only primary tools while secondary tools stay indexed and runnable via run_pipeline', () async {
+      final registry = ToolRegistry();
+      final updateTool = _DummyCaptureTool(
+        name: 'update_studio_parameters',
+        label: '修改参数',
+      );
+      final searchTool = _DummyTagSearchTool();
+      registry.registerAll([updateTool, searchTool]);
 
-        late AgentHarness harness;
-        final sentToolNames = <List<String>>[];
-        String? capturedSystem;
-        var turn = 0;
-        final provider = MockLlmProvider((messages, tools) {
+      late AgentHarness harness;
+      final sentToolNames = <List<String>>[];
+      String? capturedSystem;
+      var turn = 0;
+      final provider = MockLlmProvider((messages, tools) {
+        turn++;
+        capturedSystem = messages.first.content;
+        sentToolNames.add(tools.map((t) => t.name).toList());
+        if (turn == 1) {
+          return [
+            ToolCallEvent(
+              const ToolCall(
+                id: 'p1',
+                name: 'run_pipeline',
+                arguments: {
+                  'steps': [
+                    {
+                      'id': 's',
+                      'tool': 'danbooru_search_tags',
+                      'args': {'query': 'silver hair'},
+                    },
+                    {
+                      'id': 'u',
+                      'tool': 'update_studio_parameters',
+                      'args': {'prompt': '@s.tags'},
+                    },
+                  ],
+                },
+              ),
+            ),
+          ];
+        }
+        return [ContentDeltaEvent('已完成同步。')];
+      });
+
+      harness = AgentHarness(
+        tools: registry,
+        provider: provider,
+        initialPreset: const AgentPreset(
+          id: 'compact-test',
+          name: 'Compact',
+          description: '',
+          systemPrompt: 'base system',
+          enabledToolNames: [
+            'update_studio_parameters',
+            'danbooru_search_tags',
+            'run_pipeline',
+            'describe_tools',
+          ],
+        ),
+      )..compactToolSurface = true;
+
+      registry.register(
+        RunPipelineTool(
+          registry: registry,
+          isToolAllowed: harness.isToolExecutionAllowed,
+        ),
+      );
+      registry.register(
+        DescribeToolsTool(
+          registry: registry,
+          isToolAllowed: harness.isToolExecutionAllowed,
+        ),
+      );
+
+      await harness.send('画银发少女').toList();
+
+      expect(sentToolNames, hasLength(2));
+      expect(
+        sentToolNames[0],
+        unorderedEquals([
+          'update_studio_parameters',
+          'run_pipeline',
+          'describe_tools',
+        ]),
+      );
+      expect(sentToolNames[1], equals(sentToolNames[0]));
+      expect(capturedSystem, contains('<secondary_tools>'));
+      expect(
+        capturedSystem,
+        contains('danbooru_search_tags(query): Danbooru 语义搜词'),
+      );
+      expect(
+        updateTool.lastArgs?['prompt'],
+        'silver_hair, moonlit_night, extra_noise',
+      );
+      harness.dispose();
+    });
+
+    test('context_memory notes stay in-place in active window and freeze into compaction_summary after compaction', () async {
+      final capturedBatches = <List<AgentMessage>>[];
+      var turn = 0;
+      final h = AgentHarness(
+        tools: ToolRegistry(),
+        provider: MockLlmProvider((messages, _) {
           turn++;
-          capturedSystem = messages.first.content;
-          sentToolNames.add(tools.map((t) => t.name).toList());
+          capturedBatches.add(messages);
+          if (messages.first.id == 'summarization_system') {
+            return [ContentDeltaEvent('摘要内容')];
+          }
           if (turn == 1) {
             return [
               ToolCallEvent(
                 const ToolCall(
-                  id: 'p1',
-                  name: 'run_pipeline',
-                  arguments: {
-                    'steps': [
-                      {
-                        'id': 's',
-                        'tool': 'danbooru_search_tags',
-                        'args': {'query': 'silver hair'},
-                      },
-                      {
-                        'id': 'u',
-                        'tool': 'update_studio_parameters',
-                        'args': {'prompt': '@s.tags'},
-                      },
-                    ],
-                  },
+                  id: 'cm_1',
+                  name: 'context_memory',
+                  arguments: {'action': 'add_note', 'text': '角色保持短发'},
                 ),
               ),
             ];
           }
-          return [ContentDeltaEvent('已完成同步。')];
-        });
+          return [ContentDeltaEvent('ok ' * 20)];
+        }),
+      );
+      h.tools.register(ContextMemoryTool(h));
+      h.restoreMessages([
+        AgentMessage(id: 'u1', role: AgentRole.user, content: 'first user'),
+        AgentMessage(
+          id: 'a1',
+          role: AgentRole.assistant,
+          content: 'first assistant',
+        ),
+      ]);
 
-        harness = AgentHarness(
-          tools: registry,
-          provider: provider,
-          initialPreset: const AgentPreset(
-            id: 'compact-test',
-            name: 'Compact',
-            description: '',
-            systemPrompt: 'base system',
-            enabledToolNames: [
-              'update_studio_parameters',
-              'danbooru_search_tags',
-              'run_pipeline',
-              'describe_tools',
-            ],
-          ),
-        )..compactToolSurface = true;
+      await h.send('second user').toList();
+      // 未压缩阶段：绝不向末尾追加会跨轮瞬移的 context_notes 消息，笔记随 ToolResult 原位保留
+      final lastUncompacted = capturedBatches.last;
+      expect(lastUncompacted.any((m) => m.id == 'context_notes'), isFalse);
+      expect(
+        lastUncompacted.any(
+          (m) => m.role == AgentRole.tool && m.content.contains('角色保持短发'),
+        ),
+        isTrue,
+      );
 
-        registry.register(
-          RunPipelineTool(
-            registry: registry,
-            isToolAllowed: harness.isToolExecutionAllowed,
-          ),
-        );
-        registry.register(
-          DescribeToolsTool(
-            registry: registry,
-            isToolAllowed: harness.isToolExecutionAllowed,
-          ),
-        );
+      await h.send('third user').toList();
+      final nextTurn = capturedBatches.last;
+      expect(nextTurn.any((m) => m.id == 'context_notes'), isFalse);
+      // 历史前缀（含 ToolResult）位置保持字节级稳定
+      for (var i = 0; i < lastUncompacted.length; i++) {
+        expect(nextTurn[i].id, lastUncompacted[i].id);
+        expect(nextTurn[i].content, lastUncompacted[i].content);
+      }
 
-        await harness.send('画银发少女').toList();
-
-        expect(sentToolNames, hasLength(2));
-        expect(
-          sentToolNames[0],
-          unorderedEquals([
-            'update_studio_parameters',
-            'run_pipeline',
-            'describe_tools',
-          ]),
-        );
-        expect(sentToolNames[1], equals(sentToolNames[0]));
-        expect(capturedSystem, contains('<secondary_tools>'));
-        expect(
-          capturedSystem,
-          contains('danbooru_search_tags(query): Danbooru 语义搜词'),
-        );
-        expect(
-          updateTool.lastArgs?['prompt'],
-          'silver_hair, moonlit_night, extra_noise',
-        );
-        harness.dispose();
-      },
-    );
-
-    test(
-      'context_memory notes stay in-place in active window and freeze into compaction_summary after compaction',
-      () async {
-        final capturedBatches = <List<AgentMessage>>[];
-        var turn = 0;
-        final h = AgentHarness(
-          tools: ToolRegistry(),
-          provider: MockLlmProvider((messages, _) {
-            turn++;
-            capturedBatches.add(messages);
-            if (messages.first.id == 'summarization_system') {
-              return [ContentDeltaEvent('摘要内容')];
-            }
-            if (turn == 1) {
-              return [
-                ToolCallEvent(
-                  const ToolCall(
-                    id: 'cm_1',
-                    name: 'context_memory',
-                    arguments: {'action': 'add_note', 'text': '角色保持短发'},
-                  ),
-                ),
-              ];
-            }
-            return [ContentDeltaEvent('ok ' * 20)];
-          }),
-        );
-        h.tools.register(ContextMemoryTool(h));
-        h.restoreMessages([
-          AgentMessage(id: 'u1', role: AgentRole.user, content: 'first user'),
-          AgentMessage(
-            id: 'a1',
-            role: AgentRole.assistant,
-            content: 'first assistant',
-          ),
-        ]);
-
-        await h.send('second user').toList();
-        // 未压缩阶段：绝不向末尾追加会跨轮瞬移的 context_notes 消息，笔记随 ToolResult 原位保留
-        final lastUncompacted = capturedBatches.last;
-        expect(lastUncompacted.any((m) => m.id == 'context_notes'), isFalse);
-        expect(
-          lastUncompacted.any(
-            (m) => m.role == AgentRole.tool && m.content.contains('角色保持短发'),
-          ),
-          isTrue,
-        );
-
-        await h.send('third user').toList();
-        final nextTurn = capturedBatches.last;
-        expect(nextTurn.any((m) => m.id == 'context_notes'), isFalse);
-        // 历史前缀（含 ToolResult）位置保持字节级稳定
-        for (var i = 0; i < lastUncompacted.length; i++) {
-          expect(nextTurn[i].id, lastUncompacted[i].id);
-          expect(nextTurn[i].content, lastUncompacted[i].content);
-        }
-
-        // 压缩后：活跃笔记被固化入头部 compaction_summary，不因压缩丢失
-        await h.compactContext(force: true);
-        await h.send('fourth user').toList();
-        final compactedBatch = capturedBatches.last;
-        final summaryMsg = compactedBatch.firstWhere(
-          (m) => m.id == 'compaction_summary',
-        );
-        expect(summaryMsg.content, contains('角色保持短发'));
-        expect(compactedBatch.any((m) => m.id == 'context_notes'), isFalse);
-        h.dispose();
-      },
-    );
+      // 压缩后：活跃笔记被固化入头部 compaction_summary，不因压缩丢失
+      await h.compactContext(force: true);
+      await h.send('fourth user').toList();
+      final compactedBatch = capturedBatches.last;
+      final summaryMsg = compactedBatch.firstWhere(
+        (m) => m.id == 'compaction_summary',
+      );
+      expect(summaryMsg.content, contains('角色保持短发'));
+      expect(compactedBatch.any((m) => m.id == 'context_notes'), isFalse);
+      h.dispose();
+    });
   });
 
   group('Provider Cache & Safety Filter Improvements', () {
@@ -446,295 +440,280 @@ void main() {
       },
     );
 
-    test(
-      'OpenAiCompatibleProvider applies cache hints when streaming is false and detects content_filter without 3x retry',
-      () async {
-        late Map<String, dynamic> capturedBody;
-        var calls = 0;
-        final provider = OpenAiCompatibleProvider(
-          baseUrl: 'https://api.openai.com/v1',
-          apiKey: 'test-key',
-          model: 'gpt-test',
-          streaming: false,
-          client: MockClient.streaming((req, stream) async {
-            calls++;
-            capturedBody =
-                jsonDecode(utf8.decode(await stream.toBytes()))
-                    as Map<String, dynamic>;
-            return http.StreamedResponse(
-              Stream.value(
-                utf8.encode(
-                  jsonEncode({
-                    'choices': [
-                      {
-                        'finish_reason': 'content_filter',
-                        'message': {'role': 'assistant', 'content': ''},
-                      },
-                    ],
-                  }),
-                ),
-              ),
-              200,
-            );
-          }),
-        );
-
-        final h = AgentHarness(
-          tools: ToolRegistry(),
-          provider: provider,
-          retryBaseDelay: Duration.zero,
-        );
-        final events = await h.send('hello').toList();
-        expect(capturedBody['prompt_cache_key'], isNull); // no recorder -> null
-        expect(capturedBody.containsKey('stream_options'), isFalse);
-        expect(calls, 1);
-        expect(
-          events.whereType<ErrorEvent>().single.error,
-          contains('content_filter'),
-        );
-        h.dispose();
-
-        // Also verify prompt_cache_key is sent on non-streaming when provided
-        final eventsDirect = await provider
-            .streamChat(messages: [], tools: [], promptCacheKey: 'sess-1')
-            .toList();
-        expect(capturedBody['prompt_cache_key'], 'sess-1');
-        expect(eventsDirect.whereType<ErrorEvent>(), hasLength(1));
-      },
-    );
-
-    test(
-      'OpenAiCompatibleProvider streaming content_filter emits non-transient error',
-      () async {
-        var calls = 0;
-        final provider = OpenAiCompatibleProvider(
-          baseUrl: 'https://proxy.example/v1',
-          apiKey: 'test-key',
-          model: 'gemini-test',
-          client: MockClient.streaming((req, stream) async {
-            calls++;
-            final sse =
-                'data: ${jsonEncode({
-                  'choices': [
-                    {'delta': <String, dynamic>{}, 'finish_reason': 'content_filter'},
-                  ],
-                  'usage': {'prompt_tokens': 50, 'completion_tokens': 0},
-                })}\n\n'
-                'data: [DONE]\n\n';
-            return http.StreamedResponse(Stream.value(utf8.encode(sse)), 200);
-          }),
-        );
-        final h = AgentHarness(
-          tools: ToolRegistry(),
-          provider: provider,
-          retryBaseDelay: Duration.zero,
-        );
-        final events = await h.send('test').toList();
-        expect(calls, 1);
-        expect(
-          events.whereType<ErrorEvent>().single.error,
-          contains('content_filter'),
-        );
-        expect(events.whereType<UsageEvent>().single.usage.input, 50);
-        h.dispose();
-      },
-    );
-
-    test(
-      'GoogleInteractionsProvider passes temperature, drops foreign affinity headers on official host, and surfaces incomplete SSE status',
-      () async {
-        late Map<String, dynamic> capturedBody;
-        late Map<String, String> capturedHeaders;
-        var calls = 0;
-
-        final provider = GoogleInteractionsProvider(
-          apiKey: 'goog-key',
-          modelId: 'gemini-4-hydrogen',
-          cacheConfig: const LlmCacheConfig(affinity: LlmCacheAffinity.openai),
-          client: MockClient.streaming((req, stream) async {
-            calls++;
-            capturedHeaders = req.headers;
-            capturedBody =
-                jsonDecode(utf8.decode(await stream.toBytes()))
-                    as Map<String, dynamic>;
-            final sse =
-                'event: interaction.completed\n'
-                'data: ${jsonEncode({
-                  'interaction': {
-                    'status': 'incomplete',
-                    'incomplete_reason': 'SAFETY',
-                    'usage': {'total_input_tokens': 80, 'total_output_tokens': 0},
-                  },
-                })}\n\n';
-            return http.StreamedResponse(Stream.value(utf8.encode(sse)), 200);
-          }),
-        );
-
-        final h = AgentHarness(
-          tools: ToolRegistry(),
-          provider: provider,
-          retryBaseDelay: Duration.zero,
-        );
-        final events = await h.send('test', temperature: 0.9).toList();
-        expect(capturedBody['generation_config']['temperature'], 0.9);
-        expect(capturedHeaders.containsKey('session_id'), isFalse);
-        expect(calls, 1);
-        expect(events.whereType<ErrorEvent>().single.error, contains('SAFETY'));
-        expect(events.whereType<UsageEvent>().single.usage.input, 80);
-        h.dispose();
-      },
-    );
-
-    test(
-      'character prompt tools notify onCustomPositionUsed when coordinates are passed',
-      () async {
-        var characters = <NaiCharacterPrompt>[];
-        var customCoordsTriggered = 0;
-        final add = NovelAiAddCharacterPromptTool(
-          getCharacterPrompts: () => characters,
-          updateCharacterPrompts: (value) => characters = value,
-          onCustomPositionUsed: () => customCoordsTriggered++,
-        );
-        final res = await add.execute('c1', {
-          'prompt': 'girl, blue hair',
-          'position_x': 0.3,
-          'position_y': 0.5,
-        });
-        expect(res.isError, isFalse);
-        expect(customCoordsTriggered, 1);
-        expect(res.content, contains('自定义定位'));
-      },
-    );
-
-    test(
-      'proxied Gemini model IDs attach thought_signature, clamp effort, and detect SAFETY/refusal across protocols',
-      () async {
-        // 1. OpenAI chat proxy with google/gemini-3-pro: clamps xhigh->high and replays dummy thought_signature
-        late Map<String, dynamic> chatBody;
-        var chatCalls = 0;
-        final chatProxy = OpenAiCompatibleProvider(
-          baseUrl: 'https://proxy.example/v1/chat/completions',
-          apiKey: 'proxy-key',
-          model: 'google/gemini-3-pro',
-          reasoning: true,
-          thinkingEffort: 'xhigh',
-          client: MockClient.streaming((req, stream) async {
-            chatCalls++;
-            chatBody =
-                jsonDecode(utf8.decode(await stream.toBytes()))
-                    as Map<String, dynamic>;
-            final sse =
-                'data: ${jsonEncode({
-                  'choices': [
-                    {'delta': <String, dynamic>{}, 'finish_reason': 'SAFETY'},
-                  ],
-                })}\n\n'
-                'data: [DONE]\n\n';
-            return http.StreamedResponse(Stream.value(utf8.encode(sse)), 200);
-          }),
-        );
-        final chatEvents = await chatProxy
-            .streamChat(
-              messages: [
-                AgentMessage(id: 'u1', role: AgentRole.user, content: 'hi'),
-                AgentMessage(
-                  id: 'a1',
-                  role: AgentRole.assistant,
-                  toolCalls: const [
-                    ToolCall(id: 'call_1', name: 't', arguments: {}),
-                  ],
-                ),
-                AgentMessage(
-                  id: 't1',
-                  role: AgentRole.tool,
-                  toolCallId: 'call_1',
-                  toolName: 't',
-                  content: 'ok',
-                ),
-              ],
-              tools: [],
-            )
-            .toList();
-        expect(chatCalls, 1);
-        expect(chatBody['reasoning_effort'], 'high');
-        final replayedTc =
-            (chatBody['messages'] as List)[1]['tool_calls'][0] as Map;
-        expect(
-          replayedTc['extra_content']['google']['thought_signature'],
-          'skip_thought_signature_validator',
-        );
-        expect(
-          chatEvents.whereType<ErrorEvent>().single.error,
-          contains('SAFETY'),
-        );
-
-        // 2. OpenAI chat streaming delta.refusal is surfaced as non-transient error
-        final refusalProxy = OpenAiCompatibleProvider(
-          baseUrl: 'https://proxy.example/v1/chat/completions',
-          apiKey: 'proxy-key',
-          model: '[渠道]gemini-2.5-pro',
-          client: MockClient.streaming((req, stream) async {
-            final sse =
-                'data: ${jsonEncode({
+    test('OpenAiCompatibleProvider applies cache hints when streaming is false and detects content_filter without 3x retry', () async {
+      late Map<String, dynamic> capturedBody;
+      var calls = 0;
+      final provider = OpenAiCompatibleProvider(
+        baseUrl: 'https://api.openai.com/v1',
+        apiKey: 'test-key',
+        model: 'gpt-test',
+        streaming: false,
+        client: MockClient.streaming((req, stream) async {
+          calls++;
+          capturedBody = jsonDecode(
+            utf8.decode(await stream.toBytes()),
+          ) as Map<String, dynamic>;
+          return http.StreamedResponse(
+            Stream.value(
+              utf8.encode(
+                jsonEncode({
                   'choices': [
                     {
-                      'delta': {'refusal': 'policy blocked'},
-                      'finish_reason': 'stop',
+                      'finish_reason': 'content_filter',
+                      'message': {'role': 'assistant', 'content': ''},
                     },
                   ],
-                })}\n\n'
-                'data: [DONE]\n\n';
-            return http.StreamedResponse(Stream.value(utf8.encode(sse)), 200);
-          }),
-        );
-        final hRefusal = AgentHarness(
-          tools: ToolRegistry(),
-          provider: refusalProxy,
-          retryBaseDelay: Duration.zero,
-        );
-        final refusalEvents = await hRefusal.send('hi').toList();
-        expect(
-          refusalEvents.whereType<ErrorEvent>().single.error,
-          contains('policy blocked'),
-        );
-        hRefusal.dispose();
+                }),
+              ),
+            ),
+            200,
+          );
+        }),
+      );
 
-        // 3. Anthropic /messages proxy surfaces message_delta stop_reason refusal without retries
-        var anthropicCalls = 0;
-        final anthropicProxy = OpenAiCompatibleProvider(
-          baseUrl: 'https://proxy.example/v1/messages',
-          apiKey: 'proxy-key',
-          model: 'google/gemini-3-pro',
-          client: MockClient.streaming((req, stream) async {
-            anthropicCalls++;
-            final sse =
-                'event: message_start\n'
-                'data: ${jsonEncode({'type': 'message_start', 'message': <String, dynamic>{}})}\n\n'
-                'event: message_delta\n'
-                'data: ${jsonEncode({
-                  'type': 'message_delta',
-                  'delta': {'stop_reason': 'refusal'},
-                  'usage': {'input_tokens': 20, 'output_tokens': 0},
-                })}\n\n'
-                'event: message_stop\n'
-                'data: ${jsonEncode({'type': 'message_stop'})}\n\n';
-            return http.StreamedResponse(Stream.value(utf8.encode(sse)), 200);
-          }),
-        );
-        final hAnthropic = AgentHarness(
-          tools: ToolRegistry(),
-          provider: anthropicProxy,
-          retryBaseDelay: Duration.zero,
-        );
-        final anthropicEvents = await hAnthropic.send('hi').toList();
-        expect(anthropicCalls, 1);
-        expect(
-          anthropicEvents.whereType<ErrorEvent>().single.error,
-          contains('拒绝'),
-        );
-        hAnthropic.dispose();
-      },
-    );
+      final h = AgentHarness(
+        tools: ToolRegistry(),
+        provider: provider,
+        retryBaseDelay: Duration.zero,
+      );
+      final events = await h.send('hello').toList();
+      expect(capturedBody['prompt_cache_key'], isNull); // no recorder -> null
+      expect(capturedBody.containsKey('stream_options'), isFalse);
+      expect(calls, 1);
+      expect(
+        events.whereType<ErrorEvent>().single.error,
+        contains('content_filter'),
+      );
+      h.dispose();
+
+      // Also verify prompt_cache_key is sent on non-streaming when provided
+      final eventsDirect = await provider
+          .streamChat(messages: [], tools: [], promptCacheKey: 'sess-1')
+          .toList();
+      expect(capturedBody['prompt_cache_key'], 'sess-1');
+      expect(eventsDirect.whereType<ErrorEvent>(), hasLength(1));
+    });
+
+    test('OpenAiCompatibleProvider streaming content_filter emits non-transient error', () async {
+      var calls = 0;
+      final provider = OpenAiCompatibleProvider(
+        baseUrl: 'https://proxy.example/v1',
+        apiKey: 'test-key',
+        model: 'gemini-test',
+        client: MockClient.streaming((req, stream) async {
+          calls++;
+          final sse =
+              'data: ${jsonEncode({
+                'choices': [
+                  {'delta': <String, dynamic>{}, 'finish_reason': 'content_filter'},
+                ],
+                'usage': {'prompt_tokens': 50, 'completion_tokens': 0},
+              })}\n\n'
+              'data: [DONE]\n\n';
+          return http.StreamedResponse(Stream.value(utf8.encode(sse)), 200);
+        }),
+      );
+      final h = AgentHarness(
+        tools: ToolRegistry(),
+        provider: provider,
+        retryBaseDelay: Duration.zero,
+      );
+      final events = await h.send('test').toList();
+      expect(calls, 1);
+      expect(
+        events.whereType<ErrorEvent>().single.error,
+        contains('content_filter'),
+      );
+      expect(events.whereType<UsageEvent>().single.usage.input, 50);
+      h.dispose();
+    });
+
+    test('GoogleInteractionsProvider passes temperature, drops foreign affinity headers on official host, and surfaces incomplete SSE status', () async {
+      late Map<String, dynamic> capturedBody;
+      late Map<String, String> capturedHeaders;
+      var calls = 0;
+
+      final provider = GoogleInteractionsProvider(
+        apiKey: 'goog-key',
+        modelId: 'gemini-4-hydrogen',
+        cacheConfig: const LlmCacheConfig(affinity: LlmCacheAffinity.openai),
+        client: MockClient.streaming((req, stream) async {
+          calls++;
+          capturedHeaders = req.headers;
+          capturedBody = jsonDecode(
+            utf8.decode(await stream.toBytes()),
+          ) as Map<String, dynamic>;
+          final sse =
+              'event: interaction.completed\n'
+              'data: ${jsonEncode({
+                'interaction': {
+                  'status': 'incomplete',
+                  'incomplete_reason': 'SAFETY',
+                  'usage': {'total_input_tokens': 80, 'total_output_tokens': 0},
+                },
+              })}\n\n';
+          return http.StreamedResponse(Stream.value(utf8.encode(sse)), 200);
+        }),
+      );
+
+      final h = AgentHarness(
+        tools: ToolRegistry(),
+        provider: provider,
+        retryBaseDelay: Duration.zero,
+      );
+      final events = await h.send('test', temperature: 0.9).toList();
+      expect(capturedBody['generation_config']['temperature'], 0.9);
+      expect(capturedHeaders.containsKey('session_id'), isFalse);
+      expect(calls, 1);
+      expect(events.whereType<ErrorEvent>().single.error, contains('SAFETY'));
+      expect(events.whereType<UsageEvent>().single.usage.input, 80);
+      h.dispose();
+    });
+
+    test('character prompt tools notify onCustomPositionUsed when coordinates are passed', () async {
+      var characters = <NaiCharacterPrompt>[];
+      var customCoordsTriggered = 0;
+      final add = NovelAiAddCharacterPromptTool(
+        getCharacterPrompts: () => characters,
+        updateCharacterPrompts: (value) => characters = value,
+        onCustomPositionUsed: () => customCoordsTriggered++,
+      );
+      final res = await add.execute('c1', {
+        'prompt': 'girl, blue hair',
+        'position_x': 0.3,
+        'position_y': 0.5,
+      });
+      expect(res.isError, isFalse);
+      expect(customCoordsTriggered, 1);
+      expect(res.content, contains('自定义定位'));
+    });
+
+    test('proxied Gemini model IDs attach thought_signature, clamp effort, and detect SAFETY/refusal across protocols', () async {
+      // 1. OpenAI chat proxy with google/gemini-3-pro: clamps xhigh->high and replays dummy thought_signature
+      late Map<String, dynamic> chatBody;
+      var chatCalls = 0;
+      final chatProxy = OpenAiCompatibleProvider(
+        baseUrl: 'https://proxy.example/v1/chat/completions',
+        apiKey: 'proxy-key',
+        model: 'google/gemini-3-pro',
+        reasoning: true,
+        thinkingEffort: 'xhigh',
+        client: MockClient.streaming((req, stream) async {
+          chatCalls++;
+          chatBody = jsonDecode(
+            utf8.decode(await stream.toBytes()),
+          ) as Map<String, dynamic>;
+          final sse =
+              'data: ${jsonEncode({
+                'choices': [
+                  {'delta': <String, dynamic>{}, 'finish_reason': 'SAFETY'},
+                ],
+              })}\n\n'
+              'data: [DONE]\n\n';
+          return http.StreamedResponse(Stream.value(utf8.encode(sse)), 200);
+        }),
+      );
+      final chatEvents = await chatProxy
+          .streamChat(
+            messages: [
+              AgentMessage(id: 'u1', role: AgentRole.user, content: 'hi'),
+              AgentMessage(
+                id: 'a1',
+                role: AgentRole.assistant,
+                toolCalls: const [
+                  ToolCall(id: 'call_1', name: 't', arguments: {}),
+                ],
+              ),
+              AgentMessage(
+                id: 't1',
+                role: AgentRole.tool,
+                toolCallId: 'call_1',
+                toolName: 't',
+                content: 'ok',
+              ),
+            ],
+            tools: [],
+          )
+          .toList();
+      expect(chatCalls, 1);
+      expect(chatBody['reasoning_effort'], 'high');
+      final replayedTc =
+          (chatBody['messages'] as List)[1]['tool_calls'][0] as Map;
+      expect(
+        replayedTc['extra_content']['google']['thought_signature'],
+        'skip_thought_signature_validator',
+      );
+      expect(
+        chatEvents.whereType<ErrorEvent>().single.error,
+        contains('SAFETY'),
+      );
+
+      // 2. OpenAI chat streaming delta.refusal is surfaced as non-transient error
+      final refusalProxy = OpenAiCompatibleProvider(
+        baseUrl: 'https://proxy.example/v1/chat/completions',
+        apiKey: 'proxy-key',
+        model: '[渠道]gemini-2.5-pro',
+        client: MockClient.streaming((req, stream) async {
+          final sse =
+              'data: ${jsonEncode({
+                'choices': [
+                  {
+                    'delta': {'refusal': 'policy blocked'},
+                    'finish_reason': 'stop',
+                  },
+                ],
+              })}\n\n'
+              'data: [DONE]\n\n';
+          return http.StreamedResponse(Stream.value(utf8.encode(sse)), 200);
+        }),
+      );
+      final hRefusal = AgentHarness(
+        tools: ToolRegistry(),
+        provider: refusalProxy,
+        retryBaseDelay: Duration.zero,
+      );
+      final refusalEvents = await hRefusal.send('hi').toList();
+      expect(
+        refusalEvents.whereType<ErrorEvent>().single.error,
+        contains('policy blocked'),
+      );
+      hRefusal.dispose();
+
+      // 3. Anthropic /messages proxy surfaces message_delta stop_reason refusal without retries
+      var anthropicCalls = 0;
+      final anthropicProxy = OpenAiCompatibleProvider(
+        baseUrl: 'https://proxy.example/v1/messages',
+        apiKey: 'proxy-key',
+        model: 'google/gemini-3-pro',
+        client: MockClient.streaming((req, stream) async {
+          anthropicCalls++;
+          final sse =
+              'event: message_start\n'
+              'data: ${jsonEncode({'type': 'message_start', 'message': <String, dynamic>{}})}\n\n'
+              'event: message_delta\n'
+              'data: ${jsonEncode({
+                'type': 'message_delta',
+                'delta': {'stop_reason': 'refusal'},
+                'usage': {'input_tokens': 20, 'output_tokens': 0},
+              })}\n\n'
+              'event: message_stop\n'
+              'data: ${jsonEncode({'type': 'message_stop'})}\n\n';
+          return http.StreamedResponse(Stream.value(utf8.encode(sse)), 200);
+        }),
+      );
+      final hAnthropic = AgentHarness(
+        tools: ToolRegistry(),
+        provider: anthropicProxy,
+        retryBaseDelay: Duration.zero,
+      );
+      final anthropicEvents = await hAnthropic.send('hi').toList();
+      expect(anthropicCalls, 1);
+      expect(
+        anthropicEvents.whereType<ErrorEvent>().single.error,
+        contains('拒绝'),
+      );
+      hAnthropic.dispose();
+    });
   });
 
   group('MCP protocol and CodeMode integration', () {
@@ -868,99 +847,95 @@ void main() {
       },
     );
 
-    test(
-      'MCP tools stay in CodeMode secondary surface and execute via run_pipeline',
-      () async {
-        final registry = ToolRegistry();
-        final mcpTool = McpAgentTool(
-          descriptor: const McpToolDescriptor(
-            serverId: 'docs',
-            serverName: 'Docs',
-            originalName: 'lookup',
-            exposedName: 'mcp_docs_lookup',
-            description: 'Lookup reference docs',
-            inputSchema: {
-              'type': 'object',
-              'properties': {
-                'topic': {'type': 'string'},
-              },
-              'required': ['topic'],
+    test('MCP tools stay in CodeMode secondary surface and execute via run_pipeline', () async {
+      final registry = ToolRegistry();
+      final mcpTool = McpAgentTool(
+        descriptor: const McpToolDescriptor(
+          serverId: 'docs',
+          serverName: 'Docs',
+          originalName: 'lookup',
+          exposedName: 'mcp_docs_lookup',
+          description: 'Lookup reference docs',
+          inputSchema: {
+            'type': 'object',
+            'properties': {
+              'topic': {'type': 'string'},
             },
-          ),
-          invoke: (args) async =>
-              McpCallResult(text: 'found: ${args['topic']}'),
-        );
-        registry.register(mcpTool);
+            'required': ['topic'],
+          },
+        ),
+        invoke: (args) async => McpCallResult(text: 'found: ${args['topic']}'),
+      );
+      registry.register(mcpTool);
 
-        final sentTopLevelTools = <List<String>>[];
-        String? capturedSystem;
-        var turn = 0;
-        final provider = MockLlmProvider((messages, tools) {
-          turn++;
-          capturedSystem = messages.first.content;
-          sentTopLevelTools.add(tools.map((t) => t.name).toList());
-          if (turn == 1) {
-            return [
-              ToolCallEvent(
-                const ToolCall(
-                  id: 'mcp_pipe',
-                  name: 'run_pipeline',
-                  arguments: {
-                    'steps': [
-                      {
-                        'id': 'doc',
-                        'tool': 'mcp_docs_lookup',
-                        'args': {'topic': 'lighting'},
-                      },
-                    ],
-                  },
-                ),
+      final sentTopLevelTools = <List<String>>[];
+      String? capturedSystem;
+      var turn = 0;
+      final provider = MockLlmProvider((messages, tools) {
+        turn++;
+        capturedSystem = messages.first.content;
+        sentTopLevelTools.add(tools.map((t) => t.name).toList());
+        if (turn == 1) {
+          return [
+            ToolCallEvent(
+              const ToolCall(
+                id: 'mcp_pipe',
+                name: 'run_pipeline',
+                arguments: {
+                  'steps': [
+                    {
+                      'id': 'doc',
+                      'tool': 'mcp_docs_lookup',
+                      'args': {'topic': 'lighting'},
+                    },
+                  ],
+                },
               ),
-            ];
-          }
-          return [ContentDeltaEvent('done')];
-        });
+            ),
+          ];
+        }
+        return [ContentDeltaEvent('done')];
+      });
 
-        final harness = AgentHarness(
-          tools: registry,
-          provider: provider,
-          initialPreset: const AgentPreset(
-            id: 'mcp-preset',
-            name: 'MCP Test',
-            description: '',
-            systemPrompt: 'sys',
-            enabledToolNames: ['run_pipeline', 'describe_tools'],
-            allowMcpTools: true,
-          ),
-        )..compactToolSurface = true;
+      final harness = AgentHarness(
+        tools: registry,
+        provider: provider,
+        initialPreset: const AgentPreset(
+          id: 'mcp-preset',
+          name: 'MCP Test',
+          description: '',
+          systemPrompt: 'sys',
+          enabledToolNames: ['run_pipeline', 'describe_tools'],
+          allowMcpTools: true,
+        ),
+      )..compactToolSurface = true;
 
-        registry.register(
-          RunPipelineTool(
-            registry: registry,
-            isToolAllowed: harness.isToolExecutionAllowed,
-          ),
-        );
-        registry.register(
-          DescribeToolsTool(
-            registry: registry,
-            isToolAllowed: harness.isToolExecutionAllowed,
-          ),
-        );
+      registry.register(
+        RunPipelineTool(
+          registry: registry,
+          isToolAllowed: harness.isToolExecutionAllowed,
+        ),
+      );
+      registry.register(
+        DescribeToolsTool(
+          registry: registry,
+          isToolAllowed: harness.isToolExecutionAllowed,
+        ),
+      );
 
-        final events = await harness.send('查光照文档').toList();
-        expect(sentTopLevelTools.first, isNot(contains('mcp_docs_lookup')));
-        expect(capturedSystem, contains('<secondary_tools>'));
-        expect(capturedSystem, contains('mcp_docs_lookup(topic)'));
-        final toolResult = events.whereType<ToolResultEvent>().single;
-        expect(toolResult.result.isError, isFalse);
-        expect(toolResult.result.content, contains('found: lighting'));
+      final events = await harness.send('查光照文档').toList();
+      expect(sentTopLevelTools.first, isNot(contains('mcp_docs_lookup')));
+      expect(capturedSystem, contains('<secondary_tools>'));
+      expect(capturedSystem, contains('mcp_docs_lookup(topic)'));
+      final toolResult = events.whereType<ToolResultEvent>().single;
+      expect(toolResult.result.isError, isFalse);
+      expect(toolResult.result.content, contains('found: lighting'));
 
-        // 关闭 allowMcpTools 时拒绝调用
-        harness.setPreset(harness.currentPreset.copyWith(allowMcpTools: false));
-        expect(harness.isToolExecutionAllowed('mcp_docs_lookup'), isFalse);
-        harness.dispose();
-      },
-    );
+      // 关闭 allowMcpTools 时拒绝调用
+      harness.setPreset(harness.currentPreset.copyWith(allowMcpTools: false));
+      expect(harness.isToolExecutionAllowed('mcp_docs_lookup'), isFalse);
+      harness.dispose();
+    });
   });
 
   group('Pipeline 每图路由、条件控制流与异常继续', () {
@@ -1314,8 +1289,7 @@ void main() {
             'id': 's2',
             'tool': 'sink',
             'args': {
-              'prompt':
-                  '{{masterpiece}}, {{{best_quality}}}, {{{subject}}}, {{subject}}, {{vars.subject}}, {{search.tags}}, {{name}}, {{item.id}}, {{ unknown }}',
+              'prompt': '{{masterpiece}}, {{{best_quality}}}, {{{subject}}}, {{subject}}, {{vars.subject}}, {{search.tags}}, {{name}}, {{item.id}}, {{ unknown }}',
               'rawRef': '@unknown',
             },
           },

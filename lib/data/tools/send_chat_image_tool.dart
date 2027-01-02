@@ -64,8 +64,7 @@ class SendChatImageTool extends AgentTool {
              'mode': {
                'type': 'string',
                'enum': ['auto', 'video', 'storyboard', 'frames'],
-               'description':
-                   'GIF/视频发送形态：auto（默认：GIF 原样播放、视频直发可播放/可下载的原视频卡片）、video（强制直发原视频卡片）、storyboard（分帧拼图）、frames（最多 4 张单帧）',
+               'description': 'GIF/视频发送形态：auto（默认：GIF 原样播放、视频直发可播放/可下载的原视频卡片）、video（强制直发原视频卡片）、storyboard（分帧拼图）、frames（最多 4 张单帧）',
              },
              'max_frames': {
                'type': 'integer',

@@ -136,8 +136,7 @@ const List<DevStoryEntry> kGeneratedDevStories = <DevStoryEntry>[
     id: 'motion.reveal',
     category: DevStoryCategory.motion,
     title: 'Motion Lab · Reveals & Progress',
-    subtitle:
-        'ui/core/widgets/app_{morph_visibility,skeleton,progress_bar,banner_stack}*',
+    subtitle: 'ui/core/widgets/app_{morph_visibility,skeleton,progress_bar,banner_stack}*',
     icon: Icons.auto_awesome_motion_rounded,
     width: 416,
     estimatedHeight: 820,
@@ -190,8 +189,7 @@ const List<DevStoryEntry> kGeneratedDevStories = <DevStoryEntry>[
     id: 'layout.media_dialogs',
     category: DevStoryCategory.layout,
     title: 'Media, Thumbnails & Split Dialogs',
-    subtitle:
-        'ui/core/widgets/app_{bounded_image,thumbnail_card,split_preview_dialog}*',
+    subtitle: 'ui/core/widgets/app_{bounded_image,thumbnail_card,split_preview_dialog}*',
     icon: Icons.collections_outlined,
     width: 416,
     estimatedHeight: 620,

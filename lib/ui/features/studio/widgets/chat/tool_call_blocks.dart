@@ -436,9 +436,8 @@ class _ToolCallBlockState extends State<ToolCallBlock> {
                         child: _showRawJson
                             ? _AlignedActionContent(
                                 child: SelectableText(
-                                  const JsonEncoder.withIndent(
-                                    '  ',
-                                  ).convert(args),
+                                  const JsonEncoder.withIndent('  ')
+                                      .convert(args),
                                   style: TextStyle(
                                     fontSize: 11.5,
                                     fontFamily: AppTheme.monoFontFamily,

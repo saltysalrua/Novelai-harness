@@ -1,4 +1,5 @@
 import 'dart:typed_data';
+
 import 'package:flutter/foundation.dart' show immutable;
 import 'package:novelai_harness/core/utils/json_read_helpers.dart';
 

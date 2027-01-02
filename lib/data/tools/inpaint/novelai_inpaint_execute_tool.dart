@@ -36,8 +36,7 @@ class NovelAiInpaintTool extends AgentTool {
                'description': 'focus(默认) 或 standard',
              },
              'rect': {
-               'description':
-                   '选区：归一化 [ymin,xmin,ymax,xmax]、百分比 0~100、像素或 {left,top,width,height}',
+               'description': '选区：归一化 [ymin,xmin,ymax,xmax]、百分比 0~100、像素或 {left,top,width,height}',
              },
              'annotation_id': {
                'type': 'string',
@@ -308,8 +307,7 @@ class NovelAiInpaintTool extends AgentTool {
           rectFormatUsed: null,
           error: ToolResult.error(
             toolCallId: toolCallId,
-            content:
-                '错误：rect 参数格式无法解析。支持 [ymin, xmin, ymax, xmax] 归一化数组 (0~1)、百分比数组 (0~100)、像素坐标，或包含 left/top/width/height (或 left/top/right/bottom) 的对象。',
+            content: '错误：rect 参数格式无法解析。支持 [ymin, xmin, ymax, xmax] 归一化数组 (0~1)、百分比数组 (0~100)、像素坐标，或包含 left/top/width/height (或 left/top/right/bottom) 的对象。',
           ),
         );
       }
@@ -330,8 +328,7 @@ class NovelAiInpaintTool extends AgentTool {
         rectFormatUsed: null,
         error: ToolResult.error(
           toolCallId: toolCallId,
-          content:
-              '错误：focus 模式需要通过 rect 或 annotation_id 指定待修复区域。若想整图重绘请改用 standard 模式。',
+          content: '错误：focus 模式需要通过 rect 或 annotation_id 指定待修复区域。若想整图重绘请改用 standard 模式。',
         ),
       );
     }

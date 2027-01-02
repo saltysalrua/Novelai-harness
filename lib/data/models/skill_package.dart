@@ -1,4 +1,5 @@
 import 'dart:typed_data';
+
 import 'package:novelai_harness/core/harness/skills/skills.dart';
 
 /// 标准规范：小写字母、数字与连字符，不能以连字符开头或结尾。

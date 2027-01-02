@@ -31,9 +31,8 @@ void main() {
     final rawPath = '${temp.path}/original.png';
     final exportPath = '${temp.path}/export.png';
     await File(rawPath).writeAsBytes(original);
-    await File(
-      exportPath,
-    ).writeAsBytes(await makeTestPng(320, 480, 0xFFCC3344));
+    await File(exportPath)
+        .writeAsBytes(await makeTestPng(320, 480, 0xFFCC3344));
     final previous = NovelAiRepository();
     previous.addImageForTesting(
       NaiGeneratedImage(

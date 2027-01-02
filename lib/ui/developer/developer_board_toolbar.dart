@@ -111,9 +111,9 @@ class DeveloperBoardTopToolbar extends StatelessWidget {
                     horizontal: AppSpacing.sm,
                     vertical: AppSpacing.xsSm,
                   ),
-                  onTap: () => Navigator.of(
-                    popoverContext,
-                  ).pop(_JumpFilterResult(category)),
+                  onTap: () =>
+                      Navigator.of(popoverContext)
+                          .pop(_JumpFilterResult(category)),
                   child: Row(
                     children: [
                       Icon(
@@ -158,9 +158,9 @@ class DeveloperBoardTopToolbar extends StatelessWidget {
                     horizontal: AppSpacing.sm,
                     vertical: AppSpacing.xxs,
                   ),
-                  onTap: () => Navigator.of(
-                    popoverContext,
-                  ).pop(_JumpFilterResult(category)),
+                  onTap: () =>
+                      Navigator.of(popoverContext)
+                          .pop(_JumpFilterResult(category)),
                   child: Row(
                     children: [
                       Expanded(
@@ -198,9 +198,9 @@ class DeveloperBoardTopToolbar extends StatelessWidget {
                     horizontal: AppSpacing.sm,
                     vertical: AppSpacing.xsSm,
                   ),
-                  onTap: () => Navigator.of(
-                    popoverContext,
-                  ).pop(_JumpFocusStoryResult(story)),
+                  onTap: () =>
+                      Navigator.of(popoverContext)
+                          .pop(_JumpFocusStoryResult(story)),
                   child: Row(
                     children: [
                       Icon(story.icon, size: 15, color: colors.textSecondary),
