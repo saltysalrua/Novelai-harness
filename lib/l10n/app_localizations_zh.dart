@@ -7807,4 +7807,122 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String get studioTourDemoAssistant2 =>
       '已补充 `from below` 仰视镜头与雨滴高光细节，提示词和参数都已同步到左侧工作台。';
+
+  @override
+  String get chatExportBundleTooltip => '导出上下文与资产包';
+
+  @override
+  String get chatExportDialogTitle => '导出与打包';
+
+  @override
+  String get chatExportTabContext => '保存上下文';
+
+  @override
+  String get chatExportTabBundle => '打包资产';
+
+  @override
+  String get chatExportSelectTurnsLabel => '对话轮次';
+
+  @override
+  String chatExportSelectedCount(int selected, int total) {
+    return '已选 $selected / $total';
+  }
+
+  @override
+  String get chatExportSelectAll => '全选';
+
+  @override
+  String get chatExportClearSelection => '清空';
+
+  @override
+  String chatExportTurnLabel(int index) {
+    return '第 $index 轮';
+  }
+
+  @override
+  String chatExportChatImageBadge(int count) {
+    return '$count 图';
+  }
+
+  @override
+  String get chatExportNoTurns => '当前对话暂无可导出内容';
+
+  @override
+  String get chatExportFormatLabel => '导出格式';
+
+  @override
+  String get chatExportIncludeThoughts => '包含思考过程';
+
+  @override
+  String get chatExportIncludeToolCalls => '包含工具调用与结果';
+
+  @override
+  String get chatExportPathLabel => '文件名或工作区相对路径（可选）';
+
+  @override
+  String get chatExportPathHintContext => '留空自动写入 context_exports/';
+
+  @override
+  String get chatExportPathHintBundle => '留空自动写入 exports/';
+
+  @override
+  String get chatExportSaveToWorkspace => '保存到工作区';
+
+  @override
+  String get chatExportSaveAsFile => '另存为文件';
+
+  @override
+  String get chatExportBundleContextOption => '包含对话上下文 (conversation.md)';
+
+  @override
+  String chatExportBundleChatImagesOption(int count) {
+    return '包含聊天区图片 ($count 张)';
+  }
+
+  @override
+  String get chatExportBundleCanvasSection => '画板图片';
+
+  @override
+  String get chatExportCanvasModeNone => '不包含';
+
+  @override
+  String chatExportCanvasModeAll(int count) {
+    return '全部 ($count)';
+  }
+
+  @override
+  String chatExportCanvasModeCustom(int selected) {
+    return '自选 ($selected)';
+  }
+
+  @override
+  String get chatExportNoCanvasImages => '画板暂无历史图片';
+
+  @override
+  String get chatExportPackToWorkspace => '打包到工作区';
+
+  @override
+  String get chatExportSaveZip => '导出 ZIP';
+
+  @override
+  String get chatExportNothingSelected => '请至少选择一项要导出的内容';
+
+  @override
+  String chatExportContextSavedToast(int count, String path) {
+    return '已保存上下文（$count 条消息）到 $path';
+  }
+
+  @override
+  String chatExportBundleSavedToast(
+    int chatCount,
+    int canvasCount,
+    String path,
+  ) {
+    return '已打包 $chatCount 张聊天图、$canvasCount 张画板图到 $path';
+  }
+
+  @override
+  String chatExportFailedToast(String error) {
+    return '导出失败：$error';
+  }
 }

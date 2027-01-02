@@ -20,6 +20,7 @@ import 'package:novelai_harness/data/repositories/novelai_repository.dart';
 import 'package:novelai_harness/data/services/annotation_overlay_renderer.dart';
 import 'package:novelai_harness/data/services/config_service.dart';
 import 'package:novelai_harness/data/services/engine_image_codec.dart';
+import 'package:novelai_harness/data/services/session_export_service.dart';
 import 'package:novelai_harness/data/services/skill_package_service.dart';
 import 'package:novelai_harness/data/services/usage_ledger_service.dart';
 import 'package:novelai_harness/data/services/workspace/managed_subprocess_runner.dart';
@@ -468,28 +469,6 @@ class StudioToolAssembler {
     // 配置更换使旧后台快照失效，并避免继续沿用旧模型用量。
     harness.memoryChanged();
 
-    // 重置工具注册表并注册全部内置工具
-    registry.clear();
-    registry.register(ContextMemoryTool(harness));
-
-    final shared = _buildSharedStudioTools(
-      host,
-      isMultimodal: () =>
-          host.config.activeLlmProvider.activeModel.isMultimodal,
-      canModifyParam: (key) => harness.currentPreset.isParamModifiable(key),
-      skillResolver: (name) {
-        final skill = host.skillRegistry.get(name);
-        if (skill == null) return null;
-        return harness.currentPreset.enabledSkillIds.contains(skill.id)
-            ? skill
-            : null;
-      },
-      availableSkillIds: () => harness.currentPreset.enabledSkillIds.toList(),
-      confirmPaidGeneration: host.confirmPaidGeneration,
-      confirmPaidUpscale: host.confirmPaidUpscale,
-    );
-    registry.registerAll(shared.tools);
-
     final rootPin =
         _pinnedRoots[harness] ??
         (_pinnedRoots[harness] = _PinnedWorkspaceRootState());
@@ -526,6 +505,55 @@ class StudioToolAssembler {
         activeProject: host.config.workspaceActiveProject,
       );
     }
+
+    // 重置工具注册表并注册全部内置工具
+    registry.clear();
+    registry.register(
+      ContextMemoryTool(
+        harness,
+        onExportContext: (request) async {
+          final workspaceRoot = await resolveWorkspaceRoot();
+          return SessionExportService.saveContextToWorkspace(
+            workspaceRoot: workspaceRoot,
+            request: request,
+          );
+        },
+        onPackAssets: (request) async {
+          final workspaceRoot = await resolveWorkspaceRoot();
+          final canvasImages = _selectCanvasImagesForBundle(
+            host.repository.history,
+            includeCanvasImages: request.includeCanvasImages,
+            canvasLimit: request.canvasLimit,
+            canvasImageIds: request.canvasImageIds,
+          );
+          return SessionExportService.saveAssetBundleToWorkspace(
+            workspaceRoot: workspaceRoot,
+            request: request,
+            canvasImages: canvasImages,
+            config: host.config,
+            loadCanvasBytes: host.ensureImageLoaded,
+          );
+        },
+      ),
+    );
+
+    final shared = _buildSharedStudioTools(
+      host,
+      isMultimodal: () =>
+          host.config.activeLlmProvider.activeModel.isMultimodal,
+      canModifyParam: (key) => harness.currentPreset.isParamModifiable(key),
+      skillResolver: (name) {
+        final skill = host.skillRegistry.get(name);
+        if (skill == null) return null;
+        return harness.currentPreset.enabledSkillIds.contains(skill.id)
+            ? skill
+            : null;
+      },
+      availableSkillIds: () => harness.currentPreset.enabledSkillIds.toList(),
+      confirmPaidGeneration: host.confirmPaidGeneration,
+      confirmPaidUpscale: host.confirmPaidUpscale,
+    );
+    registry.registerAll(shared.tools);
 
     registry.register(
       WorkspaceFilesTool(resolveWorkspaceRoot: resolveWorkspaceRoot),
@@ -678,5 +706,24 @@ class StudioToolAssembler {
       );
       harness.compactionModelWindowTokens = summaryModel.contextWindow;
     }
+  }
+
+  static List<NaiGeneratedImage> _selectCanvasImagesForBundle(
+    List<NaiGeneratedImage> history, {
+    required bool includeCanvasImages,
+    int? canvasLimit,
+    List<String>? canvasImageIds,
+  }) {
+    if (!includeCanvasImages || history.isEmpty) return const [];
+    if (canvasImageIds != null) {
+      final wanted = canvasImageIds.toSet();
+      return history
+          .where((img) => wanted.contains(img.id))
+          .toList(growable: false);
+    }
+    if (canvasLimit != null && canvasLimit > 0) {
+      return history.take(canvasLimit).toList(growable: false);
+    }
+    return history;
   }
 }

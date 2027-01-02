@@ -4787,5 +4787,112 @@
   "studioTourDemoThought1": "Loaded character traits from the library. Combining rainy neon reflections with a 3:4 portrait layout and V5 parameters.",
   "studioTourDemoAssistant1": "I have prepared the prompt and updated the studio parameters:\n\n- **Atmosphere**: Rainy neon street, wet reflections, cyan & magenta rim lighting\n- **Layout**: 3:4 portrait (Opus Free), 28 steps\n\nYou can generate right away or tell me any tweaks you want.",
   "studioTourDemoUser2": "Make it a slightly low-angle shot and add finer raindrop specular highlights.",
-  "studioTourDemoAssistant2": "Added `from below` framing and raindrop specular highlights, synced directly to the workbench on the left."
+  "studioTourDemoAssistant2": "Added `from below` framing and raindrop specular highlights, synced directly to the workbench on the left.",
+  "chatExportBundleTooltip": "Export Context & Asset Bundle",
+  "chatExportDialogTitle": "Export & Bundle",
+  "chatExportTabContext": "Save Context",
+  "chatExportTabBundle": "Pack Assets",
+  "chatExportSelectTurnsLabel": "Conversation Turns",
+  "chatExportSelectedCount": "{selected} / {total} selected",
+  "@chatExportSelectedCount": {
+    "placeholders": {
+      "selected": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "chatExportSelectAll": "Select All",
+  "chatExportClearSelection": "Clear",
+  "chatExportTurnLabel": "Turn {index}",
+  "@chatExportTurnLabel": {
+    "placeholders": {
+      "index": {
+        "type": "int"
+      }
+    }
+  },
+  "chatExportChatImageBadge": "{count} img",
+  "@chatExportChatImageBadge": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "chatExportNoTurns": "No conversation turns to export",
+  "chatExportFormatLabel": "Format",
+  "chatExportIncludeThoughts": "Include thoughts",
+  "chatExportIncludeToolCalls": "Include tool calls & results",
+  "chatExportPathLabel": "File name or workspace relative path (optional)",
+  "chatExportPathHintContext": "Leave blank for context_exports/",
+  "chatExportPathHintBundle": "Leave blank for exports/",
+  "chatExportSaveToWorkspace": "Save to Workspace",
+  "chatExportSaveAsFile": "Save As...",
+  "chatExportBundleContextOption": "Include conversation (conversation.md)",
+  "chatExportBundleChatImagesOption": "Include chat images ({count})",
+  "@chatExportBundleChatImagesOption": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "chatExportBundleCanvasSection": "Canvas Images",
+  "chatExportCanvasModeNone": "None",
+  "chatExportCanvasModeAll": "All ({count})",
+  "@chatExportCanvasModeAll": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "chatExportCanvasModeCustom": "Custom ({selected})",
+  "@chatExportCanvasModeCustom": {
+    "placeholders": {
+      "selected": {
+        "type": "int"
+      }
+    }
+  },
+  "chatExportNoCanvasImages": "No canvas images yet",
+  "chatExportPackToWorkspace": "Pack to Workspace",
+  "chatExportSaveZip": "Export ZIP",
+  "chatExportNothingSelected": "Select at least one item to export",
+  "chatExportContextSavedToast": "Saved context ({count} messages) to {path}",
+  "@chatExportContextSavedToast": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "path": {
+        "type": "String"
+      }
+    }
+  },
+  "chatExportBundleSavedToast": "Packed {chatCount} chat images and {canvasCount} canvas images to {path}",
+  "@chatExportBundleSavedToast": {
+    "placeholders": {
+      "chatCount": {
+        "type": "int"
+      },
+      "canvasCount": {
+        "type": "int"
+      },
+      "path": {
+        "type": "String"
+      }
+    }
+  },
+  "chatExportFailedToast": "Export failed: {error}",
+  "@chatExportFailedToast": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  }
 }

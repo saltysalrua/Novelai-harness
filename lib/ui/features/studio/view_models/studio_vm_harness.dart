@@ -614,4 +614,246 @@ mixin _StudioHarnessMixin on _StudioCore {
   /// 重启本机 MCP Server 监听端口。
   Future<LocalMcpServerRuntimeState> restartLocalMcpServer() =>
       _localMcpServer.restart();
+
+  // ------------------------- 会话上下文导出与图文资产打包 -------------------------
+
+  /// 当前会话按轮次切分的只读列表（供导出与打包弹窗勾选）。
+  List<ChatExportTurnItem> get exportableChatTurns {
+    final slices = ContextExportFormatter.groupTurns(_harness.messages);
+    return List<ChatExportTurnItem>.unmodifiable([
+      for (final s in slices)
+        ChatExportTurnItem(
+          turnIndex: s.turnIndex,
+          replyNumbers: s.replyNumbers,
+          chatImageCount: s.chatImageCount,
+          userPreview: s.userPreview,
+          assistantPreview: s.assistantPreview,
+          createdAt: s.createdAt,
+        ),
+    ]);
+  }
+
+  /// 当前选定轮次内可打包的聊天区图片数量。
+  int countExportableChatImages({Set<int>? turnIndices}) {
+    final selected = ContextExportFormatter.selectMessages(
+      _harness.messages,
+      turnIndices: turnIndices,
+    );
+    return ContextExportFormatter.collectChatImages(selected).length;
+  }
+
+  /// 将选定轮次上下文保存至当前激活工作区。
+  Future<ChatContextExportOutcome> exportChatContextToWorkspace({
+    required Set<int> turnIndices,
+    ChatContextExportFormat format = ChatContextExportFormat.markdown,
+    String? relativePath,
+    bool includeThoughts = false,
+    bool includeToolCalls = true,
+    String? title,
+  }) async {
+    final messages = ContextExportFormatter.selectMessages(
+      _harness.messages,
+      turnIndices: turnIndices,
+    );
+    if (messages.isEmpty) {
+      return const ChatContextExportOutcome(
+        savedPath: null,
+        messageCount: 0,
+        byteLength: 0,
+      );
+    }
+    final workspaceRoot = await WorkspaceProjectService.instance
+        .resolveActiveProjectRoot(
+          workspaceDirectory: _config.workspaceDirectory,
+          activeProject: _config.workspaceActiveProject,
+        );
+    final result = await SessionExportService.saveContextToWorkspace(
+      workspaceRoot: workspaceRoot,
+      request: ContextExportRequest(
+        messages: messages,
+        format: _toCoreExportFormat(format),
+        relativePath: relativePath,
+        includeThoughts: includeThoughts,
+        includeToolCalls: includeToolCalls,
+        title: title,
+      ),
+    );
+    return ChatContextExportOutcome(
+      savedPath: result.relativePath,
+      messageCount: result.messageCount,
+      byteLength: result.byteLength,
+    );
+  }
+
+  /// 将选定轮次上下文通过系统另存为对话框导出到本地文件。
+  Future<ChatContextExportOutcome> exportChatContextToFile({
+    required Set<int> turnIndices,
+    ChatContextExportFormat format = ChatContextExportFormat.markdown,
+    String? fileName,
+    bool includeThoughts = false,
+    bool includeToolCalls = true,
+    String? title,
+    String? dialogTitle,
+  }) async {
+    final messages = ContextExportFormatter.selectMessages(
+      _harness.messages,
+      turnIndices: turnIndices,
+    );
+    if (messages.isEmpty) {
+      return const ChatContextExportOutcome(
+        savedPath: null,
+        messageCount: 0,
+        byteLength: 0,
+      );
+    }
+    final coreFormat = _toCoreExportFormat(format);
+    final bytes = SessionExportService.buildContextBytes(
+      messages: messages,
+      format: coreFormat,
+      includeThoughts: includeThoughts,
+      includeToolCalls: includeToolCalls,
+      title: title,
+    );
+    final suggestedName = _resolveExportFileName(
+      customName: fileName,
+      fallback: SessionExportService.defaultContextFileName(coreFormat),
+      extension: coreFormat.extension,
+    );
+    final savedPath = await saveLocalFileBytes(
+      fileName: suggestedName,
+      bytes: bytes,
+      allowedExtensions: [coreFormat.extension],
+      dialogTitle: dialogTitle,
+    );
+    return ChatContextExportOutcome(
+      savedPath: savedPath,
+      messageCount: messages.length,
+      byteLength: bytes.length,
+    );
+  }
+
+  /// 将上下文、聊天区图片与画板图片打包为 ZIP 并写入当前激活工作区。
+  Future<ChatAssetBundleOutcome> packSessionAssetsToWorkspace({
+    required Set<int> turnIndices,
+    required bool includeContext,
+    required bool includeChatImages,
+    required Set<String> canvasImageIds,
+    String? relativePath,
+    bool includeThoughts = false,
+    bool includeToolCalls = true,
+    String? title,
+  }) async {
+    final messages = (includeContext || includeChatImages)
+        ? ContextExportFormatter.selectMessages(
+            _harness.messages,
+            turnIndices: turnIndices,
+          )
+        : const <AgentMessage>[];
+    final selectedCanvas = canvasImageIds.isEmpty
+        ? const <NaiGeneratedImage>[]
+        : canvas.gallery
+              .where((img) => canvasImageIds.contains(img.id))
+              .toList(growable: false);
+    final workspaceRoot = await WorkspaceProjectService.instance
+        .resolveActiveProjectRoot(
+          workspaceDirectory: _config.workspaceDirectory,
+          activeProject: _config.workspaceActiveProject,
+        );
+    final result = await SessionExportService.saveAssetBundleToWorkspace(
+      workspaceRoot: workspaceRoot,
+      request: AssetBundleRequest(
+        messages: messages,
+        relativePath: relativePath,
+        includeContext: includeContext,
+        includeThoughts: includeThoughts,
+        includeToolCalls: includeToolCalls,
+        includeChatImages: includeChatImages,
+        includeCanvasImages: selectedCanvas.isNotEmpty,
+        title: title,
+      ),
+      canvasImages: selectedCanvas,
+      config: _config,
+      loadCanvasBytes: canvas.ensureImageLoaded,
+    );
+    return ChatAssetBundleOutcome(
+      savedPath: result.relativePath,
+      messageCount: result.messageCount,
+      chatImageCount: result.chatImageCount,
+      canvasImageCount: result.canvasImageCount,
+      byteLength: result.byteLength,
+    );
+  }
+
+  /// 将上下文、聊天区图片与画板图片打包为 ZIP 并通过系统另存为导出。
+  Future<ChatAssetBundleOutcome> exportSessionAssetsZip({
+    required Set<int> turnIndices,
+    required bool includeContext,
+    required bool includeChatImages,
+    required Set<String> canvasImageIds,
+    String? fileName,
+    bool includeThoughts = false,
+    bool includeToolCalls = true,
+    String? title,
+    String? dialogTitle,
+  }) async {
+    final messages = (includeContext || includeChatImages)
+        ? ContextExportFormatter.selectMessages(
+            _harness.messages,
+            turnIndices: turnIndices,
+          )
+        : const <AgentMessage>[];
+    final selectedCanvas = canvasImageIds.isEmpty
+        ? const <NaiGeneratedImage>[]
+        : canvas.gallery
+              .where((img) => canvasImageIds.contains(img.id))
+              .toList(growable: false);
+    final payload = await SessionExportService.buildAssetBundleZip(
+      messages: messages,
+      includeContext: includeContext,
+      includeChatImages: includeChatImages,
+      canvasImages: selectedCanvas,
+      config: _config,
+      loadCanvasBytes: canvas.ensureImageLoaded,
+      includeThoughts: includeThoughts,
+      includeToolCalls: includeToolCalls,
+      title: title,
+    );
+    final suggestedName = _resolveExportFileName(
+      customName: fileName,
+      fallback: SessionExportService.defaultBundleFileName(),
+      extension: 'zip',
+    );
+    final savedPath = await saveLocalFileBytes(
+      fileName: suggestedName,
+      bytes: payload.zipBytes,
+      allowedExtensions: const ['zip'],
+      dialogTitle: dialogTitle,
+    );
+    return ChatAssetBundleOutcome(
+      savedPath: savedPath,
+      messageCount: payload.messageCount,
+      chatImageCount: payload.chatImageCount,
+      canvasImageCount: payload.canvasImageCount,
+      byteLength: payload.zipBytes.length,
+    );
+  }
+
+  ContextExportFormat _toCoreExportFormat(ChatContextExportFormat format) =>
+      switch (format) {
+        ChatContextExportFormat.markdown => ContextExportFormat.markdown,
+        ChatContextExportFormat.json => ContextExportFormat.json,
+      };
+
+  String _resolveExportFileName({
+    required String? customName,
+    required String fallback,
+    required String extension,
+  }) {
+    final trimmed = customName?.trim();
+    if (trimmed == null || trimmed.isEmpty) return fallback;
+    final base = p.basename(trimmed.replaceAll('\\', '/'));
+    if (base.isEmpty || base == '.' || base == '..') return fallback;
+    final suffix = '.$extension';
+    return base.toLowerCase().endsWith(suffix) ? base : '$base$suffix';
+  }
 }

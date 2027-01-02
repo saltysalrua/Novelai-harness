@@ -14273,6 +14273,202 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'已补充 `from below` 仰视镜头与雨滴高光细节，提示词和参数都已同步到左侧工作台。'**
   String get studioTourDemoAssistant2;
+
+  /// No description provided for @chatExportBundleTooltip.
+  ///
+  /// In zh, this message translates to:
+  /// **'导出上下文与资产包'**
+  String get chatExportBundleTooltip;
+
+  /// No description provided for @chatExportDialogTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'导出与打包'**
+  String get chatExportDialogTitle;
+
+  /// No description provided for @chatExportTabContext.
+  ///
+  /// In zh, this message translates to:
+  /// **'保存上下文'**
+  String get chatExportTabContext;
+
+  /// No description provided for @chatExportTabBundle.
+  ///
+  /// In zh, this message translates to:
+  /// **'打包资产'**
+  String get chatExportTabBundle;
+
+  /// No description provided for @chatExportSelectTurnsLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'对话轮次'**
+  String get chatExportSelectTurnsLabel;
+
+  /// No description provided for @chatExportSelectedCount.
+  ///
+  /// In zh, this message translates to:
+  /// **'已选 {selected} / {total}'**
+  String chatExportSelectedCount(int selected, int total);
+
+  /// No description provided for @chatExportSelectAll.
+  ///
+  /// In zh, this message translates to:
+  /// **'全选'**
+  String get chatExportSelectAll;
+
+  /// No description provided for @chatExportClearSelection.
+  ///
+  /// In zh, this message translates to:
+  /// **'清空'**
+  String get chatExportClearSelection;
+
+  /// No description provided for @chatExportTurnLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'第 {index} 轮'**
+  String chatExportTurnLabel(int index);
+
+  /// No description provided for @chatExportChatImageBadge.
+  ///
+  /// In zh, this message translates to:
+  /// **'{count} 图'**
+  String chatExportChatImageBadge(int count);
+
+  /// No description provided for @chatExportNoTurns.
+  ///
+  /// In zh, this message translates to:
+  /// **'当前对话暂无可导出内容'**
+  String get chatExportNoTurns;
+
+  /// No description provided for @chatExportFormatLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'导出格式'**
+  String get chatExportFormatLabel;
+
+  /// No description provided for @chatExportIncludeThoughts.
+  ///
+  /// In zh, this message translates to:
+  /// **'包含思考过程'**
+  String get chatExportIncludeThoughts;
+
+  /// No description provided for @chatExportIncludeToolCalls.
+  ///
+  /// In zh, this message translates to:
+  /// **'包含工具调用与结果'**
+  String get chatExportIncludeToolCalls;
+
+  /// No description provided for @chatExportPathLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'文件名或工作区相对路径（可选）'**
+  String get chatExportPathLabel;
+
+  /// No description provided for @chatExportPathHintContext.
+  ///
+  /// In zh, this message translates to:
+  /// **'留空自动写入 context_exports/'**
+  String get chatExportPathHintContext;
+
+  /// No description provided for @chatExportPathHintBundle.
+  ///
+  /// In zh, this message translates to:
+  /// **'留空自动写入 exports/'**
+  String get chatExportPathHintBundle;
+
+  /// No description provided for @chatExportSaveToWorkspace.
+  ///
+  /// In zh, this message translates to:
+  /// **'保存到工作区'**
+  String get chatExportSaveToWorkspace;
+
+  /// No description provided for @chatExportSaveAsFile.
+  ///
+  /// In zh, this message translates to:
+  /// **'另存为文件'**
+  String get chatExportSaveAsFile;
+
+  /// No description provided for @chatExportBundleContextOption.
+  ///
+  /// In zh, this message translates to:
+  /// **'包含对话上下文 (conversation.md)'**
+  String get chatExportBundleContextOption;
+
+  /// No description provided for @chatExportBundleChatImagesOption.
+  ///
+  /// In zh, this message translates to:
+  /// **'包含聊天区图片 ({count} 张)'**
+  String chatExportBundleChatImagesOption(int count);
+
+  /// No description provided for @chatExportBundleCanvasSection.
+  ///
+  /// In zh, this message translates to:
+  /// **'画板图片'**
+  String get chatExportBundleCanvasSection;
+
+  /// No description provided for @chatExportCanvasModeNone.
+  ///
+  /// In zh, this message translates to:
+  /// **'不包含'**
+  String get chatExportCanvasModeNone;
+
+  /// No description provided for @chatExportCanvasModeAll.
+  ///
+  /// In zh, this message translates to:
+  /// **'全部 ({count})'**
+  String chatExportCanvasModeAll(int count);
+
+  /// No description provided for @chatExportCanvasModeCustom.
+  ///
+  /// In zh, this message translates to:
+  /// **'自选 ({selected})'**
+  String chatExportCanvasModeCustom(int selected);
+
+  /// No description provided for @chatExportNoCanvasImages.
+  ///
+  /// In zh, this message translates to:
+  /// **'画板暂无历史图片'**
+  String get chatExportNoCanvasImages;
+
+  /// No description provided for @chatExportPackToWorkspace.
+  ///
+  /// In zh, this message translates to:
+  /// **'打包到工作区'**
+  String get chatExportPackToWorkspace;
+
+  /// No description provided for @chatExportSaveZip.
+  ///
+  /// In zh, this message translates to:
+  /// **'导出 ZIP'**
+  String get chatExportSaveZip;
+
+  /// No description provided for @chatExportNothingSelected.
+  ///
+  /// In zh, this message translates to:
+  /// **'请至少选择一项要导出的内容'**
+  String get chatExportNothingSelected;
+
+  /// No description provided for @chatExportContextSavedToast.
+  ///
+  /// In zh, this message translates to:
+  /// **'已保存上下文（{count} 条消息）到 {path}'**
+  String chatExportContextSavedToast(int count, String path);
+
+  /// No description provided for @chatExportBundleSavedToast.
+  ///
+  /// In zh, this message translates to:
+  /// **'已打包 {chatCount} 张聊天图、{canvasCount} 张画板图到 {path}'**
+  String chatExportBundleSavedToast(
+    int chatCount,
+    int canvasCount,
+    String path,
+  );
+
+  /// No description provided for @chatExportFailedToast.
+  ///
+  /// In zh, this message translates to:
+  /// **'导出失败：{error}'**
+  String chatExportFailedToast(String error);
 }
 
 class _AppLocalizationsDelegate

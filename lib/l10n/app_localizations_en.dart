@@ -8223,4 +8223,124 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get studioTourDemoAssistant2 =>
       'Added `from below` framing and raindrop specular highlights, synced directly to the workbench on the left.';
+
+  @override
+  String get chatExportBundleTooltip => 'Export Context & Asset Bundle';
+
+  @override
+  String get chatExportDialogTitle => 'Export & Bundle';
+
+  @override
+  String get chatExportTabContext => 'Save Context';
+
+  @override
+  String get chatExportTabBundle => 'Pack Assets';
+
+  @override
+  String get chatExportSelectTurnsLabel => 'Conversation Turns';
+
+  @override
+  String chatExportSelectedCount(int selected, int total) {
+    return '$selected / $total selected';
+  }
+
+  @override
+  String get chatExportSelectAll => 'Select All';
+
+  @override
+  String get chatExportClearSelection => 'Clear';
+
+  @override
+  String chatExportTurnLabel(int index) {
+    return 'Turn $index';
+  }
+
+  @override
+  String chatExportChatImageBadge(int count) {
+    return '$count img';
+  }
+
+  @override
+  String get chatExportNoTurns => 'No conversation turns to export';
+
+  @override
+  String get chatExportFormatLabel => 'Format';
+
+  @override
+  String get chatExportIncludeThoughts => 'Include thoughts';
+
+  @override
+  String get chatExportIncludeToolCalls => 'Include tool calls & results';
+
+  @override
+  String get chatExportPathLabel =>
+      'File name or workspace relative path (optional)';
+
+  @override
+  String get chatExportPathHintContext => 'Leave blank for context_exports/';
+
+  @override
+  String get chatExportPathHintBundle => 'Leave blank for exports/';
+
+  @override
+  String get chatExportSaveToWorkspace => 'Save to Workspace';
+
+  @override
+  String get chatExportSaveAsFile => 'Save As...';
+
+  @override
+  String get chatExportBundleContextOption =>
+      'Include conversation (conversation.md)';
+
+  @override
+  String chatExportBundleChatImagesOption(int count) {
+    return 'Include chat images ($count)';
+  }
+
+  @override
+  String get chatExportBundleCanvasSection => 'Canvas Images';
+
+  @override
+  String get chatExportCanvasModeNone => 'None';
+
+  @override
+  String chatExportCanvasModeAll(int count) {
+    return 'All ($count)';
+  }
+
+  @override
+  String chatExportCanvasModeCustom(int selected) {
+    return 'Custom ($selected)';
+  }
+
+  @override
+  String get chatExportNoCanvasImages => 'No canvas images yet';
+
+  @override
+  String get chatExportPackToWorkspace => 'Pack to Workspace';
+
+  @override
+  String get chatExportSaveZip => 'Export ZIP';
+
+  @override
+  String get chatExportNothingSelected => 'Select at least one item to export';
+
+  @override
+  String chatExportContextSavedToast(int count, String path) {
+    return 'Saved context ($count messages) to $path';
+  }
+
+  @override
+  String chatExportBundleSavedToast(
+    int chatCount,
+    int canvasCount,
+    String path,
+  ) {
+    return 'Packed $chatCount chat images and $canvasCount canvas images to $path';
+  }
+
+  @override
+  String chatExportFailedToast(String error) {
+    return 'Export failed: $error';
+  }
 }

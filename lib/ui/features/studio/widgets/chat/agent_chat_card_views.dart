@@ -143,6 +143,27 @@ extension _AgentChatCardViews on AgentChatCardState {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
+                  ListenableBuilder(
+                    listenable: widget.viewModel.canvas,
+                    builder: (context, _) => AppIconButton(
+                      key: const ValueKey('chat_export_bundle_button'),
+                      icon: Icons.archive_outlined,
+                      size: 32,
+                      iconSize: 17,
+                      radius: AppRadius.pill,
+                      tooltip: l10n.chatExportBundleTooltip,
+                      variant: AppIconButtonVariant.ghost,
+                      onPressed:
+                          widget.viewModel.chat.isChatStreaming ||
+                              (widget.viewModel.chat.messages.isEmpty &&
+                                  widget.viewModel.canvas.gallery.isEmpty)
+                          ? null
+                          : () => ChatContextExportDialog.show(
+                              context,
+                              viewModel: widget.viewModel,
+                            ),
+                    ),
+                  ),
                   StudioTourAnchor(
                     id: StudioTourAnchorId.chatRewindButton,
                     child: AppIconButton(

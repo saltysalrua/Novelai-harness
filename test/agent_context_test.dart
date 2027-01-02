@@ -1,9 +1,13 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:archive/archive.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:novelai_harness/core/harness/agent_harness.dart';
+import 'package:novelai_harness/core/harness/context_export_formatter.dart';
 import 'package:novelai_harness/core/harness/presets/agent_preset.dart';
 import 'package:novelai_harness/core/harness/providers/anthropic_messages.dart';
 import 'package:novelai_harness/core/harness/providers/llm_provider.dart';
@@ -14,6 +18,9 @@ import 'package:novelai_harness/core/harness/tools/context_memory_tool.dart';
 import 'package:novelai_harness/core/harness/tools/pipeline_tool.dart';
 import 'package:novelai_harness/core/harness/tools/vision_image_codec.dart';
 import 'package:novelai_harness/core/harness/types.dart';
+import 'package:novelai_harness/data/models/novelai_models.dart';
+import 'package:novelai_harness/data/services/config_service.dart';
+import 'package:novelai_harness/data/services/session_export_service.dart';
 
 import 'helpers/fake_agent_harness.dart' show MockLlmProvider, TestEchoTool;
 
@@ -134,7 +141,7 @@ void main() {
   test('自动后台压缩不阻塞主回复，压缩模型独立且单飞', () async {
     final summary = _SummaryProvider();
     final h = _harness()
-      ..contextWindowTokens = 3300
+      ..contextWindowTokens = 2900
       ..compactionReserveTokens = 300
       ..compactionKeepRecentTokens = 100
       ..compactionProvider = summary;
@@ -365,7 +372,7 @@ void main() {
     h.dispose();
   });
 
-  test('请求侧回复编号只保留一层，入库剥离模型回显', () async {
+  test('请求侧不再向普通回复注入回复标记前缀，入库仍剥离模型回显', () async {
     List<AgentMessage> request = [];
     final h = _harness(
       provider: MockLlmProvider((messages, _) {
@@ -384,8 +391,7 @@ void main() {
     expect(h.messages.firstWhere((m) => m.id == 'a1').content, '旧正文');
     await h.send('继续').toList();
     final old = request.firstWhere((m) => m.id == 'a1');
-    expect(RegExp(r'\[回复 #').allMatches(old.content).length, 1);
-    expect(old.content, '[回复 #1]\n旧正文');
+    expect(old.content, '旧正文');
     expect(h.messages.last.content, '正文');
     expect(h.messages.last.replyNumber, 2);
     h.dispose();
@@ -478,7 +484,7 @@ void main() {
     }
   });
 
-  test('多轮工具调用下标记不增殖：每个助手回复在请求侧只带一层标记', () async {
+  test('多轮工具调用下标记不增殖：模型回显被剥离且请求侧不再注入标记前缀', () async {
     final tools = ToolRegistry()..register(TestEchoTool());
     final snapshots = <List<AgentMessage>>[];
     final provider = MockLlmProvider((messages, _) {
@@ -521,7 +527,7 @@ void main() {
       expect(m.content.contains('回复 #'), isFalse, reason: m.id);
     }
 
-    // 请求侧：每个助手回复恰好一层注入标记，不会越叠越多
+    // 请求侧：不再主动注入回复标记前缀，确保模型回显也不会在多轮中增殖
     final marker = RegExp(r'\[回复 #\d+\]');
     for (final request in snapshots) {
       final assistants = request
@@ -530,7 +536,7 @@ void main() {
       for (final m in assistants) {
         expect(
           marker.allMatches(m.content).length,
-          1,
+          0,
           reason: '回复 #${m.replyNumber}: ${m.content}',
         );
       }
@@ -1048,6 +1054,300 @@ void main() {
       }
     },
   );
+  group('上下文片段导出与图文资产打包', () {
+    Uint8List makeTinyPng() {
+      final canvas = img.Image(width: 2, height: 2);
+      return Uint8List.fromList(img.encodePng(canvas));
+    }
+
+    List<AgentMessage> buildSampleConversation(Uint8List pngBytes) {
+      final b64 = base64Encode(pngBytes);
+      return [
+        AgentMessage(
+          id: 'u1',
+          role: AgentRole.user,
+          content: '第一轮问题',
+          images: [
+            AgentMessageImage(
+              base64: b64,
+              mimeType: 'image/png',
+              fileName: 'ref.png',
+            ),
+          ],
+        ),
+        AgentMessage(
+          id: 'a1',
+          role: AgentRole.assistant,
+          replyNumber: 1,
+          thoughts: '内部思考1',
+          content: '[回复 #1]\n第一轮回答',
+          toolCalls: const [
+            ToolCall(
+              id: 'tc1',
+              name: 'send_chat_image',
+              arguments: {'caption': '预览图'},
+            ),
+          ],
+        ),
+        AgentMessage(
+          id: 't1',
+          role: AgentRole.tool,
+          toolCallId: 'tc1',
+          toolName: 'send_chat_image',
+          content: '已发送预览图',
+          imageBase64: b64,
+          imageMimeType: 'image/png',
+          displayInChat: true,
+        ),
+        AgentMessage(
+          id: 't1_hidden',
+          role: AgentRole.tool,
+          toolCallId: 'tc1',
+          toolName: 'inspect_canvas',
+          content: '内部截图不进聊天区',
+          imageBase64: b64,
+          imageMimeType: 'image/png',
+          displayInChat: false,
+        ),
+        AgentMessage(id: 'u2', role: AgentRole.user, content: '第二轮问题'),
+        AgentMessage(
+          id: 'a2',
+          role: AgentRole.assistant,
+          replyNumber: 2,
+          content: '第二轮回答',
+        ),
+      ];
+    }
+
+    test('ContextExportFormatter 轮次切分、切片筛选与 Markdown/JSON 格式化', () {
+      final png = makeTinyPng();
+      final messages = buildSampleConversation(png);
+
+      final turns = ContextExportFormatter.groupTurns(messages);
+      expect(turns, hasLength(2));
+      expect(turns[0].turnIndex, 1);
+      expect(turns[0].replyNumbers, [1]);
+      // 用户附件 1 张 + displayInChat 工具图 1 张（不含 displayInChat=false 的隐藏图）
+      expect(turns[0].chatImageCount, 2);
+      expect(turns[1].turnIndex, 2);
+      expect(turns[1].replyNumbers, [2]);
+      expect(turns[1].chatImageCount, 0);
+
+      final lastOne = ContextExportFormatter.selectMessages(
+        messages,
+        lastTurns: 1,
+      );
+      expect(lastOne.map((m) => m.id), ['u2', 'a2']);
+
+      final byReply = ContextExportFormatter.selectMessages(
+        messages,
+        replyIds: const [1],
+      );
+      expect(byReply.map((m) => m.id), ['u1', 'a1', 't1', 't1_hidden']);
+
+      final md = ContextExportFormatter.formatMarkdown(
+        byReply,
+        includeThoughts: true,
+        includeToolCalls: true,
+        messageImagePaths: {
+          'u1': ['images/chat_01_ref.png'],
+          't1': ['images/chat_02_chat.png'],
+        },
+        title: '测试上下文',
+      );
+      expect(md, contains('# 测试上下文'));
+      expect(md, contains('内部思考1'));
+      expect(md, contains('![ref.png](images/chat_01_ref.png)'));
+      expect(md, contains('![chat_image_1](images/chat_02_chat.png)'));
+      expect(md, isNot(contains('[回复 #1]')));
+
+      final jsonDoc =
+          jsonDecode(
+                ContextExportFormatter.formatJson(
+                  byReply,
+                  includeThoughts: false,
+                  includeToolCalls: false,
+                ),
+              )
+              as Map<String, dynamic>;
+      expect(jsonDoc['version'], 1);
+      final serialized = jsonDoc['messages'] as List<dynamic>;
+      // t1 有 chatDisplayImages 即使 includeToolCalls=false 仍保留，t1_hidden 过滤掉
+      expect(serialized.map((e) => (e as Map<String, dynamic>)['id']), [
+        'u1',
+        'a1',
+        't1',
+      ]);
+    });
+
+    test('ContextMemoryTool export_file 与 pack_assets 参数校验与回调分发', () async {
+      final png = makeTinyPng();
+      final h = _harness();
+      h.restoreMessages(buildSampleConversation(png));
+
+      ContextExportRequest? capturedExport;
+      AssetBundleRequest? capturedBundle;
+      final tool = ContextMemoryTool(
+        h,
+        onExportContext: (req) async {
+          capturedExport = req;
+          return ContextExportResult(
+            relativePath: req.relativePath ?? 'context_exports/test.md',
+            messageCount: req.messages.length,
+            byteLength: 128,
+          );
+        },
+        onPackAssets: (req) async {
+          capturedBundle = req;
+          return AssetBundleResult(
+            relativePath: req.relativePath ?? 'exports/test.zip',
+            messageCount: req.messages.length,
+            chatImageCount: 2,
+            canvasImageCount: 1,
+            byteLength: 512,
+            entryPaths: const ['conversation.md', 'manifest.json'],
+          );
+        },
+      );
+
+      final invalidRange = await tool.execute('e1', {
+        'action': 'export_file',
+        'from_turn': 3,
+        'to_turn': 1,
+      });
+      expect(invalidRange.isError, isTrue);
+
+      final exported = await tool.execute('e2', {
+        'action': 'export_file',
+        'last_turns': 1,
+        'format': 'json',
+        'path': 'notes/turn2.json',
+      });
+      expect(exported.isError, isFalse);
+      expect(capturedExport?.format, ContextExportFormat.json);
+      expect(capturedExport?.messages.map((m) => m.id), ['u2', 'a2']);
+
+      final emptyBundle = await tool.execute('b1', {
+        'action': 'pack_assets',
+        'include_context': false,
+        'include_chat_images': false,
+        'include_canvas_images': false,
+      });
+      expect(emptyBundle.isError, isTrue);
+
+      final packed = await tool.execute('b2', {
+        'action': 'pack_assets',
+        'from_turn': 1,
+        'to_turn': 1,
+        'canvas_limit': 5,
+      });
+      expect(packed.isError, isFalse);
+      expect(capturedBundle?.canvasLimit, 5);
+      expect(capturedBundle?.messages.map((m) => m.id), [
+        'u1',
+        'a1',
+        't1',
+        't1_hidden',
+      ]);
+      h.dispose();
+    });
+
+    test('SessionExportService 落盘防穿越校验与 ZIP 图文资产包内容验证', () async {
+      final png = makeTinyPng();
+      final messages = buildSampleConversation(png);
+      final tempDir = await Directory.systemTemp.createTemp(
+        'session_export_test_',
+      );
+      addTearDown(() async {
+        if (await tempDir.exists()) {
+          await tempDir.delete(recursive: true);
+        }
+      });
+
+      // 越界路径必须被 WorkspacePathGuard 拒绝
+      await expectLater(
+        () => SessionExportService.saveContextToWorkspace(
+          workspaceRoot: tempDir.path,
+          request: ContextExportRequest(
+            messages: messages,
+            relativePath: '../escape.md',
+          ),
+        ),
+        throwsFormatException,
+      );
+
+      final mdResult = await SessionExportService.saveContextToWorkspace(
+        workspaceRoot: tempDir.path,
+        request: ContextExportRequest(
+          messages: messages,
+          format: ContextExportFormat.markdown,
+          relativePath: 'saved/demo',
+        ),
+      );
+      expect(mdResult.relativePath, 'saved/demo.md');
+      final savedMdFile = File('${tempDir.path}/saved/demo.md');
+      expect(await savedMdFile.exists(), isTrue);
+      expect(await savedMdFile.readAsString(), contains('第一轮回答'));
+
+      final canvasImg = NaiGeneratedImage(
+        id: 'canvas-img-001',
+        bytes: png,
+        params: const NaiGenerationParams(
+          prompt: 'secret prompt tags',
+          negativePrompt: 'lowres',
+          width: 832,
+          height: 1216,
+        ),
+        createdAt: DateTime.utc(2027, 1, 2, 12, 0),
+        seed: 42,
+        isOpusFree: true,
+      );
+
+      final bundleResult =
+          await SessionExportService.saveAssetBundleToWorkspace(
+            workspaceRoot: tempDir.path,
+            request: AssetBundleRequest(
+              messages: messages,
+              relativePath: 'exports/my_pack',
+            ),
+            canvasImages: [canvasImg],
+            config: const AppConfig(
+              stripMetadata: true,
+              enableWatermark: false,
+            ),
+            loadCanvasBytes: (image) async => image.bytes,
+          );
+      expect(bundleResult.relativePath, 'exports/my_pack.zip');
+      expect(bundleResult.chatImageCount, 2);
+      expect(bundleResult.canvasImageCount, 1);
+
+      final zipBytes = await File(
+        '${tempDir.path}/exports/my_pack.zip',
+      ).readAsBytes();
+      final decoded = ZipDecoder().decodeBytes(zipBytes);
+      final fileNames = decoded.files.map((f) => f.name).toList();
+      expect(fileNames, contains('conversation.md'));
+      expect(fileNames, contains('manifest.json'));
+      expect(fileNames.where((n) => n.startsWith('images/chat_')).length, 2);
+      expect(fileNames.where((n) => n.startsWith('images/canvas_')).length, 1);
+
+      final mdEntry = decoded.findFile('conversation.md')!;
+      final mdContent = utf8.decode(mdEntry.content as List<int>);
+      expect(mdContent, contains('images/chat_01_'));
+      expect(mdContent, contains('images/chat_02_'));
+
+      final manifestEntry = decoded.findFile('manifest.json')!;
+      final manifestJson =
+          jsonDecode(utf8.decode(manifestEntry.content as List<int>))
+              as Map<String, dynamic>;
+      final canvasEntries = manifestJson['canvasImages'] as List<dynamic>;
+      expect(canvasEntries, hasLength(1));
+      final firstCanvas = canvasEntries.first as Map<String, dynamic>;
+      // stripMetadata=true 时，manifest.json 也同步脱敏不写入提示词
+      expect(firstCanvas.containsKey('prompt'), isFalse);
+      expect(firstCanvas['seed'], 42);
+    });
+  });
 }
 
 List<String> _collectAnthropicImageData(List<Map<String, dynamic>> messages) {

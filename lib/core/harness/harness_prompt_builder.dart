@@ -162,13 +162,14 @@ abstract final class HarnessPromptBuilder {
     final secondaryHint = useCompactToolSurface
         ? '（未展开顶层 Schema 时请经由 run_pipeline 调用，切勿直接发起未声明的顶层工具调用）'
         : '';
-    buffer.writeln(
-      '\n每条助手回复由系统注入稳定的 [回复 #编号] 引用标记，正文中禁止输出、'
-      '回显或以任何形式重复该标记。'
-      '可用 context_memory 保存关键事实为会话笔记、删除过期笔记、'
-      '按编号读取或释放旧回复$secondaryHint；清理请用 ids 数组一次批量处理，不要逐条多次调用。'
-      '释放不删除用户原文；请先记录必要结论。',
-    );
+    if (enabledTools.any((t) => t.name == 'context_memory')) {
+      buffer.writeln(
+        '\n可用 context_memory 保存会话笔记、将指定轮次或回复上下文保存为工作区文件 (`export_file`)，'
+        '或把对话上下文与聊天区/画板图片打包成 ZIP (`pack_assets`)$secondaryHint；'
+        '需按编号回看旧回复时先调用 `list` 获取编号再 `read_reply`，'
+        '优先通过写文件沉淀重要结论，避免中途频繁 `forget_reply` 导致提示词缓存失效。',
+      );
+    }
     if (enabledTools.any((t) => t.name == 'prompt_library')) {
       buffer.writeln(
         '若用户消息末尾附带 <library_characters>，表示系统已自动关联本地词库角色，'

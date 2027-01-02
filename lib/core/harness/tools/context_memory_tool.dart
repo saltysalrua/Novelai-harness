@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:novelai_harness/core/harness/agent_harness.dart';
+import 'package:novelai_harness/core/harness/context_export_formatter.dart';
 import 'package:novelai_harness/core/harness/tools/agent_tool.dart';
 import 'package:novelai_harness/core/harness/tools/tool_arg_helpers.dart';
 import 'package:novelai_harness/core/harness/types.dart';
@@ -8,17 +9,23 @@ import 'package:novelai_harness/core/harness/types.dart';
 /// 笔记写入与请求侧释放统一经 Harness 状态入口，原始历史只读。
 ///
 /// 所有写操作都同时接受单数与复数参数 (`text`/`texts`、`id`/`ids`)，
-/// 一次调用即可处理多条笔记或复数回复，避免逐条往返。
+/// 一次调用即可处理多条笔记或复数回复，避免逐条往返；
+/// 同时支持将指定上下文片段导出为文件 (`export_file`) 或连同聊天区/画板图片打包为 ZIP (`pack_assets`)。
 class ContextMemoryTool extends AgentTool {
   final AgentHarness harness;
-  ContextMemoryTool(this.harness)
+  final ContextExportCallback? onExportContext;
+  final AssetBundleCallback? onPackAssets;
+
+  ContextMemoryTool(this.harness, {this.onExportContext, this.onPackAssets})
     : super(
         name: 'context_memory',
-        label: '上下文与笔记',
+        label: '上下文与归档',
         executionMode: ToolExecutionMode.sequential,
         description:
-            '管理会话记忆（笔记≤64条，单条≤2000字）。action：list | add_note(text/texts) | '
-            'delete_note(id/ids) | forget_reply(id/ids，释放上下文不删历史) | read_reply(id/ids, offset)。批量用数组一次处理。',
+            '管理会话记忆与归档导出（笔记≤64条，单条≤2000字）。action：list | add_note(text/texts) | '
+            'delete_note(id/ids) | forget_reply(id/ids) | read_reply(id/ids, offset) | '
+            'export_file(将选定轮次/回复导出为 md/json 文件) | '
+            'pack_assets(将上下文、聊天区图片与画板图片打包为 ZIP)。批量用数组一次处理。',
         parameters: const {
           'type': 'object',
           'properties': {
@@ -30,6 +37,8 @@ class ContextMemoryTool extends AgentTool {
                 'delete_note',
                 'forget_reply',
                 'read_reply',
+                'export_file',
+                'pack_assets',
               ],
             },
             'text': {'type': 'string', 'description': '单条笔记'},
@@ -49,6 +58,53 @@ class ContextMemoryTool extends AgentTool {
               'description': '批量笔记 ID 或回复编号',
             },
             'offset': {'type': 'integer', 'minimum': 0, 'description': '分页起点'},
+            'path': {'type': 'string', 'description': '工作区相对导出路径（可选，不填则自动生成）'},
+            'format': {
+              'type': 'string',
+              'enum': ['md', 'json'],
+              'description': 'export_file 导出格式（默认 md）',
+            },
+            'from_turn': {
+              'type': 'integer',
+              'minimum': 1,
+              'description': '起始轮次（1-based，可选）',
+            },
+            'to_turn': {
+              'type': 'integer',
+              'minimum': 1,
+              'description': '结束轮次（1-based，可选）',
+            },
+            'last_turns': {
+              'type': 'integer',
+              'minimum': 1,
+              'description': '仅导出最近 N 轮（可选）',
+            },
+            'include_thoughts': {
+              'type': 'boolean',
+              'description': '是否包含思考过程（默认 false）',
+            },
+            'include_tool_calls': {
+              'type': 'boolean',
+              'description': '是否包含工具调用与结果（默认 true）',
+            },
+            'include_context': {
+              'type': 'boolean',
+              'description': 'pack_assets 是否打包 conversation.md（默认 true）',
+            },
+            'include_chat_images': {
+              'type': 'boolean',
+              'description': 'pack_assets 是否打包聊天区图片（默认 true）',
+            },
+            'include_canvas_images': {
+              'type': 'boolean',
+              'description': 'pack_assets 是否打包画板历史图片（默认 true）',
+            },
+            'canvas_limit': {
+              'type': 'integer',
+              'minimum': 1,
+              'description': 'pack_assets 最多打包最近多少张画板图片（可选，不填为全部）',
+            },
+            'title': {'type': 'string', 'description': '导出文档或清单标题（可选）'},
           },
           'required': ['action'],
           'additionalProperties': false,
@@ -130,6 +186,10 @@ class ContextMemoryTool extends AgentTool {
           );
         case 'read_reply':
           return _readReplies(toolCallId, args, offset);
+        case 'export_file':
+          return await _exportFile(toolCallId, args);
+        case 'pack_assets':
+          return await _packAssets(toolCallId, args);
         default:
           return _error(toolCallId, '未知 action');
       }
@@ -289,5 +349,246 @@ class ContextMemoryTool extends AgentTool {
       }
     }
     return (ids: result.toList()..sort(), error: null);
+  }
+
+  /// 将选定的上下文切片导出为工作区 Markdown 或 JSON 文件。
+  Future<ToolResult> _exportFile(
+    String toolCallId,
+    Map<String, dynamic> args,
+  ) async {
+    final handler = onExportContext;
+    if (handler == null) {
+      return _error(toolCallId, '当前运行环境未启用上下文文件导出能力');
+    }
+
+    final selection = _resolveMessageSelection(args);
+    if (selection.error != null) {
+      return _error(toolCallId, selection.error!);
+    }
+    if (selection.messages.isEmpty) {
+      return _error(toolCallId, '没有匹配的可导出上下文消息');
+    }
+
+    final rawFormat = args['format'];
+    if (rawFormat != null && rawFormat is! String) {
+      return _error(toolCallId, 'format 必须是字符串（md 或 json）');
+    }
+    final format = ContextExportFormat.tryParse(rawFormat as String?);
+    if (format == null) {
+      return _error(toolCallId, 'format 仅支持 md 或 json');
+    }
+
+    final pathRes = _readOptionalString(args, 'path');
+    if (pathRes.error != null) return _error(toolCallId, pathRes.error!);
+    final titleRes = _readOptionalString(args, 'title');
+    if (titleRes.error != null) return _error(toolCallId, titleRes.error!);
+    final thoughtsRes = _readOptionalBool(
+      args,
+      'include_thoughts',
+      defaultValue: false,
+    );
+    if (thoughtsRes.error != null) {
+      return _error(toolCallId, thoughtsRes.error!);
+    }
+    final toolsRes = _readOptionalBool(
+      args,
+      'include_tool_calls',
+      defaultValue: true,
+    );
+    if (toolsRes.error != null) {
+      return _error(toolCallId, toolsRes.error!);
+    }
+
+    final result = await handler(
+      ContextExportRequest(
+        messages: selection.messages,
+        format: format,
+        relativePath: pathRes.value,
+        includeThoughts: thoughtsRes.value,
+        includeToolCalls: toolsRes.value,
+        title: titleRes.value,
+      ),
+    );
+
+    return ToolResult(
+      toolCallId: toolCallId,
+      toolName: name,
+      content: jsonEncode({
+        'status': 'ok',
+        'path': result.relativePath,
+        'format': format.extension,
+        'messageCount': result.messageCount,
+        'bytes': result.byteLength,
+      }),
+    );
+  }
+
+  /// 将选定上下文、聊天区图片与画板图片打包为工作区 ZIP 归档。
+  Future<ToolResult> _packAssets(
+    String toolCallId,
+    Map<String, dynamic> args,
+  ) async {
+    final handler = onPackAssets;
+    if (handler == null) {
+      return _error(toolCallId, '当前运行环境未启用资产打包能力');
+    }
+
+    final includeContextRes = _readOptionalBool(
+      args,
+      'include_context',
+      defaultValue: true,
+    );
+    if (includeContextRes.error != null) {
+      return _error(toolCallId, includeContextRes.error!);
+    }
+    final includeChatRes = _readOptionalBool(
+      args,
+      'include_chat_images',
+      defaultValue: true,
+    );
+    if (includeChatRes.error != null) {
+      return _error(toolCallId, includeChatRes.error!);
+    }
+    final includeCanvasRes = _readOptionalBool(
+      args,
+      'include_canvas_images',
+      defaultValue: true,
+    );
+    if (includeCanvasRes.error != null) {
+      return _error(toolCallId, includeCanvasRes.error!);
+    }
+    if (!includeContextRes.value &&
+        !includeChatRes.value &&
+        !includeCanvasRes.value) {
+      return _error(toolCallId, '至少需要开启一项打包内容（上下文、聊天区图片或画板图片）');
+    }
+
+    final selection = _resolveMessageSelection(args);
+    if (selection.error != null) {
+      return _error(toolCallId, selection.error!);
+    }
+
+    final pathRes = _readOptionalString(args, 'path');
+    if (pathRes.error != null) return _error(toolCallId, pathRes.error!);
+    final titleRes = _readOptionalString(args, 'title');
+    if (titleRes.error != null) return _error(toolCallId, titleRes.error!);
+    final thoughtsRes = _readOptionalBool(
+      args,
+      'include_thoughts',
+      defaultValue: false,
+    );
+    if (thoughtsRes.error != null) {
+      return _error(toolCallId, thoughtsRes.error!);
+    }
+    final toolsRes = _readOptionalBool(
+      args,
+      'include_tool_calls',
+      defaultValue: true,
+    );
+    if (toolsRes.error != null) {
+      return _error(toolCallId, toolsRes.error!);
+    }
+    final canvasLimitRes = _readOptionalPositiveInt(args, 'canvas_limit');
+    if (canvasLimitRes.error != null) {
+      return _error(toolCallId, canvasLimitRes.error!);
+    }
+
+    final result = await handler(
+      AssetBundleRequest(
+        messages: selection.messages,
+        relativePath: pathRes.value,
+        includeContext: includeContextRes.value,
+        includeThoughts: thoughtsRes.value,
+        includeToolCalls: toolsRes.value,
+        includeChatImages: includeChatRes.value,
+        includeCanvasImages: includeCanvasRes.value,
+        canvasLimit: canvasLimitRes.value,
+        title: titleRes.value,
+      ),
+    );
+
+    return ToolResult(
+      toolCallId: toolCallId,
+      toolName: name,
+      content: jsonEncode({
+        'status': 'ok',
+        'path': result.relativePath,
+        'messageCount': result.messageCount,
+        'chatImageCount': result.chatImageCount,
+        'canvasImageCount': result.canvasImageCount,
+        'bytes': result.byteLength,
+        'entries': result.entryPaths,
+      }),
+    );
+  }
+
+  ({List<AgentMessage> messages, String? error}) _resolveMessageSelection(
+    Map<String, dynamic> args,
+  ) {
+    final idsRes = _resolveIds(args);
+    if (idsRes.error != null) {
+      return (messages: const [], error: idsRes.error);
+    }
+    final fromTurnRes = _readOptionalPositiveInt(args, 'from_turn');
+    if (fromTurnRes.error != null) {
+      return (messages: const [], error: fromTurnRes.error);
+    }
+    final toTurnRes = _readOptionalPositiveInt(args, 'to_turn');
+    if (toTurnRes.error != null) {
+      return (messages: const [], error: toTurnRes.error);
+    }
+    final lastTurnsRes = _readOptionalPositiveInt(args, 'last_turns');
+    if (lastTurnsRes.error != null) {
+      return (messages: const [], error: lastTurnsRes.error);
+    }
+    if (fromTurnRes.value != null &&
+        toTurnRes.value != null &&
+        fromTurnRes.value! > toTurnRes.value!) {
+      return (messages: const [], error: 'from_turn 不能大于 to_turn');
+    }
+
+    final selected = ContextExportFormatter.selectMessages(
+      harness.messages,
+      fromTurn: fromTurnRes.value,
+      toTurn: toTurnRes.value,
+      lastTurns: lastTurnsRes.value,
+      replyIds: idsRes.ids.isEmpty ? null : idsRes.ids,
+    );
+    return (messages: selected, error: null);
+  }
+
+  ({String? value, String? error}) _readOptionalString(
+    Map<String, dynamic> args,
+    String key,
+  ) {
+    final raw = args[key];
+    if (raw == null) return (value: null, error: null);
+    if (raw is! String) return (value: null, error: '$key 必须是字符串');
+    final trimmed = raw.trim();
+    return (value: trimmed.isEmpty ? null : trimmed, error: null);
+  }
+
+  ({bool value, String? error}) _readOptionalBool(
+    Map<String, dynamic> args,
+    String key, {
+    required bool defaultValue,
+  }) {
+    final raw = args[key];
+    if (raw == null) return (value: defaultValue, error: null);
+    if (raw is! bool) return (value: defaultValue, error: '$key 必须是布尔值');
+    return (value: raw, error: null);
+  }
+
+  ({int? value, String? error}) _readOptionalPositiveInt(
+    Map<String, dynamic> args,
+    String key,
+  ) {
+    final raw = args[key];
+    if (raw == null) return (value: null, error: null);
+    final parsed = parseExactIntArg(raw);
+    if (parsed == null || parsed < 1) {
+      return (value: null, error: '$key 必须是正整数');
+    }
+    return (value: parsed, error: null);
   }
 }

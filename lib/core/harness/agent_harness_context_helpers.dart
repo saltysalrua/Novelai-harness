@@ -140,11 +140,12 @@ extension _AgentHarnessContextHelpers on AgentHarness {
         continue;
       }
       if (m.replyNumber != null) {
-        // 每次从原文现拼一层标记，避免历史正文里的回显叠成 [回复 #N] 链。
-        m = m.copyWith(
-          content:
-              '[回复 #${m.replyNumber}]\n${AgentHarness.stripReplyMarkers(m.content)}',
-        );
+        // 不再向每条助手消息正文硬插 `[回复 #N]` 前缀，避免诱发模型仿写回显或破坏 KV Cache；
+        // 如历史记录中残留旧标记则保持剥离后的干净原文，按编号访问统一由 context_memory list/read_reply 提供。
+        final stripped = AgentHarness.stripReplyMarkers(m.content);
+        if (stripped != m.content) {
+          m = m.copyWith(content: stripped);
+        }
       }
       if (m.role == AgentRole.user &&
           (m.files.isNotEmpty ||
