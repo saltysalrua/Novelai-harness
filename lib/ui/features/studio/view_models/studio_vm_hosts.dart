@@ -98,7 +98,7 @@ class _StudioChatSessionHost implements ChatSessionHost {
       );
 
   @override
-  Future<void> dispatchSlashCommand(String command) =>
+  Future<SlashDispatchResult> dispatchSlashCommand(String command) =>
       _vm._handleSlashCommand(command);
 
   @override
@@ -664,6 +664,47 @@ class _StudioToolAssemblerHost implements StudioToolAssemblerHost {
   @override
   Future<void> recordRecentResolution(int width, int height) =>
       _vm.workbench.recordRecentResolution(width, height);
+
+  @override
+  Future<ReferencedSessionRecord?> readReferencedSession(
+    String sessionId,
+  ) async {
+    final trimmed = sessionId.trim();
+    if (trimmed.isEmpty) return null;
+    if (trimmed == _vm.chat.currentSessionId) {
+      var title = trimmed;
+      for (final s in _vm.chat.sessions) {
+        if (s.id == trimmed) {
+          title = s.title;
+          break;
+        }
+      }
+      return ReferencedSessionRecord(
+        sessionId: trimmed,
+        title: title,
+        messages: List<AgentMessage>.unmodifiable(_vm._harness.messages),
+        notes: _vm._harness.memory.notes,
+      );
+    }
+    final loaded = await _vm._sessionLog.readSessionSnapshotReadOnly(trimmed);
+    final snapshot = loaded.snapshot;
+    if (snapshot == null) return null;
+    var title = snapshot.sessionTitle?.trim() ?? '';
+    if (title.isEmpty) {
+      for (final s in _vm.chat.sessions) {
+        if (s.id == trimmed) {
+          title = s.title;
+          break;
+        }
+      }
+    }
+    return ReferencedSessionRecord(
+      sessionId: trimmed,
+      title: title.isEmpty ? trimmed : title,
+      messages: List<AgentMessage>.unmodifiable(snapshot.messages),
+      notes: loaded.notes,
+    );
+  }
 
   @override
   void requestGlobalNotify() => _vm._notifyShell();

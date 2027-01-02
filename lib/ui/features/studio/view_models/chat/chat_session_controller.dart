@@ -25,6 +25,8 @@ import 'package:novelai_harness/l10n/app_localizations.dart'
 import 'package:novelai_harness/ui/core/async_request_guard.dart';
 import 'package:novelai_harness/ui/core/safe_change_notifier_mixin.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/param_snapshot_journal.dart';
+import 'package:novelai_harness/ui/features/studio/view_models/slash_command_catalog.dart';
+import 'package:novelai_harness/ui/features/studio/view_models/slash_command_dispatcher.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/streaming_controllers.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/sync/sync_change_bus.dart';
 
@@ -364,6 +366,28 @@ mixin _ChatSessionCore on SafeChangeNotifierMixin {
       demo,
       ...base.where((s) => s.id != demo.id),
     ]);
+  }
+
+  /// 当前会话已授权 Agent 只读访问的历史会话集合（sessionId -> 标题）
+  Map<String, String> get referencedSessions =>
+      _harness.memory.referencedSessions;
+
+  /// 授权 Agent 只读访问指定历史会话，并按需挂载二级 `context_memory` 工具与持久化上下文。
+  void grantSessionReference(String sessionId, String title) {
+    final trimmed = sessionId.trim();
+    if (trimmed.isEmpty) return;
+    _harness.memory.grantSessionAccess(trimmed, title);
+    _harness.mountSecondaryTools(const ['context_memory']);
+    _harness.memoryChanged();
+    _broadcastLocal();
+  }
+
+  /// 撤销对指定历史会话的只读访问授权。
+  void revokeSessionReference(String sessionId) {
+    if (_harness.memory.revokeSessionAccess(sessionId)) {
+      _harness.memoryChanged();
+      _broadcastLocal();
+    }
   }
 
   /// 当前活跃会话 ID

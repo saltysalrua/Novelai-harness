@@ -33,6 +33,8 @@ import 'package:novelai_harness/ui/core/widgets/app_tooltip.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 import 'package:novelai_harness/ui/core/widgets/overlay_anchor.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/chat/chat_image_attachment_processor.dart';
+import 'package:novelai_harness/ui/features/studio/view_models/slash_command_catalog.dart';
+import 'package:novelai_harness/ui/features/studio/view_models/slash_command_dispatcher.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/character_mention_panel.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/chat/agent_chat_composer_shells.dart';
@@ -61,10 +63,18 @@ class AgentChatInputBar extends StatefulWidget {
   /// 发送成功后的回调 (用于滚动到消息流底部)
   final VoidCallback? onSent;
 
+  /// 斜杠指令触发的界面导航动作（打开回溯、会话管理、导出弹窗）
+  final VoidCallback? onOpenRewind;
+  final VoidCallback? onOpenSessions;
+  final VoidCallback? onOpenExport;
+
   const AgentChatInputBar({
     super.key,
     required this.viewModel,
     this.onSent,
+    this.onOpenRewind,
+    this.onOpenSessions,
+    this.onOpenExport,
     this.compact = false,
   });
 
@@ -97,11 +107,20 @@ class _AgentChatInputBarState extends State<AgentChatInputBar> {
   /// 待发送文本/代码/配置文件附件
   final List<AgentMessageFile> _pendingFiles = [];
 
+  /// 通过 `/skill` 挂载到本轮对话的技能胶囊列表
+  final List<SlashSkillChipInfo> _stagedSkills = [];
+
+  /// 通过 `/session` 授权并引用到本轮对话的历史会话胶囊列表
+  final List<SlashSessionChipInfo> _stagedSessions = [];
+
   /// 附件归一化进行中 (预览栏显示处理指示)
   bool _processingImage = false;
 
   /// 当前展示的斜杠指令或 `@` 词库补全建议与面板开关态（支持关闭退场动效）
   List<SlashSuggestion> _suggestions = const [];
+  SlashCommandCategory? _slashCategoryFilter;
+  String? _expandedSlashCommand;
+  bool _forceSlashPaletteOpen = false;
   List<MentionSuggestionItem> _mentionSuggestions = const [];
   ActiveCharacterMention? _activeMention;
   String? _mentionCategoryFilter;
@@ -340,7 +359,9 @@ class _AgentChatInputBarState extends State<AgentChatInputBar> {
     final hasDraft =
         draftText.trim().isNotEmpty ||
         _pendingAttachments.isNotEmpty ||
-        _pendingFiles.isNotEmpty;
+        _pendingFiles.isNotEmpty ||
+        _stagedSkills.isNotEmpty ||
+        _stagedSessions.isNotEmpty;
     if (_hasDraftNotifier.value != hasDraft) {
       _hasDraftNotifier.value = hasDraft;
     }
@@ -350,7 +371,9 @@ class _AgentChatInputBarState extends State<AgentChatInputBar> {
         _pendingAttachments.isNotEmpty ||
         _pendingFiles.isNotEmpty ||
         _processingImage ||
-        _implicitMatches.isNotEmpty;
+        _implicitMatches.isNotEmpty ||
+        _stagedSkills.isNotEmpty ||
+        _stagedSessions.isNotEmpty;
     final isExpanded =
         hasExtraRows || rawText.contains('\n') || rawText.runes.length >= 16;
     if (_compactExpandedNotifier.value != isExpanded) {
@@ -545,10 +568,70 @@ class _AgentChatInputBarState extends State<AgentChatInputBar> {
     final text = _inputController.toSerializedText().trim();
     final attachments = List<_PendingAttachment>.of(_pendingAttachments);
     final files = List<AgentMessageFile>.of(_pendingFiles);
-    if (text.isEmpty && attachments.isEmpty && files.isEmpty) return;
+    final stagedSkills = List<SlashSkillChipInfo>.of(_stagedSkills);
+    final stagedSessions = List<SlashSessionChipInfo>.of(_stagedSessions);
+    if (text.isEmpty &&
+        attachments.isEmpty &&
+        files.isEmpty &&
+        stagedSkills.isEmpty &&
+        stagedSessions.isEmpty) {
+      return;
+    }
 
-    if (isStreaming && text.startsWith('/')) {
-      _showNotice(context.l10n.vmChatSlashNoImage);
+    final parsedSlash = parseSlashCommandInput(text);
+    final stagedSkillContext = stagedSkills.isNotEmpty
+        ? formatSkillContextBlockByIds(
+            stagedSkills.map((s) => s.id),
+            widget.viewModel.availableSkills,
+          )
+        : null;
+    final stagedSessionContext = stagedSessions.isNotEmpty
+        ? formatSessionReferenceContextBlock(stagedSessions)
+        : null;
+    final combinedStagedParts = <String>[
+      if (stagedSkillContext != null && stagedSkillContext.trim().isNotEmpty)
+        stagedSkillContext.trim(),
+      if (stagedSessionContext != null &&
+          stagedSessionContext.trim().isNotEmpty)
+        stagedSessionContext.trim(),
+    ];
+    final combinedStagedContext = combinedStagedParts.isEmpty
+        ? null
+        : combinedStagedParts.join('\n\n');
+
+    if (parsedSlash != null) {
+      if (isStreaming && !parsedSlash.command.allowedWhileStreaming) {
+        _showNotice(context.l10n.vmChatSlashBusy);
+        return;
+      }
+      if ((attachments.isNotEmpty || files.isNotEmpty) &&
+          !parsedSlash.command.supportsTrailingPrompt) {
+        _showNotice(context.l10n.vmChatSlashNoImage);
+        return;
+      }
+
+      final suppressed = Set<String>.from(_suppressedImplicitKeys);
+      final imagesPayload = attachments.isEmpty
+          ? null
+          : [for (final a in attachments) a.image];
+      final filesPayload = files.isEmpty ? null : files;
+
+      _cancelImplicitMatchDebounce();
+      _lastSerializedDraft = '';
+      _inputController.clearAll();
+      widget.viewModel.chat.updateChatDraft('');
+      _hideSuggestions();
+      _syncComposerNotifiers(serialized: '');
+      unawaited(
+        _runSlashSend(
+          text: text,
+          imagesPayload: imagesPayload,
+          filesPayload: filesPayload,
+          suppressed: suppressed,
+          extraLlmContext: combinedStagedContext,
+          steeringOverride: steeringOverride,
+        ),
+      );
       return;
     }
 
@@ -556,6 +639,21 @@ class _AgentChatInputBarState extends State<AgentChatInputBar> {
     if (attachments.isNotEmpty && !_isActiveModelMultimodal()) {
       _showNotice(context.l10n.chatModelNoVisionNotice);
       return;
+    }
+
+    final String effectiveText;
+    if (text.isNotEmpty || attachments.isNotEmpty || files.isNotEmpty) {
+      effectiveText = text;
+    } else if (stagedSessions.isNotEmpty) {
+      effectiveText = context.l10n.slashSessionSendDefaultPrompt(
+        stagedSessions.map((s) => s.title).join('、'),
+      );
+    } else if (stagedSkills.isNotEmpty) {
+      effectiveText = context.l10n.slashSkillSendDefaultPrompt(
+        stagedSkills.map((s) => s.name).join('、'),
+      );
+    } else {
+      effectiveText = text;
     }
 
     final suppressed = Set<String>.from(_suppressedImplicitKeys);
@@ -566,27 +664,32 @@ class _AgentChatInputBarState extends State<AgentChatInputBar> {
 
     if (isStreaming) {
       final enqueued = widget.viewModel.chat.enqueueChatMessage(
-        text,
+        effectiveText,
         images: imagesPayload,
         files: filesPayload,
         suppressedImplicitLibraryKeys: suppressed,
+        extraLlmContext: combinedStagedContext,
         steering: steeringOverride ?? false,
       );
       if (!enqueued) return;
-      _cancelImplicitMatchDebounce();
-      _lastSerializedDraft = '';
-      _inputController.clearAll();
-      widget.viewModel.chat.updateChatDraft('');
-      setState(() {
-        _pendingAttachments.clear();
-        _pendingFiles.clear();
-        _suppressedImplicitKeys.clear();
-        _implicitMatches = const [];
-      });
-      _syncComposerNotifiers(serialized: '');
+      _clearComposerAfterSend();
       return;
     }
 
+    _clearComposerAfterSend();
+    unawaited(
+      widget.viewModel.chat.sendChatMessage(
+        effectiveText,
+        images: imagesPayload,
+        files: filesPayload,
+        suppressedImplicitLibraryKeys: suppressed,
+        extraLlmContext: combinedStagedContext,
+      ),
+    );
+    widget.onSent?.call();
+  }
+
+  void _clearComposerAfterSend() {
     _cancelImplicitMatchDebounce();
     _lastSerializedDraft = '';
     _inputController.clearAll();
@@ -594,19 +697,162 @@ class _AgentChatInputBarState extends State<AgentChatInputBar> {
     setState(() {
       _pendingAttachments.clear();
       _pendingFiles.clear();
+      _stagedSkills.clear();
+      _stagedSessions.clear();
       _suppressedImplicitKeys.clear();
       _implicitMatches = const [];
     });
     _syncComposerNotifiers(serialized: '');
-    unawaited(
-      widget.viewModel.chat.sendChatMessage(
-        text,
+  }
+
+  Future<void> _runSlashSend({
+    required String text,
+    required List<AgentMessageImage>? imagesPayload,
+    required List<AgentMessageFile>? filesPayload,
+    required Set<String> suppressed,
+    required String? extraLlmContext,
+    bool? steeringOverride,
+  }) async {
+    final result = await widget.viewModel.chat.executeSlashCommand(text);
+    if (!mounted) return;
+
+    if (result.mountedSkill case final skill?) {
+      _mountStagedSkill(skill);
+    }
+    if (result.mountedSession case final session?) {
+      _mountStagedSession(session);
+    }
+    if (result.toastMessage case final msg? when msg.trim().isNotEmpty) {
+      _showSlashToast(msg, warning: result.isWarningToast);
+    }
+    if (result.uiAction case final action?) {
+      _handleSlashUiAction(action);
+    }
+
+    final forwarded = result.forwardPrompt?.trim();
+    if (forwarded == null || forwarded.isEmpty) return;
+
+    // 切换模型后实时校验新激活模型的视觉能力
+    if (imagesPayload != null &&
+        imagesPayload.isNotEmpty &&
+        !_isActiveModelMultimodal()) {
+      _showNotice(context.l10n.chatModelNoVisionNotice);
+      return;
+    }
+
+    final combinedExtra = [
+      if (extraLlmContext != null && extraLlmContext.trim().isNotEmpty)
+        extraLlmContext.trim(),
+      if (result.forwardLlmContext != null &&
+          result.forwardLlmContext!.trim().isNotEmpty)
+        result.forwardLlmContext!.trim(),
+    ].join('\n\n');
+    final resolvedExtra = combinedExtra.isEmpty ? null : combinedExtra;
+
+    setState(() {
+      _pendingAttachments.clear();
+      _pendingFiles.clear();
+      _stagedSkills.clear();
+      _stagedSessions.clear();
+      _suppressedImplicitKeys.clear();
+      _implicitMatches = const [];
+    });
+    _syncComposerNotifiers(serialized: '');
+
+    if (widget.viewModel.chat.isChatStreaming) {
+      widget.viewModel.chat.enqueueChatMessage(
+        forwarded,
         images: imagesPayload,
         files: filesPayload,
         suppressedImplicitLibraryKeys: suppressed,
+        extraLlmContext: resolvedExtra,
+        steering: steeringOverride ?? false,
+      );
+      return;
+    }
+
+    unawaited(
+      widget.viewModel.chat.sendChatMessage(
+        forwarded,
+        images: imagesPayload,
+        files: filesPayload,
+        suppressedImplicitLibraryKeys: suppressed,
+        extraLlmContext: resolvedExtra,
       ),
     );
     widget.onSent?.call();
+  }
+
+  void _consumeSlashDispatchResult(SlashDispatchResult result) {
+    if (result.mountedSkill case final skill?) {
+      _mountStagedSkill(skill);
+    }
+    if (result.mountedSession case final session?) {
+      _mountStagedSession(session);
+    }
+    if (result.toastMessage case final msg? when msg.trim().isNotEmpty) {
+      _showSlashToast(msg, warning: result.isWarningToast);
+    }
+    if (result.uiAction case final action?) {
+      _handleSlashUiAction(action);
+    }
+  }
+
+  void _handleSlashUiAction(SlashUiAction action) {
+    switch (action) {
+      case SlashUiAction.openRewind:
+        widget.onOpenRewind?.call();
+      case SlashUiAction.openSessions:
+        widget.onOpenSessions?.call();
+      case SlashUiAction.openExport:
+        widget.onOpenExport?.call();
+    }
+  }
+
+  void _mountStagedSkill(SlashSkillChipInfo skill) {
+    if (_stagedSkills.any((s) => s.id == skill.id)) return;
+    setState(() => _stagedSkills.add(skill));
+    _syncComposerNotifiers();
+  }
+
+  void _toggleStagedSkill(SlashSkillChipInfo skill) {
+    final existingIdx = _stagedSkills.indexWhere((s) => s.id == skill.id);
+    setState(() {
+      if (existingIdx >= 0) {
+        _stagedSkills.removeAt(existingIdx);
+      } else {
+        _stagedSkills.add(skill);
+      }
+    });
+    _syncComposerNotifiers();
+  }
+
+  void _mountStagedSession(SlashSessionChipInfo session) {
+    if (_stagedSessions.any((s) => s.id == session.id)) return;
+    setState(() => _stagedSessions.add(session));
+    _syncComposerNotifiers();
+  }
+
+  void _toggleStagedSession(SlashSessionChipInfo session) {
+    final existingIdx = _stagedSessions.indexWhere((s) => s.id == session.id);
+    if (existingIdx >= 0) {
+      setState(() => _stagedSessions.removeAt(existingIdx));
+      widget.viewModel.chat.revokeSessionReference(session.id);
+    } else {
+      setState(() => _stagedSessions.add(session));
+      widget.viewModel.chat.grantSessionReference(session.id, session.title);
+    }
+    _syncComposerNotifiers();
+  }
+
+  void _showSlashToast(String message, {bool warning = false}) {
+    showAppToast(
+      context,
+      message: message,
+      tone: warning ? AppToastTone.warning : AppToastTone.info,
+      duration: AppToastDurations.short,
+      enableBlur: false,
+    );
   }
 
   /// 当前激活模型是否支持图片输入
@@ -872,6 +1118,16 @@ class _AgentChatInputBarState extends State<AgentChatInputBar> {
       preferAbove: widget.compact,
     );
 
+    final topContextBars = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _buildStagedSessionsPreview(),
+        _buildStagedSkillsPreview(),
+        _buildImplicitAutoLinksPreview(),
+      ],
+    );
+
     final composerShell = widget.compact
         ? AgentChatCompactFloatingComposer(
             hasFocusListenable: _hasFocusNotifier,
@@ -882,7 +1138,7 @@ class _AgentChatInputBarState extends State<AgentChatInputBar> {
             hasPendingAttachments:
                 _pendingAttachments.isNotEmpty || _pendingFiles.isNotEmpty,
             contextStatus: contextStatus,
-            implicitAutoLinksPreview: _buildImplicitAutoLinksPreview(),
+            implicitAutoLinksPreview: topContextBars,
             attachmentPreview: _buildAttachmentPreview(),
             fieldBuilder: (isExpanded) => _buildMessageField(
               compactSingleLine: true,
@@ -901,7 +1157,7 @@ class _AgentChatInputBarState extends State<AgentChatInputBar> {
             processingImage: _processingImage,
             libraryPickerOpen: _libraryPickerOpen,
             field: _buildMessageField(),
-            implicitAutoLinksPreview: _buildImplicitAutoLinksPreview(),
+            implicitAutoLinksPreview: topContextBars,
             attachmentPreview: _buildAttachmentPreview(),
             modelThinkingTrigger: _buildModelThinkingTrigger(
               activeModel,
@@ -967,9 +1223,19 @@ class _AgentChatInputBarState extends State<AgentChatInputBar> {
         }
       case 'slash':
         _inputFocusNode.requestFocus();
-        if (!_inputController.text.startsWith('/')) {
-          _insertTextAtSelection('/');
+        _dismissedToken = '';
+        if (_inputController.text.trim().isEmpty) {
+          _inputController.value = const TextEditingValue(
+            text: '/',
+            selection: TextSelection.collapsed(offset: 1),
+          );
+          _forceSlashPaletteOpen = false;
+        } else if (!_inputController.text.startsWith('/')) {
+          // 输入框已有草稿时不强行插入 `/` 破坏内容，直接唤起指令面板
+          _forceSlashPaletteOpen = true;
         }
+        _expandedSlashCommand = null;
+        _slashCategoryFilter = null;
         _updateComposerSuggestions();
     }
   }

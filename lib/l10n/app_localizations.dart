@@ -5027,8 +5027,14 @@ abstract class AppLocalizations {
   /// No description provided for @vmChatSlashNoImage.
   ///
   /// In zh, this message translates to:
-  /// **'斜杠指令不支持附带图片，请直接发送对话消息'**
+  /// **'当前指令不支持附带附件，请直接发送对话消息或使用 /skill 等带消息指令'**
   String get vmChatSlashNoImage;
+
+  /// No description provided for @vmChatSlashBusy.
+  ///
+  /// In zh, this message translates to:
+  /// **'回复生成中暂不支持执行此指令'**
+  String get vmChatSlashBusy;
 
   /// No description provided for @vmChatSlashFailed.
   ///
@@ -5375,128 +5381,224 @@ abstract class AppLocalizations {
   /// No description provided for @slashHelpHeader.
   ///
   /// In zh, this message translates to:
-  /// **'快捷指令说明：'**
+  /// **'快捷指令参考：'**
   String get slashHelpHeader;
+
+  /// No description provided for @slashCatAgent.
+  ///
+  /// In zh, this message translates to:
+  /// **'智能体'**
+  String get slashCatAgent;
+
+  /// No description provided for @slashCatSession.
+  ///
+  /// In zh, this message translates to:
+  /// **'对话'**
+  String get slashCatSession;
+
+  /// No description provided for @slashCatStudio.
+  ///
+  /// In zh, this message translates to:
+  /// **'绘图'**
+  String get slashCatStudio;
 
   /// No description provided for @slashDescHelp.
   ///
   /// In zh, this message translates to:
-  /// **'查看指令帮助列表'**
+  /// **'指令帮助'**
   String get slashDescHelp;
 
   /// No description provided for @slashDescParams.
   ///
   /// In zh, this message translates to:
-  /// **'查看工作台当前生效的生图参数'**
+  /// **'当前参数'**
   String get slashDescParams;
 
   /// No description provided for @slashDescPreset.
   ///
   /// In zh, this message translates to:
-  /// **'切换当前 Agent 预设'**
+  /// **'切换预设'**
   String get slashDescPreset;
 
   /// No description provided for @slashDescSkill.
   ///
   /// In zh, this message translates to:
-  /// **'按需加载并应用技能'**
+  /// **'加载技能'**
   String get slashDescSkill;
+
+  /// No description provided for @slashDescModel.
+  ///
+  /// In zh, this message translates to:
+  /// **'切换模型'**
+  String get slashDescModel;
+
+  /// No description provided for @slashDescThink.
+  ///
+  /// In zh, this message translates to:
+  /// **'思考强度'**
+  String get slashDescThink;
 
   /// No description provided for @slashDescSys.
   ///
   /// In zh, this message translates to:
-  /// **'追加系统指令（下一轮生效，保持缓存命中）'**
+  /// **'系统指令'**
   String get slashDescSys;
+
+  /// No description provided for @slashDescNote.
+  ///
+  /// In zh, this message translates to:
+  /// **'会话笔记'**
+  String get slashDescNote;
 
   /// No description provided for @slashDescNai.
   ///
   /// In zh, this message translates to:
-  /// **'快速生成图片，支持 --landscape/--portrait/--square/--wallpaper 方向参数'**
+  /// **'快速生图'**
   String get slashDescNai;
+
+  /// No description provided for @slashDescSize.
+  ///
+  /// In zh, this message translates to:
+  /// **'画布尺寸'**
+  String get slashDescSize;
 
   /// No description provided for @slashDescUpscale.
   ///
   /// In zh, this message translates to:
-  /// **'超分放大当前图片'**
+  /// **'超分放大'**
   String get slashDescUpscale;
-
-  /// No description provided for @slashDescTag.
-  ///
-  /// In zh, this message translates to:
-  /// **'查询 Danbooru 官方标签联想'**
-  String get slashDescTag;
 
   /// No description provided for @slashDescAccount.
   ///
   /// In zh, this message translates to:
-  /// **'查询账号等级与 V5 专属体力池'**
+  /// **'账号额度'**
   String get slashDescAccount;
 
   /// No description provided for @slashDescCompact.
   ///
   /// In zh, this message translates to:
-  /// **'手动压缩对话上下文 (摘要替换更早消息，原始消息仍保留)'**
+  /// **'压缩上下文'**
   String get slashDescCompact;
 
   /// No description provided for @slashDescNew.
   ///
   /// In zh, this message translates to:
-  /// **'新建一个空白会话 (可附带标题)'**
+  /// **'新建会话'**
   String get slashDescNew;
 
   /// No description provided for @slashDescUndo.
   ///
   /// In zh, this message translates to:
-  /// **'撤回上一条用户消息到输入框 (不自动发送，回复与参数修改一并回滚)'**
+  /// **'撤回上一条'**
   String get slashDescUndo;
+
+  /// No description provided for @slashDescRetry.
+  ///
+  /// In zh, this message translates to:
+  /// **'重试上一轮'**
+  String get slashDescRetry;
+
+  /// No description provided for @slashDescRewind.
+  ///
+  /// In zh, this message translates to:
+  /// **'历史回溯'**
+  String get slashDescRewind;
 
   /// No description provided for @slashDescRename.
   ///
   /// In zh, this message translates to:
-  /// **'重命名当前会话'**
+  /// **'重命名'**
   String get slashDescRename;
+
+  /// No description provided for @slashDescSession.
+  ///
+  /// In zh, this message translates to:
+  /// **'引用会话'**
+  String get slashDescSession;
 
   /// No description provided for @slashDescSessions.
   ///
   /// In zh, this message translates to:
-  /// **'列出已保存的会话'**
+  /// **'会话列表'**
   String get slashDescSessions;
 
-  /// No description provided for @slashDescClear.
+  /// No description provided for @slashDescExport.
   ///
   /// In zh, this message translates to:
-  /// **'清空对话历史'**
-  String get slashDescClear;
+  /// **'导出记录'**
+  String get slashDescExport;
 
-  /// No description provided for @slashArgsName.
+  /// No description provided for @slashArgsSkill.
   ///
   /// In zh, this message translates to:
-  /// **'<名称>'**
-  String get slashArgsName;
+  /// **'<技能>'**
+  String get slashArgsSkill;
+
+  /// No description provided for @slashArgsModel.
+  ///
+  /// In zh, this message translates to:
+  /// **'<模型>'**
+  String get slashArgsModel;
+
+  /// No description provided for @slashArgsThink.
+  ///
+  /// In zh, this message translates to:
+  /// **'<档位>'**
+  String get slashArgsThink;
+
+  /// No description provided for @slashArgsPreset.
+  ///
+  /// In zh, this message translates to:
+  /// **'<预设>'**
+  String get slashArgsPreset;
+
+  /// No description provided for @slashArgsSession.
+  ///
+  /// In zh, this message translates to:
+  /// **'<会话>'**
+  String get slashArgsSession;
 
   /// No description provided for @slashArgsPrompt.
   ///
   /// In zh, this message translates to:
-  /// **'<提示词>'**
+  /// **'[提示词]'**
   String get slashArgsPrompt;
-
-  /// No description provided for @slashArgsKeyword.
-  ///
-  /// In zh, this message translates to:
-  /// **'<关键词>'**
-  String get slashArgsKeyword;
 
   /// No description provided for @slashArgsTitle.
   ///
   /// In zh, this message translates to:
-  /// **'<标题>'**
+  /// **'[标题]'**
   String get slashArgsTitle;
+
+  /// No description provided for @slashArgsNewTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'<标题>'**
+  String get slashArgsNewTitle;
 
   /// No description provided for @slashArgsInstruction.
   ///
   /// In zh, this message translates to:
   /// **'<指令>'**
   String get slashArgsInstruction;
+
+  /// No description provided for @slashArgsNote.
+  ///
+  /// In zh, this message translates to:
+  /// **'[内容]'**
+  String get slashArgsNote;
+
+  /// No description provided for @slashArgsSize.
+  ///
+  /// In zh, this message translates to:
+  /// **'<尺寸>'**
+  String get slashArgsSize;
+
+  /// No description provided for @slashArgsUpscale.
+  ///
+  /// In zh, this message translates to:
+  /// **'[nai|rtx]'**
+  String get slashArgsUpscale;
 
   /// No description provided for @slashSysUsage.
   ///
@@ -5525,14 +5627,68 @@ abstract class AppLocalizations {
   /// No description provided for @slashPresetUsage.
   ///
   /// In zh, this message translates to:
-  /// **'用法: /preset <预设名称或ID>'**
+  /// **'用法: /preset <预设名称或ID> [消息]'**
   String get slashPresetUsage;
+
+  /// No description provided for @slashPresetSwitched.
+  ///
+  /// In zh, this message translates to:
+  /// **'已切换预设：{name}'**
+  String slashPresetSwitched(String name);
 
   /// No description provided for @slashPresetNotFound.
   ///
   /// In zh, this message translates to:
   /// **'未找到预设 \"{query}\"，输入 /preset 查看可用预设。'**
   String slashPresetNotFound(String query);
+
+  /// No description provided for @slashModelListIntro.
+  ///
+  /// In zh, this message translates to:
+  /// **'可用模型列表：'**
+  String get slashModelListIntro;
+
+  /// No description provided for @slashModelUsage.
+  ///
+  /// In zh, this message translates to:
+  /// **'用法: /model <模型名称或ID> [消息]'**
+  String get slashModelUsage;
+
+  /// No description provided for @slashModelSwitched.
+  ///
+  /// In zh, this message translates to:
+  /// **'已切换模型：{name}'**
+  String slashModelSwitched(String name);
+
+  /// No description provided for @slashModelNotFound.
+  ///
+  /// In zh, this message translates to:
+  /// **'未找到模型 \"{query}\"，输入 /model 查看可用模型。'**
+  String slashModelNotFound(String query);
+
+  /// No description provided for @slashThinkUnsupported.
+  ///
+  /// In zh, this message translates to:
+  /// **'当前模型不支持调整思考强度。'**
+  String get slashThinkUnsupported;
+
+  /// No description provided for @slashThinkListIntro.
+  ///
+  /// In zh, this message translates to:
+  /// **'当前模型支持思考强度：{levels}（当前：{current}）'**
+  String slashThinkListIntro(String levels, String current);
+
+  /// No description provided for @slashThinkSwitched.
+  ///
+  /// In zh, this message translates to:
+  /// **'思考强度已设为：{level}'**
+  String slashThinkSwitched(String level);
+
+  /// No description provided for @slashThinkInvalid.
+  ///
+  /// In zh, this message translates to:
+  /// **'无效思考档位 \"{query}\"，支持：{levels}'**
+  String slashThinkInvalid(String query, String levels);
 
   /// No description provided for @slashSkillListIntro.
   ///
@@ -5543,20 +5699,86 @@ abstract class AppLocalizations {
   /// No description provided for @slashSkillUsage.
   ///
   /// In zh, this message translates to:
-  /// **'用法: /skill <技能名称或ID>'**
+  /// **'用法: /skill <技能名称或ID> [消息]'**
   String get slashSkillUsage;
 
-  /// No description provided for @slashSkillLoaded.
+  /// No description provided for @slashSkillApplied.
   ///
   /// In zh, this message translates to:
-  /// **'【技能已载入】{name}\n{description}\n\n{systemPrompt}'**
-  String slashSkillLoaded(String name, String description, String systemPrompt);
+  /// **'已载入技能：{name}'**
+  String slashSkillApplied(String name);
+
+  /// No description provided for @slashSkillMountedChipLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'技能'**
+  String get slashSkillMountedChipLabel;
+
+  /// No description provided for @slashSkillChipRemoveTooltip.
+  ///
+  /// In zh, this message translates to:
+  /// **'移除技能'**
+  String get slashSkillChipRemoveTooltip;
+
+  /// No description provided for @slashSkillSendDefaultPrompt.
+  ///
+  /// In zh, this message translates to:
+  /// **'请应用技能「{names}」处理当前任务。'**
+  String slashSkillSendDefaultPrompt(String names);
 
   /// No description provided for @slashSkillNotFound.
   ///
   /// In zh, this message translates to:
   /// **'未找到技能 \"{query}\"，输入 /skill 查看可用技能。'**
   String slashSkillNotFound(String query);
+
+  /// No description provided for @slashNoteEmpty.
+  ///
+  /// In zh, this message translates to:
+  /// **'当前会话暂无笔记。输入 /note <内容> 添加，压缩后仍会保留。'**
+  String get slashNoteEmpty;
+
+  /// No description provided for @slashNoteListIntro.
+  ///
+  /// In zh, this message translates to:
+  /// **'当前会话笔记（共 {count} 条）：'**
+  String slashNoteListIntro(int count);
+
+  /// No description provided for @slashNoteUsage.
+  ///
+  /// In zh, this message translates to:
+  /// **'用法: /note <内容> | /note del <编号> | /note clear'**
+  String get slashNoteUsage;
+
+  /// No description provided for @slashNoteAdded.
+  ///
+  /// In zh, this message translates to:
+  /// **'已添加会话笔记 #{id}'**
+  String slashNoteAdded(int id);
+
+  /// No description provided for @slashNoteDeleted.
+  ///
+  /// In zh, this message translates to:
+  /// **'已删除会话笔记 #{id}'**
+  String slashNoteDeleted(int id);
+
+  /// No description provided for @slashNoteNotFound.
+  ///
+  /// In zh, this message translates to:
+  /// **'未找到编号为 #{id} 的笔记。'**
+  String slashNoteNotFound(int id);
+
+  /// No description provided for @slashNoteCleared.
+  ///
+  /// In zh, this message translates to:
+  /// **'已清空全部会话笔记。'**
+  String get slashNoteCleared;
+
+  /// No description provided for @slashRetryNothing.
+  ///
+  /// In zh, this message translates to:
+  /// **'当前没有可重试的未完成请求。'**
+  String get slashRetryNothing;
 
   /// No description provided for @slashCompactNoProvider.
   ///
@@ -5624,35 +5846,113 @@ abstract class AppLocalizations {
   /// **'会话已重命名为 \"{title}\"'**
   String slashRenamed(String title);
 
-  /// No description provided for @slashSessionsEmpty.
+  /// No description provided for @slashSessionListIntro.
   ///
   /// In zh, this message translates to:
-  /// **'暂无已保存的会话。'**
-  String get slashSessionsEmpty;
+  /// **'可引用的历史会话：'**
+  String get slashSessionListIntro;
 
-  /// No description provided for @slashSessionsHeader.
+  /// No description provided for @slashSessionUsage.
   ///
   /// In zh, this message translates to:
-  /// **'已保存的会话 (共 {count} 个，按最近使用排序)：'**
-  String slashSessionsHeader(int count);
+  /// **'用法: /session <会话标题或ID> [消息]'**
+  String get slashSessionUsage;
+
+  /// No description provided for @slashSessionEmpty.
+  ///
+  /// In zh, this message translates to:
+  /// **'暂无其他历史会话可引用。'**
+  String get slashSessionEmpty;
+
+  /// No description provided for @slashSessionNotFound.
+  ///
+  /// In zh, this message translates to:
+  /// **'未找到历史会话 \"{query}\"。'**
+  String slashSessionNotFound(String query);
+
+  /// No description provided for @slashSessionAttached.
+  ///
+  /// In zh, this message translates to:
+  /// **'已授权访问会话：{title}'**
+  String slashSessionAttached(String title);
+
+  /// No description provided for @slashSessionChipLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'会话'**
+  String get slashSessionChipLabel;
+
+  /// No description provided for @slashSessionChipRemoveTooltip.
+  ///
+  /// In zh, this message translates to:
+  /// **'取消引用会话'**
+  String get slashSessionChipRemoveTooltip;
+
+  /// No description provided for @slashSessionSendDefaultPrompt.
+  ///
+  /// In zh, this message translates to:
+  /// **'请查阅我引用的历史会话「{titles}」并总结关键信息。'**
+  String slashSessionSendDefaultPrompt(String titles);
 
   /// No description provided for @slashSessionMsgCount.
   ///
   /// In zh, this message translates to:
-  /// **'{count} 条消息'**
+  /// **'{count} 条'**
   String slashSessionMsgCount(int count);
 
-  /// No description provided for @slashSessionCurrentMarker.
+  /// No description provided for @slashSizeSwitched.
   ///
   /// In zh, this message translates to:
-  /// **' [当前]'**
-  String get slashSessionCurrentMarker;
+  /// **'画布尺寸已设为 {width}×{height}'**
+  String slashSizeSwitched(int width, int height);
 
-  /// No description provided for @slashSessionsMore.
+  /// No description provided for @slashSizeInvalid.
   ///
   /// In zh, this message translates to:
-  /// **'…… 其余 {count} 个会话请打开会话管理视图查看。'**
-  String slashSessionsMore(int count);
+  /// **'无效尺寸 \"{query}\"，支持 portrait/landscape/square/wallpaper 或 宽x高（如 832x1216）。'**
+  String slashSizeInvalid(String query);
+
+  /// No description provided for @slashSizePortrait.
+  ///
+  /// In zh, this message translates to:
+  /// **'竖图'**
+  String get slashSizePortrait;
+
+  /// No description provided for @slashSizeLandscape.
+  ///
+  /// In zh, this message translates to:
+  /// **'横图'**
+  String get slashSizeLandscape;
+
+  /// No description provided for @slashSizeSquare.
+  ///
+  /// In zh, this message translates to:
+  /// **'方图'**
+  String get slashSizeSquare;
+
+  /// No description provided for @slashSizeLargePortrait.
+  ///
+  /// In zh, this message translates to:
+  /// **'大竖图'**
+  String get slashSizeLargePortrait;
+
+  /// No description provided for @slashSizeLargeLandscape.
+  ///
+  /// In zh, this message translates to:
+  /// **'大横图'**
+  String get slashSizeLargeLandscape;
+
+  /// No description provided for @slashSizeWallpaper.
+  ///
+  /// In zh, this message translates to:
+  /// **'壁纸'**
+  String get slashSizeWallpaper;
+
+  /// No description provided for @slashSizeFreeBadge.
+  ///
+  /// In zh, this message translates to:
+  /// **'Opus 免费'**
+  String get slashSizeFreeBadge;
 
   /// No description provided for @slashAccountTitle.
   ///
@@ -5690,34 +5990,40 @@ abstract class AppLocalizations {
   /// **'查询账号信息失败，请检查 API Key 设置。'**
   String get slashAccountFailed;
 
-  /// No description provided for @slashTagUsage.
-  ///
-  /// In zh, this message translates to:
-  /// **'用法: /tag <关键词> (例如: /tag silver)'**
-  String get slashTagUsage;
-
-  /// No description provided for @slashTagNotFound.
-  ///
-  /// In zh, this message translates to:
-  /// **'未找到与 \"{query}\" 相关的标签。'**
-  String slashTagNotFound(String query);
-
-  /// No description provided for @slashTagSuggestions.
-  ///
-  /// In zh, this message translates to:
-  /// **'标签联想建议 (\"{query}\"):\n{list}'**
-  String slashTagSuggestions(String query, String list);
-
   /// No description provided for @slashUpscaleDone.
   ///
   /// In zh, this message translates to:
-  /// **'已执行超分放大'**
+  /// **'超分放大完成'**
   String get slashUpscaleDone;
+
+  /// No description provided for @slashUpscaleNaiLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'官方超分'**
+  String get slashUpscaleNaiLabel;
+
+  /// No description provided for @slashUpscaleRtxLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'RTX 本地放大'**
+  String get slashUpscaleRtxLabel;
+
+  /// No description provided for @slashUpscaleRtxUnavailable.
+  ///
+  /// In zh, this message translates to:
+  /// **'当前设备不可用本地 RTX 放大。'**
+  String get slashUpscaleRtxUnavailable;
+
+  /// No description provided for @slashUpscaleNoImage.
+  ///
+  /// In zh, this message translates to:
+  /// **'当前未选中图片，无法超分放大。'**
+  String get slashUpscaleNoImage;
 
   /// No description provided for @slashNaiUsage.
   ///
   /// In zh, this message translates to:
-  /// **'用法: /nai <提示词>'**
+  /// **'用法: /nai [方向参数] <提示词>（工作台已有提示词时可直接输入 /nai）'**
   String get slashNaiUsage;
 
   /// No description provided for @slashNaiDone.
@@ -5732,11 +6038,11 @@ abstract class AppLocalizations {
   /// **'完成'**
   String get slashNaiDoneFallback;
 
-  /// No description provided for @slashUnknown.
+  /// No description provided for @slashPanelEmpty.
   ///
   /// In zh, this message translates to:
-  /// **'未知指令 \"{cmd}\"，输入 /help 查看可用指令。'**
-  String slashUnknown(String cmd);
+  /// **'无匹配指令'**
+  String get slashPanelEmpty;
 
   /// No description provided for @vmSlashParamsTitle.
   ///

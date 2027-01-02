@@ -1,8 +1,8 @@
 part of 'studio_view_model.dart';
 
-/// 斜杠指令分发 (/help /params /preset /skill /clear /account /tag /upscale /nai)
+/// 斜杠指令分发（由 [SlashCommandDispatcher] 统一解析并执行已注册命令）
 mixin _StudioSlashMixin on _StudioCore {
-  Future<void> _handleSlashCommand(String command) =>
+  Future<SlashDispatchResult> _handleSlashCommand(String command) =>
       SlashCommandDispatcher.dispatch(command, _StudioSlashHost(this));
 }
 
@@ -30,10 +30,22 @@ class _StudioSlashHost implements SlashCommandHost {
   Skill? findSkill(String id) => _vm._skillRegistry.get(id);
 
   @override
+  List<LlmProviderConfig> get llmProviders => _vm._config.llmProviders;
+
+  @override
+  LlmProviderConfig get activeLlmProvider => _vm._config.activeLlmProvider;
+
+  @override
+  ThinkingEffort get currentThinkingEffort => _vm._currentThinkingEffort;
+
+  @override
   bool get hasProvider => _vm._harness.provider != null;
 
   @override
   bool get hasMessages => _vm._harness.messages.isNotEmpty;
+
+  @override
+  bool get canRetryLastTurn => _vm.chat.canRetryLastTurn;
 
   @override
   List<AgentMessage> get messages => _vm._harness.messages;
@@ -41,6 +53,9 @@ class _StudioSlashHost implements SlashCommandHost {
   @override
   List<AgentMessage> get activeUserSystemInstructions =>
       _vm._harness.activeUserSystemInstructions;
+
+  @override
+  Map<int, String> get contextNotes => _vm._harness.memory.notes;
 
   @override
   String? get currentSessionId => _vm.chat.currentSessionId;
@@ -52,13 +67,13 @@ class _StudioSlashHost implements SlashCommandHost {
   NaiAccountInfo? get accountInfo => _vm._accountInfo;
 
   @override
-  String get novelAiKey => _vm._config.novelAiKey;
-
-  @override
   String? get errorMessage => _vm._errorMessage;
 
   @override
   NaiGeneratedImage? get selectedImage => _vm.canvas.selectedImage;
+
+  @override
+  bool get supportsRtxUpscale => _vm.supportsRtxUpscale;
 
   @override
   void addInfoMessage(String text) => _vm._harness.addInfoMessage(text);
@@ -66,6 +81,35 @@ class _StudioSlashHost implements SlashCommandHost {
   @override
   void addSystemInstruction(String text) =>
       _vm._harness.addSystemInstruction(text);
+
+  @override
+  int addContextNote(String text) {
+    final id = _vm._harness.memory.addNote(text);
+    _vm._harness.memoryChanged();
+    return id;
+  }
+
+  @override
+  bool deleteContextNote(int id) {
+    final removed = _vm._harness.memory.deleteNote(id);
+    if (removed) {
+      _vm._harness.memoryChanged();
+    }
+    return removed;
+  }
+
+  @override
+  void clearContextNotes() {
+    _vm._harness.memory.clearNotes();
+    _vm._harness.memoryChanged();
+  }
+
+  @override
+  void grantSessionReference(String sessionId, String title) =>
+      _vm.chat.grantSessionReference(sessionId, title);
+
+  @override
+  Future<void> refreshSessions() => _vm.chat.refreshSessions();
 
   @override
   void setStatusMessage(String? message) => _vm._statusMessage = message;
@@ -78,6 +122,17 @@ class _StudioSlashHost implements SlashCommandHost {
 
   @override
   void selectPreset(AgentPreset preset) => _vm.selectPreset(preset);
+
+  @override
+  void switchActiveProviderAndModel(String providerId, String modelId) =>
+      (_vm as StudioViewModel).switchActiveProviderAndModel(
+        providerId,
+        modelId,
+      );
+
+  @override
+  void setThinkingEffort(ThinkingEffort effort) =>
+      (_vm as StudioViewModel).setThinkingEffort(effort);
 
   @override
   Future<CompactionEvent?> compactContext({bool force = false}) =>
@@ -93,26 +148,24 @@ class _StudioSlashHost implements SlashCommandHost {
   }
 
   @override
+  Future<void> retryLastTurn() => _vm.chat.retryLastTurn();
+
+  @override
   Future<void> renameSession(String sessionId, String newTitle) =>
       _vm.chat.renameSession(sessionId, newTitle);
-
-  @override
-  Future<void> refreshSessions() => _vm.chat.refreshSessions();
-
-  @override
-  void clearChatState() => _vm.chat.clearChatState();
 
   @override
   Future<void> refreshAccountInfo() => _vm.refreshAccountInfo();
 
   @override
-  Future<List<NaiTagSuggestion>> suggestTags({
-    required String apiKey,
-    required String query,
-  }) => _vm._repository.suggestTags(apiKey: apiKey, query: query);
+  Future<void> upscaleSelected() => _vm.upscaleSelected();
 
   @override
-  Future<void> upscaleSelected() => _vm.upscaleSelected();
+  Future<void> upscaleSelectedRtx() async {
+    final img = _vm.canvas.selectedImage;
+    if (img == null) return;
+    await _vm.upscaleRtx(img);
+  }
 
   @override
   void updateParams(NaiGenerationParams newParams) =>

@@ -11,6 +11,10 @@ extension _AgentChatCardViews on AgentChatCardState {
       viewModel: widget.viewModel,
       compact: true,
       onSent: _scrollToBottom,
+      onOpenRewind: openRewindView,
+      onOpenSessions: () => _switchView(_AgentCardView.sessions),
+      onOpenExport: () =>
+          ChatContextExportDialog.show(context, viewModel: widget.viewModel),
     );
 
     return BackdropGroup(

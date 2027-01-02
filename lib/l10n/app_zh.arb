@@ -1512,7 +1512,8 @@
       }
     }
   },
-  "vmChatSlashNoImage": "斜杠指令不支持附带图片，请直接发送对话消息",
+  "vmChatSlashNoImage": "当前指令不支持附带附件，请直接发送对话消息或使用 /skill 等带消息指令",
+  "vmChatSlashBusy": "回复生成中暂不支持执行此指令",
   "vmChatSlashFailed": "指令执行失败: {error}",
   "@vmChatSlashFailed": {
     "placeholders": {
@@ -1719,32 +1720,56 @@
   "vmHistoryCleared": "已清空历史记录",
   "vmMetadataApplied": "已应用图片元数据至工作台",
   "vmNewCharacterName": "新角色",
-  "slashHelpHeader": "快捷指令说明：",
-  "slashDescHelp": "查看指令帮助列表",
-  "slashDescParams": "查看工作台当前生效的生图参数",
-  "slashDescPreset": "切换当前 Agent 预设",
-  "slashDescSkill": "按需加载并应用技能",
-  "slashDescSys": "追加系统指令（下一轮生效，保持缓存命中）",
-  "slashDescNai": "快速生成图片，支持 --landscape/--portrait/--square/--wallpaper 方向参数",
-  "slashDescUpscale": "超分放大当前图片",
-  "slashDescTag": "查询 Danbooru 官方标签联想",
-  "slashDescAccount": "查询账号等级与 V5 专属体力池",
-  "slashDescCompact": "手动压缩对话上下文 (摘要替换更早消息，原始消息仍保留)",
-  "slashDescNew": "新建一个空白会话 (可附带标题)",
-  "slashDescUndo": "撤回上一条用户消息到输入框 (不自动发送，回复与参数修改一并回滚)",
-  "slashDescRename": "重命名当前会话",
-  "slashDescSessions": "列出已保存的会话",
-  "slashDescClear": "清空对话历史",
-  "slashArgsName": "<名称>",
-  "slashArgsPrompt": "<提示词>",
-  "slashArgsKeyword": "<关键词>",
-  "slashArgsTitle": "<标题>",
+  "slashHelpHeader": "快捷指令参考：",
+  "slashCatAgent": "智能体",
+  "slashCatSession": "对话",
+  "slashCatStudio": "绘图",
+  "slashDescHelp": "指令帮助",
+  "slashDescParams": "当前参数",
+  "slashDescPreset": "切换预设",
+  "slashDescSkill": "加载技能",
+  "slashDescModel": "切换模型",
+  "slashDescThink": "思考强度",
+  "slashDescSys": "系统指令",
+  "slashDescNote": "会话笔记",
+  "slashDescNai": "快速生图",
+  "slashDescSize": "画布尺寸",
+  "slashDescUpscale": "超分放大",
+  "slashDescAccount": "账号额度",
+  "slashDescCompact": "压缩上下文",
+  "slashDescNew": "新建会话",
+  "slashDescUndo": "撤回上一条",
+  "slashDescRetry": "重试上一轮",
+  "slashDescRewind": "历史回溯",
+  "slashDescRename": "重命名",
+  "slashDescSession": "引用会话",
+  "slashDescSessions": "会话列表",
+  "slashDescExport": "导出记录",
+  "slashArgsSkill": "<技能>",
+  "slashArgsModel": "<模型>",
+  "slashArgsThink": "<档位>",
+  "slashArgsPreset": "<预设>",
+  "slashArgsSession": "<会话>",
+  "slashArgsPrompt": "[提示词]",
+  "slashArgsTitle": "[标题]",
+  "slashArgsNewTitle": "<标题>",
   "slashArgsInstruction": "<指令>",
+  "slashArgsNote": "[内容]",
+  "slashArgsSize": "<尺寸>",
+  "slashArgsUpscale": "[nai|rtx]",
   "slashSysUsage": "用法: /sys <系统指令>（下一轮生效，不影响已有提示词缓存）",
   "slashSysActiveIntro": "当前生效的系统指令：",
   "chatSystemInstructionLabel": "系统指令",
   "slashPresetListIntro": "可用预设列表：",
-  "slashPresetUsage": "用法: /preset <预设名称或ID>",
+  "slashPresetUsage": "用法: /preset <预设名称或ID> [消息]",
+  "slashPresetSwitched": "已切换预设：{name}",
+  "@slashPresetSwitched": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "slashPresetNotFound": "未找到预设 \"{query}\"，输入 /preset 查看可用预设。",
   "@slashPresetNotFound": {
     "placeholders": {
@@ -1753,18 +1778,71 @@
       }
     }
   },
-  "slashSkillListIntro": "可用技能列表：",
-  "slashSkillUsage": "用法: /skill <技能名称或ID>",
-  "slashSkillLoaded": "【技能已载入】{name}\n{description}\n\n{systemPrompt}",
-  "@slashSkillLoaded": {
+  "slashModelListIntro": "可用模型列表：",
+  "slashModelUsage": "用法: /model <模型名称或ID> [消息]",
+  "slashModelSwitched": "已切换模型：{name}",
+  "@slashModelSwitched": {
     "placeholders": {
       "name": {
         "type": "String"
-      },
-      "description": {
+      }
+    }
+  },
+  "slashModelNotFound": "未找到模型 \"{query}\"，输入 /model 查看可用模型。",
+  "@slashModelNotFound": {
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
+  "slashThinkUnsupported": "当前模型不支持调整思考强度。",
+  "slashThinkListIntro": "当前模型支持思考强度：{levels}（当前：{current}）",
+  "@slashThinkListIntro": {
+    "placeholders": {
+      "levels": {
         "type": "String"
       },
-      "systemPrompt": {
+      "current": {
+        "type": "String"
+      }
+    }
+  },
+  "slashThinkSwitched": "思考强度已设为：{level}",
+  "@slashThinkSwitched": {
+    "placeholders": {
+      "level": {
+        "type": "String"
+      }
+    }
+  },
+  "slashThinkInvalid": "无效思考档位 \"{query}\"，支持：{levels}",
+  "@slashThinkInvalid": {
+    "placeholders": {
+      "query": {
+        "type": "String"
+      },
+      "levels": {
+        "type": "String"
+      }
+    }
+  },
+  "slashSkillListIntro": "可用技能列表：",
+  "slashSkillUsage": "用法: /skill <技能名称或ID> [消息]",
+  "slashSkillApplied": "已载入技能：{name}",
+  "@slashSkillApplied": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "slashSkillMountedChipLabel": "技能",
+  "slashSkillChipRemoveTooltip": "移除技能",
+  "slashSkillSendDefaultPrompt": "请应用技能「{names}」处理当前任务。",
+  "@slashSkillSendDefaultPrompt": {
+    "placeholders": {
+      "names": {
         "type": "String"
       }
     }
@@ -1777,6 +1855,42 @@
       }
     }
   },
+  "slashNoteEmpty": "当前会话暂无笔记。输入 /note <内容> 添加，压缩后仍会保留。",
+  "slashNoteListIntro": "当前会话笔记（共 {count} 条）：",
+  "@slashNoteListIntro": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "slashNoteUsage": "用法: /note <内容> | /note del <编号> | /note clear",
+  "slashNoteAdded": "已添加会话笔记 #{id}",
+  "@slashNoteAdded": {
+    "placeholders": {
+      "id": {
+        "type": "int"
+      }
+    }
+  },
+  "slashNoteDeleted": "已删除会话笔记 #{id}",
+  "@slashNoteDeleted": {
+    "placeholders": {
+      "id": {
+        "type": "int"
+      }
+    }
+  },
+  "slashNoteNotFound": "未找到编号为 #{id} 的笔记。",
+  "@slashNoteNotFound": {
+    "placeholders": {
+      "id": {
+        "type": "int"
+      }
+    }
+  },
+  "slashNoteCleared": "已清空全部会话笔记。",
+  "slashRetryNothing": "当前没有可重试的未完成请求。",
   "slashCompactNoProvider": "未配置 LLM 供应商，无法压缩上下文。",
   "slashCompactEmpty": "当前对话为空，无需压缩上下文。",
   "slashCompactRunning": "正在压缩对话上下文...",
@@ -1815,16 +1929,36 @@
       }
     }
   },
-  "slashSessionsEmpty": "暂无已保存的会话。",
-  "slashSessionsHeader": "已保存的会话 (共 {count} 个，按最近使用排序)：",
-  "@slashSessionsHeader": {
+  "slashSessionListIntro": "可引用的历史会话：",
+  "slashSessionUsage": "用法: /session <会话标题或ID> [消息]",
+  "slashSessionEmpty": "暂无其他历史会话可引用。",
+  "slashSessionNotFound": "未找到历史会话 \"{query}\"。",
+  "@slashSessionNotFound": {
     "placeholders": {
-      "count": {
-        "type": "int"
+      "query": {
+        "type": "String"
       }
     }
   },
-  "slashSessionMsgCount": "{count} 条消息",
+  "slashSessionAttached": "已授权访问会话：{title}",
+  "@slashSessionAttached": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "slashSessionChipLabel": "会话",
+  "slashSessionChipRemoveTooltip": "取消引用会话",
+  "slashSessionSendDefaultPrompt": "请查阅我引用的历史会话「{titles}」并总结关键信息。",
+  "@slashSessionSendDefaultPrompt": {
+    "placeholders": {
+      "titles": {
+        "type": "String"
+      }
+    }
+  },
+  "slashSessionMsgCount": "{count} 条",
   "@slashSessionMsgCount": {
     "placeholders": {
       "count": {
@@ -1832,15 +1966,32 @@
       }
     }
   },
-  "slashSessionCurrentMarker": " [当前]",
-  "slashSessionsMore": "…… 其余 {count} 个会话请打开会话管理视图查看。",
-  "@slashSessionsMore": {
+  "slashSizeSwitched": "画布尺寸已设为 {width}×{height}",
+  "@slashSizeSwitched": {
     "placeholders": {
-      "count": {
+      "width": {
+        "type": "int"
+      },
+      "height": {
         "type": "int"
       }
     }
   },
+  "slashSizeInvalid": "无效尺寸 \"{query}\"，支持 portrait/landscape/square/wallpaper 或 宽x高（如 832x1216）。",
+  "@slashSizeInvalid": {
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
+  "slashSizePortrait": "竖图",
+  "slashSizeLandscape": "横图",
+  "slashSizeSquare": "方图",
+  "slashSizeLargePortrait": "大竖图",
+  "slashSizeLargeLandscape": "大横图",
+  "slashSizeWallpaper": "壁纸",
+  "slashSizeFreeBadge": "Opus 免费",
   "slashAccountTitle": "NovelAI 账号状态：",
   "slashAccountTier": "• 订阅等级: {tier}",
   "@slashAccountTier": {
@@ -1874,28 +2025,12 @@
   },
   "slashAccountQuotaExhausted": "• V5 体力已用完，生图将按标准价消耗 Anlas",
   "slashAccountFailed": "查询账号信息失败，请检查 API Key 设置。",
-  "slashTagUsage": "用法: /tag <关键词> (例如: /tag silver)",
-  "slashTagNotFound": "未找到与 \"{query}\" 相关的标签。",
-  "@slashTagNotFound": {
-    "placeholders": {
-      "query": {
-        "type": "String"
-      }
-    }
-  },
-  "slashTagSuggestions": "标签联想建议 (\"{query}\"):\n{list}",
-  "@slashTagSuggestions": {
-    "placeholders": {
-      "query": {
-        "type": "String"
-      },
-      "list": {
-        "type": "String"
-      }
-    }
-  },
-  "slashUpscaleDone": "已执行超分放大",
-  "slashNaiUsage": "用法: /nai <提示词>",
+  "slashUpscaleDone": "超分放大完成",
+  "slashUpscaleNaiLabel": "官方超分",
+  "slashUpscaleRtxLabel": "RTX 本地放大",
+  "slashUpscaleRtxUnavailable": "当前设备不可用本地 RTX 放大。",
+  "slashUpscaleNoImage": "当前未选中图片，无法超分放大。",
+  "slashNaiUsage": "用法: /nai [方向参数] <提示词>（工作台已有提示词时可直接输入 /nai）",
   "slashNaiDone": "图片已生成: {path}\n尺寸: {width}x{height}, 种子: {seed}",
   "@slashNaiDone": {
     "placeholders": {
@@ -1914,14 +2049,7 @@
     }
   },
   "slashNaiDoneFallback": "完成",
-  "slashUnknown": "未知指令 \"{cmd}\"，输入 /help 查看可用指令。",
-  "@slashUnknown": {
-    "placeholders": {
-      "cmd": {
-        "type": "String"
-      }
-    }
-  },
+  "slashPanelEmpty": "无匹配指令",
   "vmSlashParamsTitle": "工作台当前生图参数：",
   "promptTokenEstimated": "约",
   "promptTokenEstimatedTooltip": "V3 按近似规则估算，仅供参考",

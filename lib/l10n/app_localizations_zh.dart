@@ -2672,7 +2672,10 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get vmChatSlashNoImage => '斜杠指令不支持附带图片，请直接发送对话消息';
+  String get vmChatSlashNoImage => '当前指令不支持附带附件，请直接发送对话消息或使用 /skill 等带消息指令';
+
+  @override
+  String get vmChatSlashBusy => '回复生成中暂不支持执行此指令';
 
   @override
   String vmChatSlashFailed(String error) {
@@ -2881,68 +2884,115 @@ class AppLocalizationsZh extends AppLocalizations {
   String get vmNewCharacterName => '新角色';
 
   @override
-  String get slashHelpHeader => '快捷指令说明：';
+  String get slashHelpHeader => '快捷指令参考：';
 
   @override
-  String get slashDescHelp => '查看指令帮助列表';
+  String get slashCatAgent => '智能体';
 
   @override
-  String get slashDescParams => '查看工作台当前生效的生图参数';
+  String get slashCatSession => '对话';
 
   @override
-  String get slashDescPreset => '切换当前 Agent 预设';
+  String get slashCatStudio => '绘图';
 
   @override
-  String get slashDescSkill => '按需加载并应用技能';
+  String get slashDescHelp => '指令帮助';
 
   @override
-  String get slashDescSys => '追加系统指令（下一轮生效，保持缓存命中）';
+  String get slashDescParams => '当前参数';
 
   @override
-  String get slashDescNai =>
-      '快速生成图片，支持 --landscape/--portrait/--square/--wallpaper 方向参数';
+  String get slashDescPreset => '切换预设';
 
   @override
-  String get slashDescUpscale => '超分放大当前图片';
+  String get slashDescSkill => '加载技能';
 
   @override
-  String get slashDescTag => '查询 Danbooru 官方标签联想';
+  String get slashDescModel => '切换模型';
 
   @override
-  String get slashDescAccount => '查询账号等级与 V5 专属体力池';
+  String get slashDescThink => '思考强度';
 
   @override
-  String get slashDescCompact => '手动压缩对话上下文 (摘要替换更早消息，原始消息仍保留)';
+  String get slashDescSys => '系统指令';
 
   @override
-  String get slashDescNew => '新建一个空白会话 (可附带标题)';
+  String get slashDescNote => '会话笔记';
 
   @override
-  String get slashDescUndo => '撤回上一条用户消息到输入框 (不自动发送，回复与参数修改一并回滚)';
+  String get slashDescNai => '快速生图';
 
   @override
-  String get slashDescRename => '重命名当前会话';
+  String get slashDescSize => '画布尺寸';
 
   @override
-  String get slashDescSessions => '列出已保存的会话';
+  String get slashDescUpscale => '超分放大';
 
   @override
-  String get slashDescClear => '清空对话历史';
+  String get slashDescAccount => '账号额度';
 
   @override
-  String get slashArgsName => '<名称>';
+  String get slashDescCompact => '压缩上下文';
 
   @override
-  String get slashArgsPrompt => '<提示词>';
+  String get slashDescNew => '新建会话';
 
   @override
-  String get slashArgsKeyword => '<关键词>';
+  String get slashDescUndo => '撤回上一条';
 
   @override
-  String get slashArgsTitle => '<标题>';
+  String get slashDescRetry => '重试上一轮';
+
+  @override
+  String get slashDescRewind => '历史回溯';
+
+  @override
+  String get slashDescRename => '重命名';
+
+  @override
+  String get slashDescSession => '引用会话';
+
+  @override
+  String get slashDescSessions => '会话列表';
+
+  @override
+  String get slashDescExport => '导出记录';
+
+  @override
+  String get slashArgsSkill => '<技能>';
+
+  @override
+  String get slashArgsModel => '<模型>';
+
+  @override
+  String get slashArgsThink => '<档位>';
+
+  @override
+  String get slashArgsPreset => '<预设>';
+
+  @override
+  String get slashArgsSession => '<会话>';
+
+  @override
+  String get slashArgsPrompt => '[提示词]';
+
+  @override
+  String get slashArgsTitle => '[标题]';
+
+  @override
+  String get slashArgsNewTitle => '<标题>';
 
   @override
   String get slashArgsInstruction => '<指令>';
+
+  @override
+  String get slashArgsNote => '[内容]';
+
+  @override
+  String get slashArgsSize => '<尺寸>';
+
+  @override
+  String get slashArgsUpscale => '[nai|rtx]';
 
   @override
   String get slashSysUsage => '用法: /sys <系统指令>（下一轮生效，不影响已有提示词缓存）';
@@ -2957,7 +3007,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get slashPresetListIntro => '可用预设列表：';
 
   @override
-  String get slashPresetUsage => '用法: /preset <预设名称或ID>';
+  String get slashPresetUsage => '用法: /preset <预设名称或ID> [消息]';
+
+  @override
+  String slashPresetSwitched(String name) {
+    return '已切换预设：$name';
+  }
 
   @override
   String slashPresetNotFound(String query) {
@@ -2965,24 +3020,97 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get slashModelListIntro => '可用模型列表：';
+
+  @override
+  String get slashModelUsage => '用法: /model <模型名称或ID> [消息]';
+
+  @override
+  String slashModelSwitched(String name) {
+    return '已切换模型：$name';
+  }
+
+  @override
+  String slashModelNotFound(String query) {
+    return '未找到模型 \"$query\"，输入 /model 查看可用模型。';
+  }
+
+  @override
+  String get slashThinkUnsupported => '当前模型不支持调整思考强度。';
+
+  @override
+  String slashThinkListIntro(String levels, String current) {
+    return '当前模型支持思考强度：$levels（当前：$current）';
+  }
+
+  @override
+  String slashThinkSwitched(String level) {
+    return '思考强度已设为：$level';
+  }
+
+  @override
+  String slashThinkInvalid(String query, String levels) {
+    return '无效思考档位 \"$query\"，支持：$levels';
+  }
+
+  @override
   String get slashSkillListIntro => '可用技能列表：';
 
   @override
-  String get slashSkillUsage => '用法: /skill <技能名称或ID>';
+  String get slashSkillUsage => '用法: /skill <技能名称或ID> [消息]';
 
   @override
-  String slashSkillLoaded(
-    String name,
-    String description,
-    String systemPrompt,
-  ) {
-    return '【技能已载入】$name\n$description\n\n$systemPrompt';
+  String slashSkillApplied(String name) {
+    return '已载入技能：$name';
+  }
+
+  @override
+  String get slashSkillMountedChipLabel => '技能';
+
+  @override
+  String get slashSkillChipRemoveTooltip => '移除技能';
+
+  @override
+  String slashSkillSendDefaultPrompt(String names) {
+    return '请应用技能「$names」处理当前任务。';
   }
 
   @override
   String slashSkillNotFound(String query) {
     return '未找到技能 \"$query\"，输入 /skill 查看可用技能。';
   }
+
+  @override
+  String get slashNoteEmpty => '当前会话暂无笔记。输入 /note <内容> 添加，压缩后仍会保留。';
+
+  @override
+  String slashNoteListIntro(int count) {
+    return '当前会话笔记（共 $count 条）：';
+  }
+
+  @override
+  String get slashNoteUsage => '用法: /note <内容> | /note del <编号> | /note clear';
+
+  @override
+  String slashNoteAdded(int id) {
+    return '已添加会话笔记 #$id';
+  }
+
+  @override
+  String slashNoteDeleted(int id) {
+    return '已删除会话笔记 #$id';
+  }
+
+  @override
+  String slashNoteNotFound(int id) {
+    return '未找到编号为 #$id 的笔记。';
+  }
+
+  @override
+  String get slashNoteCleared => '已清空全部会话笔记。';
+
+  @override
+  String get slashRetryNothing => '当前没有可重试的未完成请求。';
 
   @override
   String get slashCompactNoProvider => '未配置 LLM 供应商，无法压缩上下文。';
@@ -3024,25 +3152,70 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get slashSessionsEmpty => '暂无已保存的会话。';
+  String get slashSessionListIntro => '可引用的历史会话：';
 
   @override
-  String slashSessionsHeader(int count) {
-    return '已保存的会话 (共 $count 个，按最近使用排序)：';
+  String get slashSessionUsage => '用法: /session <会话标题或ID> [消息]';
+
+  @override
+  String get slashSessionEmpty => '暂无其他历史会话可引用。';
+
+  @override
+  String slashSessionNotFound(String query) {
+    return '未找到历史会话 \"$query\"。';
+  }
+
+  @override
+  String slashSessionAttached(String title) {
+    return '已授权访问会话：$title';
+  }
+
+  @override
+  String get slashSessionChipLabel => '会话';
+
+  @override
+  String get slashSessionChipRemoveTooltip => '取消引用会话';
+
+  @override
+  String slashSessionSendDefaultPrompt(String titles) {
+    return '请查阅我引用的历史会话「$titles」并总结关键信息。';
   }
 
   @override
   String slashSessionMsgCount(int count) {
-    return '$count 条消息';
+    return '$count 条';
   }
 
   @override
-  String get slashSessionCurrentMarker => ' [当前]';
+  String slashSizeSwitched(int width, int height) {
+    return '画布尺寸已设为 $width×$height';
+  }
 
   @override
-  String slashSessionsMore(int count) {
-    return '…… 其余 $count 个会话请打开会话管理视图查看。';
+  String slashSizeInvalid(String query) {
+    return '无效尺寸 \"$query\"，支持 portrait/landscape/square/wallpaper 或 宽x高（如 832x1216）。';
   }
+
+  @override
+  String get slashSizePortrait => '竖图';
+
+  @override
+  String get slashSizeLandscape => '横图';
+
+  @override
+  String get slashSizeSquare => '方图';
+
+  @override
+  String get slashSizeLargePortrait => '大竖图';
+
+  @override
+  String get slashSizeLargeLandscape => '大横图';
+
+  @override
+  String get slashSizeWallpaper => '壁纸';
+
+  @override
+  String get slashSizeFreeBadge => 'Opus 免费';
 
   @override
   String get slashAccountTitle => 'NovelAI 账号状态：';
@@ -3069,23 +3242,22 @@ class AppLocalizationsZh extends AppLocalizations {
   String get slashAccountFailed => '查询账号信息失败，请检查 API Key 设置。';
 
   @override
-  String get slashTagUsage => '用法: /tag <关键词> (例如: /tag silver)';
+  String get slashUpscaleDone => '超分放大完成';
 
   @override
-  String slashTagNotFound(String query) {
-    return '未找到与 \"$query\" 相关的标签。';
-  }
+  String get slashUpscaleNaiLabel => '官方超分';
 
   @override
-  String slashTagSuggestions(String query, String list) {
-    return '标签联想建议 (\"$query\"):\n$list';
-  }
+  String get slashUpscaleRtxLabel => 'RTX 本地放大';
 
   @override
-  String get slashUpscaleDone => '已执行超分放大';
+  String get slashUpscaleRtxUnavailable => '当前设备不可用本地 RTX 放大。';
 
   @override
-  String get slashNaiUsage => '用法: /nai <提示词>';
+  String get slashUpscaleNoImage => '当前未选中图片，无法超分放大。';
+
+  @override
+  String get slashNaiUsage => '用法: /nai [方向参数] <提示词>（工作台已有提示词时可直接输入 /nai）';
 
   @override
   String slashNaiDone(String path, int width, int height, int seed) {
@@ -3096,9 +3268,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get slashNaiDoneFallback => '完成';
 
   @override
-  String slashUnknown(String cmd) {
-    return '未知指令 \"$cmd\"，输入 /help 查看可用指令。';
-  }
+  String get slashPanelEmpty => '无匹配指令';
 
   @override
   String get vmSlashParamsTitle => '工作台当前生图参数：';

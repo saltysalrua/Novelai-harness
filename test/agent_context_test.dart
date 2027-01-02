@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:novelai_harness/core/harness/agent_harness.dart';
 import 'package:novelai_harness/core/harness/context_export_formatter.dart';
+import 'package:novelai_harness/core/harness/context_memory.dart';
 import 'package:novelai_harness/core/harness/presets/agent_preset.dart';
 import 'package:novelai_harness/core/harness/providers/anthropic_messages.dart';
 import 'package:novelai_harness/core/harness/providers/llm_provider.dart';
@@ -1437,6 +1438,129 @@ void main() {
       // stripMetadata=true 时，manifest.json 也同步脱敏不写入提示词
       expect(firstCanvas.containsKey('prompt'), isFalse);
       expect(firstCanvas['seed'], 42);
+    });
+  });
+
+  group('ContextMemoryTool read_session 历史会话授权只读访问', () {
+    test('未授权会话拒绝读取；授权后支持默认选择、分页、倒序与关键词过滤', () async {
+      final harness = AgentHarness(
+        tools: ToolRegistry(),
+        initialPreset: const AgentPreset(
+          id: 'p1',
+          name: 'p1',
+          description: '',
+          systemPrompt: 'sys',
+          enabledSkillIds: [],
+          enabledToolNames: [PresetToolKeys.contextMemory],
+        ),
+      );
+      addTearDown(harness.dispose);
+
+      final fakeHistory = ReferencedSessionRecord(
+        sessionId: 'sess_old_1',
+        title: '夜景猫娘设定',
+        notes: const {1: '金瞳白丝过膝袜'},
+        messages: [
+          AgentMessage(id: 'm1', role: AgentRole.user, content: '帮我设计一个夜景猫娘角色'),
+          AgentMessage(
+            id: 'm2',
+            role: AgentRole.assistant,
+            content: '好的，我先把参数调成竖图并写入基础提示词。',
+            toolCalls: const [
+              ToolCall(
+                id: 'tc1',
+                name: 'update_studio_parameters',
+                arguments: {'prompt': '1girl, cat ears, night rooftop'},
+              ),
+            ],
+          ),
+          AgentMessage(
+            id: 'm3',
+            role: AgentRole.tool,
+            toolCallId: 'tc1',
+            toolName: 'update_studio_parameters',
+            content: '{"ok":true}',
+          ),
+          AgentMessage(id: 'm4', role: AgentRole.user, content: '再加一点霓虹反光效果'),
+          AgentMessage(
+            id: 'm5',
+            role: AgentRole.assistant,
+            content: '已补充 neon rim lighting 并在屋顶背景加入雨夜光晕。',
+          ),
+        ],
+      );
+
+      final tool = ContextMemoryTool(
+        harness,
+        onReadSession: (id) async =>
+            id == fakeHistory.sessionId ? fakeHistory : null,
+      );
+
+      // 1. 未授权前一律拒绝读取
+      final denied = await tool.execute('c0', {
+        'action': 'read_session',
+        'session_id': 'sess_old_1',
+      });
+      expect(denied.isError, isTrue);
+      expect(denied.content, contains('未授权'));
+
+      // 2. 授权并校验持久化与 clearNotes 不误删授权
+      harness.memory.addNote('当前笔记');
+      harness.memory.grantSessionAccess('sess_old_1', '夜景猫娘设定');
+      final savedJson = harness.memory.toJson();
+      harness.memory.clearNotes();
+      expect(harness.memory.notes, isEmpty);
+      expect(harness.memory.referencedSessions['sess_old_1'], '夜景猫娘设定');
+
+      final restored = ContextMemory()..restore(savedJson);
+      expect(restored.referencedSessions['sess_old_1'], '夜景猫娘设定');
+      expect(restored.prompt, contains('sess_old_1'));
+
+      // 3. 单一授权会话可省略 session_id；默认不含 tool 消息但带 notes
+      final page1 = await tool.execute('c1', {
+        'action': 'read_session',
+        'limit': 2,
+      });
+      expect(page1.isError, isFalse);
+      final data1 = jsonDecode(page1.content) as Map<String, dynamic>;
+      expect(data1['sessionId'], 'sess_old_1');
+      expect(data1['matchedMessages'], 4);
+      expect(data1['returned'], 2);
+      expect(data1['hasMore'], isTrue);
+      expect(data1['nextOffset'], 2);
+      expect((data1['notes'] as Map)['1'], '金瞳白丝过膝袜');
+
+      // 4. from_end 读取最新消息
+      final tail = await tool.execute('c2', {
+        'action': 'read_session',
+        'from_end': true,
+        'limit': 1,
+      });
+      expect(tail.isError, isFalse);
+      final tailData = jsonDecode(tail.content) as Map<String, dynamic>;
+      final tailMsgs = tailData['messages'] as List<dynamic>;
+      expect(tailMsgs, hasLength(1));
+      expect((tailMsgs.first as Map)['content'], contains('neon rim lighting'));
+
+      // 5. include_tool_calls + query 精准检索历史工具参数
+      final searched = await tool.execute('c3', {
+        'action': 'read_session',
+        'include_tool_calls': true,
+        'query': 'cat ears',
+      });
+      expect(searched.isError, isFalse);
+      final searchData = jsonDecode(searched.content) as Map<String, dynamic>;
+      expect(searchData['matchedMessages'], 1);
+      final hitMsg = (searchData['messages'] as List<dynamic>).first as Map;
+      expect(hitMsg['toolCalls'], isNotNull);
+
+      // 6. 撤销授权后再次拒绝
+      harness.memory.revokeSessionAccess('sess_old_1');
+      final revoked = await tool.execute('c4', {
+        'action': 'read_session',
+        'session_id': 'sess_old_1',
+      });
+      expect(revoked.isError, isTrue);
     });
   });
 }

@@ -889,6 +889,13 @@ class AgentChatCardState extends State<AgentChatCard> {
                         viewModel: widget.viewModel,
                         compact: false,
                         onSent: _scrollToBottom,
+                        onOpenRewind: openRewindView,
+                        onOpenSessions: () =>
+                            _switchView(_AgentCardView.sessions),
+                        onOpenExport: () => ChatContextExportDialog.show(
+                          context,
+                          viewModel: widget.viewModel,
+                        ),
                       ),
                     ],
                   ),

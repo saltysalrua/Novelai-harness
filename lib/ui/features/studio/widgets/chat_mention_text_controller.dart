@@ -4,11 +4,13 @@ import 'package:novelai_harness/data/models/prompt_library_mention.dart';
 import 'package:novelai_harness/data/models/prompt_library_models.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/l10n/model_label_l10n.dart';
+import 'package:novelai_harness/ui/core/theme/app_theme.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tooltip.dart';
 import 'package:novelai_harness/ui/core/widgets/local_file_image.dart';
+import 'package:novelai_harness/ui/features/studio/view_models/slash_command_catalog.dart';
 
 /// 根据词库分类返回对应语义图标（与画廊、编辑器保持一致）
 IconData libraryCategoryIcon(String? category, {bool isSeries = false}) {
@@ -280,6 +282,7 @@ class ChatMentionTextController extends TextEditingController {
   TextStyle? _cachedSpanStyle;
   TextRange _cachedSpanComposing = TextRange.empty;
   String? _cachedSpanLocaleName;
+  int? _cachedSpanPrimaryArgb;
 
   // 提及卡片元数据缓存：在现有卡片旁输入普通文本时复用已解析的词库字段与本地化提示
   final Map<String, _ResolvedMentionMetadata> _metadataCache = {};
@@ -453,6 +456,7 @@ class ChatMentionTextController extends TextEditingController {
     _cachedSpanStyle = null;
     _cachedSpanComposing = TextRange.empty;
     _cachedSpanLocaleName = null;
+    _cachedSpanPrimaryArgb = null;
     _metadataCache.clear();
     _metadataCacheMentionIndex = null;
     _metadataCacheEntries = null;
@@ -642,7 +646,8 @@ class ChatMentionTextController extends TextEditingController {
     TextStyle? style,
     required bool withComposing,
   }) {
-    if (_tokenTitles.isEmpty || text.isEmpty) {
+    final raw = text;
+    if (raw.isEmpty) {
       return super.buildTextSpan(
         context: context,
         style: style,
@@ -650,7 +655,17 @@ class ChatMentionTextController extends TextEditingController {
       );
     }
 
-    final raw = text;
+    final slashPrefixEnd = findSlashCommandPrefixEnd(raw);
+    if (_tokenTitles.isEmpty && slashPrefixEnd == 0) {
+      return super.buildTextSpan(
+        context: context,
+        style: style,
+        withComposing: withComposing,
+      );
+    }
+
+    final colors = context.colors;
+    final primaryArgb = colors.primary.toARGB32();
     final mentionIndex = mentionIndexProvider?.call();
     final entries = mentionIndex?.entries ?? entriesProvider();
     final l10n = context.maybeL10n;
@@ -670,7 +685,8 @@ class ChatMentionTextController extends TextEditingController {
         identical(_cachedSpanEntries, entries) &&
         _cachedSpanStyle == style &&
         _cachedSpanComposing == composing &&
-        _cachedSpanLocaleName == localeName) {
+        _cachedSpanLocaleName == localeName &&
+        _cachedSpanPrimaryArgb == primaryArgb) {
       return _cachedTextSpan!;
     }
 
@@ -687,35 +703,63 @@ class ChatMentionTextController extends TextEditingController {
     final composingStyle = style?.merge(
       const TextStyle(decoration: TextDecoration.underline),
     );
+    final slashCommandStyle = (style ?? const TextStyle()).copyWith(
+      color: colors.primary,
+      fontWeight: FontWeight.w600,
+      fontFamily: AppTheme.monoFontFamily,
+      fontFamilyFallback: AppTheme.monoFontFamilyFallback,
+    );
 
     final spans = <InlineSpan>[];
     var segmentStart = 0;
 
-    void appendPlainSegment(int start, int end) {
+    void appendStyledPlain(int start, int end, TextStyle? segmentStyle) {
       if (end <= start) return;
       if (!composing.isValid ||
           composing.isCollapsed ||
           composing.end <= start ||
           composing.start >= end) {
-        spans.add(TextSpan(text: raw.substring(start, end)));
+        spans.add(
+          TextSpan(text: raw.substring(start, end), style: segmentStyle),
+        );
         return;
       }
       final compStart = composing.start.clamp(start, end);
       final compEnd = composing.end.clamp(start, end);
       if (compStart > start) {
-        spans.add(TextSpan(text: raw.substring(start, compStart)));
+        spans.add(
+          TextSpan(text: raw.substring(start, compStart), style: segmentStyle),
+        );
       }
       if (compEnd > compStart) {
+        final mergedComposing = segmentStyle != null
+            ? segmentStyle.copyWith(decoration: TextDecoration.underline)
+            : composingStyle;
         spans.add(
           TextSpan(
             text: raw.substring(compStart, compEnd),
-            style: composingStyle,
+            style: mergedComposing,
           ),
         );
       }
       if (end > compEnd) {
-        spans.add(TextSpan(text: raw.substring(compEnd, end)));
+        spans.add(
+          TextSpan(text: raw.substring(compEnd, end), style: segmentStyle),
+        );
       }
+    }
+
+    void appendPlainSegment(int start, int end) {
+      if (end <= start) return;
+      if (slashPrefixEnd > start && start < slashPrefixEnd) {
+        final highlightEnd = end < slashPrefixEnd ? end : slashPrefixEnd;
+        appendStyledPlain(start, highlightEnd, slashCommandStyle);
+        if (end > highlightEnd) {
+          appendStyledPlain(highlightEnd, end, null);
+        }
+        return;
+      }
+      appendStyledPlain(start, end, null);
     }
 
     for (var i = 0; i < raw.length; i++) {
@@ -766,7 +810,7 @@ class ChatMentionTextController extends TextEditingController {
     }
 
     final TextSpan built;
-    if (segmentStart == 0) {
+    if (segmentStart == 0 && slashPrefixEnd == 0) {
       built = super.buildTextSpan(
         context: context,
         style: style,
@@ -786,6 +830,7 @@ class ChatMentionTextController extends TextEditingController {
       _cachedSpanStyle = style;
       _cachedSpanComposing = composing;
       _cachedSpanLocaleName = localeName;
+      _cachedSpanPrimaryArgb = primaryArgb;
     }
 
     return built;

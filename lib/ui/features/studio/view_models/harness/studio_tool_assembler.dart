@@ -147,6 +147,7 @@ abstract interface class StudioToolAssemblerHost {
   });
   Future<bool> removeFavoriteResolution(int width, int height);
   Future<void> recordRecentResolution(int width, int height);
+  Future<ReferencedSessionRecord?> readReferencedSession(String sessionId);
   void requestGlobalNotify();
 }
 
@@ -535,6 +536,7 @@ class StudioToolAssembler {
             loadCanvasBytes: host.ensureImageLoaded,
           );
         },
+        onReadSession: host.readReferencedSession,
       ),
     );
 

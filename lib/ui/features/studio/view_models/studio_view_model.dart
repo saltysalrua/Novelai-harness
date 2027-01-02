@@ -16,6 +16,8 @@ import 'package:novelai_harness/core/harness/skills/skills.dart';
 import 'package:novelai_harness/core/harness/tools/agent_tool.dart';
 import 'package:novelai_harness/core/harness/tools/ask_user_tool.dart'
     show AgentQuestion;
+import 'package:novelai_harness/core/harness/tools/context_memory_tool.dart'
+    show ReferencedSessionRecord;
 import 'package:novelai_harness/core/harness/types.dart';
 import 'package:novelai_harness/core/utils/debounced_action.dart';
 import 'package:novelai_harness/core/utils/image_binary_helpers.dart';

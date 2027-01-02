@@ -2853,7 +2853,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get vmChatSlashNoImage =>
-      'Slash commands do not support attached images. Send a normal chat message instead.';
+      'This command does not support attachments. Send a normal message or include a prompt with /skill.';
+
+  @override
+  String get vmChatSlashBusy => 'This command is unavailable while generating.';
 
   @override
   String vmChatSlashFailed(String error) {
@@ -3081,69 +3084,112 @@ class AppLocalizationsEn extends AppLocalizations {
   String get slashHelpHeader => 'Slash command reference:';
 
   @override
-  String get slashDescHelp => 'Show the command help list';
+  String get slashCatAgent => 'Agent';
 
   @override
-  String get slashDescParams =>
-      'Show the workbench\'s current effective generation parameters';
+  String get slashCatSession => 'Chat';
 
   @override
-  String get slashDescPreset => 'Switch the current Agent preset';
+  String get slashCatStudio => 'Studio';
 
   @override
-  String get slashDescSkill => 'Load and apply a skill on demand';
+  String get slashDescHelp => 'Command help';
 
   @override
-  String get slashDescSys =>
-      'Add a system instruction (applies next turn, preserves prompt cache)';
+  String get slashDescParams => 'Current params';
 
   @override
-  String get slashDescNai =>
-      'Quick-generate an image, supports --landscape/--portrait/--square/--wallpaper orientation flags';
+  String get slashDescPreset => 'Switch preset';
 
   @override
-  String get slashDescUpscale => 'Upscale the current image';
+  String get slashDescSkill => 'Load skill';
 
   @override
-  String get slashDescTag => 'Query official Danbooru tag suggestions';
+  String get slashDescModel => 'Switch model';
 
   @override
-  String get slashDescAccount => 'Query account tier and the V5 stamina pool';
+  String get slashDescThink => 'Thinking effort';
 
   @override
-  String get slashDescCompact =>
-      'Manually compact the conversation context (earlier messages replaced by a summary, originals kept)';
+  String get slashDescSys => 'System instruction';
 
   @override
-  String get slashDescNew => 'Create a new blank session (optional title)';
+  String get slashDescNote => 'Session notes';
 
   @override
-  String get slashDescUndo =>
-      'Move the last user message back to the input (nothing is sent; replies and parameter changes roll back)';
+  String get slashDescNai => 'Generate image';
 
   @override
-  String get slashDescRename => 'Rename the current session';
+  String get slashDescSize => 'Canvas size';
 
   @override
-  String get slashDescSessions => 'List saved sessions';
+  String get slashDescUpscale => 'Upscale image';
 
   @override
-  String get slashDescClear => 'Clear the chat history';
+  String get slashDescAccount => 'Account quota';
 
   @override
-  String get slashArgsName => '<name>';
+  String get slashDescCompact => 'Compact context';
 
   @override
-  String get slashArgsPrompt => '<prompt>';
+  String get slashDescNew => 'New session';
 
   @override
-  String get slashArgsKeyword => '<keyword>';
+  String get slashDescUndo => 'Undo last turn';
 
   @override
-  String get slashArgsTitle => '<title>';
+  String get slashDescRetry => 'Retry last turn';
+
+  @override
+  String get slashDescRewind => 'Rewind history';
+
+  @override
+  String get slashDescRename => 'Rename session';
+
+  @override
+  String get slashDescSession => 'Reference session';
+
+  @override
+  String get slashDescSessions => 'Sessions';
+
+  @override
+  String get slashDescExport => 'Export';
+
+  @override
+  String get slashArgsSkill => '<skill>';
+
+  @override
+  String get slashArgsModel => '<model>';
+
+  @override
+  String get slashArgsThink => '<level>';
+
+  @override
+  String get slashArgsPreset => '<preset>';
+
+  @override
+  String get slashArgsSession => '<session>';
+
+  @override
+  String get slashArgsPrompt => '[prompt]';
+
+  @override
+  String get slashArgsTitle => '[title]';
+
+  @override
+  String get slashArgsNewTitle => '<title>';
 
   @override
   String get slashArgsInstruction => '<instruction>';
+
+  @override
+  String get slashArgsNote => '[note]';
+
+  @override
+  String get slashArgsSize => '<size>';
+
+  @override
+  String get slashArgsUpscale => '[nai|rtx]';
 
   @override
   String get slashSysUsage =>
@@ -3159,7 +3205,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get slashPresetListIntro => 'Available presets:';
 
   @override
-  String get slashPresetUsage => 'Usage: /preset <preset name or ID>';
+  String get slashPresetUsage => 'Usage: /preset <preset name or ID> [message]';
+
+  @override
+  String slashPresetSwitched(String name) {
+    return 'Switched preset: $name';
+  }
 
   @override
   String slashPresetNotFound(String query) {
@@ -3167,24 +3218,100 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get slashModelListIntro => 'Available models:';
+
+  @override
+  String get slashModelUsage => 'Usage: /model <model name or ID> [message]';
+
+  @override
+  String slashModelSwitched(String name) {
+    return 'Switched model: $name';
+  }
+
+  @override
+  String slashModelNotFound(String query) {
+    return 'Model \"$query\" not found. Type /model to list available models.';
+  }
+
+  @override
+  String get slashThinkUnsupported =>
+      'The active model does not support thinking effort.';
+
+  @override
+  String slashThinkListIntro(String levels, String current) {
+    return 'Supported thinking levels: $levels (current: $current)';
+  }
+
+  @override
+  String slashThinkSwitched(String level) {
+    return 'Thinking effort set to: $level';
+  }
+
+  @override
+  String slashThinkInvalid(String query, String levels) {
+    return 'Invalid thinking level \"$query\". Supported: $levels';
+  }
+
+  @override
   String get slashSkillListIntro => 'Available skills:';
 
   @override
-  String get slashSkillUsage => 'Usage: /skill <skill name or ID>';
+  String get slashSkillUsage => 'Usage: /skill <skill name or ID> [message]';
 
   @override
-  String slashSkillLoaded(
-    String name,
-    String description,
-    String systemPrompt,
-  ) {
-    return '[Skill loaded] $name\n$description\n\n$systemPrompt';
+  String slashSkillApplied(String name) {
+    return 'Skill loaded: $name';
+  }
+
+  @override
+  String get slashSkillMountedChipLabel => 'Skill';
+
+  @override
+  String get slashSkillChipRemoveTooltip => 'Remove skill';
+
+  @override
+  String slashSkillSendDefaultPrompt(String names) {
+    return 'Apply skill(s) \"$names\" to the current task.';
   }
 
   @override
   String slashSkillNotFound(String query) {
     return 'Skill \"$query\" not found. Type /skill to list available skills.';
   }
+
+  @override
+  String get slashNoteEmpty =>
+      'No session notes yet. Use /note <text> to pin a note across compaction.';
+
+  @override
+  String slashNoteListIntro(int count) {
+    return 'Session notes ($count):';
+  }
+
+  @override
+  String get slashNoteUsage =>
+      'Usage: /note <text> | /note del <id> | /note clear';
+
+  @override
+  String slashNoteAdded(int id) {
+    return 'Added session note #$id';
+  }
+
+  @override
+  String slashNoteDeleted(int id) {
+    return 'Deleted session note #$id';
+  }
+
+  @override
+  String slashNoteNotFound(int id) {
+    return 'Note #$id not found.';
+  }
+
+  @override
+  String get slashNoteCleared => 'Cleared all session notes.';
+
+  @override
+  String get slashRetryNothing => 'No incomplete turn to retry.';
 
   @override
   String get slashCompactNoProvider =>
@@ -3229,37 +3356,71 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get slashSessionsEmpty => 'No saved sessions yet.';
+  String get slashSessionListIntro => 'Available historical sessions:';
 
   @override
-  String slashSessionsHeader(int count) {
-    return 'Saved sessions ($count total, sorted by recent use):';
+  String get slashSessionUsage =>
+      'Usage: /session <session title or ID> [message]';
+
+  @override
+  String get slashSessionEmpty => 'No other historical sessions available.';
+
+  @override
+  String slashSessionNotFound(String query) {
+    return 'Session \"$query\" not found.';
+  }
+
+  @override
+  String slashSessionAttached(String title) {
+    return 'Session access granted: $title';
+  }
+
+  @override
+  String get slashSessionChipLabel => 'Session';
+
+  @override
+  String get slashSessionChipRemoveTooltip => 'Remove session reference';
+
+  @override
+  String slashSessionSendDefaultPrompt(String titles) {
+    return 'Review the referenced session(s) \"$titles\" and summarize the key points.';
   }
 
   @override
   String slashSessionMsgCount(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count messages',
-      one: '1 message',
-    );
-    return '$_temp0';
+    return '$count msgs';
   }
 
   @override
-  String get slashSessionCurrentMarker => ' [current]';
+  String slashSizeSwitched(int width, int height) {
+    return 'Canvas size set to $width×$height';
+  }
 
   @override
-  String slashSessionsMore(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count more sessions',
-      one: '1 more session',
-    );
-    return '…… $_temp0 in the session manager view.';
+  String slashSizeInvalid(String query) {
+    return 'Invalid size \"$query\". Use portrait/landscape/square/wallpaper or WxH (e.g. 832x1216).';
   }
+
+  @override
+  String get slashSizePortrait => 'Portrait';
+
+  @override
+  String get slashSizeLandscape => 'Landscape';
+
+  @override
+  String get slashSizeSquare => 'Square';
+
+  @override
+  String get slashSizeLargePortrait => 'Large Portrait';
+
+  @override
+  String get slashSizeLargeLandscape => 'Large Landscape';
+
+  @override
+  String get slashSizeWallpaper => 'Wallpaper';
+
+  @override
+  String get slashSizeFreeBadge => 'Opus Free';
 
   @override
   String get slashAccountTitle => 'NovelAI account status:';
@@ -3288,23 +3449,24 @@ class AppLocalizationsEn extends AppLocalizations {
       'Failed to query account info. Check the API Key settings.';
 
   @override
-  String get slashTagUsage => 'Usage: /tag <keyword> (e.g. /tag silver)';
+  String get slashUpscaleDone => 'Upscale complete';
 
   @override
-  String slashTagNotFound(String query) {
-    return 'No tags found for \"$query\".';
-  }
+  String get slashUpscaleNaiLabel => 'NovelAI Upscale';
 
   @override
-  String slashTagSuggestions(String query, String list) {
-    return 'Tag suggestions (\"$query\"):\n$list';
-  }
+  String get slashUpscaleRtxLabel => 'RTX Local Upscale';
 
   @override
-  String get slashUpscaleDone => 'Upscale executed';
+  String get slashUpscaleRtxUnavailable =>
+      'Local RTX upscale is unavailable on this device.';
 
   @override
-  String get slashNaiUsage => 'Usage: /nai <prompt>';
+  String get slashUpscaleNoImage => 'No image selected to upscale.';
+
+  @override
+  String get slashNaiUsage =>
+      'Usage: /nai [flags] <prompt> (run /nai alone to reuse workbench prompt)';
 
   @override
   String slashNaiDone(String path, int width, int height, int seed) {
@@ -3315,9 +3477,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get slashNaiDoneFallback => 'done';
 
   @override
-  String slashUnknown(String cmd) {
-    return 'Unknown command \"$cmd\". Type /help for available commands.';
-  }
+  String get slashPanelEmpty => 'No matching commands';
 
   @override
   String get vmSlashParamsTitle => 'Workbench generation parameters:';

@@ -6,110 +6,156 @@ import 'package:novelai_harness/core/harness/tools/agent_tool.dart';
 import 'package:novelai_harness/core/harness/tools/tool_arg_helpers.dart';
 import 'package:novelai_harness/core/harness/types.dart';
 
+/// 被引用的历史会话只读记录（隔离 Core 层与 Data 层会话存储实现）
+class ReferencedSessionRecord {
+  final String sessionId;
+  final String title;
+  final List<AgentMessage> messages;
+  final Map<int, String> notes;
+
+  const ReferencedSessionRecord({
+    required this.sessionId,
+    required this.title,
+    required this.messages,
+    this.notes = const {},
+  });
+}
+
+/// 按 sessionId 只读加载历史会话快照的回调
+typedef SessionHistoryLoader =
+    Future<ReferencedSessionRecord?> Function(String sessionId);
+
 /// 笔记写入与请求侧释放统一经 Harness 状态入口，原始历史只读。
 ///
 /// 所有写操作都同时接受单数与复数参数 (`text`/`texts`、`id`/`ids`)，
 /// 一次调用即可处理多条笔记或复数回复，避免逐条往返；
-/// 同时支持将指定上下文片段导出为文件 (`export_file`) 或连同聊天区/画板图片打包为 ZIP (`pack_assets`)。
+/// 同时支持读取用户经 `/session` 授权的历史会话记录 (`read_session`)、
+/// 将指定上下文片段导出为文件 (`export_file`) 或打包图文资产 (`pack_assets`)。
 class ContextMemoryTool extends AgentTool {
   final AgentHarness harness;
   final ContextExportCallback? onExportContext;
   final AssetBundleCallback? onPackAssets;
+  final SessionHistoryLoader? onReadSession;
 
-  ContextMemoryTool(this.harness, {this.onExportContext, this.onPackAssets})
-    : super(
-        name: 'context_memory',
-        label: '上下文与归档',
-        executionMode: ToolExecutionMode.sequential,
-        description:
-            '管理会话记忆与归档导出（笔记≤64条，单条≤2000字）。action：list | add_note(text/texts) | '
-            'delete_note(id/ids) | forget_reply(id/ids) | read_reply(id/ids, offset) | '
-            'export_file(将选定轮次/回复导出为 md/json 文件) | '
-            'pack_assets(将上下文、聊天区图片与画板图片打包为 ZIP)。批量用数组一次处理。',
-        parameters: const {
-          'type': 'object',
-          'properties': {
-            'action': {
-              'type': 'string',
-              'enum': [
-                'list',
-                'add_note',
-                'delete_note',
-                'forget_reply',
-                'read_reply',
-                'export_file',
-                'pack_assets',
-              ],
-            },
-            'text': {'type': 'string', 'description': '单条笔记'},
-            'texts': {
-              'type': 'array',
-              'items': {'type': 'string'},
-              'description': '批量笔记',
-            },
-            'id': {
-              'type': 'integer',
-              'minimum': 1,
-              'description': '单个笔记 ID 或回复编号',
-            },
-            'ids': {
-              'type': 'array',
-              'items': {'type': 'integer', 'minimum': 1},
-              'description': '批量笔记 ID 或回复编号',
-            },
-            'offset': {'type': 'integer', 'minimum': 0, 'description': '分页起点'},
-            'path': {'type': 'string', 'description': '工作区相对导出路径（可选，不填则自动生成）'},
-            'format': {
-              'type': 'string',
-              'enum': ['md', 'json'],
-              'description': 'export_file 导出格式（默认 md）',
-            },
-            'from_turn': {
-              'type': 'integer',
-              'minimum': 1,
-              'description': '起始轮次（1-based，可选）',
-            },
-            'to_turn': {
-              'type': 'integer',
-              'minimum': 1,
-              'description': '结束轮次（1-based，可选）',
-            },
-            'last_turns': {
-              'type': 'integer',
-              'minimum': 1,
-              'description': '仅导出最近 N 轮（可选）',
-            },
-            'include_thoughts': {
-              'type': 'boolean',
-              'description': '是否包含思考过程（默认 false）',
-            },
-            'include_tool_calls': {
-              'type': 'boolean',
-              'description': '是否包含工具调用与结果（默认 true）',
-            },
-            'include_context': {
-              'type': 'boolean',
-              'description': 'pack_assets 是否打包 conversation.md（默认 true）',
-            },
-            'include_chat_images': {
-              'type': 'boolean',
-              'description': 'pack_assets 是否打包聊天区图片（默认 true）',
-            },
-            'include_canvas_images': {
-              'type': 'boolean',
-              'description': 'pack_assets 是否打包画板历史图片（默认 true）',
-            },
-            'canvas_limit': {
-              'type': 'integer',
-              'minimum': 1,
-              'description': 'pack_assets 最多打包最近多少张画板图片（可选，不填为全部）',
-            },
-            'title': {'type': 'string', 'description': '导出文档或清单标题（可选）'},
-          },
-          'required': ['action'],
-          'additionalProperties': false,
-        },
-      );
+  ContextMemoryTool(
+    this.harness, {
+    this.onExportContext,
+    this.onPackAssets,
+    this.onReadSession,
+  }) : super(
+         name: 'context_memory',
+         label: '上下文与归档',
+         executionMode: ToolExecutionMode.sequential,
+         description:
+             '管理会话记忆、读取用户授权的历史会话与归档导出（笔记≤64条，单条≤2000字）。action：list | '
+             'add_note(text/texts) | delete_note(id/ids) | forget_reply(id/ids) | '
+             'read_reply(id/ids, offset) | '
+             'read_session(读取用户经 /session 授权的历史会话记录，支持 session_id/offset/limit/from_end/query/include_tool_calls) | '
+             'export_file(将选定轮次/回复导出为 md/json 文件) | '
+             'pack_assets(将上下文、聊天区图片与画板图片打包为 ZIP)。批量用数组一次处理。',
+         parameters: const {
+           'type': 'object',
+           'properties': {
+             'action': {
+               'type': 'string',
+               'enum': [
+                 'list',
+                 'add_note',
+                 'delete_note',
+                 'forget_reply',
+                 'read_reply',
+                 'read_session',
+                 'export_file',
+                 'pack_assets',
+               ],
+             },
+             'session_id': {
+               'type': 'string',
+               'description': 'read_session 目标历史会话 ID（仅授权 1 个会话时可省略）',
+             },
+             'query': {
+               'type': 'string',
+               'description': 'read_session 按关键词过滤消息内容（不区分大小写，可选）',
+             },
+             'limit': {
+               'type': 'integer',
+               'minimum': 1,
+               'maximum': 50,
+               'description': 'read_session 单页返回消息条数（默认 20，最大 50）',
+             },
+             'from_end': {
+               'type': 'boolean',
+               'description': 'read_session 是否从该会话最新消息向前读取（默认 false）',
+             },
+             'text': {'type': 'string', 'description': '单条笔记'},
+             'texts': {
+               'type': 'array',
+               'items': {'type': 'string'},
+               'description': '批量笔记',
+             },
+             'id': {
+               'type': 'integer',
+               'minimum': 1,
+               'description': '单个笔记 ID 或回复编号',
+             },
+             'ids': {
+               'type': 'array',
+               'items': {'type': 'integer', 'minimum': 1},
+               'description': '批量笔记 ID 或回复编号',
+             },
+             'offset': {'type': 'integer', 'minimum': 0, 'description': '分页起点'},
+             'path': {'type': 'string', 'description': '工作区相对导出路径（可选，不填则自动生成）'},
+             'format': {
+               'type': 'string',
+               'enum': ['md', 'json'],
+               'description': 'export_file 导出格式（默认 md）',
+             },
+             'from_turn': {
+               'type': 'integer',
+               'minimum': 1,
+               'description': '起始轮次（1-based，可选）',
+             },
+             'to_turn': {
+               'type': 'integer',
+               'minimum': 1,
+               'description': '结束轮次（1-based，可选）',
+             },
+             'last_turns': {
+               'type': 'integer',
+               'minimum': 1,
+               'description': '仅导出最近 N 轮（可选）',
+             },
+             'include_thoughts': {
+               'type': 'boolean',
+               'description': '是否包含思考过程（默认 false）',
+             },
+             'include_tool_calls': {
+               'type': 'boolean',
+               'description': '是否包含工具调用与结果（默认 true）',
+             },
+             'include_context': {
+               'type': 'boolean',
+               'description': 'pack_assets 是否打包 conversation.md（默认 true）',
+             },
+             'include_chat_images': {
+               'type': 'boolean',
+               'description': 'pack_assets 是否打包聊天区图片（默认 true）',
+             },
+             'include_canvas_images': {
+               'type': 'boolean',
+               'description': 'pack_assets 是否打包画板历史图片（默认 true）',
+             },
+             'canvas_limit': {
+               'type': 'integer',
+               'minimum': 1,
+               'description': 'pack_assets 最多打包最近多少张画板图片（可选，不填为全部）',
+             },
+             'title': {'type': 'string', 'description': '导出文档或清单标题（可选）'},
+           },
+           'required': ['action'],
+           'additionalProperties': false,
+         },
+       );
 
   ToolResult _error(String toolCallId, String message) => ToolResult.error(
     toolCallId: toolCallId,
@@ -150,6 +196,10 @@ class ContextMemoryTool extends AgentTool {
                 for (final e in harness.memory.notes.entries)
                   '${e.key}': e.value,
               },
+              'referencedSessions': [
+                for (final e in harness.memory.referencedSessions.entries)
+                  {'sessionId': e.key, 'title': e.value},
+              ],
               'contextTokensEstimated': harness.contextUsage.tokens,
               'replies': [
                 for (final m in replies.skip(offset).take(50))
@@ -186,6 +236,8 @@ class ContextMemoryTool extends AgentTool {
           );
         case 'read_reply':
           return _readReplies(toolCallId, args, offset);
+        case 'read_session':
+          return await _readReferencedSession(toolCallId, args, offset);
         case 'export_file':
           return await _exportFile(toolCallId, args);
         case 'pack_assets':
@@ -560,6 +612,217 @@ class ContextMemoryTool extends AgentTool {
       replyIds: idsRes.ids.isEmpty ? null : idsRes.ids,
     );
     return (messages: selected, error: null);
+  }
+
+  static const int _kMaxSessionEntryChars = 4000;
+  static const int _kMaxSessionPageChars = 24000;
+
+  /// 只读分页/检索用户经 `/session` 授权的历史会话记录
+  Future<ToolResult> _readReferencedSession(
+    String toolCallId,
+    Map<String, dynamic> args,
+    int offset,
+  ) async {
+    final loader = onReadSession;
+    if (loader == null) {
+      return _error(toolCallId, '当前运行环境不支持读取历史会话');
+    }
+
+    final authorized = harness.memory.referencedSessions;
+    final sessionIdRes = _readOptionalString(args, 'session_id');
+    if (sessionIdRes.error != null) {
+      return _error(toolCallId, sessionIdRes.error!);
+    }
+
+    final String targetSessionId;
+    if (sessionIdRes.value == null) {
+      if (authorized.isEmpty) {
+        return _error(toolCallId, '当前未授权访问任何历史会话，请用户在输入框通过 /session 指令指定历史会话');
+      }
+      if (authorized.length == 1) {
+        targetSessionId = authorized.keys.first;
+      } else {
+        return ToolResult(
+          toolCallId: toolCallId,
+          toolName: name,
+          content: jsonEncode({
+            'hint': '当前已授权多个历史会话，请指定 session_id 后重试',
+            'referencedSessions': [
+              for (final e in authorized.entries)
+                {'sessionId': e.key, 'title': e.value},
+            ],
+          }),
+        );
+      }
+    } else {
+      targetSessionId = sessionIdRes.value!;
+      if (!authorized.containsKey(targetSessionId)) {
+        return _error(
+          toolCallId,
+          '未授权访问历史会话 "$targetSessionId"，请用户先通过 /session 指令指定该会话',
+        );
+      }
+    }
+
+    final queryRes = _readOptionalString(args, 'query');
+    if (queryRes.error != null) return _error(toolCallId, queryRes.error!);
+    final limitRes = _readOptionalPositiveInt(args, 'limit');
+    if (limitRes.error != null) return _error(toolCallId, limitRes.error!);
+    final limit = (limitRes.value ?? 20).clamp(1, 50);
+
+    final fromEndRes = _readOptionalBool(args, 'from_end', defaultValue: false);
+    if (fromEndRes.error != null) return _error(toolCallId, fromEndRes.error!);
+
+    final includeToolsRes = _readOptionalBool(
+      args,
+      'include_tool_calls',
+      defaultValue: false,
+    );
+    if (includeToolsRes.error != null) {
+      return _error(toolCallId, includeToolsRes.error!);
+    }
+
+    final includeThoughtsRes = _readOptionalBool(
+      args,
+      'include_thoughts',
+      defaultValue: false,
+    );
+    if (includeThoughtsRes.error != null) {
+      return _error(toolCallId, includeThoughtsRes.error!);
+    }
+
+    final record = await loader(targetSessionId);
+    if (record == null) {
+      return _error(toolCallId, '未找到历史会话 "$targetSessionId"，可能已被删除');
+    }
+
+    final includeTools = includeToolsRes.value;
+    final includeThoughts = includeThoughtsRes.value;
+    final queryLower = queryRes.value?.toLowerCase();
+
+    final visibleEntries = <Map<String, Object?>>[];
+    for (var i = 0; i < record.messages.length; i++) {
+      final msg = record.messages[i];
+      if (msg.role == AgentRole.system && !msg.isUserSystemInstruction) {
+        continue;
+      }
+      if (msg.role == AgentRole.tool && !includeTools) {
+        continue;
+      }
+      final hasText = msg.content.trim().isNotEmpty;
+      final hasTools = msg.toolCalls != null && msg.toolCalls!.isNotEmpty;
+      final hasImages = msg.images.isNotEmpty;
+      final hasFiles = msg.files.isNotEmpty;
+      if (!hasText && !hasTools && !hasImages && !hasFiles) continue;
+
+      final entry = _formatSessionMessageEntry(
+        index: i + 1,
+        msg: msg,
+        includeTools: includeTools,
+        includeThoughts: includeThoughts,
+      );
+
+      if (queryLower != null) {
+        final searchable = jsonEncode(entry).toLowerCase();
+        if (!searchable.contains(queryLower)) continue;
+      }
+      visibleEntries.add(entry);
+    }
+
+    final totalMatched = visibleEntries.length;
+    final startOffset = fromEndRes.value
+        ? (totalMatched - offset - limit).clamp(0, totalMatched)
+        : offset.clamp(0, totalMatched);
+    final endOffset = fromEndRes.value
+        ? (totalMatched - offset).clamp(0, totalMatched)
+        : (startOffset + limit).clamp(0, totalMatched);
+
+    final page = <Map<String, Object?>>[];
+    var usedChars = 0;
+    var lastIncludedOffset = startOffset;
+    for (var idx = startOffset; idx < endOffset; idx++) {
+      final item = visibleEntries[idx];
+      final encodedLen = jsonEncode(item).length;
+      if (page.isNotEmpty && usedChars + encodedLen > _kMaxSessionPageChars) {
+        break;
+      }
+      page.add(item);
+      usedChars += encodedLen;
+      lastIncludedOffset = idx + 1;
+    }
+
+    final hasMore = fromEndRes.value
+        ? startOffset > 0
+        : lastIncludedOffset < totalMatched;
+    final nextOffset = fromEndRes.value
+        ? offset + page.length
+        : lastIncludedOffset;
+
+    return ToolResult(
+      toolCallId: toolCallId,
+      toolName: name,
+      content: jsonEncode({
+        'sessionId': record.sessionId,
+        'title': record.title,
+        'totalRawMessages': record.messages.length,
+        'matchedMessages': totalMatched,
+        'offset': startOffset,
+        'returned': page.length,
+        'hasMore': hasMore,
+        if (hasMore) 'nextOffset': nextOffset,
+        if (record.notes.isNotEmpty)
+          'notes': {for (final e in record.notes.entries) '${e.key}': e.value},
+        'messages': page,
+      }),
+    );
+  }
+
+  Map<String, Object?> _formatSessionMessageEntry({
+    required int index,
+    required AgentMessage msg,
+    required bool includeTools,
+    required bool includeThoughts,
+  }) {
+    String clip(String value) => value.length <= _kMaxSessionEntryChars
+        ? value
+        : '${value.substring(0, _kMaxSessionEntryChars)}...(已截断，共 ${value.length} 字)';
+
+    final entry = <String, Object?>{
+      'index': index,
+      'role': msg.isUserSystemInstruction
+          ? 'system_instruction'
+          : msg.role.name,
+      'timestamp': msg.createdAt.toIso8601String(),
+    };
+    if (msg.content.trim().isNotEmpty) {
+      entry['content'] = clip(msg.content);
+    }
+    if (includeThoughts && msg.thoughts.trim().isNotEmpty) {
+      entry['thoughts'] = clip(msg.thoughts);
+    }
+    if (msg.toolName != null && msg.toolName!.isNotEmpty) {
+      entry['toolName'] = msg.toolName;
+    }
+    if (msg.isError) {
+      entry['isError'] = true;
+    }
+    if (msg.toolCalls != null && msg.toolCalls!.isNotEmpty) {
+      if (includeTools) {
+        entry['toolCalls'] = [
+          for (final tc in msg.toolCalls!)
+            {'name': tc.name, 'arguments': clip(jsonEncode(tc.arguments))},
+        ];
+      } else {
+        entry['toolCallNames'] = [for (final tc in msg.toolCalls!) tc.name];
+      }
+    }
+    if (msg.images.isNotEmpty) {
+      entry['imageCount'] = msg.images.length;
+    }
+    if (msg.files.isNotEmpty) {
+      entry['fileNames'] = [for (final f in msg.files) f.name];
+    }
+    return entry;
   }
 
   ({String? value, String? error}) _readOptionalString(

@@ -15,13 +15,21 @@ mixin _ChatSessionStreamingMixin on _ChatSessionCore {
   String? _buildUserLlmContext(
     String text,
     Set<String> suppressedKeys,
-    List<AgentMessageImage>? images,
-  ) {
-    final libraryCtx = _libraryContext(text, suppressedKeys);
-    final mediaCtx = _chatMediaWorkspaceHint(images);
-    if (libraryCtx == null || libraryCtx.isEmpty) return mediaCtx;
-    if (mediaCtx == null || mediaCtx.isEmpty) return libraryCtx;
-    return '$libraryCtx\n$mediaCtx';
+    List<AgentMessageImage>? images, {
+    String? extraLlmContext,
+  }) {
+    final parts = <String>[
+      if (_libraryContext(text, suppressedKeys) case final ctx?
+          when ctx.trim().isNotEmpty)
+        ctx.trim(),
+      if (_chatMediaWorkspaceHint(images) case final ctx?
+          when ctx.trim().isNotEmpty)
+        ctx.trim(),
+      if (extraLlmContext != null && extraLlmContext.trim().isNotEmpty)
+        extraLlmContext.trim(),
+    ];
+    if (parts.isEmpty) return null;
+    return parts.join('\n\n');
   }
 
   String? _chatMediaWorkspaceHint(List<AgentMessageImage>? images) {
@@ -49,6 +57,7 @@ mixin _ChatSessionStreamingMixin on _ChatSessionCore {
     List<AgentMessageImage>? images,
     List<AgentMessageFile>? files,
     Set<String> suppressedImplicitLibraryKeys = const {},
+    String? extraLlmContext,
     bool steering = false,
   }) {
     if (!_isChatStreaming || !_harness.isRunning) return false;
@@ -56,9 +65,9 @@ mixin _ChatSessionStreamingMixin on _ChatSessionCore {
     final hasImages = images != null && images.isNotEmpty;
     final hasFiles = files != null && files.isNotEmpty;
     if (trimmed.isEmpty && !hasImages && !hasFiles) return false;
-    if (trimmed.startsWith('/')) {
+    if (parseSlashCommandInput(trimmed) != null) {
       _host.reportError(
-        _host.l10n.vmChatSlashNoImage,
+        _host.l10n.vmChatSlashBusy,
         source: AppNoticeSource.agent,
       );
       return false;
@@ -67,6 +76,7 @@ mixin _ChatSessionStreamingMixin on _ChatSessionCore {
       trimmed,
       suppressedImplicitLibraryKeys,
       images,
+      extraLlmContext: extraLlmContext,
     );
     if (steering) {
       _harness.enqueueSteering(
@@ -101,56 +111,113 @@ mixin _ChatSessionStreamingMixin on _ChatSessionCore {
     return ok;
   }
 
-  /// 发送对话消息 (支持 Slash 命令行；[images]/[files] 为用户粘贴/上传的媒体与文本文件附件，
-  /// 仅普通对话路径生效，斜杠指令不支持附带附件)
-  Future<void> sendChatMessage(
+  /// 直接执行一条已确认的斜杠指令（供补全面板即时动作与二级选项使用，不改写用户草稿）。
+  Future<SlashDispatchResult> executeSlashCommand(String command) =>
+      _dispatchSlashCommandSafely(command);
+
+  /// 发送对话消息（支持已注册斜杠指令；未注册的 `/` 文本按普通对话发送，绝不误报失效）。
+  ///
+  /// 返回值：命中已注册斜杠指令时返回 [SlashDispatchResult]；普通对话返回 `null`。
+  Future<SlashDispatchResult?> sendChatMessage(
     String text, {
     List<AgentMessageImage>? images,
     List<AgentMessageFile>? files,
     Set<String> suppressedImplicitLibraryKeys = const {},
+    String? extraLlmContext,
   }) async {
     final trimmed = text.trim();
     final hasImages = images != null && images.isNotEmpty;
     final hasFiles = files != null && files.isNotEmpty;
-    if (trimmed.isEmpty && !hasImages && !hasFiles) return;
+    if (trimmed.isEmpty && !hasImages && !hasFiles) return null;
 
-    if (trimmed.startsWith('/') && (hasImages || hasFiles)) {
-      _host.reportError(
-        _host.l10n.vmChatSlashNoImage,
-        source: AppNoticeSource.agent,
-      );
-      return;
+    final parsedSlash = parseSlashCommandInput(trimmed);
+    if (parsedSlash != null) {
+      if ((hasImages || hasFiles) &&
+          !parsedSlash.command.supportsTrailingPrompt) {
+        _host.reportError(
+          _host.l10n.vmChatSlashNoImage,
+          source: AppNoticeSource.agent,
+        );
+        return SlashDispatchResult.toast(
+          _host.l10n.vmChatSlashNoImage,
+          warning: true,
+        );
+      }
+
+      if (_isChatStreaming && !parsedSlash.command.allowedWhileStreaming) {
+        _host.reportError(
+          _host.l10n.vmChatSlashBusy,
+          source: AppNoticeSource.agent,
+        );
+        return SlashDispatchResult.toast(
+          _host.l10n.vmChatSlashBusy,
+          warning: true,
+        );
+      }
+
+      // 仅在非流式或即将转发对话时清理草稿
+      _chatDraft = '';
+      _chatDraftSaveDebounce.cancel();
+      unawaited(_configService.saveChatDraft(''));
+
+      final result = await _dispatchSlashCommandSafely(trimmed);
+      final forwarded = result.forwardPrompt?.trim();
+      if (forwarded != null && forwarded.isNotEmpty) {
+        final combinedExtra = [
+          if (extraLlmContext != null && extraLlmContext.trim().isNotEmpty)
+            extraLlmContext.trim(),
+          if (result.forwardLlmContext != null &&
+              result.forwardLlmContext!.trim().isNotEmpty)
+            result.forwardLlmContext!.trim(),
+        ].join('\n\n');
+        if (_isChatStreaming) {
+          enqueueChatMessage(
+            forwarded,
+            images: images,
+            files: files,
+            suppressedImplicitLibraryKeys: suppressedImplicitLibraryKeys,
+            extraLlmContext: combinedExtra.isEmpty ? null : combinedExtra,
+          );
+        } else {
+          await _runAgentChatStream(
+            forwarded,
+            images: images,
+            files: files,
+            suppressedImplicitLibraryKeys: suppressedImplicitLibraryKeys,
+            extraLlmContext: combinedExtra.isEmpty ? null : combinedExtra,
+          );
+        }
+      }
+      return result;
     }
 
     // 流式进行中禁止重入：并发监听会往同一流式缓冲写入，造成重复文本
-    if (_isChatStreaming) return;
+    if (_isChatStreaming) return null;
 
     // 发送消息后清空草稿
     _chatDraft = '';
     _chatDraftSaveDebounce.cancel();
     unawaited(_configService.saveChatDraft(''));
 
-    if (trimmed.startsWith('/')) {
-      await _dispatchSlashCommandSafely(trimmed);
-      return;
-    }
-
     await _runAgentChatStream(
       trimmed,
       images: images,
       files: files,
       suppressedImplicitLibraryKeys: suppressedImplicitLibraryKeys,
+      extraLlmContext: extraLlmContext,
     );
+    return null;
   }
 
-  Future<void> _dispatchSlashCommandSafely(String command) async {
+  Future<SlashDispatchResult> _dispatchSlashCommandSafely(
+    String command,
+  ) async {
     try {
-      await _host.dispatchSlashCommand(command);
+      return await _host.dispatchSlashCommand(command);
     } catch (e) {
-      _host.reportError(
-        _host.l10n.vmChatSlashFailed('$e'),
-        source: AppNoticeSource.agent,
-      );
+      final msg = _host.l10n.vmChatSlashFailed('$e');
+      _host.reportError(msg, source: AppNoticeSource.agent);
+      return SlashDispatchResult.toast(msg, warning: true);
     }
   }
 
@@ -184,11 +251,13 @@ mixin _ChatSessionStreamingMixin on _ChatSessionCore {
     List<AgentMessageImage>? images,
     List<AgentMessageFile>? files,
     required Set<String> suppressedImplicitLibraryKeys,
+    String? extraLlmContext,
   }) async {
     final llmContext = _buildUserLlmContext(
       trimmed,
       suppressedImplicitLibraryKeys,
       images,
+      extraLlmContext: extraLlmContext,
     );
     await _runHarnessStream(
       () => _harness.send(

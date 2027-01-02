@@ -196,6 +196,6 @@ abstract interface class ChatSessionHost {
   });
   String displayNameForModelKey(String key);
   Future<void> recordSessionTombstones(Iterable<String> sessionIds);
-  Future<void> dispatchSlashCommand(String command);
+  Future<SlashDispatchResult> dispatchSlashCommand(String command);
   void requestGlobalNotify();
 }

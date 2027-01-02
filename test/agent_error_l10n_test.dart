@@ -13,6 +13,7 @@ import 'package:novelai_harness/data/services/notification_history_service.dart'
 import 'package:novelai_harness/data/services/session_log_service.dart';
 import 'package:novelai_harness/data/services/usage_ledger_service.dart';
 import 'package:novelai_harness/l10n/app_localizations.dart';
+import 'package:novelai_harness/ui/features/studio/view_models/slash_command_dispatcher.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -93,7 +94,8 @@ class _StubChatHost implements ChatSessionHost {
   Future<void> recordSessionTombstones(Iterable<String> sessionIds) async {}
 
   @override
-  Future<void> dispatchSlashCommand(String command) async {}
+  Future<SlashDispatchResult> dispatchSlashCommand(String command) async =>
+      const SlashDispatchResult.notHandled();
 
   @override
   void requestGlobalNotify() {}

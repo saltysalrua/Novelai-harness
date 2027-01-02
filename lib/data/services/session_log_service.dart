@@ -799,6 +799,37 @@ class SessionLogService implements SessionRecorder, SessionCheckpointReader {
   Future<SessionSnapshot?> loadLatestSessionAsync() =>
       _loadSessionAsync(null, fallbackToLatest: true);
 
+  /// 只读加载指定历史会话的消息快照与笔记（不切换当前活跃会话，不改动叶子指针与内存态）。
+  Future<({SessionSnapshot? snapshot, Map<int, String> notes})>
+  readSessionSnapshotReadOnly(String sessionId) async {
+    final directory = _baseDir?.path;
+    if (directory == null || !isValidSessionId(sessionId)) {
+      return (snapshot: null, notes: const <int, String>{});
+    }
+    await _flushWrites();
+    final loaded = await runIsolated(_SessionLogCodec._readSessionTask, (
+      directory: directory,
+      sessionId: sessionId,
+      fallbackToLatest: false,
+      leaf: null,
+    ));
+    if (loaded == null) {
+      return (snapshot: null, notes: const <int, String>{});
+    }
+    final notes = <int, String>{};
+    final rawNotes = loaded.checkpoints.current['notes'];
+    if (rawNotes is Map) {
+      for (final entry in rawNotes.entries) {
+        final id = int.tryParse('${entry.key}');
+        final text = entry.value;
+        if (id != null && id > 0 && text is String && text.trim().isNotEmpty) {
+          notes[id] = text;
+        }
+      }
+    }
+    return (snapshot: loaded.snapshot, notes: notes);
+  }
+
   Future<SessionSnapshot?> _loadSessionAsync(
     String? sessionId, {
     bool fallbackToLatest = false,

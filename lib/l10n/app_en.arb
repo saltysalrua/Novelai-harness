@@ -1512,7 +1512,8 @@
       }
     }
   },
-  "vmChatSlashNoImage": "Slash commands do not support attached images. Send a normal chat message instead.",
+  "vmChatSlashNoImage": "This command does not support attachments. Send a normal message or include a prompt with /skill.",
+  "vmChatSlashBusy": "This command is unavailable while generating.",
   "vmChatSlashFailed": "Command failed: {error}",
   "@vmChatSlashFailed": {
     "placeholders": {
@@ -1720,31 +1721,55 @@
   "vmMetadataApplied": "Image metadata applied to workbench",
   "vmNewCharacterName": "New Character",
   "slashHelpHeader": "Slash command reference:",
-  "slashDescHelp": "Show the command help list",
-  "slashDescParams": "Show the workbench's current effective generation parameters",
-  "slashDescPreset": "Switch the current Agent preset",
-  "slashDescSkill": "Load and apply a skill on demand",
-  "slashDescSys": "Add a system instruction (applies next turn, preserves prompt cache)",
-  "slashDescNai": "Quick-generate an image, supports --landscape/--portrait/--square/--wallpaper orientation flags",
-  "slashDescUpscale": "Upscale the current image",
-  "slashDescTag": "Query official Danbooru tag suggestions",
-  "slashDescAccount": "Query account tier and the V5 stamina pool",
-  "slashDescCompact": "Manually compact the conversation context (earlier messages replaced by a summary, originals kept)",
-  "slashDescNew": "Create a new blank session (optional title)",
-  "slashDescUndo": "Move the last user message back to the input (nothing is sent; replies and parameter changes roll back)",
-  "slashDescRename": "Rename the current session",
-  "slashDescSessions": "List saved sessions",
-  "slashDescClear": "Clear the chat history",
-  "slashArgsName": "<name>",
-  "slashArgsPrompt": "<prompt>",
-  "slashArgsKeyword": "<keyword>",
-  "slashArgsTitle": "<title>",
+  "slashCatAgent": "Agent",
+  "slashCatSession": "Chat",
+  "slashCatStudio": "Studio",
+  "slashDescHelp": "Command help",
+  "slashDescParams": "Current params",
+  "slashDescPreset": "Switch preset",
+  "slashDescSkill": "Load skill",
+  "slashDescModel": "Switch model",
+  "slashDescThink": "Thinking effort",
+  "slashDescSys": "System instruction",
+  "slashDescNote": "Session notes",
+  "slashDescNai": "Generate image",
+  "slashDescSize": "Canvas size",
+  "slashDescUpscale": "Upscale image",
+  "slashDescAccount": "Account quota",
+  "slashDescCompact": "Compact context",
+  "slashDescNew": "New session",
+  "slashDescUndo": "Undo last turn",
+  "slashDescRetry": "Retry last turn",
+  "slashDescRewind": "Rewind history",
+  "slashDescRename": "Rename session",
+  "slashDescSession": "Reference session",
+  "slashDescSessions": "Sessions",
+  "slashDescExport": "Export",
+  "slashArgsSkill": "<skill>",
+  "slashArgsModel": "<model>",
+  "slashArgsThink": "<level>",
+  "slashArgsPreset": "<preset>",
+  "slashArgsSession": "<session>",
+  "slashArgsPrompt": "[prompt]",
+  "slashArgsTitle": "[title]",
+  "slashArgsNewTitle": "<title>",
   "slashArgsInstruction": "<instruction>",
+  "slashArgsNote": "[note]",
+  "slashArgsSize": "<size>",
+  "slashArgsUpscale": "[nai|rtx]",
   "slashSysUsage": "Usage: /sys <system instruction> (applies next turn without invalidating prior cache)",
   "slashSysActiveIntro": "Active system instructions:",
   "chatSystemInstructionLabel": "System instruction",
   "slashPresetListIntro": "Available presets:",
-  "slashPresetUsage": "Usage: /preset <preset name or ID>",
+  "slashPresetUsage": "Usage: /preset <preset name or ID> [message]",
+  "slashPresetSwitched": "Switched preset: {name}",
+  "@slashPresetSwitched": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "slashPresetNotFound": "Preset \"{query}\" not found. Type /preset to list available presets.",
   "@slashPresetNotFound": {
     "placeholders": {
@@ -1753,18 +1778,71 @@
       }
     }
   },
-  "slashSkillListIntro": "Available skills:",
-  "slashSkillUsage": "Usage: /skill <skill name or ID>",
-  "slashSkillLoaded": "[Skill loaded] {name}\n{description}\n\n{systemPrompt}",
-  "@slashSkillLoaded": {
+  "slashModelListIntro": "Available models:",
+  "slashModelUsage": "Usage: /model <model name or ID> [message]",
+  "slashModelSwitched": "Switched model: {name}",
+  "@slashModelSwitched": {
     "placeholders": {
       "name": {
         "type": "String"
-      },
-      "description": {
+      }
+    }
+  },
+  "slashModelNotFound": "Model \"{query}\" not found. Type /model to list available models.",
+  "@slashModelNotFound": {
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
+  "slashThinkUnsupported": "The active model does not support thinking effort.",
+  "slashThinkListIntro": "Supported thinking levels: {levels} (current: {current})",
+  "@slashThinkListIntro": {
+    "placeholders": {
+      "levels": {
         "type": "String"
       },
-      "systemPrompt": {
+      "current": {
+        "type": "String"
+      }
+    }
+  },
+  "slashThinkSwitched": "Thinking effort set to: {level}",
+  "@slashThinkSwitched": {
+    "placeholders": {
+      "level": {
+        "type": "String"
+      }
+    }
+  },
+  "slashThinkInvalid": "Invalid thinking level \"{query}\". Supported: {levels}",
+  "@slashThinkInvalid": {
+    "placeholders": {
+      "query": {
+        "type": "String"
+      },
+      "levels": {
+        "type": "String"
+      }
+    }
+  },
+  "slashSkillListIntro": "Available skills:",
+  "slashSkillUsage": "Usage: /skill <skill name or ID> [message]",
+  "slashSkillApplied": "Skill loaded: {name}",
+  "@slashSkillApplied": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "slashSkillMountedChipLabel": "Skill",
+  "slashSkillChipRemoveTooltip": "Remove skill",
+  "slashSkillSendDefaultPrompt": "Apply skill(s) \"{names}\" to the current task.",
+  "@slashSkillSendDefaultPrompt": {
+    "placeholders": {
+      "names": {
         "type": "String"
       }
     }
@@ -1777,6 +1855,42 @@
       }
     }
   },
+  "slashNoteEmpty": "No session notes yet. Use /note <text> to pin a note across compaction.",
+  "slashNoteListIntro": "Session notes ({count}):",
+  "@slashNoteListIntro": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "slashNoteUsage": "Usage: /note <text> | /note del <id> | /note clear",
+  "slashNoteAdded": "Added session note #{id}",
+  "@slashNoteAdded": {
+    "placeholders": {
+      "id": {
+        "type": "int"
+      }
+    }
+  },
+  "slashNoteDeleted": "Deleted session note #{id}",
+  "@slashNoteDeleted": {
+    "placeholders": {
+      "id": {
+        "type": "int"
+      }
+    }
+  },
+  "slashNoteNotFound": "Note #{id} not found.",
+  "@slashNoteNotFound": {
+    "placeholders": {
+      "id": {
+        "type": "int"
+      }
+    }
+  },
+  "slashNoteCleared": "Cleared all session notes.",
+  "slashRetryNothing": "No incomplete turn to retry.",
   "slashCompactNoProvider": "No LLM provider configured; cannot compact the context.",
   "slashCompactEmpty": "The conversation is empty; nothing to compact.",
   "slashCompactRunning": "Compacting conversation context...",
@@ -1815,16 +1929,36 @@
       }
     }
   },
-  "slashSessionsEmpty": "No saved sessions yet.",
-  "slashSessionsHeader": "Saved sessions ({count} total, sorted by recent use):",
-  "@slashSessionsHeader": {
+  "slashSessionListIntro": "Available historical sessions:",
+  "slashSessionUsage": "Usage: /session <session title or ID> [message]",
+  "slashSessionEmpty": "No other historical sessions available.",
+  "slashSessionNotFound": "Session \"{query}\" not found.",
+  "@slashSessionNotFound": {
     "placeholders": {
-      "count": {
-        "type": "int"
+      "query": {
+        "type": "String"
       }
     }
   },
-  "slashSessionMsgCount": "{count, plural, =1{1 message} other{{count} messages}}",
+  "slashSessionAttached": "Session access granted: {title}",
+  "@slashSessionAttached": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "slashSessionChipLabel": "Session",
+  "slashSessionChipRemoveTooltip": "Remove session reference",
+  "slashSessionSendDefaultPrompt": "Review the referenced session(s) \"{titles}\" and summarize the key points.",
+  "@slashSessionSendDefaultPrompt": {
+    "placeholders": {
+      "titles": {
+        "type": "String"
+      }
+    }
+  },
+  "slashSessionMsgCount": "{count} msgs",
   "@slashSessionMsgCount": {
     "placeholders": {
       "count": {
@@ -1832,15 +1966,32 @@
       }
     }
   },
-  "slashSessionCurrentMarker": " [current]",
-  "slashSessionsMore": "…… {count, plural, =1{1 more session} other{{count} more sessions}} in the session manager view.",
-  "@slashSessionsMore": {
+  "slashSizeSwitched": "Canvas size set to {width}×{height}",
+  "@slashSizeSwitched": {
     "placeholders": {
-      "count": {
+      "width": {
+        "type": "int"
+      },
+      "height": {
         "type": "int"
       }
     }
   },
+  "slashSizeInvalid": "Invalid size \"{query}\". Use portrait/landscape/square/wallpaper or WxH (e.g. 832x1216).",
+  "@slashSizeInvalid": {
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
+  "slashSizePortrait": "Portrait",
+  "slashSizeLandscape": "Landscape",
+  "slashSizeSquare": "Square",
+  "slashSizeLargePortrait": "Large Portrait",
+  "slashSizeLargeLandscape": "Large Landscape",
+  "slashSizeWallpaper": "Wallpaper",
+  "slashSizeFreeBadge": "Opus Free",
   "slashAccountTitle": "NovelAI account status:",
   "slashAccountTier": "• Subscription tier: {tier}",
   "@slashAccountTier": {
@@ -1874,28 +2025,12 @@
   },
   "slashAccountQuotaExhausted": "• V5 stamina exhausted; generation will consume Anlas at standard price",
   "slashAccountFailed": "Failed to query account info. Check the API Key settings.",
-  "slashTagUsage": "Usage: /tag <keyword> (e.g. /tag silver)",
-  "slashTagNotFound": "No tags found for \"{query}\".",
-  "@slashTagNotFound": {
-    "placeholders": {
-      "query": {
-        "type": "String"
-      }
-    }
-  },
-  "slashTagSuggestions": "Tag suggestions (\"{query}\"):\n{list}",
-  "@slashTagSuggestions": {
-    "placeholders": {
-      "query": {
-        "type": "String"
-      },
-      "list": {
-        "type": "String"
-      }
-    }
-  },
-  "slashUpscaleDone": "Upscale executed",
-  "slashNaiUsage": "Usage: /nai <prompt>",
+  "slashUpscaleDone": "Upscale complete",
+  "slashUpscaleNaiLabel": "NovelAI Upscale",
+  "slashUpscaleRtxLabel": "RTX Local Upscale",
+  "slashUpscaleRtxUnavailable": "Local RTX upscale is unavailable on this device.",
+  "slashUpscaleNoImage": "No image selected to upscale.",
+  "slashNaiUsage": "Usage: /nai [flags] <prompt> (run /nai alone to reuse workbench prompt)",
   "slashNaiDone": "Image generated: {path}\nSize: {width}x{height}, seed: {seed}",
   "@slashNaiDone": {
     "placeholders": {
@@ -1914,14 +2049,7 @@
     }
   },
   "slashNaiDoneFallback": "done",
-  "slashUnknown": "Unknown command \"{cmd}\". Type /help for available commands.",
-  "@slashUnknown": {
-    "placeholders": {
-      "cmd": {
-        "type": "String"
-      }
-    }
-  },
+  "slashPanelEmpty": "No matching commands",
   "vmSlashParamsTitle": "Workbench generation parameters:",
   "promptTokenEstimated": "~",
   "promptTokenEstimatedTooltip": "V3 uses an approximate estimate, for reference only",
