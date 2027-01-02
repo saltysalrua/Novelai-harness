@@ -360,9 +360,9 @@ AppSurfaceTokens _buildFollowAccentSurfaces({
         Hct.from(hue, math.min(baseChroma, 6.0), 13.0).toInt(),
       ),
       textSecondary: Color(
-        Hct.from(hue, math.min(baseChroma * 1.1, 7.0), 38.0).toInt(),
+        Hct.from(hue, math.min(baseChroma * 1.1, 7.0), 36.0).toInt(),
       ),
-      textMuted: Color(Hct.from(hue, math.min(baseChroma, 6.0), 49.0).toInt()),
+      textMuted: Color(Hct.from(hue, math.min(baseChroma, 6.0), 44.5).toInt()),
       isDarkSurface: false,
     );
   }
@@ -427,7 +427,7 @@ AppSurfaceTokens _buildCustomSurfaces(Color customCanvas) {
           Hct.from(hue, math.min(chroma * 0.22, 4.0), 38.0).toInt(),
         ),
         textMuted: Color(
-          Hct.from(hue, math.min(chroma * 0.18, 3.0), 49.0).toInt(),
+          Hct.from(hue, math.min(chroma * 0.18, 3.0), 46.0).toInt(),
         ),
         isDarkSurface: false,
       );
@@ -466,18 +466,23 @@ AppSurfaceTokens _buildCustomSurfaces(Color customCanvas) {
         : Color(Hct.from(hue, canvasChroma, canvasTone).toInt());
     final Color muted = Color(Hct.from(hue, mutedChroma, mutedTone).toInt());
 
-    final double actualCardTone = Hct.fromInt(card.toARGB32()).tone;
+    // 亮色模式下 canvas 比 card 更暗，以实际 canvas 明度作为文字对比度下限，
+    // 同步保证 textSecondary / textMuted 在 canvas 与 card 上均稳过 WCAG AA (4.5:1) 且保持清晰分层。
+    final double actualCanvasTone = Hct.fromInt(canvas.toARGB32()).tone;
     final double primaryTextTone = math
-        .min(13.0, _darkerWithFallback(actualCardTone, 9.0, fallback: 8.0))
-        .clamp(6.0, 14.0);
-    final double secTone = math.min(
-      38.0,
-      _darkerWithFallback(actualCardTone, 5.0, fallback: 22.0),
+        .min(13.0, _darkerWithFallback(actualCanvasTone, 9.0, fallback: 4.0))
+        .clamp(2.0, 14.0);
+    final double mutedTextTone = math
+        .min(44.5, _darkerWithFallback(actualCanvasTone, 4.65, fallback: 10.0))
+        .clamp(primaryTextTone, 44.5);
+    final double secTarget = math.min(
+      36.0,
+      _darkerWithFallback(actualCanvasTone, 6.0, fallback: 6.0),
     );
-    final double mutedTextTone = math.min(
-      49.0,
-      _darkerWithFallback(actualCardTone, 3.6, fallback: 32.0),
-    );
+    final double secUpper = math.max(primaryTextTone, mutedTextTone - 5.5);
+    final double secTone = math
+        .min(secTarget, secUpper)
+        .clamp(primaryTextTone, mutedTextTone);
     final borders = _buildTintedBorders(
       hue: hue,
       chroma: math.min(chroma * 0.85, 14.0),
@@ -518,15 +523,20 @@ AppSurfaceTokens _buildCustomSurfaces(Color customCanvas) {
   );
   final Color muted = Color(Hct.from(hue, cCap * 0.85, mutedTone).toInt());
 
+  final double actualCardTone = Hct.fromInt(card.toARGB32()).tone;
   final double primaryTextTone = math
-      .max(91.0, _lighterWithFallback(cardTone, 9.0, fallback: 94.0))
-      .clamp(89.0, 96.0);
-  final double secTone = math
-      .max(72.0, _lighterWithFallback(cardTone, 5.0, fallback: 86.0))
-      .clamp(68.0, 92.0);
+      .max(91.0, _lighterWithFallback(actualCardTone, 9.0, fallback: 96.0))
+      .clamp(89.0, 98.0);
   final double mutedTextTone = math
-      .max(60.0, _lighterWithFallback(cardTone, 4.5, fallback: 78.0))
-      .clamp(56.0, 84.0);
+      .max(60.0, _lighterWithFallback(actualCardTone, 4.65, fallback: 86.0))
+      .clamp(56.0, math.min(92.0, primaryTextTone));
+  final double secTarget = math
+      .max(72.0, _lighterWithFallback(actualCardTone, 6.0, fallback: 92.0))
+      .clamp(68.0, 95.0);
+  final double secLower = math.min(primaryTextTone, mutedTextTone + 5.0);
+  final double secTone = math
+      .max(secTarget, secLower)
+      .clamp(mutedTextTone, primaryTextTone);
   final borders = _buildTintedBorders(
     hue: hue,
     chroma: math.min(chroma * 0.70, 12.0),
